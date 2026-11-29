@@ -335,7 +335,7 @@ test('dropping on a screen, frame or the Canvas title moves objects in and out',
     await expect(page.getByLabel('Selection parent', { exact: true })).toHaveValue('settings');
 
     // A group moves whole, as with the Parent picker.
-    await row(page, 'Art group').dragTo(name(page, 'Settings'));
+    await row(page, 'Art group').dragTo(name(page, viewName('Settings')));
     await expect(
         branch(page, 'Settings').getByRole('button', { name: 'Art group', exact: true })
     ).toBeVisible();

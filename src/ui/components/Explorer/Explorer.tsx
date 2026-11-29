@@ -44,6 +44,7 @@ import {
     type ExplorerStatusFilter
 } from 'src/app/explorerTree';
 import { isShapeLocked } from 'src/app/utils';
+import { isFrameLocked } from 'src/app/frameState';
 import { containerStatesOf } from 'src/app/containerState';
 import { NewLayerCommand } from 'src/commands';
 import {
@@ -933,6 +934,7 @@ export const Explorer = memo(function Explorer() {
                                     ? Tablet
                                     : Monitor;
                     const shown = view.id === shownView?.id;
+                    const layout = viewLayoutRoot(document, document.frames[view.id]);
 
                     return (
                         <ExplorerItem
@@ -951,6 +953,14 @@ export const Explorer = memo(function Explorer() {
                             visible={view.shown}
                             onClick={() => chooseView(view.id)}
                             onRename={renameFrame(view)}
+                            onDrop={
+                                view.locked ||
+                                view.inheritedLock ||
+                                !layout ||
+                                isFrameLocked(document, layout.id)
+                                    ? undefined
+                                    : (dragged) => moveIntoFrame(dragged, layout.id)
+                            }
                             menuActions={frameActions(view)}
                         >
                             {shown && (

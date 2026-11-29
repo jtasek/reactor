@@ -1,6 +1,7 @@
 import { viewTask } from './support/screenViewInspector';
 import { expect, test, type Page } from '@playwright/test';
 import { screenLayoutsDocument } from '../support/screenLayouts';
+import { createDocument, createShape } from 'src/app/factories';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { openEditor, pointer, selectTool } from './support/editor';
 
@@ -174,3 +175,48 @@ test('keeps missing-layout warnings visible and settings fields styled', async (
     await inspector.getByLabel('Design at this size').selectOption('');
     await expect(inspector.getByRole('status')).toHaveCount(0);
 });
+
+for (const mode of ['explicit', 'automatic', 'locked view', 'locked layout'] as const) {
+    test(`drops onto Screen views: ${mode}`, async ({ page }) => {
+        const source = screenLayoutsDocument();
+        if (mode === 'automatic') {
+            delete source.frames.mobile.layoutId;
+            source.frames.mobile.layoutMode = 'auto';
+            source.frames.home.responsiveLayouts = {
+                compact: { minWidth: 0, layoutId: 'compact' }
+            };
+        }
+        source.frames.mobile.locked = mode === 'locked view';
+        source.frames.compact.locked = mode === 'locked layout';
+        const loose = createShape({
+            type: 'rectangle',
+            name: 'Loose',
+            order: 'a2',
+            position: { x: 800, y: 400 },
+            size: { width: 40, height: 30 }
+        });
+        const document = createDocument({
+            ...source,
+            shapes: { ...source.shapes, [loose.id]: loose }
+        });
+        await openLayouts(page, document);
+        await selectView(page, 'desktop');
+        const explorer = page.getByRole('region', { name: 'Explorer' });
+        const name = explorer.getByRole('button', { name: 'Loose', exact: true });
+        await name
+            .locator('..')
+            .dragTo(explorer.getByRole('button', { name: 'Home · Mobile', exact: true }));
+        await selectView(page, 'mobile');
+        await name.click();
+        const parent = page.getByLabel('Selection parent', { exact: true });
+        const locked = mode === 'locked view' || mode === 'locked layout';
+        await expect(parent).toHaveValue(locked ? '' : 'compact');
+        if (locked) {
+            return;
+        }
+        await page.locator('body').click({ position: { x: 5, y: 5 } });
+        await page.keyboard.press('ControlOrMeta+z');
+        await name.click();
+        await expect(parent).toHaveValue('');
+    });
+}
