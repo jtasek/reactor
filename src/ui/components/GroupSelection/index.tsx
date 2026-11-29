@@ -5,6 +5,7 @@ import type { GroupFrame } from 'src/app/membership';
 import type { ResizeHandlerType } from 'src/app/types';
 import { useGroupFrames, useHoveredGroupsIds } from 'src/app/selectionHooks';
 import { useAppState } from 'src/app/hooks';
+import { useSettled } from 'src/app/shapeState';
 import React, { FC, memo } from 'react';
 import styles from './styles.css';
 import { Handles } from '../Selectable/Resizable';
@@ -129,7 +130,7 @@ const SelectedGroupsList: FC<ActiveGroups> = memo(function SelectedGroupsList({
     turnedId
 }) {
     const groupsIds = useSelectedGroupsIds();
-    const states = useContainerStates();
+    const states = useSettled(useContainerStates());
 
     return groupsIds.map((groupId) => (
         <GroupSelection
