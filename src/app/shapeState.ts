@@ -1,4 +1,4 @@
-import { useLayoutEffect, useReducer } from 'react';
+import { useLayoutEffect, useReducer, useRef } from 'react';
 import type { IProxyStateTree, ITrackStateTree } from 'proxy-state-tree';
 import type { Context } from '.';
 import { useReaction } from './hooks';
@@ -306,4 +306,18 @@ export function useShapeState(): State {
     useLayoutEffect(() => tracked.subscribe(rerender), [tracked]);
 
     return tracked.state;
+}
+
+/**
+ * `value`, or the one it last gave while they compare the same, so components
+ * given it do not render again for an equal answer worked out anew.
+ */
+export function useSettled<T>(value: T): T {
+    const kept = useRef(value);
+
+    if (!sameValue(value, kept.current)) {
+        kept.current = value;
+    }
+
+    return kept.current;
 }

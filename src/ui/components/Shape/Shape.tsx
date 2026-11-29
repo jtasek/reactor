@@ -1,4 +1,4 @@
-import { containerStatesOf } from 'src/app/containerState';
+import type { ContainerStates } from 'src/app/containerState';
 import { hasLayoutOffset, renderedShape } from 'src/app/frameLayout';
 import { borderStyleVariables } from 'src/app/border';
 import React, { CSSProperties, FC, createElement, memo, useLayoutEffect, useRef } from 'react';
@@ -36,6 +36,8 @@ interface Props {
     inClosedGroup: boolean;
     minimap?: boolean;
     measurementOnly?: boolean;
+    /** The document's container states, read once for all shapes so none subscribes to every group. */
+    states: ContainerStates | undefined;
 }
 
 export const Shape = memo((props: Props) => {
@@ -44,7 +46,8 @@ export const Shape = memo((props: Props) => {
         inSelectedGroup,
         inClosedGroup,
         minimap = false,
-        measurementOnly = false
+        measurementOnly = false,
+        states
     } = props;
     // One tracked tree owns this shape's reads; separate state hooks duplicate
     // subscription setup and teardown for every child on each drag frame. It does
@@ -54,7 +57,6 @@ export const Shape = memo((props: Props) => {
     const shape = renderedShape(document, shapeId);
     const theme = artworkModes(state, shape).modes;
     const painted = themeColors(shape, document, theme);
-    const states = containerStatesOf(document);
     const visible = isShapeVisible(document, shapeId, states);
     const locked = isShapeLocked(document, shapeId, states);
     const { setShapesBounds, activateShape, deactivateShape } = useActions();
