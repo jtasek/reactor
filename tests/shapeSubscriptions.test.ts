@@ -9,6 +9,9 @@ import { createTestStore } from './support/store';
 import { useScreenViewContainers } from 'src/app/frameHooks';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { ScreenViews } from 'src/ui/components/Frames/ScreenViews';
+import { containerStatesOf } from 'src/app/containerState';
+import { registerCommand } from 'src/app/actions/startup';
+import * as commands from 'src/commands';
 
 /** How many Overmind tracking trees rendering one shape starts. */
 const trackingTrees = () => {
@@ -31,7 +34,12 @@ const trackingTrees = () => {
             createElement(
                 Provider,
                 { value: store },
-                createElement(Shape, { shapeId, inSelectedGroup: false, inClosedGroup: false })
+                createElement(Shape, {
+                    shapeId,
+                    inSelectedGroup: false,
+                    inClosedGroup: false,
+                    states: containerStatesOf(store.state.currentDocument)
+                })
             )
         );
     // The first render also looks up the store behind the hooks, once per store.
@@ -48,6 +56,50 @@ describe('a shape on the canvas', () => {
     // tree and subscription, so a shape reads all its state through one.
     it('reads its state through one tracking tree', () => {
         expect(trackingTrees()).toBe(1);
+    });
+
+    // Clearing a selection redraws each shape: one reading every group's flags
+    // subscribed thousands of paths per shape in a document of many groups.
+    it('takes its groups’ states from the shape list, not the store', () => {
+        registerEditor();
+        Object.values(commands).forEach(registerCommand);
+        const { store } = createTestStore();
+        [0, 20, 40].forEach((x) =>
+            store.actions.addShape({
+                type: 'rectangle',
+                position: { x, y: 0 },
+                size: { width: 10, height: 10 },
+                selected: true
+            })
+        );
+        store.actions.submitCommandLine('group');
+        const [shapeId] = store.state.currentDocument.shapesIds;
+        const [groupId] = Object.keys(store.state.currentDocument.groups);
+        store.actions.hideGroup(groupId);
+        const { proxyStateTreeInstance } = store as unknown as {
+            proxyStateTreeInstance: { getTrackStateTree: () => unknown };
+        };
+        const trees = vi.spyOn(proxyStateTreeInstance, 'getTrackStateTree');
+        const render = (states = containerStatesOf(store.state.currentDocument)) =>
+            renderToStaticMarkup(
+                createElement(
+                    Provider,
+                    { value: store },
+                    createElement(Shape, {
+                        shapeId,
+                        inSelectedGroup: false,
+                        inClosedGroup: false,
+                        states
+                    })
+                )
+            );
+
+        expect(render()).toBe('');
+        const paths = trees.mock.results.flatMap(({ value }) => [
+            ...(value as { pathDependencies: Set<string> }).pathDependencies
+        ]);
+
+        expect(paths.filter((path) => path.includes('.groups'))).toEqual([]);
     });
 
     it('does not place Screen view artwork for absent container selections', () => {
@@ -151,7 +203,8 @@ describe('a shape on the canvas', () => {
                 createElement(Shape, {
                     shapeId: instanceId,
                     inSelectedGroup: false,
-                    inClosedGroup: false
+                    inClosedGroup: false,
+                    states: containerStatesOf(store.state.currentDocument)
                 })
             )
         );
