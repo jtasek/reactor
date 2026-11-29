@@ -63,6 +63,8 @@ export const acceptsDragged = (event: DragEvent) => event.dataTransfer.types.inc
 interface Props {
     kind: 'group' | 'shape' | 'component' | 'instance' | 'frame' | 'screen';
     name: string;
+    accessibleName?: string;
+    description?: string;
     icon?: ReactNode;
     /** Small controls after the name, as a screen's views. */
     chips?: ReactNode;
@@ -105,6 +107,8 @@ interface Props {
 export const ExplorerItem: FC<Props> = ({
     kind,
     name,
+    accessibleName,
+    description,
     icon,
     chips,
     dragged,
@@ -383,6 +387,8 @@ export const ExplorerItem: FC<Props> = ({
                         type="button"
                         className={styles.name}
                         data-explorer-row
+                        aria-label={accessibleName}
+                        title={description}
                         data-explorer-action={action || undefined}
                         aria-pressed={selected}
                         onPointerDown={handleNamePointerDown}

@@ -1410,3 +1410,131 @@
     stroke-linecap: round;
     stroke-width: 1.6;
 }
+
+/* A Screen view keeps geometry and layout selection together; management opens as a task. */
+.viewHeader {
+    align-items: center;
+}
+.viewIdentity {
+    align-items: center;
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    gap: 0 4px;
+    min-width: 0;
+}
+.viewIdentity > span {
+    color: var(--ink-strong);
+    font-weight: var(--font-weight-semibold);
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.viewIdentity small {
+    color: var(--label-secondary);
+    flex-basis: 100%;
+    font-size: var(--font-size-callout);
+}
+.inspector .viewIdentity .viewName {
+    background: transparent;
+    border: 0;
+    flex: 1;
+    font-weight: var(--font-weight-semibold);
+    min-width: 45px;
+    padding: 0 2px;
+    width: 60px;
+}
+.inspector .viewIdentity .viewName:hover:not(:disabled),
+.inspector .viewIdentity .viewName:focus-visible {
+    background: var(--field-background);
+}
+.viewFields {
+    display: grid;
+    gap: var(--space-section);
+    padding: var(--space-section) var(--space-card) 0;
+}
+.viewPair {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.viewPair label,
+.viewLayout label {
+    color: var(--label-secondary);
+    display: grid;
+    gap: var(--space-row);
+    min-width: 0;
+    text-transform: capitalize;
+}
+.inspector .viewPair input,
+.inspector .viewLayout select {
+    height: var(--field-height);
+    min-width: 0;
+    padding: 0 7px;
+    width: 100%;
+}
+.viewLayout {
+    border-top: 1px solid var(--hairline-color);
+    display: grid;
+    gap: 6px;
+    padding-top: var(--space-section);
+}
+.inspector .viewUsage {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: var(--selection-color);
+    display: inline-flex;
+    gap: 6px;
+    justify-self: start;
+    min-height: var(--field-height);
+    padding: 0;
+}
+.viewProblem {
+    color: var(--error-color);
+    font-size: var(--font-size-callout);
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.viewTask {
+    display: grid;
+    gap: var(--space-section);
+    min-width: 0;
+    padding: 0;
+}
+.viewTask > label {
+    color: var(--label-secondary);
+    display: grid;
+    gap: var(--space-row);
+}
+.viewTask p {
+    margin: 0;
+}
+.viewTask > button {
+    justify-self: start;
+}
+.viewTask > .inspector {
+    padding: 0;
+}
+.layoutRule {
+    align-items: end;
+    display: grid;
+    gap: var(--column-gap);
+    grid-template-columns: var(--label-width) minmax(0, 1fr) var(--field-height);
+    min-width: 0;
+}
+.layoutRule label {
+    color: var(--label-secondary);
+    display: grid;
+    gap: var(--row-padding);
+    min-width: 0;
+}
+.inspector .layoutRule button {
+    align-items: center;
+    display: flex;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+    width: var(--field-height);
+}

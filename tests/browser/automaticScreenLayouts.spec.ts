@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { automaticLayoutsPrototype } from '../support/automaticScreenLayouts';
 import { openEditor } from './support/editor';
+import { viewTask } from './support/screenViewInspector';
 
 async function openPrototype(page: Page, compatible = true) {
     const document = automaticLayoutsPrototype(compatible);
@@ -39,31 +40,42 @@ test('authors width rules and preserves Auto and manual choices through resize a
     await expect(artwork.locator('[data-shape-id="name"]')).toHaveCount(1);
 
     // Typing a width saves once, on leaving the field: one undo restores 640.
-    const ruleWidth = inspector.getByLabel('Design rule 1 minimum width');
+    const settings = await viewTask(page, 'Page & layout settings…');
+    const ruleWidth = settings.getByLabel('Design rule 1 minimum width');
     await ruleWidth.fill('');
     await ruleWidth.pressSequentially('300');
     await expect(artwork.locator('[data-shape-id="name"]')).toHaveCount(1);
     await ruleWidth.press('Tab');
     await expect(artwork.locator('[data-shape-id="wide-name"]')).toHaveCount(1);
+    await settings.getByRole('button', { name: 'Done', exact: true }).click();
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('ControlOrMeta+z');
+    await viewTask(page, 'Page & layout settings…');
     await expect(ruleWidth).toHaveValue('640');
+    await settings.getByRole('button', { name: 'Done', exact: true }).click();
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('ControlOrMeta+Shift+z');
+    await viewTask(page, 'Page & layout settings…');
     await expect(ruleWidth).toHaveValue('300');
+    await settings.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(artwork.locator('[data-shape-id="wide-name"]')).toHaveCount(1);
     await expect(inspector.getByLabel('Design at this size')).toHaveValue('__auto');
     await inspector.getByLabel('Design at this size').selectOption('');
     await expect(artwork.locator('[data-shape-id="name"]')).toHaveCount(1);
-    await inspector.getByLabel('Design rule 1 minimum width').fill('0');
-    await inspector.getByLabel('Design rule 1 minimum width').press('Tab');
+    await viewTask(page, 'Page & layout settings…');
+    await ruleWidth.fill('0');
+    await ruleWidth.press('Enter');
     await expect(artwork.locator('[data-shape-id="name"]')).toHaveCount(1);
+    await settings.getByRole('button', { name: 'Done', exact: true }).click();
     await inspector.getByLabel('Design at this size').selectOption('__auto');
     await expect(artwork.locator('[data-shape-id="wide-name"]')).toHaveCount(1);
     await expect(page.locator('#status-save')).toHaveText('Saved');
     await page.reload();
     await page.locator('#frames > [data-frame="view"]').press('Enter');
     await expect(inspector.getByLabel('Design at this size')).toHaveValue('__auto');
-    await expect(inspector.getByLabel('Design rule 1 minimum width')).toHaveValue('0');
+    await viewTask(page, 'Page & layout settings…');
+    await expect(ruleWidth).toHaveValue('0');
+    await settings.getByRole('button', { name: 'Done', exact: true }).click();
     await page.screenshot({ path: 'test-results/automatic-layout-inspector.png' });
     await page.setViewportSize({ width: 600, height: 850 });
     await expect(inspector.getByLabel('Design at this size')).toBeVisible();

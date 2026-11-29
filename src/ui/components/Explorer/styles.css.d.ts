@@ -2,8 +2,6 @@ declare namespace StylesCssNamespace {
   export interface IStylesCss {
     active: string;
     chip: string;
-    chipSelected: string;
-    chips: string;
     component: string;
     count: string;
     current: string;
@@ -29,7 +27,6 @@ declare namespace StylesCssNamespace {
     menuDetail: string;
     menuIconSpace: string;
     menuSheet: string;
-    muted: string;
     name: string;
     newLayer: string;
     outline: string;

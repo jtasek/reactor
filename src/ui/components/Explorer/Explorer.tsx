@@ -1,5 +1,6 @@
 import { isScreenLayout, viewLayoutRoot } from 'src/app/screenLayouts';
 import { screenOwners } from 'src/app/screenViews';
+import { DEVICE_SIZES, deviceOfSize } from 'src/app/services/deviceSizes';
 import React, {
     FC,
     MouseEvent,
@@ -15,13 +16,21 @@ import React, {
     useRef,
     useState
 } from 'react';
-import { AppWindow, Frame as FrameIcon, ListFilter, Lock, X } from 'lucide-react';
+import {
+    AppWindow,
+    Frame as FrameIcon,
+    ListFilter,
+    Monitor,
+    Smartphone,
+    Tablet,
+    X
+} from 'lucide-react';
 import styles from './styles.css';
 import { OpenItems, Dragged, ExplorerItem, acceptsDragged, readDragged } from './ExplorerItem';
 import { ExplorerMenu, type ExplorerMenuItem } from './ExplorerMenu';
 import { LayerManager } from './LayerManager';
 import { SearchBoxContainer } from '../SearchBox';
-import { hideAction, lockAction, useItemCommandActions, type ItemMenuAction } from '../ItemMenu';
+import { hideAction, lockAction, useItemCommandActions } from '../ItemMenu';
 import { Icon } from '../Icon';
 import { ObjectTypeSymbol } from '../ObjectTypeSymbol';
 import { SourceItem } from './SourceItem';
@@ -35,6 +44,7 @@ import {
     type ExplorerStatusFilter
 } from 'src/app/explorerTree';
 import { isShapeLocked } from 'src/app/utils';
+import { isFrameLocked } from 'src/app/frameState';
 import { containerStatesOf } from 'src/app/containerState';
 import { NewLayerCommand } from 'src/commands';
 import {
@@ -532,7 +542,9 @@ const RevealSelection: FC<{
     outline: React.RefObject<HTMLDivElement | null>;
     focused: boolean;
 }> = ({ openRows, outline, focused }) => {
-    const revealKeys = useAppState((state) => explorerRevealKeys(state.currentDocument).join(' '));
+    const revealKeys = useAppState((state) =>
+        explorerRevealKeys(state.currentDocument, state.events.pointer.screenView?.viewId).join(' ')
+    );
     const selection = useAppState(({ currentDocument }) =>
         [
             currentDocument.selectedFrameId ?? '',
@@ -841,6 +853,7 @@ export const Explorer = memo(function Explorer() {
     const screenItem = (screen: (typeof frames)[number]) => {
         const screenViews = views.filter((view) => view.screenId === screen.id);
         const shownView =
+            screenViews.find((view) => view.id === selectedFrameId) ??
             screenViews.find((view) => view.id === editedViewId) ??
             screenViews.find((view) => view.id === chosenViews[screen.id]) ??
             screenViews[0];
@@ -873,29 +886,10 @@ export const Explorer = memo(function Explorer() {
                 kind="screen"
                 name={screen.name}
                 icon={<Icon icon={{ component: AppWindow, size: 16 }} />}
-                chips={
-                    <span className={styles.chips}>
-                        {screenViews.length === 0 ? (
-                            <span className={`${styles.chip} ${styles.muted}`}>Not on canvas</span>
-                        ) : (
-                            screenViews.map((view) => (
-                                <ViewChip
-                                    key={view.id}
-                                    view={view}
-                                    label={document.frames[view.id]?.name ?? view.name}
-                                    current={screenViews.length > 1 && view.id === shownView?.id}
-                                    selected={selectedFrameId === view.id}
-                                    actions={frameActions(view)}
-                                    onChoose={() => chooseView(view.id)}
-                                />
-                            ))
-                        )}
-                    </span>
-                }
                 selected={selectedFrameId === screen.id}
                 visible={screen.shown}
                 collapseId={
-                    nested.length > 0 || hasContents(contents)
+                    screenViews.length > 0 || nested.length > 0 || hasContents(contents)
                         ? explorerKey('screen', screen.id)
                         : undefined
                 }
@@ -922,8 +916,71 @@ export const Explorer = memo(function Explorer() {
                         : undefined
                 }
             >
-                {nested.map((child) => frameItem(child, shownView?.id))}
-                <ObjectContents {...(contents ?? noContents)} viewId={shownView?.id} />
+                {screenViews.map((view) => {
+                    const rawName = document.frames[view.id]?.name ?? view.name;
+                    const label = /^\d+(?:\.\d+)?\s*px$/i.test(rawName) ? 'View' : rawName;
+                    const kind = deviceOfSize(DEVICE_SIZES, view.size)?.kind;
+                    // Unlisted sizes use their width as a visual hint; no device type is stored.
+                    const Device =
+                        kind === 'phone'
+                            ? Smartphone
+                            : kind === 'tablet'
+                              ? Tablet
+                              : kind === 'desktop'
+                                ? Monitor
+                                : view.size.width < 600
+                                  ? Smartphone
+                                  : view.size.width < 1024
+                                    ? Tablet
+                                    : Monitor;
+                    const shown = view.id === shownView?.id;
+                    const layout = viewLayoutRoot(document, document.frames[view.id]);
+
+                    return (
+                        <ExplorerItem
+                            key={view.id}
+                            kind="frame"
+                            name={label}
+                            accessibleName={view.name}
+                            description={`${view.name} · ${view.size.width} × ${view.size.height}`}
+                            collapseId={
+                                shown && (nested.length > 0 || hasContents(contents))
+                                    ? explorerKey('frame', view.id)
+                                    : undefined
+                            }
+                            icon={<Icon icon={{ component: Device, size: 16 }} />}
+                            selected={selectedFrameId === view.id}
+                            visible={view.shown}
+                            onClick={() => chooseView(view.id)}
+                            onRename={renameFrame(view)}
+                            onDrop={
+                                view.locked ||
+                                view.inheritedLock ||
+                                !layout ||
+                                isFrameLocked(document, layout.id)
+                                    ? undefined
+                                    : (dragged) => moveIntoFrame(dragged, layout.id)
+                            }
+                            menuActions={frameActions(view)}
+                        >
+                            {shown && (
+                                <>
+                                    {nested.map((child) => frameItem(child, view.id))}
+                                    <ObjectContents
+                                        {...(contents ?? noContents)}
+                                        viewId={view.id}
+                                    />
+                                </>
+                            )}
+                        </ExplorerItem>
+                    );
+                })}
+                {screenViews.length === 0 && (
+                    <>
+                        {nested.map((child) => frameItem(child))}
+                        <ObjectContents {...(contents ?? noContents)} />
+                    </>
+                )}
             </ExplorerItem>
         );
     };
@@ -1176,73 +1233,3 @@ function scrollParent(element: HTMLElement | null) {
 
     return null;
 }
-
-/** One of a screen's views, as a chip after its name: pressing it edits the screen there. */
-const ViewChip: FC<{
-    view: {
-        id: string;
-        name: string;
-        size: { width: number; height: number };
-        visible: boolean;
-        locked: boolean;
-        shown: boolean;
-    };
-    label: string;
-    current: boolean;
-    selected: boolean;
-    actions: ItemMenuAction[];
-    onChoose: () => void;
-}> = ({ view, label, current, selected, actions, onChoose }) => {
-    const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-
-    return (
-        <>
-            <button
-                type="button"
-                tabIndex={-1}
-                className={[
-                    styles.chip,
-                    current && styles.current,
-                    selected && styles.chipSelected,
-                    !view.shown && styles.muted
-                ]
-                    .filter(Boolean)
-                    .join(' ')}
-                aria-label={view.name}
-                aria-pressed={selected}
-                title={`${view.name} · ${view.size.width} × ${view.size.height}${
-                    view.locked ? ' · locked' : ''
-                }`}
-                onClick={(event) => {
-                    event.stopPropagation();
-                    onChoose();
-                }}
-                onContextMenu={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    setMenu({ x: event.clientX, y: event.clientY });
-                }}
-            >
-                {label}
-                {view.locked && <Icon icon={{ component: Lock, size: 10 }} />}
-            </button>
-            {menu && (
-                <ExplorerMenu
-                    label={`${view.name} actions`}
-                    position={menu}
-                    items={[
-                        { id: 'select', label: `Select ${view.name}`, onRun: onChoose },
-                        ...actions.map((action) => ({
-                            id: action.id,
-                            label: action.label,
-                            icon: action.icon,
-                            disabled: action.disabled,
-                            onRun: action.onRun
-                        }))
-                    ]}
-                    onClose={() => setMenu(null)}
-                />
-            )}
-        </>
-    );
-};

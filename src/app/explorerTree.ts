@@ -195,7 +195,7 @@ export const explorerKey = (kind: 'screen' | 'frame' | 'group' | 'component', id
     `${kind}:${id}`;
 
 /** The rows to open so every selected item is listed: its screen, frames, group and component. */
-export function explorerRevealKeys(document: Document): string[] {
+export function explorerRevealKeys(document: Document, viewId?: string): string[] {
     const keys = new Set<string>();
     const parents = frameParents(document.frames);
     const openFrames = (id: string | undefined) => {
@@ -233,7 +233,33 @@ export function explorerRevealKeys(document: Document): string[] {
         )
     );
     if (document.selectedFrameId) {
-        openFrames(parents.get(document.selectedFrameId));
+        const selectedFrame = document.frames[document.selectedFrameId];
+
+        openFrames(
+            selectedFrame?.kind === 'view'
+                ? selectedFrame.id
+                : parents.get(document.selectedFrameId)
+        );
+    }
+
+    // Artwork appears inside the active placement, or the first view of its page.
+    const views = Object.values(document.frames)
+        .filter((frame) => frame.kind === 'view')
+        .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+    const selectedView = document.frames[document.selectedFrameId ?? ''];
+    const active = selectedView?.kind === 'view' ? selectedView : document.frames[viewId ?? ''];
+    for (const key of [...keys]) {
+        if (!key.startsWith('screen:')) {
+            continue;
+        }
+        const screenId = key.slice('screen:'.length);
+        const view =
+            active?.screenId === screenId
+                ? active
+                : views.find((item) => item.screenId === screenId);
+        if (view) {
+            keys.add(explorerKey('frame', view.id));
+        }
     }
 
     return [...keys];

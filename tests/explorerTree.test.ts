@@ -117,6 +117,23 @@ describe('frame hierarchy in Explorer', () => {
         );
     });
 
+    it('reveals the selected view and the active placement holding selected artwork', () => {
+        const { store, document, outer, artwork } = framedScene();
+        store.actions.editFrame({ kind: 'update', id: outer, changes: { kind: 'screen' } });
+        const viewId = store.actions.editFrame({
+            kind: 'addView',
+            screenId: outer,
+            position: { x: 600, y: 0 },
+            size: { width: 400, height: 300 }
+        })!;
+        store.actions.editFrame({ kind: 'select', id: viewId });
+        expect(explorerRevealKeys(document)).toContain(explorerKey('screen', outer));
+        expect(explorerRevealKeys(document)).toContain(explorerKey('frame', viewId));
+        store.actions.selectShape(artwork);
+        expect(explorerRevealKeys(document, viewId)).toContain(explorerKey('frame', viewId));
+        expect(explorerRevealKeys(document, viewId)).toContain(explorerKey('screen', outer));
+    });
+
     it('reveals matching artwork with its group and complete frame ancestry', () => {
         const { document, outer, inner, artwork } = framedScene();
         const tree = explorerTree(document, 'ARTWORK');

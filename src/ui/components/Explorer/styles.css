@@ -240,14 +240,6 @@
     padding: 2px 4px;
 }
 
-.chips {
-    display: flex;
-    flex: 0 1 auto;
-    gap: 3px;
-    min-width: 0;
-    overflow: hidden;
-}
-
 .chip {
     align-items: center;
     background: var(--field-background);
@@ -272,17 +264,6 @@
 .chip.current {
     background: color-mix(in srgb, var(--selection-color) 14%, transparent);
     color: var(--selection-color);
-}
-
-.chip.chipSelected {
-    background: var(--selection-color);
-    color: var(--on-selection-color);
-}
-
-.chip.muted {
-    color: var(--label-tertiary);
-    cursor: default;
-    font-style: normal;
 }
 
 /* Hide and lock: shown on hover or focus, and kept while they are on. */
