@@ -27,6 +27,7 @@ import {
 import { frameState, isFrameVisible, isFrameLocked } from './frameState';
 import { frameParents, validFrameParent, frameMoveProblem } from './frameMembership';
 import { isReadOnly } from './documentAccess';
+import { containerStatesOf } from './containerState';
 import { isShapeLocked, isShapeVisible } from './utils';
 import { explorerKeep, explorerTree } from './explorerTree';
 import type { ExplorerStatusFilter } from './explorerTree';
@@ -108,6 +109,7 @@ export const useFrameParent = (frameId: string | undefined, shapeIds: string[]) 
         const parents = frameParents(document.frames);
         const frame = frameId === undefined ? undefined : document.frames[frameId];
         const shapes = shapeIds.map((id) => document.shapes[id]).filter(Boolean);
+        const states = containerStatesOf(document);
         const values = new Set(shapes.map((shape) => shape.parentFrameId ?? ''));
         const value = frame
             ? (parents.get(frame.id) ?? '')
@@ -177,7 +179,7 @@ export const useFrameParent = (frameId: string | undefined, shapeIds: string[]) 
                 Boolean(frame && isFrameLocked(document, frame.id)) ||
                 shapes.some(
                     (shape) =>
-                        isShapeLocked(document, shape.id) ||
+                        isShapeLocked(document, shape.id, states) ||
                         document.componentMembersIds.has(shape.id)
                 )
         };

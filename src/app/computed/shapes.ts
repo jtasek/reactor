@@ -1,6 +1,6 @@
 import { projectFrameLayout } from '../frameLayout';
 import { projectFrameStates } from '../frameState';
-import { projectContainerStates } from '../containerState';
+import { containerStatesOf, projectContainerStates } from '../containerState';
 import { derived } from 'overmind';
 import { Application, Document } from '../types';
 import { isShapeVisible } from '../utils';
@@ -119,14 +119,16 @@ export const selectedGroupsIds = derived(
 );
 
 /** Each group's box and rotation, kept until its shapes change; none without a shown shape. */
-export const groupFrames = derived((currentDocument: Document) =>
-    Object.fromEntries(
+export const groupFrames = derived((currentDocument: Document) => {
+    const states = containerStatesOf(currentDocument);
+
+    return Object.fromEntries(
         Object.values(currentDocument.groups).map((group) => [
             group.id,
-            groupFrame(currentDocument, group) ?? undefined
+            groupFrame(currentDocument, group, states) ?? undefined
         ])
-    )
-);
+    );
+});
 
 /**
  * Whether anything is hidden: see `hasHidden`. Kept until a visibility changes,
@@ -190,6 +192,9 @@ export const editableSelectedShapesIds = derived((currentDocument: Document) =>
 );
 
 // Read from the document's list, so it depends on the selected shapes only.
-export const selectedShapesIds = derived((currentDocument: Document) =>
-    listedSelectedShapesIds(currentDocument).filter((id) => isShapeVisible(currentDocument, id))
-);
+export const selectedShapesIds = derived((currentDocument: Document) => {
+    const listed = listedSelectedShapesIds(currentDocument);
+    const states = listed.length > 0 ? containerStatesOf(currentDocument) : undefined;
+
+    return listed.filter((id) => isShapeVisible(currentDocument, id, states));
+});

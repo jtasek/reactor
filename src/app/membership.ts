@@ -3,7 +3,7 @@ import { frameStatesOf } from './frameState';
 import type { Box, CommandScope, Document, Group, Layer, Point, Shape } from './types';
 import { boxCenter, getShapeBounds, isShapeLocked, isShapeVisible, rotatePoint } from './utils';
 import { untracked } from './untracked';
-import type { ContainerStates } from './containerState';
+import { type ContainerStates, containerStatesOf } from './containerState';
 
 /** A group has two shapes at least; one left alone is no longer grouped. */
 export const GROUP_MINIMUM = 2;
@@ -161,9 +161,12 @@ export function holdingSelectedShapes<T extends { shapesIds: string[] }>(
  * are not the group double-clicked into.
  */
 export function selectedGroupsIdsOf(document: Document, enteredGroupId: string | null): string[] {
-    return holdingSelectedShapes(document, Object.values(document.groups))
+    const held = holdingSelectedShapes(document, Object.values(document.groups));
+    const states = held.length > 0 ? containerStatesOf(document) : undefined;
+
+    return held
         .filter((group) => {
-            const shown = shownGroupShapesIds(document, group);
+            const shown = shownGroupShapesIds(document, group, states);
 
             return (
                 group.id !== enteredGroupId &&
@@ -344,7 +347,10 @@ export const selectionExtent = (document: Document): Box | null =>
 
 /** The selected shapes the commands may change, in drawing order. */
 export function editableSelectedShapesIds(document: Document): string[] {
-    const editable = document.selectedShapesIds.filter((id) => !isShapeLocked(document, id));
+    const states = containerStatesOf(document);
+    const editable = document.selectedShapesIds.filter(
+        (id) => !isShapeLocked(document, id, states)
+    );
 
     if (editable.length < 2) {
         return editable;
@@ -601,8 +607,10 @@ export function selectionScope(document: Document): CommandScope | null {
  */
 export function listMovableSelectedItems(document: Document): string[][] {
     const { groups, shapes } = selectedItems(document);
+    const states = containerStatesOf(document);
     const unlocked = (shapeIds: string[]) =>
-        !hasLayoutOffset(document, shapeIds) && !shapeIds.some((id) => isShapeLocked(document, id));
+        !hasLayoutOffset(document, shapeIds) &&
+        !shapeIds.some((id) => isShapeLocked(document, id, states));
 
     return [...groups.map((group) => group.shapesIds), ...shapes.map((shape) => [shape.id])].filter(
         unlocked

@@ -1,6 +1,7 @@
 import React, { type FC } from 'react';
 import { sidesOf, withSides } from 'src/app/boxModel';
 import { useActions, useCurrentDocument } from 'src/app/hooks';
+import { containerStatesOf } from 'src/app/containerState';
 import { isShapeLocked } from 'src/app/utils';
 import { shapeGroup } from 'src/app/membership';
 import { PropertyGroup } from './PropertyGroup';
@@ -14,7 +15,8 @@ export const ShapeSpacing: FC<{ shapeIds: string[] }> = ({ shapeIds }) => {
     const document = useCurrentDocument();
     const { applyOperations } = useActions();
     const shapes = shapeIds.map((id) => document.shapes[id]).filter(Boolean);
-    const editable = shapes.filter((shape) => !isShapeLocked(document, shape.id));
+    const states = containerStatesOf(document);
+    const editable = shapes.filter((shape) => !isShapeLocked(document, shape.id, states));
 
     // Margin only acts on a stack's own items, so other shapes show it once they have one.
     if (

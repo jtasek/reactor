@@ -1,5 +1,11 @@
 import { containerStatesOf } from 'src/app/containerState';
-import { groupAtPoint, groupFrame } from 'src/app/membership';
+import {
+    editableSelectedShapesIds,
+    groupAtPoint,
+    groupFrame,
+    listMovableSelectedItems,
+    selectedGroupsIdsOf
+} from 'src/app/membership';
 import type { Document } from 'src/app/types';
 import { isShapeLocked } from 'src/app/utils';
 import { createTestStore } from './support/store';
@@ -93,5 +99,28 @@ describe('a click on the canvas', () => {
         expect(written).not.toContain('enteredGroupId');
         expect(written).not.toContain('enteredComponentId');
         expect(written).not.toContain('selectedComponent');
+    });
+});
+
+describe('asking about every selected shape', () => {
+    it('reads the container states once', () => {
+        const store = storeWithGroups(10);
+        store.state.currentDocument.shapesIds.forEach((id) => store.actions.selectShape(id));
+        const document = store.state.currentDocument;
+        let reads = 0;
+        const counted = new Proxy(document, {
+            get(target, key, receiver) {
+                if (key === 'containerStates') {
+                    reads++;
+                }
+
+                return Reflect.get(target, key, receiver);
+            }
+        }) as Document;
+
+        expect(editableSelectedShapesIds(counted)).toHaveLength(20);
+        expect(listMovableSelectedItems(counted)).toHaveLength(10);
+        expect(selectedGroupsIdsOf(counted, null)).toHaveLength(10);
+        expect(reads).toBe(3);
     });
 });
