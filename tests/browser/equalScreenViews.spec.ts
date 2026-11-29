@@ -1,3 +1,4 @@
+import { removeView } from './support/screenViewInspector';
 import { expect, test } from '@playwright/test';
 import { createDocument, createShape } from 'src/app/factories';
 import { serializePersistedState } from 'src/app/services/documentStorage';
@@ -71,11 +72,11 @@ test('treats Mobile and Desktop as equal Screen views and preserves a screen wit
     await page.getByLabel('Shown width').press('Enter');
     await expectPlacedCoordinate(mobile, 'x', '200');
     await expectPlacedCoordinate(desktop, 'x', '540');
-    await page.getByRole('button', { name: 'Remove from canvas', exact: true }).click();
+    await removeView(page);
     await expect(mobile).toHaveCount(0);
     await expect(desktop).toBeVisible();
     await explorer.getByRole('button', { name: 'Home · Desktop', exact: true }).click();
-    await page.getByRole('button', { name: 'Remove from canvas', exact: true }).click();
+    await removeView(page);
     await expect(desktop).toHaveCount(0);
     await expect(page.locator('#status-save')).toHaveText('Saved');
     await page.reload();

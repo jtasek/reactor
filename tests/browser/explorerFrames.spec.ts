@@ -98,11 +98,13 @@ test('nests frame artwork once under its screen, and sorts shapes by drawing ord
     await expect(name(page, 'Artwork')).toBeVisible();
 });
 
-test('each screen is listed once, with its views as chips', async ({ page }) => {
+test('each screen holds device view rows without numeric badges', async ({ page }) => {
     for (const text of ['Home', 'Settings']) {
         await expect(name(page, text).locator('svg.lucide-app-window')).toHaveCount(1);
         await expect(name(page, text).locator('svg.lucide-frame')).toHaveCount(0);
-        await expect(name(page, viewName(text))).toHaveText('500 px');
+        await expand(page, text);
+        await expect(name(page, viewName(text))).toHaveText('View');
+        await expect(name(page, viewName(text)).locator('svg.lucide-smartphone')).toHaveCount(1);
     }
 
     await expect(explorer(page).getByRole('region', { name: 'Pages' })).toBeVisible();
@@ -146,6 +148,11 @@ test('selecting on the canvas opens the rows that hold the selection', async ({ 
     await expect(name(page, 'Title')).toHaveCount(0);
     await press('Title');
     await expect(name(page, 'Title')).toHaveAttribute('aria-pressed', 'true');
+
+    await explorer(page).getByRole('button', { name: 'Collapse View', exact: true }).click();
+    await expect(name(page, 'Artwork')).toHaveCount(0);
+    await press('Artwork');
+    await expect(name(page, 'Artwork')).toBeVisible();
 });
 
 test('Rename is offered only where the name can change', async ({ page }) => {

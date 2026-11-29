@@ -45,6 +45,7 @@ declare namespace StylesCssNamespace {
     interactions: string;
     labelColumn: string;
     layoutChoice: string;
+    layoutRule: string;
     limit: string;
     note: string;
     pair: string;
@@ -67,6 +68,15 @@ declare namespace StylesCssNamespace {
     variablePicker: string;
     variantActions: string;
     variantSummary: string;
+    viewFields: string;
+    viewHeader: string;
+    viewIdentity: string;
+    viewLayout: string;
+    viewName: string;
+    viewPair: string;
+    viewProblem: string;
+    viewTask: string;
+    viewUsage: string;
     visuallyHidden: string;
   }
 }

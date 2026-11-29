@@ -1,18 +1,17 @@
 import type { Gesture } from 'src/events/types';
 import { frameParents } from 'src/app/frameMembership';
 import { renderedFrame, frameLayout } from 'src/app/frameLayout';
-import React, { type FC, memo, useLayoutEffect, useState } from 'react';
+import React, { type FC, useLayoutEffect, useState } from 'react';
 import { useActions, useAppState } from 'src/app/hooks';
 import { sidesOf, stackPadding, withSides, withStackPadding } from 'src/app/boxModel';
 import { SpacingRow } from './SpacingFields';
 import { useFrameMoveProblem, useFrameLocked } from 'src/app/frameHooks';
-import { ScreenLayouts } from './ScreenLayouts';
 import { isScreenLayout } from 'src/app/screenLayouts';
-import { screenViewName } from 'src/app/screenViews';
 import { SizingFields } from './SizingFields';
 import { FrameParent } from './FrameParent';
 import { InspectorTable, PropertyGroup } from './PropertyGroup';
 import { ModeFields } from './ModeFields';
+import { ScreenViewInspector } from './ScreenViewInspector';
 import { FrameVariables } from './FrameVariables';
 import styles from './styles.css';
 import { MIN_FRAME_SIZE } from 'src/app/services/documentStorage';
@@ -84,29 +83,6 @@ const editedOnCanvas = (gesture: Gesture, id: string) =>
     gesture.kind === 'editingFrame' &&
     (gesture.frameId === id || Object.hasOwn(gesture.childFrames, id));
 
-/** Diagnostics depend on artwork and viewport size, not its canvas position. */
-const ScreenViewStatus = memo(function ScreenViewStatus({ id }: { id: string }) {
-    const message = useAppState((state) => {
-        const document = state.currentDocument;
-        const frame = document.frames[id];
-        const source = document.frames[frame?.screenId ?? ''];
-        const problem = document.screenViewGeometry.find((item) => item.view.id === id)?.problem;
-
-        return (
-            problem ??
-            (source?.kind === 'screen'
-                ? 'Every size that shows the same design shares its artwork.'
-                : 'Its page is missing. Remove this from the canvas or restore the page.')
-        );
-    });
-
-    return (
-        <small className={styles.frameHint} role="status">
-            {message}
-        </small>
-    );
-});
-
 /** Shows the page on the canvas again at one of the configured sizes, right of `from`. */
 const CreateViewAtSize: FC<{ screenId: string; from: Frame; disabled: boolean }> = ({
     screenId,
@@ -147,8 +123,7 @@ const CreateViewAtSize: FC<{ screenId: string; from: Frame; disabled: boolean }>
 export const FrameInspector: FC<{ id: string }> = ({ id }) => {
     const {
         frame,
-        viewName,
-        source,
+        documentId,
         authoredSize,
         locked,
         layout,
@@ -159,11 +134,7 @@ export const FrameInspector: FC<{ id: string }> = ({ id }) => {
         hasLayouts
     } = useAppState((state) => ({
         frame: renderedFrame(state.currentDocument, id),
-        viewName:
-            state.currentDocument.frames[id]?.kind === 'view'
-                ? screenViewName(state.currentDocument, state.currentDocument.frames[id])
-                : '',
-        source: state.currentDocument.frames[state.currentDocument.frames[id]?.screenId ?? ''],
+        documentId: state.currentDocument.id,
         screenLayout: isScreenLayout(state.currentDocument.frames, id),
         hasLayouts: Object.values(state.currentDocument.frames).some(
             (child) => child.screenLayout && child.parentFrameId === id
@@ -194,125 +165,7 @@ export const FrameInspector: FC<{ id: string }> = ({ id }) => {
     const page = frame.kind === 'screen' && !nested && !screenLayout;
 
     if (frame.kind === 'view') {
-        return (
-            <div className={styles.inspector} aria-label="Page on canvas properties">
-                <header className={styles.inspectorHeader}>
-                    <strong>{viewName}</strong>
-                </header>
-                <InspectorTable>
-                    <ScreenLayouts key={id} viewId={id} disabled={disabled} />
-                    <ModeFields target={{ frameId: id }} />
-                    <PropertyGroup name="On canvas">
-                        <tr>
-                            <td colSpan={2}>
-                                <ScreenViewStatus id={id} />
-                            </td>
-                        </tr>
-                        <Field
-                            prefix="Shown"
-                            label="Name"
-                            value={frame.name}
-                            disabled={disabled}
-                            onCommit={(name) =>
-                                editFrame({ kind: 'update', id, changes: { name } })
-                            }
-                        />
-                        {(['x', 'y'] as const).map((key) => (
-                            <Field
-                                key={key}
-                                prefix="Shown"
-                                label={key.toUpperCase()}
-                                value={frame.position[key]}
-                                disabled={disabled}
-                                onCommit={(value) =>
-                                    editFrame({
-                                        kind: 'update',
-                                        id,
-                                        changes: {
-                                            position: { ...frame.position, [key]: Number(value) }
-                                        }
-                                    })
-                                }
-                            />
-                        ))}
-                        {(['width', 'height'] as const).map((key) => (
-                            <Field
-                                key={key}
-                                prefix="Shown"
-                                label={key === 'width' ? 'Width' : 'Height'}
-                                value={frame.size[key]}
-                                minimum={MIN_FRAME_SIZE}
-                                disabled={disabled}
-                                onCommit={(value) =>
-                                    editFrame({
-                                        kind: 'update',
-                                        id,
-                                        changes: { size: { ...frame.size, [key]: Number(value) } }
-                                    })
-                                }
-                            />
-                        ))}
-                        <tr>
-                            <td colSpan={2}>
-                                {source?.kind === 'screen' && (
-                                    <button
-                                        type="button"
-                                        onClick={() => editFrame({ kind: 'select', id: source.id })}
-                                    >
-                                        Edit page
-                                    </button>
-                                )}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td colSpan={2}>
-                                {source?.kind === 'screen' && (
-                                    <button
-                                        type="button"
-                                        disabled={disabled}
-                                        onClick={() =>
-                                            editFrame({
-                                                kind: 'addView',
-                                                screenId: source.id,
-                                                position: {
-                                                    x: frame.position.x + frame.size.width + 40,
-                                                    y: frame.position.y
-                                                },
-                                                size: frame.size
-                                            })
-                                        }
-                                    >
-                                        Show again on canvas
-                                    </button>
-                                )}
-                            </td>
-                        </tr>
-                        {source?.kind === 'screen' && (
-                            <tr>
-                                <td colSpan={2}>
-                                    <CreateViewAtSize
-                                        screenId={source.id}
-                                        from={frame}
-                                        disabled={disabled}
-                                    />
-                                </td>
-                            </tr>
-                        )}
-                        <tr>
-                            <td colSpan={2}>
-                                <button
-                                    type="button"
-                                    disabled={disabled}
-                                    onClick={() => editFrame({ kind: 'delete', id })}
-                                >
-                                    Remove from canvas
-                                </button>
-                            </td>
-                        </tr>
-                    </PropertyGroup>
-                </InspectorTable>
-            </div>
-        );
+        return <ScreenViewInspector key={`${documentId}:${id}`} id={id} />;
     }
 
     return (

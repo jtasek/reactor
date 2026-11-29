@@ -1,3 +1,4 @@
+import { viewTask } from './support/screenViewInspector';
 import { expect, test, type Page } from '@playwright/test';
 import { screenLayoutsDocument } from '../support/screenLayouts';
 import { serializePersistedState } from 'src/app/services/documentStorage';
@@ -31,9 +32,15 @@ test('chooses separate artwork, previews the same destination and retains choice
     await expect(mobile.locator('[data-cy="Compact body"]')).toHaveAttribute('width', '200');
     await expect(mobile.locator('[data-cy="Default body"]')).toHaveCount(0);
     await selectView(page, 'mobile');
+    await expect(
+        page
+            .getByRole('region', { name: 'Explorer' })
+            .getByRole('button', { name: 'Compact body', exact: true })
+    ).toBeVisible();
     const choice = inspector.getByLabel('Design at this size', { exact: true });
     await expect(choice).toHaveValue('compact');
-    await expect(inspector).toContainText('Edits belong to the separate design “Compact”');
+    await expect(inspector.getByRole('button', { name: 'Used in 1 view' })).toBeVisible();
+    await expect(inspector.getByText('Edits belong', { exact: false })).toHaveCount(0);
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
     const runtime = page.frameLocator('iframe[title="Application preview"]');
     await expect(runtime.locator('rect[width="200"]')).toHaveCount(1);
@@ -65,10 +72,16 @@ test('creates a separate design as a copy and draws into it without modifying th
 }) => {
     const { mobile, desktop, inspector } = await openLayouts(page);
     await selectView(page, 'mobile');
-    await inspector.getByLabel('Separate design name').fill('Tablet');
-    await inspector.getByRole('button', { name: 'Create separate design', exact: true }).click();
+    await inspector.getByRole('button', { name: 'Used in 1 view', exact: true }).click();
+    await page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Create an independent layout…' })
+        .click();
+    await expect(page.getByRole('dialog').getByLabel('Layout name')).toBeFocused();
+    await page.getByRole('dialog').getByLabel('Layout name').fill('Tablet');
+    await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click();
     await expect(inspector.getByLabel('Design at this size')).not.toHaveValue('compact');
-    await expect(inspector).toContainText('Edits belong to the separate design “Tablet”');
+    await expect(inspector.getByLabel('Design at this size')).toContainText('Tablet');
     await expect(mobile.locator('[data-cy="Compact body"]')).toHaveCount(1);
     await expect(mobile.locator('g[data-shape-id]')).toHaveCount(1);
     await selectTool(page, 'Draws a rectangle or square');
@@ -85,7 +98,10 @@ test('creates a separate design as a copy and draws into it without modifying th
     await inspector.getByLabel('Design at this size').selectOption('compact');
     await expect(mobile.locator('[data-cy="Compact body"]')).toHaveCount(1);
     await expect(mobile.locator('g[data-shape-id]')).toHaveCount(1);
-    await inspector.getByRole('button', { name: 'Edit design settings', exact: true }).click();
+    const settings = await viewTask(page, 'Page & layout settings…');
+    await settings
+        .getByRole('button', { name: 'Edit selected layout settings', exact: true })
+        .click();
     await expect(inspector).toContainText('Size and position follow each size of the page');
     await expect(inspector.getByLabel('Width', { exact: true })).toHaveCount(0);
     await expect(inspector.getByLabel('Frame parent', { exact: true })).toHaveCount(0);
@@ -106,4 +122,55 @@ test('previews an alternate while the unused default layout overflows', async ({
     await page.getByRole('button', { name: 'Preview', exact: true }).click();
     const runtime = page.frameLocator('iframe[title="Application preview"]');
     await expect(runtime.locator('rect[width="200"]')).toHaveCount(1);
+});
+
+test('renames a view without changing its page, and shows the scope of shared artwork', async ({
+    page
+}) => {
+    const { inspector } = await openLayouts(page);
+    await selectView(page, 'mobile');
+    const name = inspector.getByLabel('Shown name', { exact: true });
+    await name.fill('Discarded');
+    await name.press('Escape');
+    await expect(name).toHaveValue('Mobile');
+    await name.fill('Phone');
+    await name.press('Enter');
+    const explorer = page.getByRole('region', { name: 'Explorer' });
+    await expect(explorer.getByRole('button', { name: 'Home · Phone', exact: true })).toBeVisible();
+    await expect(explorer.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
+    await inspector.getByLabel('Design at this size').selectOption('');
+    const usage = inspector.getByRole('button', { name: 'Used in 2 views', exact: true });
+    await expect(usage.locator('.lucide-panels-top-left')).toHaveCount(1);
+    await usage.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Home · Phone', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Home · Desktop', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page.locator('#status-save')).toHaveText('Saved');
+    await page.reload();
+    await selectView(page, 'mobile');
+    await expect(name).toHaveValue('Phone');
+    await expect(usage).toBeVisible();
+});
+
+test('keeps missing-layout warnings visible and settings fields styled', async ({ page }) => {
+    const document = screenLayoutsDocument();
+    document.frames.mobile.layoutId = 'removed-layout';
+    const { inspector } = await openLayouts(page, document);
+    await selectView(page, 'mobile');
+    await expect(inspector.getByRole('status')).toHaveCount(1);
+    await expect(inspector.getByRole('status')).toContainText('selected layout is missing');
+    const dialog = await viewTask(page, 'Page & layout settings…');
+    const pageName = dialog.getByLabel('Page name', { exact: true });
+    await expect(pageName).toHaveCSS('min-height', '40px');
+    await page.screenshot({ path: 'test-results/screen-layout-settings.png' });
+    await page.setViewportSize({ width: 600, height: 850 });
+    await page.screenshot({ path: 'test-results/screen-layout-settings-narrow.png' });
+    await pageName.fill('Discarded');
+    await pageName.press('Escape');
+    await expect(pageName).toHaveValue('Home');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await inspector.getByLabel('Design at this size').selectOption('');
+    await expect(inspector.getByRole('status')).toHaveCount(0);
 });

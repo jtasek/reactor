@@ -1,3 +1,4 @@
+import { removeView, addViewAtSize } from './support/screenViewInspector';
 import { expect, test } from '@playwright/test';
 import { createComponent, createDocument, createShape } from 'src/app/factories';
 import { serializePersistedState } from 'src/app/services/documentStorage';
@@ -47,12 +48,12 @@ test('places a second view, resolves its width, edits shared content and deletes
     await expect(
         explorer.getByRole('button', { name: 'Home · Desktop', exact: true })
     ).toHaveAccessibleDescription('Home · Desktop · 300 × 200');
-    await page.getByLabel('Show at size').selectOption({ label: 'Mobile · 390 × 844' });
+    await addViewAtSize(page, 'Mobile · 390 × 844');
     await expect(
         explorer.getByRole('button', { name: 'Home · Mobile', exact: true })
     ).toHaveAccessibleDescription('Home · Mobile · 390 × 844');
     await expect(page.getByLabel('Design at this size')).toHaveValue('__auto');
-    await page.getByRole('button', { name: 'Remove from canvas' }).click();
+    await removeView(page);
     await explorer.getByRole('button', { name: 'Home · Desktop', exact: true }).click();
 
     const original = page.locator(
@@ -105,7 +106,7 @@ test('places a second view, resolves its width, edits shared content and deletes
     await page.setViewportSize({ width: 600, height: 850 });
     await expect(page.getByLabel('Shown width')).toBeVisible();
     await page.screenshot({ path: '/tmp/reactor-screen-views-narrow.png' });
-    await page.getByRole('button', { name: 'Remove from canvas' }).click();
+    await removeView(page);
     await expect(projected).toHaveCount(0);
     await expect(page.locator('svg#surface #screen-views [data-shape-id]')).toHaveCount(1);
     await expect(explorer.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
