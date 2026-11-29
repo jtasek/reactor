@@ -43,9 +43,15 @@ const Invitation = lazy(() =>
     import('../../pages/Invitation').then((module) => ({ default: module.Invitation }))
 );
 
+/** Apart from the Shell: whether the editor takes input changes with every press. */
+const ClipboardDriver: FC = () => {
+    useClipboardDriver();
+
+    return null;
+};
+
 export const Shell: FC = () => {
     useKeyboardDriver();
-    useClipboardDriver();
     usePreventNativePinchZoom();
 
     const ready = useSyncExternalStore(subscribeToEditorHelpers, editorLoaded);
@@ -68,6 +74,7 @@ export const Shell: FC = () => {
 
     return (
         <>
+            <ClipboardDriver />
             <Notification />
             {!loading && (
                 <Suspense fallback={null}>

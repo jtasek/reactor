@@ -7,6 +7,7 @@ import type { GroupFrame } from './membership';
 import { editorHelpers, editorLoaded } from './editorHelpers';
 import { sharedProperties, type PropertyRow } from './properties';
 import { useStoreAnswer } from './storeAnswer';
+import { untracked } from './untracked';
 import {
     measuredBoxes,
     selectionMenuPlacement,
@@ -76,32 +77,35 @@ export const useHoveredGroupsIds = (frames: Record<string, GroupFrame | undefine
 
 /**
  * The properties the selected shapes share, as the inspector lists them. During a
- * gesture the shapes are read untracked, and during a marquee the selection too,
- * so its moves do not render the inspector again; it shows the new values as the
- * gesture ends.
+ * gesture they are kept, and the gesture is read untracked, so neither a press nor
+ * its moves render the inspector again; they are read again once `gestureEnds`
+ * changes, as the gesture ends.
  * A placed Screen view is read through every shape of it: see `useStoreAnswer`.
  */
-export const useSelectedShapesProperties = () => {
+export const useSelectedShapesProperties = (gestureEnds: number) => {
     const held = useRef<PropertyRow[]>([]);
 
-    return useStoreAnswer((state) => {
-        const document = state.currentDocument;
-        const { kind } = state.events.pointer.gesture;
+    return useStoreAnswer(
+        (state) => {
+            const document = state.currentDocument;
+            const { kind } = untracked(state).events.pointer.gesture;
 
-        if (kind !== 'idle') {
+            if (kind !== 'idle') {
+                return held.current;
+            }
+
+            const rows = sharedProperties(document.selectedShapes, document);
+            if (state.events.pointer.screenView && editorLoaded()) {
+                held.current = editorHelpers().pointer.selectedViewProperties(state, rows);
+
+                return held.current;
+            }
+            held.current = rows;
+
             return held.current;
-        }
-
-        const rows = sharedProperties(document.selectedShapes, document);
-        if (state.events.pointer.screenView && editorLoaded()) {
-            held.current = editorHelpers().pointer.selectedViewProperties(state, rows);
-
-            return held.current;
-        }
-        held.current = rows;
-
-        return held.current;
-    }, []);
+        },
+        [gestureEnds]
+    );
 };
 
 /**

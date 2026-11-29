@@ -424,6 +424,11 @@ export const beginGesture = (
     // Snapshot before hit-testing: pressing a shape may change the selection.
     const selection = snapshotSelection(untracked(state.currentDocument.shapes));
 
+    // A press is a marquee until it hits a shape. Set before the hit test, whose
+    // action flushes the store: command guards then wait for the release, rather
+    // than reading the whole selection again mid-press.
+    pointer.gesture = { ...owner, kind: 'marquee', selection, dragged: false };
+
     if (actions.selectShapeAtPointer()) {
         const selected = untracked(state.currentDocument).shapeSelection.map(
             (id) => state.currentDocument.shapes[id]
@@ -445,8 +450,6 @@ export const beginGesture = (
 
         return true;
     }
-
-    pointer.gesture = { ...owner, kind: 'marquee', selection, dragged: false };
 
     return true;
 };

@@ -3,6 +3,7 @@
 import { useRef } from 'react';
 import type { Document, Shape, Variable } from './types';
 import { useAppState } from './hooks';
+import { untracked } from './untracked';
 import { bindableProperty, templateVariablesIds, variableDependencies } from './variables';
 import { boundVariable, templateProblems } from './editorVariables';
 
@@ -86,7 +87,7 @@ export const useSelectedVariables = () => {
     return useAppState((state) => {
         const document = state.currentDocument;
 
-        if (state.events.pointer.gesture.kind !== 'idle') {
+        if (untracked(state).events.pointer.gesture.kind !== 'idle') {
             return held.current;
         }
 
