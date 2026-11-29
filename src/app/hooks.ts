@@ -80,10 +80,6 @@ export const useSelectionCommands = () => {
     return commands.filter((_, index) => enabled[index]);
 };
 
-/** How many items Align and Space may move in the active editing context. */
-export const useMovableSelectedItemsCount = () =>
-    useAppState((state) => state.alignmentItems.length);
-
 export const useComponents = () => {
     return useCurrentDocument()?.components;
 };

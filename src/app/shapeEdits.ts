@@ -778,28 +778,33 @@ export const selectClickedShapes: ActionGuard = ({ state }) => {
     return true;
 };
 
+/** The shapes the marquee's box reaches that it can select. */
+const shapesInMarquee = (
+    state: Context['state'],
+    source: { topLeft: Point; bottomRight: Point }
+) => {
+    // Read without the store's tracking: thousands of shapes are only looked at here.
+    const placed = pointerDocument(state);
+    const plain = untracked(placed);
+    const layout = frameLayout(placed);
+
+    return Object.values(plain.shapes)
+        .filter(
+            (shape) =>
+                shapeIntersectsBox(renderedShape(plain, shape.id, layout), source) &&
+                isInteractive(state, shape.id)
+        )
+        .map((shape) => shape.id);
+};
+
 export const selectShapes: Action = ({ state }) => {
     const { topLeft, bottomRight, size } = state.events.pointer;
-    const source = { topLeft, bottomRight };
     // A click without a drag clears the selection: presses select by hit-testing,
     // so a click that missed must not select a bounding box containing it.
     const isClick = size.width === 0 && size.height === 0;
 
     const document = state.currentDocument;
-    // Read without the store's tracking: thousands of shapes are only looked at here.
-    const placed = pointerDocument(state);
-    const plain = untracked(placed);
-    const layout = frameLayout(placed);
-    const shapes = Object.values(plain.shapes);
-    const hits = isClick
-        ? []
-        : shapes
-              .filter(
-                  (shape) =>
-                      shapeIntersectsBox(renderedShape(plain, shape.id, layout), source) &&
-                      isInteractive(state, shape.id)
-              )
-              .map((shape) => shape.id);
+    const hits = isClick ? [] : shapesInMarquee(state, { topLeft, bottomRight });
 
     // A click leaves the group double-clicked into; a box leaves it once it reaches a shape outside it.
     if (isClick) {
