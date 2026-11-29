@@ -1411,7 +1411,6 @@
     stroke-width: 1.6;
 }
 
-/* A Screen view keeps geometry and layout selection together; management opens as a task. */
 .viewHeader {
     align-items: center;
 }

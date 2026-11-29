@@ -85,7 +85,7 @@ test('treats Mobile and Desktop as equal Screen views and preserves a screen wit
     await expect(explorer.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
     await explorer.getByRole('button', { name: 'Home', exact: true }).click();
     await page.getByRole('button', { name: 'Show on canvas', exact: true }).click();
-    await expect(page.getByLabel('Page on canvas properties')).toBeVisible();
+    await expect(page.getByLabel('Screen view properties')).toBeVisible();
     await page.getByLabel('Shown name').fill('Mobile');
     await page.getByLabel('Shown name').press('Enter');
     await expect(page.locator('svg#surface #screen-views rect[data-cy="Body"]')).toBeVisible();

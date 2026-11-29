@@ -42,7 +42,7 @@ test('places a second view, resolves its width, edits shared content and deletes
     const explorer = page.getByRole('region', { name: 'Explorer' });
     await explorer.getByRole('button', { name: 'Home', exact: true }).click();
     await page.getByRole('button', { name: 'Show on canvas' }).click();
-    await expect(page.getByLabel('Page on canvas properties')).toBeVisible();
+    await expect(page.getByLabel('Screen view properties')).toBeVisible();
     await page.getByLabel('Shown name').fill('Desktop');
     await page.getByLabel('Shown name').press('Enter');
     await expect(
@@ -194,10 +194,10 @@ test('selects projected instances and ignores secondary presses during a gesture
         y: 110,
         target: '#screen-views > [data-screen-view="view"] [data-view-instance-hit]'
     });
-    await expect(page.getByLabel('Page on canvas properties')).toBeVisible();
+    await expect(page.getByLabel('Screen view properties')).toBeVisible();
     await pointer(page, 'pointercancel', { x: 400, y: 150 });
     await hit.dispatchEvent('pointerdown', { button: 2, bubbles: true });
-    await expect(page.getByLabel('Page on canvas properties')).toBeVisible();
+    await expect(page.getByLabel('Screen view properties')).toBeVisible();
 });
 
 test('draws and drags source artwork through a Screen view, cancels a drag and retains it after reload', async ({
@@ -335,7 +335,7 @@ test('moves a view from just inside its edge, and lets presses through a locked 
     await explorer.getByRole('button', { name: 'Home', exact: true }).click();
     // Placed beside the first view, clear of the panels.
     await page.getByRole('button', { name: 'Show on canvas', exact: true }).click();
-    await expect(page.getByLabel('Page on canvas properties')).toBeVisible();
+    await expect(page.getByLabel('Screen view properties')).toBeVisible();
     const viewId = await page
         .locator('svg#surface #frames > [data-frame]')
         .filter({ hasText: 'Home · 300 px 2' })

@@ -103,7 +103,7 @@ test('each screen holds device view rows without numeric badges', async ({ page 
         await expect(name(page, text).locator('svg.lucide-app-window')).toHaveCount(1);
         await expect(name(page, text).locator('svg.lucide-frame')).toHaveCount(0);
         await expand(page, text);
-        await expect(name(page, viewName(text))).toHaveText('View');
+        await expect(name(page, viewName(text))).toHaveText('500 px');
         await expect(name(page, viewName(text)).locator('svg.lucide-smartphone')).toHaveCount(1);
     }
 
@@ -149,7 +149,7 @@ test('selecting on the canvas opens the rows that hold the selection', async ({ 
     await press('Title');
     await expect(name(page, 'Title')).toHaveAttribute('aria-pressed', 'true');
 
-    await explorer(page).getByRole('button', { name: 'Collapse View', exact: true }).click();
+    await explorer(page).getByRole('button', { name: 'Collapse 500 px', exact: true }).click();
     await expect(name(page, 'Artwork')).toHaveCount(0);
     await press('Artwork');
     await expect(name(page, 'Artwork')).toBeVisible();

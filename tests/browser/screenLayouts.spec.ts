@@ -76,10 +76,10 @@ test('creates a separate design as a copy and draws into it without modifying th
     await inspector.getByRole('button', { name: 'Used in 1 view', exact: true }).click();
     await page
         .getByRole('dialog')
-        .getByRole('button', { name: 'Create an independent layout…' })
+        .getByRole('button', { name: 'Create a separate design…' })
         .click();
-    await expect(page.getByRole('dialog').getByLabel('Layout name')).toBeFocused();
-    await page.getByRole('dialog').getByLabel('Layout name').fill('Tablet');
+    await expect(page.getByRole('dialog').getByLabel('Design name')).toBeFocused();
+    await page.getByRole('dialog').getByLabel('Design name').fill('Tablet');
     await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click();
     await expect(inspector.getByLabel('Design at this size')).not.toHaveValue('compact');
     await expect(inspector.getByLabel('Design at this size')).toContainText('Tablet');
@@ -99,9 +99,9 @@ test('creates a separate design as a copy and draws into it without modifying th
     await inspector.getByLabel('Design at this size').selectOption('compact');
     await expect(mobile.locator('[data-cy="Compact body"]')).toHaveCount(1);
     await expect(mobile.locator('g[data-shape-id]')).toHaveCount(1);
-    const settings = await viewTask(page, 'Page & layout settings…');
+    const settings = await viewTask(page, 'Page & design settings…');
     await settings
-        .getByRole('button', { name: 'Edit selected layout settings', exact: true })
+        .getByRole('button', { name: 'Edit selected design settings', exact: true })
         .click();
     await expect(inspector).toContainText('Size and position follow each size of the page');
     await expect(inspector.getByLabel('Width', { exact: true })).toHaveCount(0);
@@ -160,8 +160,8 @@ test('keeps missing-layout warnings visible and settings fields styled', async (
     const { inspector } = await openLayouts(page, document);
     await selectView(page, 'mobile');
     await expect(inspector.getByRole('status')).toHaveCount(1);
-    await expect(inspector.getByRole('status')).toContainText('selected layout is missing');
-    const dialog = await viewTask(page, 'Page & layout settings…');
+    await expect(inspector.getByRole('status')).toContainText('chosen design is missing');
+    const dialog = await viewTask(page, 'Page & design settings…');
     const pageName = dialog.getByLabel('Page name', { exact: true });
     await expect(pageName).toHaveCSS('min-height', '40px');
     await page.screenshot({ path: 'test-results/screen-layout-settings.png' });

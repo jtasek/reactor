@@ -85,6 +85,6 @@ test('keeps multiple screens and ordinary frames visible, persists conversion, a
     await page.screenshot({ path: '/tmp/reactor-screen-identity.png' });
     await page.setViewportSize({ width: 600, height: 850 });
     await row(page, 'Checkout · 320 px').click();
-    await expect(page.getByLabel('Page on canvas properties')).toBeVisible();
+    await expect(page.getByLabel('Screen view properties')).toBeVisible();
     await page.screenshot({ path: '/tmp/reactor-screen-identity-narrow.png' });
 });

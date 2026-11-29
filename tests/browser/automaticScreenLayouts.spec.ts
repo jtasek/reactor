@@ -40,7 +40,7 @@ test('authors width rules and preserves Auto and manual choices through resize a
     await expect(artwork.locator('[data-shape-id="name"]')).toHaveCount(1);
 
     // Typing a width saves once, on leaving the field: one undo restores 640.
-    const settings = await viewTask(page, 'Page & layout settings…');
+    const settings = await viewTask(page, 'Page & design settings…');
     const ruleWidth = settings.getByLabel('Design rule 1 minimum width');
     await ruleWidth.fill('');
     await ruleWidth.pressSequentially('300');
@@ -50,19 +50,19 @@ test('authors width rules and preserves Auto and manual choices through resize a
     await settings.getByRole('button', { name: 'Done', exact: true }).click();
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('ControlOrMeta+z');
-    await viewTask(page, 'Page & layout settings…');
+    await viewTask(page, 'Page & design settings…');
     await expect(ruleWidth).toHaveValue('640');
     await settings.getByRole('button', { name: 'Done', exact: true }).click();
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('ControlOrMeta+Shift+z');
-    await viewTask(page, 'Page & layout settings…');
+    await viewTask(page, 'Page & design settings…');
     await expect(ruleWidth).toHaveValue('300');
     await settings.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(artwork.locator('[data-shape-id="wide-name"]')).toHaveCount(1);
     await expect(inspector.getByLabel('Design at this size')).toHaveValue('__auto');
     await inspector.getByLabel('Design at this size').selectOption('');
     await expect(artwork.locator('[data-shape-id="name"]')).toHaveCount(1);
-    await viewTask(page, 'Page & layout settings…');
+    await viewTask(page, 'Page & design settings…');
     await ruleWidth.fill('0');
     await ruleWidth.press('Enter');
     await expect(artwork.locator('[data-shape-id="name"]')).toHaveCount(1);
@@ -73,7 +73,7 @@ test('authors width rules and preserves Auto and manual choices through resize a
     await page.reload();
     await page.locator('#frames > [data-frame="view"]').press('Enter');
     await expect(inspector.getByLabel('Design at this size')).toHaveValue('__auto');
-    await viewTask(page, 'Page & layout settings…');
+    await viewTask(page, 'Page & design settings…');
     await expect(ruleWidth).toHaveValue('0');
     await settings.getByRole('button', { name: 'Done', exact: true }).click();
     await page.screenshot({ path: 'test-results/automatic-layout-inspector.png' });

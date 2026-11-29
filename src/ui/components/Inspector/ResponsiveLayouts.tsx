@@ -83,7 +83,7 @@ export function ResponsiveLayouts({ screenId, disabled }: { screenId: string; di
         });
 
     return (
-        <PropertyGroup name="Automatic layout">
+        <PropertyGroup name="Automatic design">
             {rules.map((rule, index) => (
                 <tr key={rule.id}>
                     <td colSpan={2}>
