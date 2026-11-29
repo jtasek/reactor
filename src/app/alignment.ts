@@ -1,5 +1,6 @@
 import type { Box, Orientation, Point, Side } from './types';
 import { assertNever, isShapeLocked, isShapeVisible } from './utils';
+import { containerStatesOf } from './containerState';
 import { drawnExtent } from './membership';
 import { hasLayoutOffset } from './frameLayout';
 import { screenOwners } from './screenViews';
@@ -64,12 +65,14 @@ export function placedItems(state: Context['state'], sourceItems: string[][]) {
         Boolean(focus?.shapesIds.includes(id)) ||
         owners?.get(document.shapes[id]?.parentFrameId ?? '') === placed?.screen.id;
 
+    const states = containerStatesOf(document);
+
     return items.flatMap((shapeIds) => {
         if (
             hasLayoutOffset(document, shapeIds) ||
             shapeIds.some(
                 (id) =>
-                    isShapeLocked(document, id) ||
+                    isShapeLocked(document, id, states) ||
                     (placed && (!inView(id) || placed.projection.layoutOffsets.has(id)))
             )
         ) {
@@ -78,7 +81,7 @@ export function placedItems(state: Context['state'], sourceItems: string[][]) {
 
         const box = drawnExtent(
             geometry,
-            shapeIds.filter((id) => geometry.shapes[id] && isShapeVisible(document, id))
+            shapeIds.filter((id) => geometry.shapes[id] && isShapeVisible(document, id, states))
         );
 
         return box ? [{ shapeIds, box }] : [];

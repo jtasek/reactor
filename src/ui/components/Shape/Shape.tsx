@@ -1,3 +1,4 @@
+import { containerStatesOf } from 'src/app/containerState';
 import { hasLayoutOffset, renderedShape } from 'src/app/frameLayout';
 import { borderStyleVariables } from 'src/app/border';
 import React, { CSSProperties, FC, createElement, memo, useLayoutEffect, useRef } from 'react';
@@ -53,8 +54,9 @@ export const Shape = memo((props: Props) => {
     const shape = renderedShape(document, shapeId);
     const theme = artworkModes(state, shape).modes;
     const painted = themeColors(shape, document, theme);
-    const visible = isShapeVisible(document, shapeId);
-    const locked = isShapeLocked(document, shapeId);
+    const states = containerStatesOf(document);
+    const visible = isShapeVisible(document, shapeId, states);
+    const locked = isShapeLocked(document, shapeId, states);
     const { setShapesBounds, activateShape, deactivateShape } = useActions();
     const measuring = isMeasuringShape(state, shapeId, visible);
     const measuredGeometry = useRef<string | null>(null);
