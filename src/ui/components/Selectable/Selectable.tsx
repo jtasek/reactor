@@ -12,10 +12,6 @@ export interface Props {
 const SELECTABLE_OFFSET = 0;
 
 export const Selectable: FC<Props> = ({ shape }) => {
-    if (!shape.selected) {
-        return null;
-    }
-
     const box = getShapeBounds(shape);
 
     const x = box.topLeft.x - SELECTABLE_OFFSET;

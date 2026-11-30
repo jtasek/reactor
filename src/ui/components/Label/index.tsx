@@ -11,10 +11,6 @@ interface Props {
     shape: ShapeInput;
 }
 export const Label: FC<Props> = ({ shape }) => {
-    if (!shape.selected) {
-        return null;
-    }
-
     const box = getShapeBounds(shape);
 
     const middleBottom = {

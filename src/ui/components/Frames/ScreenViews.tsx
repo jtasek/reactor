@@ -61,7 +61,7 @@ const ProjectedSelectionControls: FC<{ shape: Shape; viewId: string; placedOffse
                     resizeHandles={shape.type !== 'instance'}
                 />
             )}
-            <Label shape={{ ...shape, selected: true }} />
+            <Label shape={shape} />
         </>
     );
 };

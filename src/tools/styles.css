@@ -5,7 +5,9 @@
     stroke-dasharray: var(--shape-stroke-dash, none);
 }
 
-.selected {
+/* A drawn shape that is selected; on the canvas its outline marks it, see ShapeOutline. */
+.selected,
+[data-selected] > .shape {
     stroke: var(--shape-stroke, var(--selection-color));
 }
 

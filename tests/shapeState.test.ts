@@ -3,8 +3,14 @@ import { registerEditor } from 'src/pages/registerEditor';
 import { hasLayoutOffset, renderedShape } from 'src/app/frameLayout';
 import { artworkModes } from 'src/app/modeHooks';
 import { themeColors } from 'src/app/themeColors';
-import { getShapeBounds, isShapeLocked, isShapeVisible, shapeGeometryKey } from 'src/app/utils';
-import { isMeasuringShape } from 'src/ui/components/Shape/measuring';
+import {
+    getShapeBounds,
+    isShapeLocked,
+    isShapeVisible,
+    rectToBox,
+    shapeGeometryKey
+} from 'src/app/utils';
+import { boundsHeld, isMeasuringShape } from 'src/ui/components/Shape/measuring';
 import { trackShapeReads } from 'src/app/shapeState';
 import { storeOf } from 'src/app/storeOf';
 import type { Context } from 'src/app';
@@ -21,6 +27,7 @@ function readLikeShape(state: State, id: string) {
     themeColors(shape, document, artworkModes(state, shape).modes);
     isShapeLocked(document, id);
     isMeasuringShape(state, id, visible);
+    boundsHeld(state, id);
     hasLayoutOffset(document, [id]);
     shapeGeometryKey(document.shapes[id]);
 
@@ -43,13 +50,17 @@ function documentOf(count: number) {
     return store;
 }
 
-/** How many times `read` would render again while `change` runs. */
+/** How many times `read`, drawing shape `shapeId`, would render again while `change` runs. */
 function rendersDuring(
     store: ReturnType<typeof documentOf>,
     read: (state: State) => unknown,
-    change: () => void
+    change: () => void,
+    shapeId?: string
 ) {
-    const tracked = trackShapeReads(storeOf(store.reaction) as IProxyStateTree<object, unknown>);
+    const tracked = trackShapeReads(
+        storeOf(store.reaction) as IProxyStateTree<object, unknown>,
+        shapeId
+    );
     let renders = 0;
 
     read(tracked.state);
@@ -94,44 +105,59 @@ describe('a shape drawn on the canvas', () => {
             rendersDuring(
                 store,
                 (state) => readLikeShape(state, id),
-                () => store.actions.selectShape(id)
+                () =>
+                    store.actions.setShapesBounds([
+                        { id, bounds: rectToBox({ x: 1, y: 2, width: 3, height: 4 }) }
+                    ]),
+                id
             )
         ).toBe(1);
         expect(
             rendersDuring(
                 store,
                 (state) => readLikeShape(state, id),
-                () => store.actions.removeShapes([id])
+                () => store.actions.removeShapes([id]),
+                id
             )
         ).toBe(1);
     });
 
-    it('renders again for a gesture only when it changes whether the shape is measured', () => {
+    // Its outline draws the selection, and draws the shape again to measure it.
+    it('does not render again as it is selected, hovered or dragged', () => {
         const store = documentOf(3);
         const [id] = store.state.currentDocument.shapesIds;
-        store.actions.selectShape(id);
+        const read = (state: State) => readLikeShape(state, id);
 
+        expect(rendersDuring(store, read, () => store.actions.selectShape(id), id)).toBe(0);
+        expect(rendersDuring(store, read, () => store.actions.activateShape(id), id)).toBe(0);
         // A marquee from empty canvas keeps no bounds; a drag of the shape does.
-        expect(
-            rendersDuring(
-                store,
-                (state) => readLikeShape(state, id),
-                () =>
-                    store.actions.events.beginGesture({
-                        pointerId: 1,
-                        position: { x: 500, y: 500 }
-                    })
-            )
-        ).toBe(0);
+        store.actions.events.beginGesture({ pointerId: 1, position: { x: 500, y: 500 } });
+        expect(boundsHeld(store.state, id)).toBe(false);
         store.actions.events.cancelGesture();
         expect(
             rendersDuring(
                 store,
-                (state) => readLikeShape(state, id),
-                () => store.actions.events.beginGesture({ pointerId: 1, position: { x: 5, y: 5 } })
+                read,
+                () => store.actions.events.beginGesture({ pointerId: 1, position: { x: 5, y: 5 } }),
+                id
+            )
+        ).toBe(0);
+        expect(store.state.events.pointer.gesture.kind).toBe('moving');
+        expect(boundsHeld(store.state, id)).toBe(true);
+    });
+
+    it('renders again as another shape it reads is selected', () => {
+        const store = documentOf(3);
+        const [id, other] = store.state.currentDocument.shapesIds;
+
+        expect(
+            rendersDuring(
+                store,
+                (state) => state.currentDocument.shapes[other].selected,
+                () => store.actions.selectShape(other),
+                id
             )
         ).toBe(1);
-        expect(store.state.events.pointer.gesture.kind).toBe('moving');
     });
 
     it('renders again when adding another shape moves it in a stack', () => {

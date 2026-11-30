@@ -13,6 +13,8 @@ type Tree = ITrackStateTree<object, unknown>;
 const SHAPE_SET = /^documents\.[^.]+\.(shapes|shapesIds)$/;
 /** One shape of a document's table, which reading it by id tracks. */
 const SHAPE_ENTRY = /^documents\.[^.]+\.shapes\.[^.]+$/;
+/** Whether a shape is selected or hovered, which its outline draws, not the shape. */
+const SHAPE_FLAG = /^documents\.[^.]+\.shapes\.([^.]+)\.(selected|active)$/;
 
 /** What one render read: the derived values it used and the paths it read itself. */
 interface Reads {
@@ -22,6 +24,8 @@ interface Reads {
     direct: Set<string>;
     /** Shape tables the render read every entry of, as of when it was drawn. */
     wholeTables: Set<string>;
+    /** The shape drawn, whose own flags the render does not draw. */
+    shapeId?: string;
 }
 
 const reading = new WeakMap<object, Reads>();
@@ -105,12 +109,14 @@ function at(store: Store, path: string) {
  * table or read the shape list. A path the render read only through derived
  * values, such as the gesture behind `keepsShapeBounds`, can be left out too.
  * Those derived values are asked again: if they answer the same, nothing this
- * render used has changed.
+ * render used has changed. The drawn shape's own `selected` and `active` flags
+ * are left out as well: its outline reads and draws them, not the shape.
  */
 function nothingReadChanged(reads: Reads, hits: string[], now: (path: string) => unknown) {
     const unaffected = hits.every(
         (path) =>
             !reads.direct.has(path) ||
+            (reads.shapeId !== undefined && SHAPE_FLAG.exec(path)?.[1] === reads.shapeId) ||
             (SHAPE_SET.test(path) && path.endsWith('.shapes') && !reads.wholeTables.has(path))
     );
 
@@ -226,14 +232,21 @@ const shapeCount = (store: Store, path: string) =>
 /**
  * Tracks what a render reads from `store` from now until `subscribe`, as
  * overmind-react's state hook does, and calls `onChange` when it changes; but
- * not when shapes other than the ones it read are added or removed, unless a
- * derived value it read answers differently because of it.
+ * not when shapes other than the ones it read are added or removed, nor when
+ * shape `shapeId` is selected or hovered, unless a derived value it read answers
+ * differently because of it.
  */
-export function trackShapeReads(store: Store) {
+export function trackShapeReads(store: Store, shapeId?: string) {
     watchDerivedReads(store);
 
     const tree = store.getTrackStateTree() as Tree;
-    const reads: Reads = { depth: 0, derived: [], direct: new Set(), wholeTables: new Set() };
+    const reads: Reads = {
+        depth: 0,
+        derived: [],
+        direct: new Set(),
+        wholeTables: new Set(),
+        shapeId
+    };
 
     reading.set(tree, reads);
     tree.trackPathListeners.push((path) => {
@@ -290,10 +303,11 @@ function flushOf(paths: string[]) {
 const stores = new WeakMap<Context['reaction'], Store>();
 
 /**
- * The state for a component that draws one shape: `useAppState((state) => state)`,
- * except that it does not render again when other shapes are added or removed.
+ * The state for a component that draws shape `shapeId`: `useAppState((state) => state)`,
+ * except that it does not render again when other shapes are added or removed, or
+ * when the shape is selected, unselected or hovered.
  */
-export function useShapeState(): State {
+export function useShapeState(shapeId: string): State {
     const reaction = useReaction();
     const [, rerender] = useReducer((count: number) => count + 1, 0);
 
@@ -301,7 +315,7 @@ export function useShapeState(): State {
         stores.set(reaction, storeOf(reaction));
     }
     // A new tracker on each render, as overmind-react starts a new tree.
-    const tracked = trackShapeReads(stores.get(reaction)!);
+    const tracked = trackShapeReads(stores.get(reaction)!, shapeId);
 
     useLayoutEffect(() => tracked.subscribe(rerender), [tracked]);
 

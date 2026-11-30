@@ -1,7 +1,19 @@
 import type { ContainerStates } from 'src/app/containerState';
 import { hasLayoutOffset, renderedShape } from 'src/app/frameLayout';
 import { borderStyleVariables } from 'src/app/border';
-import React, { CSSProperties, FC, createElement, memo, useLayoutEffect, useRef } from 'react';
+import React, {
+    CSSProperties,
+    FC,
+    createContext,
+    createElement,
+    memo,
+    useContext,
+    RefObject,
+    useLayoutEffect,
+    useReducer,
+    useRef,
+    useSyncExternalStore
+} from 'react';
 import { Active } from '../Active/Active';
 import { Label } from '../Label';
 import { useLargeSelection } from '../Selectable/LargeSelection';
@@ -12,7 +24,7 @@ import { ShapeTextEditor } from './ShapeTextEditor';
 import { SpacingBands } from '../Handle/SpacingBands';
 import { componentSource, instanceComponentId } from 'src/app/componentSource';
 import { Instance } from './Instance';
-import { isMeasuringShape, queueMeasuredBounds } from './measuring';
+import { boundsHeld, isMeasuringShape, queueMeasuredBounds } from './measuring';
 import type { Shape as ShapeType } from 'src/app/types';
 import { artworkModes } from 'src/app/modeHooks';
 import { themeColors } from 'src/app/themeColors';
@@ -25,15 +37,60 @@ import {
     getShapeBounds,
     boxCenter
 } from 'src/app/utils';
-import { useActions } from 'src/app/hooks';
+import { useActions, useAppState } from 'src/app/hooks';
 import { useShapeState } from 'src/app/shapeState';
+import { untracked } from 'src/app/untracked';
+
+/** In a group selected as one, which draws the selection instead. */
+const IN_SELECTED_GROUP = 1;
+/** In a group not double-clicked into, so the pointer does not highlight it alone. */
+const IN_CLOSED_GROUP = 2;
+
+/**
+ * The shapes in groups, whose outlines draw differently. Each outline listens for
+ * its own shape, so selecting or leaving a group draws no shape again, and only
+ * the outlines of that group's shapes.
+ */
+export class ShapeGroups {
+    private given: [readonly string[], readonly string[]] = [[], []];
+    private selected: ReadonlySet<string> = new Set();
+    private closed: ReadonlySet<string> = new Set();
+    private listeners = new Set<() => void>();
+
+    /** Takes new groups while the shapes render; `notify` tells outlines that did not. */
+    set(selected: readonly string[], closed: readonly string[]) {
+        if (selected === this.given[0] && closed === this.given[1]) {
+            return;
+        }
+        this.given = [selected, closed];
+        this.selected = new Set(selected);
+        this.closed = new Set(closed);
+    }
+
+    notify() {
+        this.listeners.forEach((listener) => listener());
+    }
+
+    subscribe = (listener: () => void) => {
+        this.listeners.add(listener);
+
+        return () => {
+            this.listeners.delete(listener);
+        };
+    };
+
+    of(shapeId: string) {
+        return (
+            (this.selected.has(shapeId) ? IN_SELECTED_GROUP : 0) |
+            (this.closed.has(shapeId) ? IN_CLOSED_GROUP : 0)
+        );
+    }
+}
+
+export const ShapeGroupsContext = createContext(new ShapeGroups());
 
 interface Props {
     shapeId: string;
-    /** In a group selected as one, which draws the selection instead. */
-    inSelectedGroup: boolean;
-    /** In a group not double-clicked into, so the pointer does not highlight it alone. */
-    inClosedGroup: boolean;
     minimap?: boolean;
     measurementOnly?: boolean;
     /** The document's container states, read once for all shapes so none subscribes to every group. */
@@ -41,18 +98,12 @@ interface Props {
 }
 
 export const Shape = memo((props: Props) => {
-    const {
-        shapeId,
-        inSelectedGroup,
-        inClosedGroup,
-        minimap = false,
-        measurementOnly = false,
-        states
-    } = props;
+    const { shapeId, minimap = false, measurementOnly = false, states } = props;
     // One tracked tree owns this shape's reads; separate state hooks duplicate
     // subscription setup and teardown for every child on each drag frame. It does
-    // not render again when other shapes are added or removed.
-    const state = useShapeState();
+    // not render again when other shapes are added or removed, nor as this one is
+    // selected or hovered: ShapeOutline draws that.
+    const state = useShapeState(shapeId);
     const document = state.currentDocument;
     const shape = renderedShape(document, shapeId);
     const theme = artworkModes(state, shape).modes;
@@ -60,7 +111,9 @@ export const Shape = memo((props: Props) => {
     const visible = isShapeVisible(document, shapeId, states);
     const locked = isShapeLocked(document, shapeId, states);
     const { setShapesBounds, activateShape, deactivateShape } = useActions();
-    const measuring = isMeasuringShape(state, shapeId, visible);
+    const measuring = isMeasuringShape(state, shapeId, visible) && !boundsHeld(state, shapeId);
+    const [, redraw] = useReducer((count: number) => count + 1, 0);
+    const draws = useRef(0);
     const measuredGeometry = useRef<string | null>(null);
     const groupRef = useRef<SVGGElement>(null);
     // The component of this shape's type, which takes this shape's fields. A hidden
@@ -176,11 +229,6 @@ export const Shape = memo((props: Props) => {
         );
     }
 
-    // The selection overlays (box, resize handles, label) are only relevant for
-    // a selected shape. Gating them here — rather than letting each overlay
-    // early-return null — keeps unselected shapes from mounting Resizable, whose
-    // usePointer() subscription would otherwise re-render every shape on every
-    // pointer frame during a drag.
     // A rotation is applied as a group transform around the box center so the
     // shape and all of its overlays (selection box, handles, label) rotate
     // together while the stored geometry stays axis-aligned.
@@ -211,29 +259,98 @@ export const Shape = memo((props: Props) => {
                 {shape.type === 'instance' ? (
                     <Instance instance={shape} source={source} context={theme} />
                 ) : (
-                    Component && createElement(Component, { ...paintedProps, key })
+                    Component && createElement(Component, { ...paintedProps, key, selected: false })
                 )}
             </g>
             {editingText && <ShapeTextEditor shape={shape} document={document} />}
-            {shape.active && !shape.selected && !inClosedGroup && (
-                <Active key={`active-${shape.type}-${shape.id}`} shape={shape} />
-            )}
-            {shape.selected && !inSelectedGroup && (
-                <>
-                    <Selectable key={`selectable-${shape.type}-${shape.id}`} shape={shape} />
-                    {/* Locked shapes stay selectable but cannot be resized or rotated. */}
-                    {!locked && !inLayout && (
-                        <Resizable key={`resizable-${shape.type}-${shape.id}`} shape={shape} />
-                    )}
-                    <SizeLabel key={`label-${shape.type}-${shape.id}`} shape={shape} />
-                    <ShapeSpacingBands shape={shape} editable={!locked} />
-                </>
-            )}
+            <ShapeOutline
+                shape={untracked(shape)}
+                drawn={++draws.current}
+                locked={locked}
+                inLayout={inLayout}
+                redraw={redraw}
+                drawing={groupRef}
+            />
         </g>
     );
 });
 
 Shape.displayName = 'Shape';
+
+interface OutlineProps {
+    /**
+     * The shape as drawn, read without tracking: drawing it reads every field, so
+     * its outline is drawn again with it (`drawn` counts those) and subscribes to
+     * none of them itself.
+     */
+    shape: ShapeType;
+    drawn: number;
+    locked: boolean;
+    inLayout: boolean;
+    /** Draws the shape again, to measure it anew: see `isMeasuringShape` and `boundsHeld`. */
+    redraw: () => void;
+    /** The shape's drawing, marked `data-selected` while it is selected. */
+    drawing: RefObject<SVGGElement | null>;
+}
+
+/**
+ * A shape's hover outline, or its selection box, handles and labels. It reads the
+ * shape's `selected` and `active` flags itself, so hovering, selecting or clearing
+ * a selection draws this again, not the shape. While selected, it marks the shape's
+ * drawing, whose edge then takes the selection colour (see src/tools/styles.css).
+ */
+const ShapeOutline = memo(({ shape, locked, inLayout, redraw, drawing }: OutlineProps) => {
+    const flags = useAppState((state) => {
+        const stored = state.currentDocument.shapes[shape.id];
+        const selected = Boolean(stored?.selected);
+
+        return {
+            selected,
+            active: Boolean(stored?.active),
+            held: selected && state.events.pointer.keepsShapeBounds
+        };
+    });
+    const groups = useContext(ShapeGroupsContext);
+    const ofShape = () => groups.of(shape.id);
+    const grouped = useSyncExternalStore(groups.subscribe, ofShape, ofShape);
+    const drawn = useRef(flags);
+    const instance = shape.type === 'instance';
+
+    // Once a gesture no longer keeps its bounds, the shape is measured again. An
+    // instance measures differently while it is selected.
+    useLayoutEffect(() => {
+        const previous = drawn.current;
+
+        drawn.current = flags;
+        if ((previous.held && !flags.held) || (instance && previous.selected !== flags.selected)) {
+            redraw();
+        }
+    }, [flags, instance, redraw]);
+
+    useLayoutEffect(() => {
+        drawing.current?.toggleAttribute('data-selected', flags.selected);
+    }, [drawing, flags.selected]);
+
+    if (flags.active && !flags.selected && !(grouped & IN_CLOSED_GROUP)) {
+        return <Active shape={shape} />;
+    }
+    // A group selected as one draws the selection instead.
+    if (!flags.selected || grouped & IN_SELECTED_GROUP) {
+        return null;
+    }
+
+    return (
+        <>
+            <Selectable shape={shape} />
+            {/* Locked shapes stay selectable but cannot be resized or rotated. */}
+            {!locked && !inLayout && <Resizable shape={shape} />}
+            <SizeLabel shape={shape} />
+            <ShapeSpacingBands shape={shape} editable={!locked} />
+        </>
+    );
+});
+
+ShapeOutline.displayName = 'ShapeOutline';
 
 /** A selected shape's margin; a large selection shows none. */
 const ShapeSpacingBands: FC<{ shape: ShapeType; editable: boolean }> = ({ shape, editable }) => {
