@@ -93,7 +93,7 @@ test('launches from a view, carries viewport and modes across navigation and pre
     await input.fill('Grace');
     await setPrototypeSetting(page, 'Start page', 'details');
     await expect(page.getByLabel('Preview page')).toHaveValue('details');
-    await page.getByRole('link', { name: 'Canvas', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to canvas', exact: true }).click();
     await expect(page.locator('iframe')).toHaveCount(0);
     await expect(
         page.locator('[data-panel="inspector"]').getByLabel('Shown width', { exact: true })

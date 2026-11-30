@@ -68,7 +68,11 @@ export const AccountInfo: FC = () => {
                     decorative
                 />
             )}
-            {account.kind === 'signedIn' ? accountLabel(account) : 'Sign in'}
+            {account.kind === 'signedIn' ? (
+                <span data-account-name="">{accountLabel(account)}</span>
+            ) : (
+                'Sign in'
+            )}
         </a>
     );
 };

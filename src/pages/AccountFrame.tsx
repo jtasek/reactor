@@ -1,4 +1,5 @@
 import React, { type FC, type ReactNode, type MouseEventHandler } from 'react';
+import { PageBar } from 'src/ui/components/PageBar';
 import styles from './Account.css';
 
 export const AccountFrame: FC<{
@@ -7,19 +8,18 @@ export const AccountFrame: FC<{
     onBack?: MouseEventHandler<HTMLAnchorElement>;
 }> = ({ children, signedIn, onBack }) => (
     <main className={styles.page}>
+        <PageBar
+            back={{ href: '/documents', label: 'Documents', onClick: onBack }}
+            title="Reactor"
+            heading={false}
+        />
         <div className={styles.content}>
-            <a
-                className={styles.brand}
-                href="/documents"
-                onClick={onBack}
-                aria-label="Reactor documents"
-            >
-                Reactor
-            </a>
             <section className={styles.card}>{children}</section>
-            <a className={styles.local} href="/documents" onClick={onBack}>
-                {signedIn ? 'Back to Documents' : 'Continue without signing in'}
-            </a>
+            {!signedIn && (
+                <a className={styles.local} href="/documents" onClick={onBack}>
+                    Continue without signing in
+                </a>
+            )}
         </div>
     </main>
 );

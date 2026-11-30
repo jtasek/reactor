@@ -11,6 +11,7 @@ import { DimensionEditor } from './Dimensions';
 import { ModePreview } from './ModePreview';
 import { CreateVariable } from './CreateVariable';
 import { VariableEditor } from './VariableEditor';
+import { PageBar, PageBarHistory } from '../PageBar';
 import { SaveStatusInfo } from '../StatusBar/SaveStatusInfo';
 import styles from './styles.css';
 
@@ -223,35 +224,28 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
             aria-label="Variables"
         >
             {fullPage && (
-                <header className={styles.pageHeader}>
-                    <button type="button" onClick={backToCanvas}>
-                        <Icon icon={{ component: ChevronLeft, size: 16 }} />
-                        Back to canvas
-                    </button>
-                    <div className={styles.pageTitle}>
-                        <h1>Variables</h1>
-                        <span>{document.name}</span>
-                    </div>
-                    <span role="status">
+                <PageBar
+                    back={{
+                        href: '/',
+                        label: 'Canvas',
+                        onClick: (event) => {
+                            event.preventDefault();
+                            backToCanvas();
+                        }
+                    }}
+                    name={document.name}
+                    title="Variables"
+                >
+                    <span role="status" className={styles.saveStatus}>
                         <SaveStatusInfo />
                     </span>
-                    <div className={styles.utilities} aria-label="Document history">
-                        <button
-                            type="button"
-                            disabled={!canUndo}
-                            onClick={() => effects.collaboration.undo(document.id)}
-                        >
-                            Undo
-                        </button>
-                        <button
-                            type="button"
-                            disabled={!canRedo}
-                            onClick={() => effects.collaboration.redo(document.id)}
-                        >
-                            Redo
-                        </button>
-                    </div>
-                </header>
+                    <PageBarHistory
+                        canUndo={canUndo}
+                        canRedo={canRedo}
+                        onUndo={() => effects.collaboration.undo(document.id)}
+                        onRedo={() => effects.collaboration.redo(document.id)}
+                    />
+                </PageBar>
             )}
             <div className={styles.panelToolbar}>
                 <div

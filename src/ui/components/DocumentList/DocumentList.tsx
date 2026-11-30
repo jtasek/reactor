@@ -16,7 +16,6 @@ import {
     ChevronDown,
     LayoutGrid,
     List,
-    Plus,
     Search,
     Tag,
     Trash2,
@@ -215,32 +214,18 @@ export const DocumentList: FC<Props> = ({
                     />
                 </Suspense>
             )}
+            <DocumentsBar
+                title={showDeleted ? 'Recently Deleted' : 'Documents'}
+                onTemplates={() => setTemplatesOpen(true)}
+                onCreate={onCreate}
+            />
             <div className={styles.panel}>
-                <DocumentsBar />
-                <header className={styles.header}>
-                    <div>
-                        <h1>{showDeleted ? 'Recently Deleted' : 'Documents'}</h1>
-                        {showDeleted && (
-                            <p className={styles.subtitle}>
-                                Documents here are deleted for good {RECENTLY_DELETED_DAYS} days
-                                after they were moved here.
-                            </p>
-                        )}
-                    </div>
-                    <div className={styles.creationActions}>
-                        <button
-                            className={styles.newButton}
-                            type="button"
-                            onClick={() => setTemplatesOpen(true)}
-                        >
-                            Templates
-                        </button>
-                        <button className={styles.newButton} type="button" onClick={onCreate}>
-                            <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
-                            New document
-                        </button>
-                    </div>
-                </header>
+                {showDeleted && (
+                    <p className={styles.subtitle}>
+                        Documents here are deleted for good {RECENTLY_DELETED_DAYS} days after they
+                        were moved here.
+                    </p>
+                )}
                 <div className={styles.browseControls}>
                     <label className={styles.search}>
                         <Search size={18} strokeWidth={1.5} aria-hidden="true" />

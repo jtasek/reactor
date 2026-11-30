@@ -345,9 +345,7 @@ test('documents sort by name and the bar leads back to the open document', async
         'Mobile onboarding'
     ]);
 
-    const bar = page.getByRole('navigation', { name: 'Documents page' });
-    await expect(bar).toContainText('Saved');
-    await bar.getByRole('link', { name: 'Interface kit' }).click();
+    await page.getByRole('link', { name: 'Back to Interface kit', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
 });
 

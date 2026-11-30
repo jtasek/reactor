@@ -94,7 +94,7 @@ test('opens from the canvas, keeps canvas shortcuts inactive and provides undo a
     await expect(page.getByLabel('Value of Ink', { exact: true })).toHaveValue('#ff0000');
     await page.keyboard.press('Delete');
     await page.keyboard.press('r');
-    await page.getByRole('button', { name: 'Back to canvas', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to canvas', exact: true }).click();
     await expect(page.locator('#frames > [data-frame="mobile"]')).toBeVisible();
     await expect(
         page.locator('#screen-views > [data-screen-view="desktop"] [data-cy="Button"]')
@@ -110,11 +110,11 @@ test('protects drafts on canvas return and keeps dimension mode editing availabl
     await page.goto('/variables');
     await page.getByRole('button', { name: 'New variable', exact: true }).click();
     await page.getByLabel('New variable name').fill('Unfinished');
-    await page.getByRole('button', { name: 'Back to canvas', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to canvas', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Discard unfinished changes?' })).toBeVisible();
     await page.getByRole('button', { name: 'Keep editing', exact: true }).click();
     await expect(page.getByLabel('New variable name')).toHaveValue('Unfinished');
-    await page.getByRole('button', { name: 'Back to canvas', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to canvas', exact: true }).click();
     await page.getByRole('button', { name: 'Discard changes', exact: true }).click();
     await expect(page.locator('svg#surface')).toBeVisible();
     await page.getByRole('link', { name: 'Variables', exact: true }).click();
