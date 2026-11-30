@@ -1,0 +1,128 @@
+import { expect, test, type Page } from '@playwright/test';
+import { serializePersistedState } from 'src/app/services/documentStorage';
+import { automaticLayoutsPrototype } from '../support/automaticScreenLayouts';
+
+async function openPage(page: Page, path: string, signedIn = true, longName = false) {
+    const document = automaticLayoutsPrototype();
+    document.name = longName ? 'A very long document name '.repeat(12) : 'Forms starter';
+    const saved = serializePersistedState({
+        currentDocumentId: document.id,
+        documents: { [document.id]: document }
+    });
+    await page.addInitScript((raw) => localStorage.setItem('reactor', raw), JSON.stringify(saved));
+    await page.route('**/api/auth/get-session', (route) =>
+        route.fulfill({
+            json: signedIn
+                ? {
+                      user: {
+                          id: 'ada',
+                          name: 'Alexandra Morgan',
+                          email: 'ada@example.com',
+                          image: null
+                      }
+                  }
+                : null
+        })
+    );
+    await page.route('**/api/workspaces', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/ai', (route) => route.fulfill({ json: { available: false } }));
+    await page.goto(path);
+    if (path === '/documents') {
+        await expect(
+            page.getByRole('link', { name: signedIn ? 'Alexandra Morgan' : 'Sign in', exact: true })
+        ).toBeVisible();
+    }
+}
+
+/** Check actual visible content, including text that could overflow its grid track. */
+async function expectReadableHeader(page: Page) {
+    const header = page.locator('header').first();
+    await expect(header).toBeVisible();
+    const problems = await header.evaluate((element) => {
+        const tolerance = 0.5;
+        const box = element.getBoundingClientRect();
+        const parts = [
+            ...new Set([element.children[1], ...element.querySelectorAll('a, button, h1')])
+        ]
+            .map((node) => ({
+                node,
+                box: node.getBoundingClientRect(),
+                name: node.textContent?.trim() || node.getAttribute('aria-label') || node.tagName
+            }))
+            .filter(
+                ({ node, box }) =>
+                    box.width > 0 &&
+                    box.height > 0 &&
+                    getComputedStyle(node).visibility !== 'hidden'
+            );
+        const outside = parts
+            .filter(
+                (part) =>
+                    part.box.left < box.left - tolerance || part.box.right > box.right + tolerance
+            )
+            .map((part) => `${part.name} extends outside the header`);
+        const overlaps = parts.flatMap((first, index) =>
+            parts
+                .slice(index + 1)
+                .filter(
+                    (second) =>
+                        !first.node.contains(second.node) &&
+                        !second.node.contains(first.node) &&
+                        Math.min(first.box.right, second.box.right) -
+                            Math.max(first.box.left, second.box.left) >
+                            tolerance &&
+                        Math.min(first.box.bottom, second.box.bottom) -
+                            Math.max(first.box.top, second.box.top) >
+                            tolerance
+                )
+                .map((second) => `${first.name} overlaps ${second.name}`)
+        );
+        const obscured = parts
+            .filter(({ node, box }) => {
+                if (!node.matches('a, button:enabled')) {
+                    return false;
+                }
+                const hit = document.elementFromPoint(
+                    box.x + box.width / 2,
+                    box.y + box.height / 2
+                );
+
+                return !hit || !node.contains(hit);
+            })
+            .map((part) => `${part.name} cannot be clicked at its centre`);
+
+        return [...outside, ...overlaps, ...obscured];
+    });
+    expect(problems).toEqual([]);
+}
+
+for (const width of [701, 601, 650, 768, 820, 1024, 1440, 390, 320]) {
+    test(`Documents header remains readable and clickable at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await openPage(page, '/documents');
+        await expectReadableHeader(page);
+        await page.screenshot({ path: `test-results/page-bar-documents-${width}.png` });
+        await page.getByRole('button', { name: 'Templates', exact: true }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+    });
+}
+
+test('Documents header accommodates long document names and signed-out actions', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 701, height: 900 });
+    await openPage(page, '/documents', false, true);
+    await expectReadableHeader(page);
+    await expect(page.getByRole('link', { name: /^Back to A very long/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
+});
+
+for (const path of ['/flow', '/prototype', '/variables', '/login']) {
+    test(`${path} keeps its shared header readable`, async ({ page }) => {
+        await openPage(page, path, false, true);
+        for (const width of [701, 1024, 390]) {
+            await page.setViewportSize({ width, height: 900 });
+            await expectReadableHeader(page);
+        }
+    });
+}

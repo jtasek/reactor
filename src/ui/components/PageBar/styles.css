@@ -2,9 +2,9 @@
     position: sticky;
     top: 12px;
     z-index: 2;
-    /* The title stays centred whatever the two sides hold. */
+    /* Centre the title when space allows; reserve room for actions before shrinking context. */
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    grid-template-columns: minmax(var(--touch-target), 1fr) minmax(0, auto) minmax(max-content, 1fr);
     align-items: center;
     gap: 8px;
     flex: none;
@@ -56,6 +56,18 @@
 }
 .bar .back {
     justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.back > svg {
+    flex: none;
+}
+.back > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 /* The one main action of the page. */
 .bar .primary {
