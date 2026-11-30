@@ -15,6 +15,13 @@ import {
     withoutDanglingReferences
 } from '../services/documentStorage';
 
+/** The IDs of the documents a save opens, or null when the save is not read at all. */
+const opened = (value: unknown) => {
+    const persisted = migratePersistedState(value);
+
+    return persisted && Object.keys(persisted.documents);
+};
+
 const fixture = () => {
     const document = createDocument({ id: 'd' });
     const shape = createShape({
@@ -59,15 +66,27 @@ describe('document storage', () => {
         expect(migrated?.documents.d).not.toHaveProperty('shapesIds');
     });
 
-    it.each([
-        null,
-        undefined,
-        'reactor',
-        [],
-        {},
-        { version: 1, currentDocumentId: 'd', documents: { d: { id: 'd' } } }
-    ])('rejects malformed data: %j', (value) => {
+    it.each([null, undefined, 'reactor', [], {}])('rejects malformed data: %j', (value) => {
         expect(migratePersistedState(value)).toBeNull();
+    });
+
+    it('leaves out a document it cannot read, saying which and why', () => {
+        const saved = fixture();
+        const onUnreadable = vi.fn();
+
+        saved.documents.e = { ...structuredClone(saved.documents.d), id: 'e', name: 'Old' };
+        Object.values(saved.documents.e.shapes)[0].type = 'circle' as 'rectangle';
+
+        expect(
+            Object.keys(migratePersistedState(saved, undefined, onUnreadable)!.documents)
+        ).toEqual(['d']);
+        expect(onUnreadable).toHaveBeenCalledWith({
+            name: 'Old',
+            reason: 'it has circle shapes, which this version does not draw'
+        });
+        expect(
+            opened({ version: 1, currentDocumentId: 'd', documents: { d: { id: 'd' } } })
+        ).toEqual([]);
     });
 
     it.each([-1, 0, 1.5, SCHEMA_VERSION + 1])(
@@ -77,20 +96,20 @@ describe('document storage', () => {
         }
     );
 
-    it.each([0, -1, NaN, Infinity])('rejects invalid camera scale %s', (scale) => {
+    it.each([0, -1, NaN, Infinity])('leaves out a document with camera scale %s', (scale) => {
         const saved = fixture();
 
         saved.documents.d.camera.scale = scale;
 
-        expect(migratePersistedState(saved)).toBeNull();
+        expect(opened(saved)).toEqual([]);
     });
 
-    it('rejects invalid dates, geometry, and table identity', () => {
+    it('leaves out documents with invalid dates, geometry, or table identity', () => {
         const saved = fixture();
 
         saved.documents.d.created = 'invalid';
 
-        expect(migratePersistedState(saved)).toBeNull();
+        expect(opened(saved)).toEqual([]);
 
         const geometry = fixture();
 
@@ -102,13 +121,13 @@ describe('document storage', () => {
 
         shape.size = { width: -1, height: 10 };
 
-        expect(migratePersistedState(geometry)).toBeNull();
+        expect(opened(geometry)).toEqual([]);
 
         const identity = fixture();
 
         identity.documents.d.id = 'different';
 
-        expect(migratePersistedState(identity)).toBeNull();
+        expect(opened(identity)).toEqual([]);
     });
 
     it('chooses a valid document when the current document is missing', () => {
@@ -167,20 +186,20 @@ describe('document storage', () => {
         expect(onRepair).toHaveBeenCalled();
     });
 
-    it('rejects duplicate migrated document IDs and unsafe entity IDs', () => {
+    it('leaves out duplicate migrated document IDs and unsafe entity IDs', () => {
         const saved = fixture();
 
         expect(
-            migratePersistedState({
+            opened({
                 ...saved,
                 version: 1,
                 documents: { one: saved.documents.d, two: saved.documents.d }
             })
-        ).toBeNull();
+        ).toEqual(['d']);
 
         saved.documents.d.id = '__proto__';
 
-        expect(migratePersistedState(saved)).toBeNull();
+        expect(opened(saved)).toEqual([]);
     });
 
     it('reads a saved view, leaving out ids that cannot be documents and invalid cameras', () => {

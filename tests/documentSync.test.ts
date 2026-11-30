@@ -26,6 +26,15 @@ function localSave() {
     );
 }
 
+/** The saved rectangle of `localSave()` as a circle, a shape type this version does not have. */
+const circles = (save: { documents: { saved: { shapes: object } } }) =>
+    Object.fromEntries(
+        Object.entries(save.documents.saved.shapes).map(([key, shape]) => [
+            key,
+            { ...shape, type: 'circle' }
+        ])
+    );
+
 /** Starts a copy of the editor on a device whose IndexedDB is `indexedDB`. */
 async function start(
     indexedDB: IDBFactory,
@@ -89,6 +98,40 @@ describe('document sync', () => {
         expect(later.store.state.documents.saved.name).toBe('Saved drawing');
         expect(Object.keys(later.store.state.currentDocument.shapes)).toHaveLength(1);
         expect(messages(later)).toEqual([]);
+    });
+
+    it('moves the documents it can read, says which it cannot and why, and saves on', async () => {
+        const indexedDB = new IDBFactory();
+        const save = JSON.parse(localSave());
+        const old = createDocument({ id: 'old', name: 'Old drawing' });
+
+        save.documents.old = { ...JSON.parse(JSON.stringify(old)), shapes: circles(save) };
+        const original = JSON.stringify(save);
+        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: original } });
+
+        expect(Object.keys(first.store.state.documents)).toEqual(['saved']);
+        expect(first.storage.get(`${PERSISTENCE_KEY}:backup`)).toBe(original);
+        expect(messages(first)).toEqual([
+            '“Old drawing” could not be opened: it has circle shapes, which this version does not draw. The other documents opened, and the original save is kept in this browser as a backup.'
+        ]);
+
+        const later = await start(indexedDB, { seed: Object.fromEntries(first.storage) });
+
+        expect(Object.keys(later.store.state.documents)).toEqual(['saved']);
+        expect(messages(later)).toEqual([]);
+    });
+
+    it('starts a new document when no saved document can be read', async () => {
+        const save = JSON.parse(localSave());
+
+        save.documents.saved.shapes = circles(save);
+        const { store } = await start(new IDBFactory(), {
+            seed: { [PERSISTENCE_KEY]: JSON.stringify(save) }
+        });
+
+        expect(Object.keys(store.state.documents)).toHaveLength(1);
+        expect(store.state.documents.saved).toBeUndefined();
+        expect(messages({ store })[0]).toMatch(/A new document was started/);
     });
 
     it('saves each change, so the next start loads it', async () => {

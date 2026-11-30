@@ -4,14 +4,7 @@ import type { Context } from 'src/app';
 import type { Application } from '../types';
 import { createDocument } from '../factories';
 import type { DocumentDatabase } from './documentDatabase';
-import {
-    PERSISTENCE_KEY,
-    SCHEMA_VERSION,
-    migratePersistedState,
-    readView,
-    restoreDocuments,
-    type View
-} from './documentStorage';
+import { PERSISTENCE_KEY, readView, type View } from './documentStorage';
 import type { ServerRecord, SyncStatus } from './api';
 import type { ServerSync } from './serverSync';
 import { TabSync } from './tabSync';
@@ -64,52 +57,6 @@ function fingerprint(text: string): string {
 }
 
 const AUTOSAVE_OFF = 'Autosave is off.';
-
-/** Loads the local storage save into the store; returns false when it cannot be saved on. */
-function loadLocalData({ effects, state, actions }: Context): boolean {
-    try {
-        const raw = effects.loadState(PERSISTENCE_KEY);
-
-        if (raw === undefined) {
-            return true;
-        }
-
-        let repaired = false;
-        const persisted = migratePersistedState(raw, () => {
-            repaired = true;
-        });
-
-        if (!persisted) {
-            effects.backupState(PERSISTENCE_KEY);
-            actions.displayError(
-                'Saved data could not be loaded. The original is preserved; autosave is disabled for this session.'
-            );
-
-            return false;
-        }
-
-        if (
-            repaired ||
-            (typeof raw === 'object' &&
-                raw !== null &&
-                'version' in raw &&
-                raw.version !== SCHEMA_VERSION)
-        ) {
-            effects.backupState(PERSISTENCE_KEY);
-        }
-
-        state.documents = restoreDocuments(persisted);
-        state.currentDocumentId = persisted.currentDocumentId;
-
-        return true;
-    } catch {
-        actions.displayError(
-            'Saved data could not be read or backed up. The original is preserved; autosave is disabled for this session.'
-        );
-
-        return false;
-    }
-}
 
 /**
  * Loads the saved documents, then saves this copy's changes and shares them with
@@ -615,7 +562,7 @@ export async function startDocumentSync(
     };
 
     /** Moves the local storage save into the store, to be saved in the database. */
-    const migrate = () => {
+    const migrate = async () => {
         const moved = localSave();
 
         try {
@@ -626,10 +573,15 @@ export async function startDocumentSync(
             notSaving = 'Saved data could not be backed up, so changes made here are not saved.';
         }
 
-        if (!loadLocalData(context)) {
+        const loaded = await import('./localSave').then(
+            ({ loadLocalData }) => loadLocalData(context),
+            () => undefined
+        );
+
+        if (!loaded) {
             notSaving ??= 'Saved data could not be loaded, so changes made here are not saved.';
             // Loading said so already, with what became of the saved data.
-            announced = notSaving;
+            if (loaded === false) announced = notSaving;
         }
 
         if (!notSaving && moved) {
@@ -729,7 +681,7 @@ export async function startDocumentSync(
     if (database && savedIds && savedIds.length > 0) {
         await load(database, savedIds);
     } else if (savedIds && !scope) {
-        migrate();
+        await migrate();
     }
 
     if (owner) {
