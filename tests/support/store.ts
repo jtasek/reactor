@@ -138,12 +138,8 @@ export function createTestStore(
         saveState: vi.fn((key: string, value: unknown) => {
             storage.set(key, JSON.stringify(value));
         }),
-        backupState: vi.fn((key: string) => {
-            const value = storage.get(key);
-
-            if (value !== undefined) {
-                storage.set(`${key}:backup`, value);
-            }
+        removeState: vi.fn((key: string) => {
+            storage.delete(key);
         }),
         initializeRoutes: vi.fn<typeof config.effects.initializeRoutes>(),
         navigate: vi.fn<typeof config.effects.navigate>(),

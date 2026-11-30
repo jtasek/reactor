@@ -47,7 +47,7 @@ const saveUnreadableDocument = (page: Page) =>
             })
     );
 
-test('migrates a legacy text shape, renders its content, and preserves the original', async ({
+test('migrates a legacy text shape, renders its content, and moves it out of local storage', async ({
     page
 }) => {
     const metadata = {
@@ -94,7 +94,12 @@ test('migrates a legacy text shape, renders its content, and preserves the origi
 
     page.on('pageerror', (error) => errors.push(error.message));
 
-    await page.addInitScript((raw) => localStorage.setItem('reactor', raw), original);
+    await page.addInitScript((raw) => {
+        if (!sessionStorage.getItem('seeded')) {
+            localStorage.setItem('reactor', raw);
+            sessionStorage.setItem('seeded', 'true');
+        }
+    }, original);
     await page.goto('/');
 
     await expect(page.locator('svg#surface text[data-cy="Saved label"]')).toHaveText(
@@ -108,25 +113,27 @@ test('migrates a legacy text shape, renders its content, and preserves the origi
         'Restored text'
     );
 
-    const stored = await page.evaluate(() => Object.entries(localStorage));
-
-    expect(stored.find(([key]) => key === 'reactor')?.[1]).toBe(original);
-    expect(
-        stored.filter(([key]) => key.startsWith('reactor:backup:')).map(([, raw]) => raw)
-    ).toEqual([original]);
+    expect(await page.evaluate(() => localStorage.getItem('reactor'))).toBeNull();
     expect(errors).toEqual([]);
 });
 
-test('shows a recovery notice without replacing malformed saved data', async ({ page }) => {
-    const original = '{unreadable';
-
-    await page.addInitScript((raw) => localStorage.setItem('reactor', raw), original);
+test('says why damaged saved data was removed, and starts a new document', async ({ page }) => {
+    await page.addInitScript(() => {
+        if (!sessionStorage.getItem('seeded')) {
+            localStorage.setItem('reactor', '{unreadable');
+            sessionStorage.setItem('seeded', 'true');
+        }
+    });
     await page.goto('/');
 
     await expect(page.locator('svg#surface')).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('original is preserved');
+    await expect(page.getByRole('alert')).toContainText('the save is damaged. It was removed');
+    expect(await page.evaluate(() => localStorage.getItem('reactor'))).toBeNull();
 
-    expect(await page.evaluate(() => localStorage.getItem('reactor'))).toBe(original);
+    await page.reload();
+
+    await expect(page.locator('svg#surface')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('saves drawn shapes, so they survive a reload', async ({ page }) => {

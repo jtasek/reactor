@@ -7,73 +7,69 @@ import {
     type UnreadableDocument
 } from './documentStorage';
 
+const newer = (raw: unknown) =>
+    typeof raw === 'object' &&
+    raw !== null &&
+    'version' in raw &&
+    typeof raw.version === 'number' &&
+    raw.version > SCHEMA_VERSION;
+
 /**
  * Loads the local storage save into the store; returns false when it cannot be saved on.
+ * What cannot be opened is left out, and the caller removes the save once it is moved.
  * `restore` is the caller's own, so documents are made by the modules the store uses.
  */
 export function loadLocalData(
     { effects, state, actions }: Context,
     restore: (persisted: PersistedState) => Context['state']['documents']
 ): boolean {
+    let raw: unknown;
+
     try {
-        const raw = effects.loadState(PERSISTENCE_KEY);
-
-        if (raw === undefined) {
-            return true;
-        }
-
-        let repaired = false;
-        const unreadable: UnreadableDocument[] = [];
-        const persisted = migratePersistedState(
-            raw,
-            () => {
-                repaired = true;
-            },
-            (document) => unreadable.push(document)
-        );
-
-        if (!persisted) {
-            effects.backupState(PERSISTENCE_KEY);
-            actions.displayError(
-                'Saved data could not be loaded: it is damaged or was saved by a newer version. The original is preserved; autosave is disabled for this session.'
-            );
-
-            return false;
-        }
-
-        if (unreadable.length > 0) {
-            const left = unreadable.map(
-                ({ name, reason }) => `“${name}” could not be opened: ${reason}.`
-            );
-            const rest = Object.keys(persisted.documents).length
-                ? 'The other documents opened'
-                : 'A new document was started';
-
-            actions.displayError(
-                `${left.join(' ')} ${rest}, and the original save is kept in this browser as a backup.`
-            );
-        }
-
-        if (
-            unreadable.length > 0 ||
-            repaired ||
-            (typeof raw === 'object' &&
-                raw !== null &&
-                'version' in raw &&
-                raw.version !== SCHEMA_VERSION)
-        ) {
-            effects.backupState(PERSISTENCE_KEY);
-        }
-
-        state.documents = restore(persisted);
-        state.currentDocumentId = persisted.currentDocumentId;
-
-        return true;
+        raw = effects.loadState(PERSISTENCE_KEY);
     } catch {
+        raw = null;
+    }
+
+    if (raw === undefined) {
+        return true;
+    }
+
+    if (newer(raw)) {
         actions.displayError(
-            'Saved data could not be read or backed up. The original is preserved; autosave is disabled for this session.'
+            'Saved documents come from a newer version of the editor. Reload the page to update; until then, changes made here are not saved.'
         );
 
         return false;
     }
+
+    const unreadable: UnreadableDocument[] = [];
+    const persisted = migratePersistedState(raw, undefined, (document) =>
+        unreadable.push(document)
+    );
+
+    if (!persisted) {
+        actions.displayError(
+            'Saved documents could not be opened because the save is damaged. It was removed and a new document was started.'
+        );
+
+        return true;
+    }
+
+    if (unreadable.length > 0) {
+        const left = unreadable.map(
+            ({ name, reason }) =>
+                `“${name}” could not be opened because ${reason}, so it was removed.`
+        );
+        const rest = Object.keys(persisted.documents).length
+            ? 'The other documents opened.'
+            : 'A new document was started.';
+
+        actions.displayError(`${left.join(' ')} ${rest}`);
+    }
+
+    state.documents = restore(persisted);
+    state.currentDocumentId = persisted.currentDocumentId;
+
+    return true;
 }

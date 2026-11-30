@@ -1,6 +1,6 @@
 import type { AssetServer } from './services/assetSync';
 export { v4 as newId } from 'uuid';
-export { loadState, saveState, backupState, removeState } from './services/localStorage';
+export { loadState, saveState, removeState } from './services/localStorage';
 export {
     initializeRoutes,
     navigate,

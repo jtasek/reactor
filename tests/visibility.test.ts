@@ -167,14 +167,13 @@ describe('visibility migration', () => {
         }
     );
 
-    it('backs up the previous version before restoring it', async () => {
+    it('shows the containers of a version 2 save it moves', async () => {
         const { payload } = savedWithHiddenLayer(2);
         const original = JSON.stringify(payload);
-        const { store, storage } = createTestStore({ [PERSISTENCE_KEY]: original });
+        const { store } = createTestStore({ [PERSISTENCE_KEY]: original });
 
         await store.onInitialize();
 
-        expect(storage.get(`${PERSISTENCE_KEY}:backup`)).toBe(original);
         expect(store.state.currentDocument.layers.layer.visible).toBe(true);
     });
 });

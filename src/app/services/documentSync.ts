@@ -563,16 +563,6 @@ export async function startDocumentSync(
 
     /** Moves the local storage save into the store, to be saved in the database. */
     const migrate = async () => {
-        const moved = localSave();
-
-        try {
-            if (!notSaving) {
-                effects.backupState(PERSISTENCE_KEY);
-            }
-        } catch {
-            notSaving = 'Saved data could not be backed up, so changes made here are not saved.';
-        }
-
         const loaded = await import('./localSave').then(
             ({ loadLocalData }) => loadLocalData(context, restoreDocuments),
             () => undefined
@@ -582,10 +572,14 @@ export async function startDocumentSync(
             notSaving ??= 'Saved data could not be loaded, so changes made here are not saved.';
             // Loading said so already, with what became of the saved data.
             if (loaded === false) announced = notSaving;
-        }
+        } else if (!notSaving) {
+            try {
+                effects.removeState(PERSISTENCE_KEY);
+            } catch {
+                const moved = localSave();
 
-        if (!notSaving && moved) {
-            remember(moved);
+                if (moved) remember(moved);
+            }
         }
     };
 

@@ -1,7 +1,11 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { createDocument, createShape } from 'src/app/factories';
 import { DocumentDatabase } from 'src/app/services/documentDatabase';
-import { PERSISTENCE_KEY, serializePersistedState } from 'src/app/services/documentStorage';
+import {
+    PERSISTENCE_KEY,
+    SCHEMA_VERSION,
+    serializePersistedState
+} from 'src/app/services/documentStorage';
 import { MIGRATED_KEY, accountCopy } from 'src/app/services/documentSync';
 import type { AccountUser, Accounts } from 'src/app/services/accounts';
 import type { Channel } from 'src/app/services/tabSync';
@@ -83,14 +87,12 @@ describe('document sync', () => {
         vi.restoreAllMocks();
     });
 
-    it('moves the local storage save into the database once, backed up first', async () => {
+    it('moves the local storage save into the database once, and removes it', async () => {
         const indexedDB = new IDBFactory();
-        const original = localSave();
-        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: original } });
+        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: localSave() } });
 
         expect(Object.keys(first.store.state.documents)).toEqual(['saved']);
-        expect(first.storage.get(`${PERSISTENCE_KEY}:backup`)).toBe(original);
-        expect(first.storage.get(PERSISTENCE_KEY)).toBe(original);
+        expect(first.storage.has(PERSISTENCE_KEY)).toBe(false);
         expect(first.store.state.loading).toBe(false);
 
         const later = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: '{unread' } });
@@ -100,19 +102,20 @@ describe('document sync', () => {
         expect(messages(later)).toEqual([]);
     });
 
-    it('moves the documents it can read, says which it cannot and why, and saves on', async () => {
+    it('moves the documents it can read, and says which it removed and why', async () => {
         const indexedDB = new IDBFactory();
         const save = JSON.parse(localSave());
         const old = createDocument({ id: 'old', name: 'Old drawing' });
 
         save.documents.old = { ...JSON.parse(JSON.stringify(old)), shapes: circles(save) };
-        const original = JSON.stringify(save);
-        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: original } });
+        const first = await start(indexedDB, {
+            seed: { [PERSISTENCE_KEY]: JSON.stringify(save) }
+        });
 
         expect(Object.keys(first.store.state.documents)).toEqual(['saved']);
-        expect(first.storage.get(`${PERSISTENCE_KEY}:backup`)).toBe(original);
+        expect(first.storage.has(PERSISTENCE_KEY)).toBe(false);
         expect(messages(first)).toEqual([
-            '“Old drawing” could not be opened: it has circle shapes, which this version does not draw. The other documents opened, and the original save is kept in this browser as a backup.'
+            '“Old drawing” could not be opened because it has circle shapes, which this version does not draw, so it was removed. The other documents opened.'
         ]);
 
         const later = await start(indexedDB, { seed: Object.fromEntries(first.storage) });
@@ -132,6 +135,28 @@ describe('document sync', () => {
         expect(Object.keys(store.state.documents)).toHaveLength(1);
         expect(store.state.documents.saved).toBeUndefined();
         expect(messages({ store })[0]).toMatch(/A new document was started/);
+    });
+
+    it('removes a damaged save and starts a new document', async () => {
+        const { store, storage } = await start(new IDBFactory(), {
+            seed: { [PERSISTENCE_KEY]: '{unread' }
+        });
+
+        expect(Object.keys(store.state.documents)).toHaveLength(1);
+        expect(storage.has(PERSISTENCE_KEY)).toBe(false);
+        expect(messages({ store })).toEqual([
+            'Saved documents could not be opened because the save is damaged. It was removed and a new document was started.'
+        ]);
+    });
+
+    it('keeps a save from a newer version and saves nothing until the page reloads', async () => {
+        const indexedDB = new IDBFactory();
+        const newer = JSON.stringify({ ...JSON.parse(localSave()), version: SCHEMA_VERSION + 1 });
+        const { store, storage } = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: newer } });
+
+        expect(storage.get(PERSISTENCE_KEY)).toBe(newer);
+        expect(messages({ store })[0]).toMatch(/newer version/);
+        expect(await (await database(indexedDB)).documentIds()).toEqual([]);
     });
 
     it('saves each change, so the next start loads it', async () => {
@@ -248,7 +273,7 @@ describe('document sync', () => {
 
         expect(Object.keys(store.state.documents)).toEqual(['saved']);
         expect(await (await database(indexedDB)).documentIds()).toEqual([]);
-        expect(storage.has(`${PERSISTENCE_KEY}:backup`)).toBe(false);
+        expect(storage.has(PERSISTENCE_KEY)).toBe(true);
     });
 
     it('leaves saved documents alone with autosave off, deleting included', async () => {
