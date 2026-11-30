@@ -4,7 +4,7 @@ import type { Context } from 'src/app';
 import type { Application } from '../types';
 import { createDocument } from '../factories';
 import type { DocumentDatabase } from './documentDatabase';
-import { PERSISTENCE_KEY, readView, type View } from './documentStorage';
+import { PERSISTENCE_KEY, readView, restoreDocuments, type View } from './documentStorage';
 import type { ServerRecord, SyncStatus } from './api';
 import type { ServerSync } from './serverSync';
 import { TabSync } from './tabSync';
@@ -574,7 +574,7 @@ export async function startDocumentSync(
         }
 
         const loaded = await import('./localSave').then(
-            ({ loadLocalData }) => loadLocalData(context),
+            ({ loadLocalData }) => loadLocalData(context, restoreDocuments),
             () => undefined
         );
 

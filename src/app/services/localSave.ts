@@ -3,12 +3,18 @@ import {
     PERSISTENCE_KEY,
     SCHEMA_VERSION,
     migratePersistedState,
-    restoreDocuments,
+    type PersistedState,
     type UnreadableDocument
 } from './documentStorage';
 
-/** Loads the local storage save into the store; returns false when it cannot be saved on. */
-export function loadLocalData({ effects, state, actions }: Context): boolean {
+/**
+ * Loads the local storage save into the store; returns false when it cannot be saved on.
+ * `restore` is the caller's own, so documents are made by the modules the store uses.
+ */
+export function loadLocalData(
+    { effects, state, actions }: Context,
+    restore: (persisted: PersistedState) => Context['state']['documents']
+): boolean {
     try {
         const raw = effects.loadState(PERSISTENCE_KEY);
 
@@ -59,7 +65,7 @@ export function loadLocalData({ effects, state, actions }: Context): boolean {
             effects.backupState(PERSISTENCE_KEY);
         }
 
-        state.documents = restoreDocuments(persisted);
+        state.documents = restore(persisted);
         state.currentDocumentId = persisted.currentDocumentId;
 
         return true;
