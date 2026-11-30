@@ -9,6 +9,8 @@
     height: 100%;
     overflow: hidden;
     position: relative;
+    display: flex;
+    flex-direction: column;
     font-family: var(--font-ui);
     font-size: var(--font-size-body);
     color: var(--text-color);
@@ -29,13 +31,11 @@
     cursor: default;
 }
 
-/* One floating bar; everything else is the map. */
+/* One header above the map and its contextual Inspector. */
 .toolbar {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    right: 12px;
+    position: relative;
     z-index: 2;
+    margin: 12px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -196,7 +196,7 @@
     inset: 0;
     overflow-y: auto;
     box-sizing: border-box;
-    padding: 72px 12px 24px;
+    padding: 16px 12px 24px;
     display: grid;
     align-content: start;
     gap: 20px;
@@ -206,6 +206,11 @@
     align-items: center;
     margin: 0 0 4px;
     font: inherit;
+}
+.group .badge {
+    position: static;
+    flex: none;
+    outline: none;
 }
 .flow .groupName {
     flex: 1;
@@ -289,14 +294,11 @@
     flex: 1;
     min-width: 0;
 }
-.group li > .add {
-    color: var(--selection-color);
-}
 
 .notice,
 .empty {
     position: absolute;
-    top: 76px;
+    top: 0;
     left: 0;
     right: 0;
     z-index: 1;
@@ -393,10 +395,6 @@
     background: color-mix(in srgb, var(--field-background) 50%, var(--surface));
     box-shadow: var(--flow-card);
     color: var(--text-secondary-color);
-}
-/* The start screen wears the Start badge's green; selection still shows in blue. */
-.screen[data-start='true'] .thumb {
-    outline: 2px solid var(--success-color);
 }
 /* A start page a proposal sets, not yet applied. */
 .screen[data-proposed='true'] .thumb {
@@ -504,88 +502,38 @@
     white-space: nowrap;
 }
 
-.screen ul {
+/* Ports stay on the screen edge; full action information lives in the Inspector. */
+.ports {
     list-style: none;
     margin: 0;
     padding: 0;
 }
-.screen li {
-    position: relative;
-    display: flex;
-    align-items: center;
-    height: var(--flow-row);
+.ports li {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    transform: translate(-50%, -50%);
 }
-.screen li > button {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: 28px;
-    padding: 0 12px 0 6px;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    text-align: left;
+.ports li > button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--hairline-color);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text-secondary-color);
     cursor: pointer;
 }
-.screen li > button:hover {
-    background: var(--menu-hover);
-}
-.screen li > button svg {
-    flex: none;
-    color: var(--text-secondary-color);
-}
-.control {
-    flex: 0 1 auto;
-    min-width: 40px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-/* The action, as a quiet pill at the end of the row: a link's pill is blue. */
-.effect {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    height: 20px;
-    padding: 0 8px;
-    border-radius: var(--radius-full);
-    color: var(--text-secondary-color);
-    background: var(--field-background);
-    font-size: var(--font-size-caption);
-}
-.effect > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.effect[data-effect='go'] {
+.ports li > button:hover,
+.ports li > button[aria-pressed='true'] {
     color: var(--selection-color);
-    background: color-mix(in srgb, var(--selection-color) 10%, var(--surface));
+    border-color: var(--selection-color);
+    background: var(--surface);
 }
-.effect[data-effect='go'] svg {
-    color: var(--selection-color);
-}
-.screen li > button[data-inactive='true']:not([aria-pressed='true']) .control {
-    color: var(--text-secondary-color);
-}
-.screen li > button[data-proposed='true']:not([aria-pressed='true']) {
-    background: color-mix(in srgb, var(--selection-color) 10%, var(--surface));
-}
-.screen li > button[aria-pressed='true'] {
-    color: var(--on-selection-color);
-    background: var(--selection-color);
-}
-.screen li > button[aria-pressed='true'] .effect,
-.screen li > button[aria-pressed='true'] svg {
-    color: color-mix(in srgb, var(--on-selection-color) 88%, transparent);
-}
-.screen li > button[aria-pressed='true'] .effect {
-    background: color-mix(in srgb, var(--on-selection-color) 18%, transparent);
+.ports li > button[data-proposed='true'] {
+    border-style: dashed;
 }
 .problem {
     flex: none;
@@ -596,7 +544,7 @@
 }
 .dot {
     position: absolute;
-    right: -5px;
+    right: -10px;
     top: 50%;
     width: 9px;
     height: 9px;
@@ -622,29 +570,16 @@
     border-color: var(--selection-color);
     background: var(--selection-color);
 }
-.screen li:has(> button[aria-pressed='true']) .dot {
+.ports li:has(> button[aria-pressed='true']) .dot {
     border-color: var(--selection-color);
 }
-/* Beside the page name, in the link colour, its words ending at the card's right edge. */
-.flow .add {
-    order: 1;
-    margin-right: -8px;
-    flex: none;
+.interactionCount {
     display: inline-flex;
     align-items: center;
+    flex: none;
     gap: 4px;
-    height: 28px;
-    padding: 0 8px;
-    border: 0;
-    border-radius: var(--radius-full);
-    background: transparent;
-    color: var(--selection-color);
-    font-size: var(--font-size-callout);
-    font-weight: var(--font-weight-regular);
-    cursor: pointer;
-}
-.flow .add:hover {
-    background: color-mix(in srgb, var(--selection-color) 10%, var(--surface));
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-caption);
 }
 
 .flow .fit {
@@ -659,47 +594,6 @@
     background: var(--control-background);
     backdrop-filter: var(--backdrop-filter);
     box-shadow: var(--box-shadow);
-    cursor: pointer;
-}
-
-.newState {
-    display: grid;
-    gap: 8px;
-    padding: 12px;
-    font-family: var(--font-ui);
-    font-size: var(--font-size-body);
-}
-.newState label {
-    display: grid;
-    gap: 6px;
-    color: var(--text-secondary-color);
-}
-.newState input {
-    min-height: 28px;
-    padding: 0 8px;
-    border: 1px solid var(--hairline-color);
-    border-radius: var(--radius-sm);
-    background: var(--field-background);
-    color: var(--text-color);
-    font: inherit;
-}
-.newState p {
-    margin: 0;
-    color: var(--error-color);
-}
-.newState div {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-}
-.newState button {
-    min-height: 28px;
-    padding: 0 12px;
-    border: 1px solid var(--hairline-color);
-    border-radius: var(--radius-sm);
-    background: var(--control-background);
-    color: var(--text-color);
-    font: inherit;
     cursor: pointer;
 }
 
@@ -745,4 +639,38 @@
     .checkPanel {
         width: 100%;
     }
+}
+
+.workspace {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.workspace[data-inspecting='true'] {
+    grid-template-columns: minmax(0, 1fr) 320px;
+}
+.map {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+}
+.connections > path[data-flow-link] {
+    pointer-events: stroke;
+    cursor: pointer;
+}
+@media (max-width: 699px) {
+    .workspace[data-inspecting='true'] {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(120px, 35%) minmax(0, 1fr);
+    }
+}
+
+.connections > .linkHit {
+    stroke: transparent;
+    stroke-width: 14px;
+    pointer-events: stroke;
+    cursor: pointer;
+    vector-effect: non-scaling-stroke;
 }

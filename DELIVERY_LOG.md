@@ -477,6 +477,19 @@ adapters to the shared screen/context projection alongside the standalone Protot
    node per definition, Flow/Inspector round trips, missing targets, diagram-only movement,
    undo/collaboration, local arrangement and lazy loading without prototype execution.
 
+   **Interaction Inspector refresh (2026-11-30).** Compact screen cards use measured control
+   anchors and facing connector ports, keeping return links in nearby gaps. Selecting a
+   connector or a control in its thumbnail opens When/Do editing: a read-only role-derived
+   event with optional help, searchable grouped actions and targets, visibility, typed state assignments/reset and source
+   inheritance. Each state opens one form and retains its authored value. The header is the
+   single Add interaction entry for unassigned controls; screen selection opens all controls.
+   The selected control names its source screen and Start screen is a status. Explicit Flow
+   changes use separate undo batches, including rapid consecutive Apply actions. Keyboard focus,
+   one-step undo, locked/shared restrictions and AI proposal isolation use the existing guarded actions;
+   narrow windows stack the Inspector below the screen list. No document migration or new
+   event model is introduced. Coverage: `tests/flowMachine.test.ts`,
+   `tests/browser/flows.spec.ts`, `flowAiBar.spec.ts` and `responsivePrototype.spec.ts`.
+
 10. **R4.10 — Contextual Prototype player (complete).**
     Open prototype on the application bar, command line or Flow opens lazy `/prototype`.
     Select a start screen, viewport width/height and any opt-in dimension's mode. A selected

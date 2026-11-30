@@ -1247,15 +1247,20 @@ transitions (controls with an action; only `go` leaves the Screen), idle control
 Add link), counted `problems` and uncounted `notes`, with `sentence()` as each row's
 description. `flowLayout.ts` is pure too: `layoutFlow(machine, previous)` puts Screens in
 columns by distance from the start and, given the previous layout, moves only Screens whose
-column changed; `routeLinks` draws right-angled paths through the gaps, never across a card.
-Card and row sizes come from its `FLOW` constants, which `Flow.css` reads as variables; change
+column changed; `routeLinks` chooses facing ports and short curves, with local lanes when
+another card obstructs the gap. Ports follow measured control positions when available.
+Card sizes come from its `FLOW` constants, which `Flow.css` reads as variables; change
 them there only. `pages/FlowBoard.tsx` pans and zooms by writing one transform (no render),
-`pages/FlowLinkMenu.tsx` is the only editor (one `ExplorerMenu`, pages for "On this screen"
-and "Shown", every choice one `editInteractions` call). The machine is recomputed once per
+`pages/FlowInspector.tsx` is the contextual interaction editor: When shows the role-derived event with optional help, Do searches grouped actions
+and targets, and Visibility retains existing conditions. Each state opens one contextual
+Toggle/Set/Reset form; reopening it retains the authored value. Screen names open their controls;
+the header is the single Add interaction entry and offers unassigned controls. Choices use `useRoleEditor` and one guarded `editInteractions` call; inherited and
+explicit no-action choices remain distinct. Add interaction opens a searchable source chooser.
+The Inspector is read-only while an AI proposal is shown. The machine is recomputed once per
 edit and thumbnails are drawn from a plain `json()` copy once edits pause: tracked reads per
 render cost a drag its frame rate.
 Links are also drawn by hand: a press on a control in a card's picture (`ScreenThumbnail`'s
-`controls` targets, fine pointers only) or on a row's dot starts `startLink` in `FlowBoard`,
+`controls` targets, fine pointers only) or on a connector handle's dot starts `startLink` in `FlowBoard`,
 which follows the pointer with window listeners and, on a drop over an available Screen, makes
 one `editInteractions` call; Esc or a drop elsewhere changes nothing. A press anywhere else on
 the picture or name drags the card. Dragged cards are stored as offsets from the automatic
@@ -1265,11 +1270,12 @@ something, and each Screen's ⋯ menu for the keyboard) clears the offsets and s
 over.
 Check (`FlowCheck.tsx`, in the toolbar) counts `machine.problems` and lists `machine.notes`
 uncounted; a remark selects what it is about, pans to it (`handle` on `FlowBoard`) and, where
-one fix is obvious, opens that link's menu or the Screen's Add link menu. Below 700 px
-`Flow.tsx` renders `FlowList` instead of the board (no pictures are drawn) and menus open as
-bottom sheets (`sheet` on `ExplorerMenu`). Both views share the keyboard model: one Tab stop
-per Screen (its name), ↑/↓ over `[data-flow-stop]` elements (`walkScreen`), Return opens a
-row's menu, ⌫ removes its link, Esc deselects. Link changes are announced in a polite live
+one fix is obvious, opens that interaction's Inspector or the Screen's source chooser. Below
+700 px `Flow.tsx` renders `FlowList` instead of the board (no pictures are drawn), with the
+Inspector stacked below the list; Screen context menus still use bottom sheets. Both views
+share the keyboard model: one Tab stop per Screen (its name), ↑/↓ over `[data-flow-stop]`
+elements (`walkScreen`), Return opens the Inspector, ⌫ removes its link, Esc returns from a
+task or closes the Inspector and restores focus. Link changes are announced in a polite live
 region (`[data-flow-announce]`) by comparing each link's `sentence()` before and after.
 Tests: `tests/flowProjection.test.ts`, `tests/flowMachine.test.ts` and
 `tests/browser/flows.spec.ts`.

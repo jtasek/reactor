@@ -266,16 +266,58 @@ describe('routeLinks', () => {
         }
     });
 
-    it('starts at the row and ends on an edge of the target', () => {
+    it('starts beside the control and ends on the facing edge of the target', () => {
         const machine = flowMachine(template('list-detail'));
         const layout = layoutFlow(machine);
         const [first] = routeLinks(machine, layout);
         const [source, target] = layout.cards;
         expect(first.points[0]).toEqual({
             x: source.x + FLOW.cardWidth,
-            y: source.y + FLOW.thumbHeight + FLOW.nameHeight + FLOW.rowHeight / 2
+            y: source.y + FLOW.thumbHeight / 3
         });
         expect(first.points.at(-1)!.x).toBe(target.x);
+    });
+
+    it('keeps a return connection in the gap between facing screen edges', () => {
+        const machine = flowMachine(template('list-detail'));
+        const layout = layoutFlow(machine);
+        const returning = routeLinks(machine, layout).find(
+            (link) => link.from === machine.states[1].id
+        )!;
+        const source = layout.cards.find((card) => card.id === returning.from)!;
+        const target = layout.cards.find((card) => card.id === returning.to)!;
+        expect(returning.points[0].x).toBe(source.x);
+        expect(returning.points.at(-1)!.x).toBe(target.x + target.width);
+        expect(
+            returning.points.every(
+                (point) => point.x >= target.x + target.width && point.x <= source.x
+            )
+        ).toBe(true);
+    });
+
+    it('follows a measured control anchor rather than the old footer row', () => {
+        const machine = flowMachine(template('list-detail'));
+        const layout = layoutFlow(machine);
+        const key = machine.states[0].transitions[0].key;
+        const y = layout.cards[0].y + 60;
+        const first = routeLinks(machine, layout, new Map([[key, { x: 0, y }]]))[0];
+        expect(first.points[0].y).toBe(y);
+    });
+
+    it('uses top and bottom ports when one screen is directly below another', () => {
+        const machine = flowMachine(fixture());
+        const layout = layoutFlow(machine);
+        const source = layout.cards[0];
+        const target = layout.cards[1];
+        const moved = offsetLayout(layout, {
+            [target.id]: { x: source.x - target.x, y: source.y + source.height + 80 - target.y }
+        });
+        const link = routeLinks(machine, moved)[0];
+        expect(link.points[0].y).toBe(source.y + source.height);
+        expect(link.points.at(-1)!.y).toBe(moved.cards[1].y);
+        for (const card of moved.cards) {
+            expect(crosses(link, card)).toBe(false);
+        }
     });
 
     it('spreads arrowheads that arrive at the same screen', () => {

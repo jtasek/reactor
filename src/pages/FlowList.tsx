@@ -1,5 +1,5 @@
 import React from 'react';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
 import { Icon } from 'src/ui/components/Icon';
 import { sentence, type Machine } from 'src/app/flowMachine';
 import type { Point } from 'src/app/types';
@@ -19,8 +19,7 @@ export function FlowList({
     proposed,
     canEdit,
     onSelect,
-    onLinkMenu,
-    onAddMenu,
+    onInspect,
     onScreenMenu,
     onRemove
 }: {
@@ -32,8 +31,7 @@ export function FlowList({
     proposed?: ReadonlySet<string>;
     canEdit: boolean;
     onSelect: (selection?: FlowSelection) => void;
-    onLinkMenu: (key: string, at: Point) => void;
-    onAddMenu: (screenId: string, at: Point) => void;
+    onInspect: (key: string) => void;
     onScreenMenu: (screenId: string, at: Point) => void;
     onRemove: (key: string) => void;
 }) {
@@ -112,77 +110,64 @@ export function FlowList({
                                 <Icon icon={{ component: MoreHorizontal, size: 18 }} />
                             </button>
                         </h2>
-                        <ul>
-                            {state.transitions.map((transition) => {
-                                const describedBy = `flow-row-${id}-${transition.key}`.replace(
-                                    /[^\w-]/g,
-                                    '_'
-                                );
-                                const editable =
-                                    canEdit && transition.editable && !transition.shared;
+                        {state.transitions.length > 0 && (
+                            <ul>
+                                {state.transitions.map((transition) => {
+                                    const describedBy = `flow-row-${id}-${transition.key}`.replace(
+                                        /[^\w-]/g,
+                                        '_'
+                                    );
+                                    const editable =
+                                        canEdit && transition.editable && !transition.shared;
 
-                                return (
-                                    <li key={transition.key}>
-                                        <button
-                                            data-flow-control={transition.key}
-                                            data-proposed={
-                                                proposed?.has(transition.instanceId) || undefined
-                                            }
-                                            data-inactive={Boolean(transition.inactive)}
-                                            aria-label={transition.control}
-                                            aria-describedby={describedBy}
-                                            aria-pressed={
-                                                selection?.kind === 'link' &&
-                                                selection.key === transition.key
-                                            }
-                                            aria-haspopup="menu"
-                                            tabIndex={-1}
-                                            data-flow-stop=""
-                                            onKeyDown={(event) =>
-                                                rowKeys(
-                                                    event,
-                                                    editable
-                                                        ? () => onRemove(transition.key)
-                                                        : undefined,
-                                                    true
-                                                )
-                                            }
-                                            onClick={() => onLinkMenu(transition.key, NOWHERE)}
-                                        >
-                                            <span className={styles.sentence}>
-                                                {sentence(transition)}
+                                    return (
+                                        <li key={transition.key}>
+                                            <button
+                                                data-flow-control={transition.key}
+                                                data-proposed={
+                                                    proposed?.has(transition.instanceId) ||
+                                                    undefined
+                                                }
+                                                data-inactive={Boolean(transition.inactive)}
+                                                aria-label={transition.control}
+                                                aria-describedby={describedBy}
+                                                aria-pressed={
+                                                    selection?.kind === 'link' &&
+                                                    selection.key === transition.key
+                                                }
+                                                tabIndex={-1}
+                                                data-flow-stop=""
+                                                onKeyDown={(event) =>
+                                                    rowKeys(
+                                                        event,
+                                                        editable
+                                                            ? () => onRemove(transition.key)
+                                                            : undefined,
+                                                        true
+                                                    )
+                                                }
+                                                onClick={() => onInspect(transition.key)}
+                                            >
+                                                <span className={styles.sentence}>
+                                                    {sentence(transition)}
+                                                </span>
+                                                {transition.broken && (
+                                                    <span
+                                                        className={styles.problem}
+                                                        title={transition.broken}
+                                                    />
+                                                )}
+                                            </button>
+                                            <span id={describedBy} className={styles.hidden}>
+                                                {proposed?.has(transition.instanceId) &&
+                                                    'Draft. Not applied yet. '}
+                                                {describeRow(transition)}
                                             </span>
-                                            {transition.broken && (
-                                                <span
-                                                    className={styles.problem}
-                                                    title={transition.broken}
-                                                />
-                                            )}
-                                        </button>
-                                        <span id={describedBy} className={styles.hidden}>
-                                            {proposed?.has(transition.instanceId) &&
-                                                'Draft. Not applied yet. '}
-                                            {describeRow(transition)}
-                                        </span>
-                                    </li>
-                                );
-                            })}
-                            <li>
-                                <button
-                                    className={styles.add}
-                                    aria-haspopup="menu"
-                                    aria-label={`Add link on ${state.name}`}
-                                    data-flow-add={id}
-                                    tabIndex={-1}
-                                    data-flow-stop=""
-                                    onKeyDown={(event) => walkScreen(event, true)}
-                                    onClick={() => onAddMenu(id, NOWHERE)}
-                                >
-                                    <Icon icon={{ component: Plus, size: 16 }} />
-                                    Add link
-                                </button>
-                            </li>
-                        </ul>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
                     </section>
                 );
             })}

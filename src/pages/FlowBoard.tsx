@@ -9,11 +9,9 @@ import React, {
 } from 'react';
 import {
     ArrowRight,
-    CornerDownLeft,
     Eye,
     MoreHorizontal,
     MousePointerClick,
-    Plus,
     Replace,
     ToggleRight
 } from 'lucide-react';
@@ -23,8 +21,6 @@ import {
     type ScreenDrawing
 } from 'src/ui/components/DocumentList/DocumentThumbnail';
 import {
-    effectText,
-    guardText,
     sentence,
     type Effect,
     type FlowState,
@@ -41,7 +37,7 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2;
 const ARROW_STEP = 20;
 /** The floating toolbar's band at the top of the board, which fitting keeps clear. */
-const TOOLBAR_BAND = 68;
+const TOOLBAR_BAND = 16;
 /** A press that moves less than this selects the screen; more drags its card. */
 const DRAG_SLIP = 3;
 
@@ -54,12 +50,6 @@ const EFFECT_ICONS: Record<Effect['kind'], typeof Eye> = {
     toggleState: ToggleRight
 };
 
-/** What sets a link off: a press, or Enter in a field. */
-const EVENT_ICONS: Record<Transition['event'], typeof Eye> = {
-    tap: MousePointerClick,
-    enter: CornerDownLeft
-};
-
 /**
  * ↑ and ↓ walk a Screen's name, its menu button and its rows, as in a list. Tab stops once
  * per Screen, on its name, so it steps from Screen to Screen.
@@ -68,15 +58,10 @@ export function walkScreen(event: React.KeyboardEvent<HTMLElement>, scroll = fal
     if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.altKey) {
         return;
     }
-    const all = [
+    const stops = [
         ...(event.currentTarget
             .closest('[data-flow-screen]')
             ?.querySelectorAll<HTMLElement>('[data-flow-stop]') ?? [])
-    ];
-    // Add link sits beside the name but comes last, after the rows it adds to.
-    const stops = [
-        ...all.filter((stop) => !stop.hasAttribute('data-flow-add')),
-        ...all.filter((stop) => stop.hasAttribute('data-flow-add'))
     ];
     const next = stops[stops.indexOf(event.currentTarget) + (event.key === 'ArrowDown' ? 1 : -1)];
     if (next) {
@@ -133,44 +118,56 @@ function below(element: Element): Point {
     return { x: box.left, y: box.bottom + 4 };
 }
 
-/** A card's links, one per row, then Add link. Drawn again only when its own Screen changes. */
+/** Small, keyboard-accessible handles; the selected interaction's details live in the Inspector. */
 const Rows = memo(function Rows({
     state,
+    card,
+    links,
     selectedLink,
     proposed,
     canConnect,
-    onLinkMenu,
+    onInspect,
     onRemove,
     onLinkStart
 }: {
     state: FlowState;
-    /** The selected link, when it is one of this card's. */
+    card: FlowLayout['cards'][number];
+    links: ReadonlyMap<string, FlowLink>;
     selectedLink?: string;
-    /** Controls whose action a proposal sets, not yet applied. */
     proposed?: ReadonlySet<string>;
-    onLinkMenu: (key: string, at: Point) => void;
+    onInspect: (key: string) => void;
     onRemove: (key: string) => void;
     canConnect: boolean;
-    /** A press on a row's dot, to drag its link to another Screen. */
     onLinkStart: (event: React.PointerEvent, instanceId: string) => void;
 }) {
     return (
-        <ul>
-            {state.transitions.map((transition) => {
-                const guard = guardText(transition.guard);
+        <ul className={styles.ports}>
+            {state.transitions.map((transition, index) => {
+                const route = links.get(transition.key);
+                const point = route?.points[0] ?? {
+                    x: card.x + card.width,
+                    y:
+                        card.y +
+                        FLOW.portInset +
+                        ((index + 1) * (FLOW.thumbHeight - FLOW.portInset * 2)) /
+                            (state.transitions.length + 1)
+                };
                 const id = `flow-row-${state.id}-${transition.key}`.replace(/[^\w-]/g, '_');
                 const editable = canConnect && transition.editable && !transition.shared;
 
                 return (
-                    <li key={transition.key}>
+                    <li
+                        key={transition.key}
+                        style={{ left: point.x - card.x, top: point.y - card.y }}
+                    >
                         <button
+                            data-effect={transition.effect.kind}
                             data-flow-control={transition.key}
                             data-inactive={Boolean(transition.inactive)}
                             data-proposed={proposed?.has(transition.instanceId) || undefined}
                             aria-label={transition.control}
                             aria-describedby={id}
                             aria-pressed={selectedLink === transition.key}
-                            aria-haspopup="menu"
                             title={sentence(transition)}
                             tabIndex={-1}
                             data-flow-stop=""
@@ -180,30 +177,11 @@ const Rows = memo(function Rows({
                                     editable ? () => onRemove(transition.key) : undefined
                                 )
                             }
-                            onClick={(event) => {
-                                const box = event.currentTarget.getBoundingClientRect();
-                                onLinkMenu(transition.key, {
-                                    x: box.right + 10,
-                                    y: box.top
-                                });
-                            }}
+                            onClick={() => onInspect(transition.key)}
                         >
-                            <Icon icon={{ component: EVENT_ICONS[transition.event], size: 14 }} />
-                            <span className={styles.control}>{transition.control}</span>
-                            <span className={styles.effect} data-effect={transition.effect.kind}>
-                                <Icon
-                                    icon={{
-                                        component: EFFECT_ICONS[transition.effect.kind],
-                                        size: 12
-                                    }}
-                                />
-                                <span>
-                                    {transition.effect.kind === 'go'
-                                        ? transition.effect.name || 'Missing page'
-                                        : effectText(transition.effect)}
-                                    {guard && ` · ${guard}`}
-                                </span>
-                            </span>
+                            <Icon
+                                icon={{ component: EFFECT_ICONS[transition.effect.kind], size: 12 }}
+                            />
                             {transition.broken && (
                                 <span className={styles.problem} title={transition.broken} />
                             )}
@@ -249,8 +227,7 @@ export function FlowBoard({
     onSelect,
     onConnect,
     onBoardMenu,
-    onLinkMenu,
-    onAddMenu,
+    onInspect,
     onScreenMenu,
     onRemove,
     onMove,
@@ -274,8 +251,7 @@ export function FlowBoard({
     onConnect: (instanceId: string, screenId: string) => void;
     onBoardMenu: (at: Point) => void;
     onSelect: (selection?: FlowSelection) => void;
-    onLinkMenu: (key: string, at: Point) => void;
-    onAddMenu: (screenId: string, at: Point) => void;
+    onInspect: (key: string) => void;
     onScreenMenu: (screenId: string, at: Point) => void;
     /** A card dragged or nudged by this much, in the drawing's own units. */
     onMove: (screenId: string, by: Point, done: boolean) => void;
@@ -366,6 +342,15 @@ export function FlowBoard({
             apply({ zoom, x: x + by.x, y: y + by.y });
         }
     };
+    const selectedId = useRef<string | undefined>(undefined);
+    selectedId.current =
+        selection?.kind === 'screen'
+            ? selection.id
+            : machine.states.find((state) =>
+                  state.transitions.some(
+                      (item) => selection?.kind === 'link' && item.key === selection.key
+                  )
+              )?.id;
     const fitRef = useRef(fit);
     fitRef.current = fit;
     const zoomRef = useRef(zoomAt);
@@ -410,7 +395,16 @@ export function FlowBoard({
                 zoomRef.current(0.8);
             }
         };
-        const observer = new ResizeObserver(() => isFitted.current && fitRef.current());
+        const observer = new ResizeObserver(() => {
+            if (isFitted.current) {
+                fitRef.current();
+
+                return;
+            }
+            if (selectedId.current) {
+                handle.current?.(selectedId.current);
+            }
+        });
         observer.observe(element);
         element.addEventListener('wheel', onWheel, { passive: false });
         window.addEventListener('keydown', onKeyDown);
@@ -420,7 +414,7 @@ export function FlowBoard({
             element.removeEventListener('wheel', onWheel);
             window.removeEventListener('keydown', onKeyDown);
         };
-    }, []);
+    }, [handle]);
 
     const pan = useRef<{ pointer: number; origin: Point; x: number; y: number } | undefined>(
         undefined
@@ -449,17 +443,10 @@ export function FlowBoard({
         undefined
     );
     // The same functions on every render, so a card's rows are not drawn again for nothing.
-    const menus = useRef({ onLinkMenu, onAddMenu, onRemove });
-    menus.current = { onLinkMenu, onAddMenu, onRemove };
+    const menus = useRef({ onInspect, onRemove });
+    menus.current = { onInspect, onRemove };
     const removeLink = useCallback((key: string) => menus.current.onRemove(key), []);
-    const openLinkMenu = useCallback(
-        (key: string, at: Point) => menus.current.onLinkMenu(key, at),
-        []
-    );
-    const openAddMenu = useCallback(
-        (screenId: string, at: Point) => menus.current.onAddMenu(screenId, at),
-        []
-    );
+    const inspectLink = useCallback((key: string) => menus.current.onInspect(key), []);
     // A link being drawn: from a control on a picture or from a row's dot, to the pointer.
     const [connecting, setConnecting] = useState<{ from: Point; to: Point; over?: string }>();
     const cancelLink = useRef<(() => void) | undefined>(undefined);
@@ -533,8 +520,16 @@ export function FlowBoard({
             }
             const over = moved ? under(next.clientX, next.clientY) : undefined;
             stop();
-            if (moved) {
-                swallowClick();
+            swallowClick();
+            if (!moved) {
+                const control = latest.current.machine.states
+                    .flatMap((state) => [...state.transitions, ...state.idle])
+                    .find((item) => item.instanceId === instanceId);
+                if (control) {
+                    menus.current.onInspect(control.key);
+                }
+
+                return;
             }
             if (over) {
                 latest.current.onConnect(instanceId, over);
@@ -640,6 +635,7 @@ export function FlowBoard({
     const selectedScreen = selection?.kind === 'screen' ? selection.id : undefined;
     const selectedLink = selection?.kind === 'link' ? selection.key : undefined;
     const cards = new Map(layout.cards.map((card) => [card.id, card]));
+    const routes = useMemo(() => new Map(links.map((link) => [link.key, link])), [links]);
     const transitions = new Map(
         machine.states.flatMap((state) =>
             state.transitions.map((transition) => [transition.key, transition] as const)
@@ -749,8 +745,7 @@ export function FlowBoard({
                         height: layout.height,
                         // The layout's own measures, so the drawing cannot drift from the lines.
                         '--flow-thumb': `${FLOW.thumbHeight}px`,
-                        '--flow-name': `${FLOW.nameHeight}px`,
-                        '--flow-row': `${FLOW.rowHeight}px`
+                        '--flow-name': `${FLOW.nameHeight}px`
                     } as React.CSSProperties
                 }
             >
@@ -777,23 +772,36 @@ export function FlowBoard({
                         const transition = transitions.get(link.key);
 
                         return (
-                            <path
-                                key={link.key}
-                                d={link.path}
-                                data-flow-link={link.key}
-                                data-selected={
-                                    selectedLink === link.key ||
-                                    selectedScreen === link.from ||
-                                    selectedScreen === link.to
-                                }
-                                data-guarded={Boolean(transition?.guard)}
-                                data-inactive={Boolean(transition?.inactive)}
-                                data-proposed={
-                                    (transition && proposed?.has(transition.instanceId)) ||
-                                    undefined
-                                }
-                                markerEnd="url(#flow-arrow)"
-                            />
+                            <React.Fragment key={link.key}>
+                                <path
+                                    d={link.path}
+                                    data-flow-link={link.key}
+                                    data-selected={
+                                        selectedLink === link.key ||
+                                        selectedScreen === link.from ||
+                                        selectedScreen === link.to
+                                    }
+                                    data-guarded={Boolean(transition?.guard)}
+                                    data-inactive={Boolean(transition?.inactive)}
+                                    data-proposed={
+                                        (transition && proposed?.has(transition.instanceId)) ||
+                                        undefined
+                                    }
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        inspectLink(link.key);
+                                    }}
+                                    markerEnd="url(#flow-arrow)"
+                                />
+                                <path
+                                    className={styles.linkHit}
+                                    d={link.path}
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        inspectLink(link.key);
+                                    }}
+                                />
+                            </React.Fragment>
                         );
                     })}
                 </svg>
@@ -912,21 +920,17 @@ export function FlowBoard({
                                 >
                                     <span className={styles.screenName}>{state.name}</span>
                                 </button>
-                                <button
-                                    className={styles.add}
-                                    aria-haspopup="menu"
-                                    aria-label={`Add link on ${state.name}`}
-                                    data-flow-add={state.id}
-                                    tabIndex={-1}
-                                    data-flow-stop=""
-                                    onKeyDown={walkScreen}
-                                    onClick={(event) =>
-                                        openAddMenu(state.id, below(event.currentTarget))
-                                    }
-                                >
-                                    <Icon icon={{ component: Plus, size: 14 }} />
-                                    Add link
-                                </button>
+                                {state.transitions.length > 0 && (
+                                    <span
+                                        className={styles.interactionCount}
+                                        aria-label={`${state.transitions.length} interactions`}
+                                        title={`${state.transitions.length} interactions`}
+                                    >
+                                        <Icon icon={{ component: MousePointerClick, size: 14 }} />
+                                        {state.transitions.length}
+                                    </span>
+                                )}
+
                                 <button
                                     className={styles.more}
                                     aria-label={`More for ${state.name}`}
@@ -951,6 +955,8 @@ export function FlowBoard({
                             )}
                             <Rows
                                 state={state}
+                                card={card}
+                                links={routes}
                                 selectedLink={
                                     state.transitions.some(
                                         (transition) => transition.key === selectedLink
@@ -959,7 +965,7 @@ export function FlowBoard({
                                         : undefined
                                 }
                                 proposed={proposed}
-                                onLinkMenu={openLinkMenu}
+                                onInspect={inspectLink}
                                 onRemove={removeLink}
                                 canConnect={canConnect}
                                 onLinkStart={startLink}
