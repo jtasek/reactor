@@ -528,9 +528,7 @@ export function readShapeGeometry(value: unknown) {
             };
         default:
             if (typeof s.type !== 'string') throw new Error('Expected a shape type');
-            throw new UnreadableContent(
-                `it has ${s.type} shapes, which this version does not draw`
-            );
+            throw new UnreadableContent(`${s.type} shapes are no longer supported`);
     }
 }
 
@@ -1251,6 +1249,19 @@ export function readDocumentFields(value: unknown): DocumentFields {
     return readFields(record(value));
 }
 
+const readAnyShape = (value: unknown): ShapeData => readShape(value, readAnyShape);
+
+/** Whether a saved shape, with the shapes it holds, can be read. */
+export function isReadableShape(value: unknown): boolean {
+    try {
+        readAnyShape(value);
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 function readShapes(value: unknown, onRepair: () => void): Record<string, ShapeData> {
     const unordered: ShapeData[] = [];
     const read = (item: unknown): ShapeData => {
@@ -1429,8 +1440,9 @@ function showContainers(document: DocumentData): DocumentData {
 /** Saved content this version cannot read, with a reason meant for people. */
 class UnreadableContent extends Error {}
 
-/** A saved document that loading leaves out, and why. */
+/** A saved document that loading leaves out, under its key in the save, and why. */
 export interface UnreadableDocument {
+    key: string;
     name: string;
     reason: string;
 }
@@ -1475,11 +1487,11 @@ export function migratePersistedState(
                 const document = version === 1 || version === 2 ? showContainers(read) : read;
 
                 if (version !== 1 && key !== document.id) {
-                    throw new UnreadableContent('it is saved under another ID');
+                    throw new UnreadableContent('saved under another ID');
                 }
 
                 if (Object.hasOwn(documents, document.id)) {
-                    throw new UnreadableContent('another document has its ID');
+                    throw new UnreadableContent('duplicate ID');
                 }
 
                 documents[document.id] = document;
@@ -1490,11 +1502,9 @@ export function migratePersistedState(
             } catch (error) {
                 skipped = true;
                 onUnreadable({
+                    key,
                     name: documentName(value),
-                    reason:
-                        error instanceof UnreadableContent
-                            ? error.message
-                            : 'part of it is damaged or in a form this version cannot read'
+                    reason: error instanceof UnreadableContent ? error.message : 'damaged'
                 });
             }
         }

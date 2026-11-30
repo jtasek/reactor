@@ -117,6 +117,73 @@ test('migrates a legacy text shape, renders its content, and moves it out of loc
     expect(errors).toEqual([]);
 });
 
+test('asks what to do with saved documents it cannot open, and imports them without what fails', async ({
+    page
+}) => {
+    const metadata = {
+        created: '2026-01-01T00:00:00.000Z',
+        modified: '2026-01-01T00:00:00.000Z',
+        createdBy: 'anonymous',
+        modifiedBy: 'anonymous',
+        locked: false
+    };
+    const document = (id: string, name: string, shapes: Record<string, object>) => ({
+        ...metadata,
+        id,
+        author: 'anonymous',
+        name,
+        tags: [],
+        camera: { scale: 1, position: { x: 0, y: 0 } },
+        grid: { width: 10, height: 10, factor: 10, visible: true },
+        shapes,
+        groups: {},
+        layers: {},
+        components: {},
+        links: {},
+        guides: {}
+    });
+    const label = {
+        ...metadata,
+        id: 'label',
+        name: 'Saved label',
+        type: 'text',
+        position: { x: 100, y: 100 },
+        visible: true,
+        value: 'Kept text',
+        fontSize: 24
+    };
+    const save = JSON.stringify({
+        version: 1,
+        currentDocumentId: 'old',
+        documents: {
+            old: document('old', 'Old drawing', {
+                label,
+                star: { ...label, id: 'star', name: 'Star', type: 'star' }
+            })
+        }
+    });
+
+    await page.addInitScript((raw) => {
+        if (!sessionStorage.getItem('seeded')) {
+            localStorage.setItem('reactor', raw);
+            sessionStorage.setItem('seeded', 'true');
+        }
+    }, save);
+    await page.goto('/');
+
+    const dialog = page.getByRole('dialog', { name: 'Some saved documents can’t be opened' });
+
+    await expect(dialog).toContainText('Old drawing');
+    await expect(dialog).toContainText('star shapes are no longer supported');
+    await dialog.getByRole('button', { name: 'Import documents' }).click();
+    await expect(page.getByRole('status')).toContainText('Imported 1 document without 1 shape.');
+
+    await page.reload();
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('reactor'))).toBeNull();
+});
+
 test('says why damaged saved data was removed, and starts a new document', async ({ page }) => {
     await page.addInitScript(() => {
         if (!sessionStorage.getItem('seeded')) {
@@ -127,7 +194,7 @@ test('says why damaged saved data was removed, and starts a new document', async
     await page.goto('/');
 
     await expect(page.locator('svg#surface')).toBeVisible();
-    await expect(page.getByRole('alert')).toContainText('the save is damaged. It was removed');
+    await expect(page.getByRole('alert')).toContainText('Removed saved documents (damaged).');
     expect(await page.evaluate(() => localStorage.getItem('reactor'))).toBeNull();
 
     await page.reload();

@@ -75,14 +75,15 @@ describe('document storage', () => {
         const onUnreadable = vi.fn();
 
         saved.documents.e = { ...structuredClone(saved.documents.d), id: 'e', name: 'Old' };
-        Object.values(saved.documents.e.shapes)[0].type = 'circle' as 'rectangle';
+        Object.values(saved.documents.e.shapes)[0].type = 'star' as 'rectangle';
 
         expect(
             Object.keys(migratePersistedState(saved, undefined, onUnreadable)!.documents)
         ).toEqual(['d']);
         expect(onUnreadable).toHaveBeenCalledWith({
+            key: 'e',
             name: 'Old',
-            reason: 'it has circle shapes, which this version does not draw'
+            reason: 'star shapes are no longer supported'
         });
         expect(
             opened({ version: 1, currentDocumentId: 'd', documents: { d: { id: 'd' } } })
@@ -91,8 +92,9 @@ describe('document storage', () => {
         delete (Object.values(saved.documents.e.shapes)[0] as { type?: string }).type;
         migratePersistedState(saved, undefined, onUnreadable);
         expect(onUnreadable).toHaveBeenLastCalledWith({
+            key: 'e',
             name: 'Old',
-            reason: 'part of it is damaged or in a form this version cannot read'
+            reason: 'damaged'
         });
     });
 
