@@ -134,205 +134,218 @@ export const Sharing: FC = () => {
                 </a>
             </PageBar>
             <div className={styles.content}>
-                <h1>Sharing</h1>
-                <p>
-                    Invite someone to all documents in a workspace, including documents added later.
-                </p>
-                {account.kind !== 'signedIn' ? (
+                <article className={styles.sheet}>
+                    <h1>Sharing</h1>
                     <p>
-                        Sign in to manage workspace invitations.{' '}
-                        <a href="/login?returnTo=/sharing">Sign in</a>
+                        Invite someone to all documents in a workspace, including documents added
+                        later.
                     </p>
-                ) : (
-                    <>
-                        {workspaces === undefined ? (
-                            <p role="status">Loading workspaces…</p>
-                        ) : workspaces.length === 0 ? (
-                            <p>You are not an admin of any workspace.</p>
-                        ) : (
-                            <>
-                                <section className={styles.card} aria-labelledby="invite-heading">
-                                    <h2 id="invite-heading">Invite to a workspace</h2>
-                                    <Select
-                                        label="Workspace"
-                                        disabled={busy}
-                                        value={workspaceId}
-                                        onChange={(event) => {
-                                            setProblem(undefined);
-                                            setWorkspaceId(event.target.value);
-                                        }}
+                    {account.kind !== 'signedIn' ? (
+                        <p>
+                            Sign in to manage workspace invitations.{' '}
+                            <a href="/login?returnTo=/sharing">Sign in</a>
+                        </p>
+                    ) : (
+                        <>
+                            {workspaces === undefined ? (
+                                <p role="status">Loading workspaces…</p>
+                            ) : workspaces.length === 0 ? (
+                                <p>You are not an admin of any workspace.</p>
+                            ) : (
+                                <>
+                                    <section
+                                        className={styles.card}
+                                        aria-labelledby="invite-heading"
                                     >
-                                        {workspaces.map((workspace) => (
-                                            <option key={workspace.id} value={workspace.id}>
-                                                {workspace.name}
-                                            </option>
-                                        ))}
-                                    </Select>
-                                    <form onSubmit={invite}>
-                                        <Field
-                                            label="Email"
-                                            type="email"
-                                            autoComplete="email"
-                                            required
-                                            maxLength={254}
-                                            value={email}
-                                            disabled={busy}
-                                            onChange={(event) => setEmail(event.target.value)}
-                                        />
+                                        <h2 id="invite-heading">Invite to a workspace</h2>
                                         <Select
-                                            label="Access"
-                                            value={role}
+                                            label="Workspace"
                                             disabled={busy}
-                                            onChange={(event) =>
-                                                setRole(event.target.value as InvitationRole)
-                                            }
+                                            value={workspaceId}
+                                            onChange={(event) => {
+                                                setProblem(undefined);
+                                                setWorkspaceId(event.target.value);
+                                            }}
                                         >
-                                            <option value="editor">
-                                                Editor — can edit documents
-                                            </option>
-                                            <option value="viewer">
-                                                Viewer — can view documents
-                                            </option>
+                                            {workspaces.map((workspace) => (
+                                                <option key={workspace.id} value={workspace.id}>
+                                                    {workspace.name}
+                                                </option>
+                                            ))}
                                         </Select>
-                                        <p className={styles.secondary}>
-                                            Only this email address can accept. Links expire after 7
-                                            days. Creating another invitation for the same email
-                                            replaces its pending link.
-                                        </p>
-                                        <Button
-                                            kind="primary"
-                                            type="submit"
-                                            disabled={busy || !workspaceId || pending === undefined}
-                                        >
-                                            {busy ? 'Please wait…' : 'Create invitation'}
-                                        </Button>
-                                    </form>
-                                    {link && (
-                                        <div role="status" className={styles.result}>
-                                            <p>
-                                                Invitation ready. Copy the link and send it to the
-                                                recipient.
-                                            </p>
+                                        <form onSubmit={invite}>
                                             <Field
-                                                label="Invitation link"
-                                                type="text"
-                                                readOnly
-                                                value={link}
-                                                onFocus={(event) => event.target.select()}
+                                                label="Email"
+                                                type="email"
+                                                autoComplete="email"
+                                                required
+                                                maxLength={254}
+                                                value={email}
+                                                disabled={busy}
+                                                onChange={(event) => setEmail(event.target.value)}
                                             />
-                                            <Button onClick={copy}>
-                                                {copied ? 'Copied' : 'Copy invitation link'}
+                                            <Select
+                                                label="Access"
+                                                value={role}
+                                                disabled={busy}
+                                                onChange={(event) =>
+                                                    setRole(event.target.value as InvitationRole)
+                                                }
+                                            >
+                                                <option value="editor">
+                                                    Editor — can edit documents
+                                                </option>
+                                                <option value="viewer">
+                                                    Viewer — can view documents
+                                                </option>
+                                            </Select>
+                                            <p className={styles.secondary}>
+                                                Only this email address can accept. Links expire
+                                                after 7 days. Creating another invitation for the
+                                                same email replaces its pending link.
+                                            </p>
+                                            <Button
+                                                kind="primary"
+                                                type="submit"
+                                                disabled={
+                                                    busy || !workspaceId || pending === undefined
+                                                }
+                                            >
+                                                {busy ? 'Please wait…' : 'Create invitation'}
                                             </Button>
-                                        </div>
-                                    )}
-                                </section>
-                                <WorkspaceMembers
-                                    key={workspaceId}
-                                    workspaceId={workspaceId}
-                                    onRemoved={(email) => {
-                                        setCreated((current) =>
-                                            current?.email.toLowerCase() === email.toLowerCase()
-                                                ? undefined
-                                                : current
-                                        );
-                                        setPending((current) =>
-                                            current?.filter(
-                                                (item) =>
-                                                    item.email.toLowerCase() !== email.toLowerCase()
-                                            )
-                                        );
-                                    }}
-                                />
-                                {serverAi && selected && (
-                                    <WorkspaceAi
+                                        </form>
+                                        {link && (
+                                            <div role="status" className={styles.result}>
+                                                <p>
+                                                    Invitation ready. Copy the link and send it to
+                                                    the recipient.
+                                                </p>
+                                                <Field
+                                                    label="Invitation link"
+                                                    type="text"
+                                                    readOnly
+                                                    value={link}
+                                                    onFocus={(event) => event.target.select()}
+                                                />
+                                                <Button onClick={copy}>
+                                                    {copied ? 'Copied' : 'Copy invitation link'}
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </section>
+                                    <WorkspaceMembers
                                         key={workspaceId}
-                                        workspace={selected}
-                                        onChanged={(ai) => {
-                                            setWorkspaces((current) =>
-                                                current?.map((workspace) =>
-                                                    workspace.id === workspaceId
-                                                        ? { ...workspace, ai }
-                                                        : workspace
-                                                )
+                                        workspaceId={workspaceId}
+                                        onRemoved={(email) => {
+                                            setCreated((current) =>
+                                                current?.email.toLowerCase() === email.toLowerCase()
+                                                    ? undefined
+                                                    : current
                                             );
-                                            // This copy's editor follows at once, without waiting to list workspaces again.
-                                            setDocumentAccess(
-                                                Object.fromEntries(
-                                                    Object.entries(documentAccess)
-                                                        .filter(
-                                                            ([, access]) =>
-                                                                access.workspaceId === workspaceId
-                                                        )
-                                                        .map(([id, access]) => [
-                                                            id,
-                                                            { ...access, aiOff: !ai }
-                                                        ])
+                                            setPending((current) =>
+                                                current?.filter(
+                                                    (item) =>
+                                                        item.email.toLowerCase() !==
+                                                        email.toLowerCase()
                                                 )
                                             );
                                         }}
                                     />
-                                )}
-                                <section className={styles.card} aria-labelledby="pending-heading">
-                                    <h2 id="pending-heading">Pending invitations</h2>
-                                    <p className={styles.secondary}>
-                                        Revoking a pending invitation invalidates its link. It does
-                                        not remove someone who has already joined.
-                                    </p>
-                                    {pending === undefined ? (
-                                        <p role="status">Loading invitations…</p>
-                                    ) : pending.length === 0 ? (
-                                        <p>No pending invitations.</p>
-                                    ) : (
-                                        <ul className={styles.list}>
-                                            {pending.map((item) => (
-                                                <li key={item.id}>
-                                                    <Avatars
-                                                        people={[{ name: item.email }]}
-                                                        decorative
-                                                    />
-                                                    <div className={styles.person}>
-                                                        <strong>{item.email}</strong>
-                                                        <span>
-                                                            {item.role === 'editor'
-                                                                ? 'Editor'
-                                                                : 'Viewer'}
-                                                        </span>
-                                                        <span>
-                                                            <CalendarDays
-                                                                size={14}
-                                                                strokeWidth={1.5}
-                                                                aria-hidden="true"
-                                                            />{' '}
-                                                            Expires{' '}
-                                                            <time dateTime={item.expiresAt}>
-                                                                {new Date(
-                                                                    item.expiresAt
-                                                                ).toLocaleDateString()}
-                                                            </time>
-                                                        </span>
-                                                    </div>
-                                                    <Button
-                                                        disabled={busy}
-                                                        aria-label={`Revoke invitation for ${item.email}`}
-                                                        onClick={() => revoke(item.id)}
-                                                    >
-                                                        Revoke
-                                                    </Button>
-                                                </li>
-                                            ))}
-                                        </ul>
+                                    {serverAi && selected && (
+                                        <WorkspaceAi
+                                            key={workspaceId}
+                                            workspace={selected}
+                                            onChanged={(ai) => {
+                                                setWorkspaces((current) =>
+                                                    current?.map((workspace) =>
+                                                        workspace.id === workspaceId
+                                                            ? { ...workspace, ai }
+                                                            : workspace
+                                                    )
+                                                );
+                                                // This copy's editor follows at once, without waiting to list workspaces again.
+                                                setDocumentAccess(
+                                                    Object.fromEntries(
+                                                        Object.entries(documentAccess)
+                                                            .filter(
+                                                                ([, access]) =>
+                                                                    access.workspaceId ===
+                                                                    workspaceId
+                                                            )
+                                                            .map(([id, access]) => [
+                                                                id,
+                                                                { ...access, aiOff: !ai }
+                                                            ])
+                                                    )
+                                                );
+                                            }}
+                                        />
                                     )}
-                                </section>
-                            </>
-                        )}
-                    </>
-                )}
-                {problem && (
-                    <div className={styles.problem}>
-                        <Problem>{problem}</Problem>
-                        <Button onClick={() => reloadPage()}>Reload</Button>
-                    </div>
-                )}
+                                    <section
+                                        className={styles.card}
+                                        aria-labelledby="pending-heading"
+                                    >
+                                        <h2 id="pending-heading">Pending invitations</h2>
+                                        <p className={styles.secondary}>
+                                            Revoking a pending invitation invalidates its link. It
+                                            does not remove someone who has already joined.
+                                        </p>
+                                        {pending === undefined ? (
+                                            <p role="status">Loading invitations…</p>
+                                        ) : pending.length === 0 ? (
+                                            <p>No pending invitations.</p>
+                                        ) : (
+                                            <ul className={styles.list}>
+                                                {pending.map((item) => (
+                                                    <li key={item.id}>
+                                                        <Avatars
+                                                            people={[{ name: item.email }]}
+                                                            decorative
+                                                        />
+                                                        <div className={styles.person}>
+                                                            <strong>{item.email}</strong>
+                                                            <span>
+                                                                {item.role === 'editor'
+                                                                    ? 'Editor'
+                                                                    : 'Viewer'}
+                                                            </span>
+                                                            <span>
+                                                                <CalendarDays
+                                                                    size={14}
+                                                                    strokeWidth={1.5}
+                                                                    aria-hidden="true"
+                                                                />{' '}
+                                                                Expires{' '}
+                                                                <time dateTime={item.expiresAt}>
+                                                                    {new Date(
+                                                                        item.expiresAt
+                                                                    ).toLocaleDateString()}
+                                                                </time>
+                                                            </span>
+                                                        </div>
+                                                        <Button
+                                                            disabled={busy}
+                                                            aria-label={`Revoke invitation for ${item.email}`}
+                                                            onClick={() => revoke(item.id)}
+                                                        >
+                                                            Revoke
+                                                        </Button>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </section>
+                                </>
+                            )}
+                        </>
+                    )}
+                    {problem && (
+                        <div className={styles.problem}>
+                            <Problem>{problem}</Problem>
+                            <Button onClick={() => reloadPage()}>Reload</Button>
+                        </div>
+                    )}
+                </article>
             </div>
         </main>
     );

@@ -10,8 +10,8 @@
 
 .content {
   margin: 0 auto;
-  max-width: 640px;
-  padding: 16px 16px 0;
+  max-width: 680px;
+  padding: 32px 16px 0;
 }
 
 .page h1 { font-size: var(--font-size-display); font-weight: var(--font-weight-bold); letter-spacing: var(--tracking-display); margin: 16px 0 8px; }
@@ -19,12 +19,25 @@
 .page p { line-height: 1.5; margin: 8px 0; }
 .page a { color: var(--selection-color); }
 
+/* One white sheet, as the Terms of use: the page's sections divide it with hairlines. */
+.sheet,
 .card {
-  background: var(--control-background);
+  background: var(--panel-content-background);
   border: 1px solid var(--hairline-color);
-  border-radius: var(--radius-md);
-  margin-top: 20px;
-  padding: 20px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--box-shadow);
+  padding: 24px;
+}
+.sheet h1,
+.card h1 { line-height: var(--line-height-display); margin: 0 0 8px; }
+.sheet .card {
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--hairline-color);
+  border-radius: 0;
+  box-shadow: none;
+  margin-top: 24px;
+  padding: 24px 0 0;
 }
 
 .card form { display: grid; gap: 8px; }
