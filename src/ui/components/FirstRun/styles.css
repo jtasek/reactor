@@ -1,7 +1,7 @@
 .start {
     background: var(--surface);
     border: 1px solid var(--hairline-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow-hover);
     color: var(--ink-strong);
     left: 50%;
@@ -85,7 +85,7 @@
 .guide {
     background: var(--surface);
     border: 1px solid var(--hairline-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     bottom: 48px;
     box-shadow: var(--box-shadow-hover);
     color: var(--ink-strong);

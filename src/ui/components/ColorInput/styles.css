@@ -2,10 +2,8 @@
    Its tokens live here, with the editor's own chunk, not in the startup stylesheet. */
 .editor {
     --editor-width: 248px;
-    --editor-radius: 20px;
     --editor-padding: 14px;
     --editor-gap: 12px;
-    --control-radius: 10px;
     --control-height: 28px;
     --glass-sheet: rgb(255 255 255 / 62%);
     --glass-rim: rgb(255 255 255 / 75%);
@@ -24,7 +22,7 @@
     backdrop-filter: var(--glass-filter);
     background-color: var(--glass-sheet);
     border: 1px solid var(--glass-rim);
-    border-radius: var(--editor-radius);
+    border-radius: var(--radius-xl);
     box-shadow: var(--glass-shadow);
     box-sizing: border-box;
     color: var(--ink-strong);
@@ -67,7 +65,7 @@
 .formats {
     flex: none;
     background-color: var(--field-background);
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     display: flex;
     padding: 2px;
 }
@@ -75,7 +73,7 @@
 .formats button {
     background-color: transparent;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     color: var(--text-secondary-color);
     cursor: pointer;
     font: inherit;
@@ -130,7 +128,7 @@
 }
 
 .tool {
-    border-radius: var(--control-radius);
+    border-radius: var(--radius-md);
     height: var(--control-height);
     width: var(--control-height);
 }
@@ -156,7 +154,7 @@
     aspect-ratio: 4 / 3;
     background-image:
         linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     box-shadow: var(--well-shadow);
     cursor: crosshair;
     position: relative;
@@ -193,7 +191,7 @@
         #f0f 83.33%,
         #f00
     );
-    border-radius: 999px;
+    border-radius: var(--radius-full);
     box-shadow: var(--well-shadow);
     cursor: pointer;
     flex: 1;
@@ -216,7 +214,7 @@
 }
 
 .swatch {
-    border-radius: var(--control-radius);
+    border-radius: var(--radius-md);
     box-shadow: var(--well-shadow);
     flex: none;
     height: var(--control-height);
@@ -227,7 +225,7 @@
 .channel {
     align-items: center;
     background-color: var(--glass-field);
-    border-radius: var(--control-radius);
+    border-radius: var(--radius-md);
     box-shadow: var(--field-rim);
     color: var(--text-secondary-color);
     display: flex;

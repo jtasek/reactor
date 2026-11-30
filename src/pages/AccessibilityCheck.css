@@ -3,7 +3,7 @@
     gap: 12px;
     align-items: flex-start;
     padding: 14px 16px;
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     background: var(--error-background);
     color: var(--error-color);
 }
@@ -44,7 +44,7 @@
 .priority span {
     min-width: 22px;
     padding: 0 7px;
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     background: color-mix(in srgb, var(--priority-color) 14%, var(--surface));
     font-size: var(--font-size-callout);
     text-align: center;
@@ -54,7 +54,7 @@
     padding: 0;
     list-style: none;
     border: 1px solid var(--hairline-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
 }
 .issues li {
     --kind-background: var(--warning-background);
@@ -113,7 +113,7 @@
     align-items: center;
     min-height: 22px;
     padding: 0 8px;
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     font-size: var(--font-size-callout);
 }
 .where {

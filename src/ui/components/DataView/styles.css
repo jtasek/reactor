@@ -21,7 +21,6 @@
     --dv-pill: 0 0 0 0.5px var(--hairline-color), 0 1px 3px rgb(0 0 0 / 12%);
     --dv-ring: 0 0 0 3px var(--dv-tint-ring);
     --dv-error-ring: 0 0 0 1.5px var(--error-color);
-    --dv-capsule: 999px;
     --dv-hairline: 0 0 0 0.5px var(--hairline-color);
     --dv-under: 0 0.5px 0 var(--hairline-color);
     --dv-dots: radial-gradient(rgb(0 0 0 / 10%) 1px, transparent 1px);
@@ -90,7 +89,7 @@
     min-height: var(--field-height);
     padding: 0 14px;
     border: 0;
-    border-radius: var(--dv-capsule);
+    border-radius: var(--radius-full);
     background-color: var(--field-background);
     font-weight: var(--font-weight-medium);
     cursor: pointer;
@@ -216,7 +215,7 @@
 .dataView .tree input[type='search'] {
     flex: none;
     margin-bottom: 6px;
-    border-radius: var(--dv-capsule);
+    border-radius: var(--radius-full);
     background-color: var(--dv-glass-strong);
     box-shadow: var(--dv-rim);
 }
@@ -342,7 +341,7 @@
 
 .dataView .newEntity input {
     flex: 1 1 0;
-    border-radius: var(--dv-capsule);
+    border-radius: var(--radius-full);
     background-color: var(--dv-glass-strong);
     box-shadow: var(--dv-rim);
 }
@@ -381,7 +380,7 @@
     justify-self: start;
     margin: 10px 12px 0;
     padding: 5px 14px;
-    border-radius: var(--dv-capsule);
+    border-radius: var(--radius-full);
     background: var(--dv-glass);
     backdrop-filter: var(--backdrop-filter);
     box-shadow: var(--dv-float);
@@ -425,7 +424,7 @@
     display: inline-flex;
     align-items: center;
     padding: 1px;
-    border-radius: var(--dv-capsule);
+    border-radius: var(--radius-full);
     background: var(--field-background);
 }
 
@@ -469,7 +468,7 @@
     display: grid;
     padding-bottom: 6px;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: var(--dv-card);
 }
@@ -539,7 +538,7 @@
     min-height: 0;
     overflow: auto;
     padding: 0 14px 16px;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     background: var(--surface);
     box-shadow: var(--dv-sheet);
 }
@@ -571,7 +570,7 @@
 .tabs {
     display: inline-flex;
     padding: 2px;
-    border-radius: var(--dv-capsule);
+    border-radius: var(--radius-full);
     background: var(--field-background);
 }
 
@@ -592,7 +591,7 @@
 .message,
 .attention {
     margin: 0;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     background: var(--warning-background);
     color: var(--warning-color);
 }
@@ -644,7 +643,7 @@
 /* Records */
 .records {
     overflow: auto;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     box-shadow: var(--dv-hairline);
 }
 
@@ -781,7 +780,7 @@
     gap: 8px;
     margin-bottom: 12px;
     padding: 12px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     background: var(--documents-background);
 }
 
@@ -828,7 +827,7 @@
     padding: 0;
     overflow: hidden;
     list-style: none;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     box-shadow: var(--dv-hairline);
 }
 
@@ -931,7 +930,7 @@
     gap: var(--panel-gap);
     margin: 8px 0;
     padding: 10px 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     background: var(--error-background);
     color: var(--error-color);
 }
@@ -949,7 +948,7 @@
     gap: var(--panel-gap);
     margin-bottom: 8px;
     padding: 10px 14px;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     box-shadow: var(--dv-hairline);
 }
 
@@ -976,7 +975,7 @@
     gap: 12px;
     margin: 12px 0;
     padding: 14px;
-    border-radius: 14px;
+    border-radius: var(--radius-lg);
     background: var(--documents-background);
 }
 
@@ -987,7 +986,7 @@
     margin: 0;
     padding: 10px 12px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: var(--surface);
     box-shadow: var(--dv-hairline);
 }

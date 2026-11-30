@@ -4,7 +4,7 @@
     backdrop-filter: var(--backdrop-filter);
     background: var(--control-background);
     border: 1px solid var(--hairline-color);
-    border-radius: calc(var(--radius-md) * 2);
+    border-radius: var(--radius-xl);
     box-shadow: var(--box-shadow-hover);
     box-sizing: border-box;
     color: var(--text-color-hover);

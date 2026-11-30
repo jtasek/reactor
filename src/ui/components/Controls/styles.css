@@ -2,14 +2,13 @@
     --button-height: 2.5rem;
     --button-min-width: 6rem;
     --button-padding: 0 1rem;
-    --button-radius: 100rem;
     --button-background: var(--field-background);
     --button-color: var(--text-color);
 
     align-items: center;
     background: var(--button-background);
     border: 0;
-    border-radius: var(--button-radius);
+    border-radius: var(--radius-full);
     box-sizing: border-box;
     color: var(--button-color);
     cursor: pointer;
@@ -143,11 +142,10 @@
 
 .input {
     --field-height: 2.5rem;
-    --field-radius: var(--radius-md);
 
     background: var(--field-background);
     border: 1px solid transparent;
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-md);
     box-sizing: border-box;
     color: var(--text-color);
     font: inherit;

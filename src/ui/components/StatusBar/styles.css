@@ -31,7 +31,7 @@
 .template {
   align-items: center;
   background: color-mix(in srgb, var(--selection-color) 10%, transparent);
-  border-radius: 100px;
+  border-radius: var(--radius-full);
   color: var(--selection-color);
   display: inline-flex;
   gap: 4px;

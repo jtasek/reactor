@@ -1,7 +1,7 @@
 .search {
     align-items: center;
     background: var(--field-background);
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     color: var(--text-secondary-color);
     display: flex;
     gap: 0.375rem;
@@ -93,7 +93,7 @@
 .card {
     background: var(--surface);
     border: 1px solid var(--action-border);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     color: var(--ink-strong);
     cursor: pointer;
     display: flex;
@@ -199,7 +199,7 @@
 
 .use {
     background: color-mix(in srgb, var(--selection-color) 12%, var(--surface));
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     color: var(--selection-color);
     display: none;
     flex: none;
@@ -217,7 +217,7 @@
 .card small {
     align-self: flex-start;
     background: color-mix(in srgb, var(--selection-color) 10%, var(--surface));
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     color: var(--selection-color);
     font-size: var(--font-size-callout);
     min-width: 0;

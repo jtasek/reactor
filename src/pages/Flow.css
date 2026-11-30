@@ -43,7 +43,7 @@
     padding: 0 8px;
     box-sizing: border-box;
     border: 1px solid var(--hairline-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     background: var(--control-background);
     backdrop-filter: var(--backdrop-filter);
     box-shadow: var(--box-shadow);
@@ -56,7 +56,7 @@
     min-height: 32px;
     padding: 0 10px;
     border: 0;
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     background: transparent;
     text-decoration: none;
     cursor: pointer;
@@ -95,7 +95,7 @@
 }
 .history {
     display: flex;
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     background: var(--field-background);
 }
 .history button {
@@ -134,7 +134,7 @@
     box-sizing: border-box;
     padding: 12px;
     border: 1px solid var(--hairline-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     /* Opaque: inside the toolbar's glass a second blur has nothing to blur. */
     background: var(--surface);
     box-shadow: var(--box-shadow-hover);
@@ -389,7 +389,7 @@
     overflow: hidden;
     display: grid;
     place-items: center;
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--field-background) 50%, var(--surface));
     box-shadow: var(--flow-card);
     color: var(--text-secondary-color);
@@ -464,7 +464,7 @@
     top: -9px;
     z-index: 1;
     padding: 1px 8px;
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     font-size: var(--font-size-caption);
     font-weight: var(--font-weight-semibold);
     color: var(--on-selection-color);
@@ -553,7 +553,7 @@
     gap: 4px;
     height: 20px;
     padding: 0 8px;
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     color: var(--text-secondary-color);
     background: var(--field-background);
     font-size: var(--font-size-caption);
@@ -636,7 +636,7 @@
     height: 28px;
     padding: 0 8px;
     border: 0;
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     background: transparent;
     color: var(--selection-color);
     font-size: var(--font-size-callout);

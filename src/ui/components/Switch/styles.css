@@ -30,7 +30,7 @@
 
 .track {
     background: var(--switch-track);
-    border-radius: 16px;
+    border-radius: var(--radius-full);
     cursor: pointer;
     height: 16px;
     position: absolute;
@@ -44,7 +44,7 @@
 
 .thumb {
     background-color: var(--switch-thumb);
-    border-radius: 14px;
+    border-radius: 50%;
     box-shadow: var(--shadow-thumb);
     cursor: pointer;
     height: 14px;

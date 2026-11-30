@@ -37,7 +37,7 @@
 .commandBar {
     backdrop-filter: var(--backdrop-filter);
     background-color: var(--control-background);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow);
     display: flex;
     flex-direction: row;
@@ -55,7 +55,7 @@
     align-items: center;
     backdrop-filter: var(--backdrop-filter);
     background-color: var(--control-background);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow);
     display: flex;
     gap: 8px;
@@ -112,7 +112,7 @@
 .info {
     backdrop-filter: var(--backdrop-filter);
     background-color: var(--control-background);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow);
     font-size: var(--font-size-body);
     line-height: 1.5;
@@ -134,7 +134,7 @@
 .shortcut {
     background-color: var(--control-background-active);
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     color: var(--text-color-hover);
     font-family: inherit;
     font-weight: var(--font-weight-semibold);
@@ -158,7 +158,7 @@
 
 .commandBarButton {
     align-items: center;
-    border-radius: 5px;
+    border-radius: var(--radius-sm);
     display: flex;
     flex: 0 0 auto;
     flex-direction: column;

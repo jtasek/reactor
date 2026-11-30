@@ -43,7 +43,7 @@
 .serverDeleted button {
     background: transparent;
     border: 1px solid var(--hairline-color);
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     color: inherit;
     cursor: pointer;
     font: inherit;

@@ -6,7 +6,7 @@
 
     background: var(--surface);
     border: 0;
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow-hover);
     box-sizing: border-box;
     color: var(--ink-strong);

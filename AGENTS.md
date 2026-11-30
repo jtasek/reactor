@@ -1149,11 +1149,13 @@ and disappear on release/cancel. Tests: `guideInspector` and `guideIntersections
   names the colors, type, spacing, radii and shadows and says how the controls look and
   behave; read its `project/README.md` and `project/tokens.json` before changing UI. Its
   tokens are the custom properties in `:root` of `static/styles/site.css`, by the same name:
-  use `var(--name)` rather than a literal color or shadow, and add a value there, and to the
+  use `var(--name)` rather than a literal color, shadow or radius, and add a value there, and to the
   design system, before using it. `design/tokens.json` is a copy of the design system's
   tokens: change both together. `tests/designTokens.test.ts` fails when `:root` and it
   disagree, and `pnpm lint:css` (Stylelint) when a component's color, fill, stroke,
-  background or box-shadow is not a variable; a line marked `no design token yet` is debt.
+  background, box-shadow, font size or corner radius is not a variable; a line marked
+  `no design token yet` is debt. Corners use four radii (`--radius-sm` 4, `--radius-md` 8,
+  `--radius-lg` 12, `--radius-xl` 20), `--radius-full` for pills and `50%` for circles.
   Never remove an outline without drawing the focus ring (`--focus-ring-width` in
   `--focus-ring-color`) on `:focus-visible`.
 - **Controls**: page buttons, text fields, text areas and selects use `Button` (kinds

@@ -21,7 +21,7 @@
 .notification {
     align-items: center;
     background: var(--notification-background);
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     color: var(--notification-color);
     display: flex;
     flex-direction: row;
@@ -67,7 +67,7 @@
 .action {
     background: var(--surface);
     border: 1px solid var(--action-border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     color: var(--ink-strong);
     flex: 0 0 auto;
     padding: 3px 10px;

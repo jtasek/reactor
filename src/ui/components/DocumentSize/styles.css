@@ -1,7 +1,7 @@
 .notice {
     align-items: center;
     background: var(--notice-background);
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow);
     color: var(--notice-color);
     display: flex;
@@ -29,7 +29,7 @@
 .dismiss {
     background: var(--surface);
     border: 1px solid var(--action-border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     color: var(--ink-strong);
     cursor: pointer;
     flex: 0 0 auto;

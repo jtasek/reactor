@@ -60,7 +60,7 @@
 .dropMarker {
     align-self: stretch;
     background: var(--accent);
-    border-radius: 2px;
+    border-radius: var(--radius-sm);
     flex: none;
     height: 3px;
     pointer-events: none;
@@ -78,7 +78,7 @@
 .panel {
     backdrop-filter: var(--backdrop-filter);
     background-color: var(--control-background);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow);
     color: var(--text-color);
     display: flex;
@@ -258,7 +258,7 @@
 .zone {
     background: color-mix(in srgb, var(--selection-color) 8%, transparent);
     border: 3px solid color-mix(in srgb, var(--selection-color) 60%, var(--surface));
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-sizing: border-box;
     position: absolute;
     transition:
@@ -351,7 +351,7 @@
 
 .liftedPlace {
     border: 2px dashed var(--hairline-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-sizing: border-box;
     flex: none;
     max-width: 100%;
@@ -359,7 +359,7 @@
 
 .dragPreview {
     background: var(--control-background);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow-hover);
     color: var(--text-color);
     left: 0;

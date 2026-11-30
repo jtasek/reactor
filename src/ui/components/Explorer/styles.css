@@ -357,7 +357,7 @@
 
 /* On narrow windows a menu is a sheet along the bottom edge, with rows a finger can hit. */
 div.menuSheet {
-    border-radius: var(--border-radius) var(--border-radius) 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     bottom: 0;
     left: 0;
     max-height: 70vh;
@@ -375,7 +375,7 @@ div.menuSheet button {
     background: var(--control-background);
     backdrop-filter: var(--backdrop-filter);
     border: 1px solid var(--hairline-color);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow-hover);
     left: 6px;
     padding: 8px;
