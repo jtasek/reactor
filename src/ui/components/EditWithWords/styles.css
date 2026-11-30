@@ -711,7 +711,7 @@ button.example:focus-visible {
     background-color: var(--chat-glass-strong);
     backdrop-filter: var(--backdrop-filter);
     border: 0;
-    border-radius: var(--radius-xl);
+    border-radius: var(--radius-full);
     box-shadow: var(--chat-float);
     padding: 5px;
 }
