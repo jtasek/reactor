@@ -3,10 +3,8 @@
     --inspector-inset: var(--panel-gap);
     --section-gap: var(--space-section);
     --heading-gap: 6px;
-    --card-radius: var(--radius-md);
     --card-padding: var(--space-card);
     --field-height: var(--control-height);
-    --field-radius: var(--radius-sm);
     --row-padding: var(--space-row);
     --label-width: var(--inspector-label-width);
     --slot-size: var(--control-height);
@@ -25,7 +23,7 @@
 .inspectorHeader {
     align-items: center;
     background: var(--panel-content-background);
-    border-radius: var(--card-radius);
+    border-radius: var(--radius-md);
     display: flex;
     gap: 6px;
     justify-content: space-between;
@@ -242,19 +240,19 @@
 }
 
 .inspector tbody tr:nth-child(2) > :first-child {
-    border-top-left-radius: var(--card-radius);
+    border-top-left-radius: var(--radius-md);
 }
 
 .inspector tbody tr:nth-child(2) > :last-child {
-    border-top-right-radius: var(--card-radius);
+    border-top-right-radius: var(--radius-md);
 }
 
 .inspector tbody tr:is(:last-child, :has(+ .footnote)) > :first-child {
-    border-bottom-left-radius: var(--card-radius);
+    border-bottom-left-radius: var(--radius-md);
 }
 
 .inspector tbody tr:is(:last-child, :has(+ .footnote)) > :last-child {
-    border-bottom-right-radius: var(--card-radius);
+    border-bottom-right-radius: var(--radius-md);
 }
 
 /* A row that continues the one above it, such as a size's limits, joins its card row. */
@@ -300,11 +298,11 @@
 }
 
 .inspector tbody tr.footnote + tr:not(.footnote) > :first-child {
-    border-top-left-radius: var(--card-radius);
+    border-top-left-radius: var(--radius-md);
 }
 
 .inspector tbody tr.footnote + tr:not(.footnote) > :last-child {
-    border-top-right-radius: var(--card-radius);
+    border-top-right-radius: var(--radius-md);
 }
 
 .inspector tbody tr.footnote:has(+ tr:not(.footnote)) > td[colspan] {
@@ -324,7 +322,7 @@
 .inspector input[type='number'],
 .inspector select:not(.variablePicker, .instanceOptions select) {
     background-color: var(--field-background);
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     color: var(--label-primary);
     display: block;
     font: inherit;
@@ -362,7 +360,7 @@
 }
 
 .inspector :is(input, select, button, summary):focus-visible {
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 1px;
 }
@@ -393,7 +391,7 @@
 
 .inspector input[type='color'] {
     background-color: var(--field-background);
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     cursor: pointer;
     display: inline-block;
     height: var(--field-height);
@@ -408,12 +406,12 @@
 
 .inspector input[type='color']::-webkit-color-swatch {
     border: 0;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
 }
 
 .inspector input[type='color']::-moz-color-swatch {
     border: 0;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
 }
 
 /* The Mixed text between a color's swatch and its None. */
@@ -424,7 +422,7 @@
 
 .inspector td button {
     background-color: var(--field-background);
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     color: var(--label-primary);
     cursor: pointer;
     font: inherit;
@@ -482,13 +480,13 @@
 }
 
 .heading + .alignRow {
-    border-top-left-radius: var(--card-radius);
-    border-top-right-radius: var(--card-radius);
+    border-top-left-radius: var(--radius-md);
+    border-top-right-radius: var(--radius-md);
 }
 
 .alignRow:last-child {
-    border-bottom-left-radius: var(--card-radius);
-    border-bottom-right-radius: var(--card-radius);
+    border-bottom-left-radius: var(--radius-md);
+    border-bottom-right-radius: var(--radius-md);
 }
 
 /* A field's variable picker shows only its mark, and only while its row is hovered or
@@ -497,7 +495,7 @@
     appearance: none;
     background: none;
     border: 0;
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     color: var(--label-secondary);
     cursor: pointer;
     font: inherit;
@@ -672,7 +670,7 @@
 .responsiveField > select,
 .responsiveField > input {
     background: var(--field-background);
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     color: var(--label-primary);
     font: inherit;
     min-height: var(--field-height);
@@ -821,13 +819,13 @@
 
 .instanceFields {
     background: var(--panel-content-background);
-    border-radius: var(--card-radius);
+    border-radius: var(--radius-md);
     padding: 0 var(--card-padding);
 }
 
 .instanceProps .instanceEmpty {
     background: var(--panel-content-background);
-    border-radius: var(--card-radius);
+    border-radius: var(--radius-md);
     margin: 0 var(--inspector-inset);
     padding: var(--card-padding);
 }
@@ -1106,7 +1104,7 @@
 
 .inspectorHelp summary {
     align-items: center;
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     color: var(--label-secondary);
     cursor: pointer;
     display: flex;
@@ -1207,8 +1205,8 @@
 }
 
 .prototypeState > summary + :is(.stateRow, .stateAdd) {
-    border-top-left-radius: var(--card-radius);
-    border-top-right-radius: var(--card-radius);
+    border-top-left-radius: var(--radius-md);
+    border-top-right-radius: var(--radius-md);
     margin-top: var(--heading-gap);
 }
 
@@ -1217,8 +1215,8 @@
 }
 
 .stateAdd {
-    border-bottom-left-radius: var(--card-radius);
-    border-bottom-right-radius: var(--card-radius);
+    border-bottom-left-radius: var(--radius-md);
+    border-bottom-right-radius: var(--radius-md);
 }
 
 .stateType {
@@ -1236,7 +1234,7 @@
 .prototypeState button,
 .prototypeState select {
     background-color: var(--field-background);
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     color: var(--label-primary);
     cursor: pointer;
     font: inherit;
@@ -1297,7 +1295,7 @@
 .space {
     align-items: center;
     background: var(--field-background);
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     display: flex;
     gap: 2px;
     height: var(--field-height);
@@ -1329,7 +1327,7 @@
 .inspector td .eachSide {
     align-items: center;
     background: transparent;
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     color: var(--label-tertiary);
     display: flex;
     float: right;
@@ -1357,7 +1355,7 @@
 
 /* The label carries the band's own light tint, so the field reads as the band on the canvas. */
 .spacingLabel::before {
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     content: '';
     display: inline-block;
     height: 10px;
@@ -1381,7 +1379,7 @@
 /* A choice of a few named values, as icons side by side. */
 .segments {
     background: var(--field-background);
-    border-radius: var(--field-radius);
+    border-radius: var(--radius-sm);
     display: inline-flex;
     gap: 2px;
     padding: 2px;
@@ -1390,7 +1388,7 @@
 .inspector td .segments button {
     align-items: center;
     background: transparent;
-    border-radius: calc(var(--field-radius) - 2px);
+    border-radius: calc(var(--radius-sm) - 2px);
     color: var(--label-secondary);
     display: flex;
     height: calc(var(--field-height) - 4px);

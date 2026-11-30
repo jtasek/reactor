@@ -20,7 +20,7 @@
 }
 
 .slider input[type=range]:focus-visible {
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 2px;
 }
@@ -30,7 +30,7 @@
 
 {
     background: transparent;
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     height: 3px;
     width: 100%;
@@ -65,7 +65,7 @@
 }
 
 .track {
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
     border: 0;
     display: flex;
     flex-direction: row;
@@ -98,4 +98,4 @@
 .upper {
     background: var(--control-track-color);
     transition: left .18s cubic-bezier(.4, 0, .2, 1);
-}
+}

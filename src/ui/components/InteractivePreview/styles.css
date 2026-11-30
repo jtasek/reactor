@@ -123,7 +123,7 @@
 .toolbar > label select,
 .toolbar > button {
     border: 1px solid var(--hairline-color);
-    border-radius: calc(var(--radius-md) * 3);
+    border-radius: var(--radius-xl);
     background: var(--control-background);
     min-height: 36px;
 }

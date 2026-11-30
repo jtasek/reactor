@@ -2,7 +2,7 @@
     align-items: center;
     backdrop-filter: var(--backdrop-filter);
     background: var(--control-background);
-    border-radius: var(--border-radius);
+    border-radius: var(--radius-lg);
     box-shadow: var(--box-shadow);
     box-sizing: border-box;
     color: var(--text-color);

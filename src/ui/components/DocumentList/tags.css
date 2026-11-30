@@ -12,7 +12,7 @@
     align-items: center;
     background: var(--tag-background);
     border: 0;
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     box-sizing: border-box;
     color: var(--tag-color);
     display: inline-flex;
@@ -108,7 +108,7 @@
     align-items: center;
     background: transparent;
     border: 0;
-    border-radius: 100rem;
+    border-radius: var(--radius-full);
     color: var(--text-secondary-color);
     display: inline-flex;
     flex: none;
