@@ -248,18 +248,6 @@ export const DocumentCard: FC<Props> = ({
             <div className={styles.thumbnail} role="presentation" onClick={openPreview}>
                 <DocumentThumbnail document={document} />
             </div>
-            <button
-                ref={moreButton}
-                type="button"
-                className={styles.more}
-                aria-label={`Actions for ${document.name}`}
-                title="Actions"
-                aria-haspopup="menu"
-                aria-expanded={Boolean(menuAt)}
-                onClick={openMenu}
-            >
-                <Ellipsis size={18} strokeWidth={1.75} aria-hidden="true" />
-            </button>
             <div className={styles.cardInfo}>
                 <div className={styles.cardTitle}>
                     {current && (
@@ -333,6 +321,18 @@ export const DocumentCard: FC<Props> = ({
                     />
                 )}
             </div>
+            <button
+                ref={moreButton}
+                type="button"
+                className={styles.more}
+                aria-label={`Actions for ${document.name}`}
+                title="Actions"
+                aria-haspopup="menu"
+                aria-expanded={Boolean(menuAt)}
+                onClick={openMenu}
+            >
+                <Ellipsis size={18} strokeWidth={1.75} aria-hidden="true" />
+            </button>
             {menuAt && (
                 <ExplorerMenu
                     label={`Actions for ${document.name}`}
