@@ -36,8 +36,6 @@ const trackingTrees = () => {
                 { value: store },
                 createElement(Shape, {
                     shapeId,
-                    inSelectedGroup: false,
-                    inClosedGroup: false,
                     states: containerStatesOf(store.state.currentDocument)
                 })
             )
@@ -53,9 +51,10 @@ const trackingTrees = () => {
 
 describe('a shape on the canvas', () => {
     // Shapes render on every drag frame. Each state hook starts its own tracking
-    // tree and subscription, so a shape reads all its state through one.
-    it('reads its state through one tracking tree', () => {
-        expect(trackingTrees()).toBe(1);
+    // tree and subscription, so a shape reads all its state through one, and its
+    // outline, which reads whether it is selected or hovered, through one more.
+    it('reads its state through one tracking tree and its outline through another', () => {
+        expect(trackingTrees()).toBe(2);
     });
 
     // Clearing a selection redraws each shape: one reading every group's flags
@@ -87,8 +86,6 @@ describe('a shape on the canvas', () => {
                     { value: store },
                     createElement(Shape, {
                         shapeId,
-                        inSelectedGroup: false,
-                        inClosedGroup: false,
                         states
                     })
                 )
@@ -202,8 +199,6 @@ describe('a shape on the canvas', () => {
                 { value: store },
                 createElement(Shape, {
                     shapeId: instanceId,
-                    inSelectedGroup: false,
-                    inClosedGroup: false,
                     states: containerStatesOf(store.state.currentDocument)
                 })
             )

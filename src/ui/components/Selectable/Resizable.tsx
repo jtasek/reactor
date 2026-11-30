@@ -138,10 +138,6 @@ const ShapeHandles: FC<Props> = ({ shape }) => {
     const activeCorner =
         gesture.kind === 'rounding' && gesture.shapeId === shape.id ? gesture.corner : undefined;
 
-    if (!shape.selected) {
-        return null;
-    }
-
     const box = getShapeBounds(shape);
 
     if (!box?.topLeft || !box?.bottomRight) {
