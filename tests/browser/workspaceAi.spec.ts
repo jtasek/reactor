@@ -151,15 +151,12 @@ test('lets an admin turn AI off for a workspace on the Sharing page', async ({ p
     await page.goto('/sharing');
 
     const section = page.getByRole('region', { name: 'AI' });
-    const toggle = section.getByRole('checkbox', {
-        name: 'Let members use Edit with words in this workspace’s documents'
-    });
+    const toggle = section.getByRole('checkbox', { name: 'Members can use Edit with words' });
     await expect(toggle).toBeChecked();
-    await expect(section.getByText(/Reactor keeps who asked/)).toBeVisible();
+    await expect(section.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
 
     await toggle.click();
     await expect(toggle).not.toBeChecked();
-    await expect(section.getByText(/AI is off/)).toBeVisible();
     expect(changes).toEqual([{ enabled: false }]);
 
     await toggle.click();

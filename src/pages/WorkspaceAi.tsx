@@ -1,5 +1,4 @@
 import React, { FC, useState } from 'react';
-import { AI_DISCLOSURE } from 'src/ai/disclosure';
 import { sharingRequest } from 'src/app/services/invitations';
 import type { Workspace } from 'src/app/services/api';
 import { Problem } from 'src/ui/components/Controls';
@@ -42,15 +41,11 @@ export const WorkspaceAi: FC<{ workspace: Workspace; onChanged: (ai: boolean) =>
                     disabled={busy}
                     onChange={(event) => change(event.target.checked)}
                 />
-                Let members use Edit with words in this workspace’s documents
+                Members can use Edit with words
             </label>
             <p className={styles.secondary}>
-                {workspace.ai
-                    ? 'Editors can ask AI to propose changes and review them before they are made.'
-                    : 'AI is off: the editor hides its AI entries here and the server refuses AI requests.'}
+                Requests go to this server’s AI provider. <a href="/privacy">Privacy policy</a>
             </p>
-            <p className={styles.secondary}>{AI_DISCLOSURE.sent}</p>
-            <p className={styles.secondary}>{AI_DISCLOSURE.kept}</p>
             {problem && <Problem>{problem}</Problem>}
         </section>
     );

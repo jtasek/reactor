@@ -136,28 +136,24 @@ export const Sharing: FC = () => {
             <div className={styles.content}>
                 <article className={styles.sheet}>
                     <h1>Sharing</h1>
-                    <p>
-                        Invite someone to all documents in a workspace, including documents added
-                        later.
-                    </p>
+                    <p>Invite people to every document in a workspace.</p>
                     {account.kind !== 'signedIn' ? (
                         <p>
-                            Sign in to manage workspace invitations.{' '}
-                            <a href="/login?returnTo=/sharing">Sign in</a>
+                            Sign in to invite people. <a href="/login?returnTo=/sharing">Sign in</a>
                         </p>
                     ) : (
                         <>
                             {workspaces === undefined ? (
                                 <p role="status">Loading workspaces…</p>
                             ) : workspaces.length === 0 ? (
-                                <p>You are not an admin of any workspace.</p>
+                                <p>You’re not an admin of any workspace.</p>
                             ) : (
                                 <>
                                     <section
                                         className={styles.card}
                                         aria-labelledby="invite-heading"
                                     >
-                                        <h2 id="invite-heading">Invite to a workspace</h2>
+                                        <h2 id="invite-heading">Invite</h2>
                                         <Select
                                             label="Workspace"
                                             disabled={busy}
@@ -192,17 +188,12 @@ export const Sharing: FC = () => {
                                                     setRole(event.target.value as InvitationRole)
                                                 }
                                             >
-                                                <option value="editor">
-                                                    Editor — can edit documents
-                                                </option>
-                                                <option value="viewer">
-                                                    Viewer — can view documents
-                                                </option>
+                                                <option value="editor">Can edit</option>
+                                                <option value="viewer">Can view</option>
                                             </Select>
                                             <p className={styles.secondary}>
-                                                Only this email address can accept. Links expire
-                                                after 7 days. Creating another invitation for the
-                                                same email replaces its pending link.
+                                                Only this email can accept. The link expires in 7
+                                                days.
                                             </p>
                                             <Button
                                                 kind="primary"
@@ -211,15 +202,12 @@ export const Sharing: FC = () => {
                                                     busy || !workspaceId || pending === undefined
                                                 }
                                             >
-                                                {busy ? 'Please wait…' : 'Create invitation'}
+                                                {busy ? 'Please wait…' : 'Create link'}
                                             </Button>
                                         </form>
                                         {link && (
                                             <div role="status" className={styles.result}>
-                                                <p>
-                                                    Invitation ready. Copy the link and send it to
-                                                    the recipient.
-                                                </p>
+                                                <p>Send this link to {created?.email}.</p>
                                                 <Field
                                                     label="Invitation link"
                                                     type="text"
@@ -228,7 +216,7 @@ export const Sharing: FC = () => {
                                                     onFocus={(event) => event.target.select()}
                                                 />
                                                 <Button onClick={copy}>
-                                                    {copied ? 'Copied' : 'Copy invitation link'}
+                                                    {copied ? 'Copied' : 'Copy link'}
                                                 </Button>
                                             </div>
                                         )}
@@ -286,10 +274,6 @@ export const Sharing: FC = () => {
                                         aria-labelledby="pending-heading"
                                     >
                                         <h2 id="pending-heading">Pending invitations</h2>
-                                        <p className={styles.secondary}>
-                                            Revoking a pending invitation invalidates its link. It
-                                            does not remove someone who has already joined.
-                                        </p>
                                         {pending === undefined ? (
                                             <p role="status">Loading invitations…</p>
                                         ) : pending.length === 0 ? (
@@ -306,8 +290,8 @@ export const Sharing: FC = () => {
                                                             <strong>{item.email}</strong>
                                                             <span>
                                                                 {item.role === 'editor'
-                                                                    ? 'Editor'
-                                                                    : 'Viewer'}
+                                                                    ? 'Can edit'
+                                                                    : 'Can view'}
                                                             </span>
                                                             <span>
                                                                 <CalendarDays
