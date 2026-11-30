@@ -10,7 +10,13 @@ export { styles as pageBarStyles };
  * Glass only where it floats over a board or player; solid on pages.
  */
 export const PageBar: FC<{
-    back: { href: string; label: string; onClick?: MouseEventHandler<HTMLAnchorElement> };
+    back?: {
+        href: string;
+        label: string;
+        /** Defaults to "Back to <label>", lower-cased for a place such as Canvas. */
+        ariaLabel?: string;
+        onClick?: MouseEventHandler<HTMLAnchorElement>;
+    };
     title: string;
     /** The document the page belongs to, shown before the title. */
     name?: string;
@@ -23,15 +29,19 @@ export const PageBar: FC<{
         className={className ? `${styles.bar} ${className}` : styles.bar}
         data-glass={glass || undefined}
     >
-        <a
-            className={styles.back}
-            href={back.href}
-            onClick={back.onClick}
-            aria-label={`Back to ${back.label.toLowerCase()}`}
-        >
-            <Icon icon={{ component: ArrowLeft, size: 18 }} />
-            <span>{back.label}</span>
-        </a>
+        {back ? (
+            <a
+                className={styles.back}
+                href={back.href}
+                onClick={back.onClick}
+                aria-label={back.ariaLabel ?? `Back to ${back.label.toLowerCase()}`}
+            >
+                <Icon icon={{ component: ArrowLeft, size: 18 }} />
+                <span>{back.label}</span>
+            </a>
+        ) : (
+            <span />
+        )}
         <div className={styles.identity}>
             {name && (
                 <>
