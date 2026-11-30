@@ -12,6 +12,7 @@ import {
 } from 'src/app/services/invitations';
 import { Avatars } from 'src/ui/components/Avatars';
 import { Button, Field, Problem, Select } from 'src/ui/components/Controls';
+import { PageBar, pageBarStyles } from 'src/ui/components/PageBar';
 import styles from './Sharing.css';
 
 export const Sharing: FC = () => {
@@ -123,10 +124,16 @@ export const Sharing: FC = () => {
 
     return (
         <main className={styles.page}>
+            <PageBar
+                back={{ href: '/documents', label: 'Documents' }}
+                title="Reactor"
+                heading={false}
+            >
+                <a className={pageBarStyles.action} href="/account">
+                    Account
+                </a>
+            </PageBar>
             <div className={styles.content}>
-                <nav aria-label="Sharing page">
-                    <a href="/documents">Documents</a> · <a href="/account">Account</a>
-                </nav>
                 <h1>Sharing</h1>
                 <p>
                     Invite someone to all documents in a workspace, including documents added later.

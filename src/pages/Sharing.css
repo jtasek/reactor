@@ -5,12 +5,13 @@
   font-family: var(--font-ui);
   height: 100%;
   overflow: auto;
-  padding: 32px 16px;
+  padding-bottom: 32px;
 }
 
 .content {
   margin: 0 auto;
   max-width: 640px;
+  padding: 16px 16px 0;
 }
 
 .page h1 { font-size: var(--font-size-display); font-weight: var(--font-weight-bold); letter-spacing: var(--tracking-display); margin: 16px 0 8px; }
@@ -41,7 +42,7 @@
 .preview { height: calc(100% - 140px); min-height: 200px; }
 .preview > svg { height: 100%; width: 100%; }
 
-.page nav { align-items: center; display: flex; gap: 8px; min-height: 24px; }
+.viewer { height: calc(100% - 72px); padding: 16px 16px 0; box-sizing: border-box; }
 
 .member { flex-wrap: wrap; }
 .actions, .memberActions { display: flex; flex-wrap: wrap; gap: 8px; max-width: 100%; }

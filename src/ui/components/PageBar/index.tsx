@@ -21,10 +21,12 @@ export const PageBar: FC<{
     /** The document the page belongs to, shown before the title. */
     name?: string;
     detail?: string;
+    /** False where the page's own content holds its heading. */
+    heading?: boolean;
     glass?: boolean;
     className?: string;
     children?: ReactNode;
-}> = ({ back, title, name, detail, glass, className, children }) => (
+}> = ({ back, title, name, detail, heading = true, glass, className, children }) => (
     <header
         className={className ? `${styles.bar} ${className}` : styles.bar}
         data-glass={glass || undefined}
@@ -54,7 +56,7 @@ export const PageBar: FC<{
                 </>
             )}
             <span className={styles.page}>
-                <h1>{title}</h1>
+                {heading ? <h1>{title}</h1> : title}
                 {detail && ` · ${detail}`}
             </span>
         </div>
