@@ -1,6 +1,7 @@
-import { ArrowLeft, Play, Undo2, Redo2 } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { json } from 'overmind';
 import { Icon } from 'src/ui/components/Icon';
+import { PageBar, PageBarHistory, pageBarStyles } from 'src/ui/components/PageBar';
 import { registerEditor } from './registerEditor';
 import React, {
     Suspense,
@@ -447,37 +448,24 @@ function FlowWorkspace() {
 
     return (
         <main ref={workspace} className={styles.flow}>
-            <header className={styles.toolbar}>
-                <a href="/" aria-label="Back to canvas">
-                    <Icon icon={{ component: ArrowLeft, size: 18 }} />
-                    <span className={styles.canvasLabel}>Canvas</span>
-                </a>
-                <div className={styles.title}>
-                    <span className={styles.documentName}>{document.name}</span>
-                    <span className={styles.summary}>
-                        <h1>Flow</h1>
-                        {machine.states.length > 0 &&
-                            ` · ${count(machine.states.length, 'screen')} · ${count(linkCount, 'link')}`}
-                    </span>
-                </div>
-                <div className={styles.history}>
-                    <button
-                        disabled={!canUndo}
-                        aria-label="Undo"
-                        title="Undo (Ctrl/⌘ Z)"
-                        onClick={() => effects.collaboration.undo(document.id)}
-                    >
-                        <Icon icon={{ component: Undo2, size: 18 }} />
-                    </button>
-                    <button
-                        disabled={!canRedo}
-                        aria-label="Redo"
-                        title="Redo (Ctrl/⌘ Shift Z)"
-                        onClick={() => effects.collaboration.redo(document.id)}
-                    >
-                        <Icon icon={{ component: Redo2, size: 18 }} />
-                    </button>
-                </div>
+            <PageBar
+                className={styles.toolbar}
+                back={{ href: '/', label: 'Canvas' }}
+                name={document.name}
+                title="Flow"
+                detail={
+                    machine.states.length > 0
+                        ? `${count(machine.states.length, 'screen')} · ${count(linkCount, 'link')}`
+                        : undefined
+                }
+                glass
+            >
+                <PageBarHistory
+                    canUndo={canUndo}
+                    canRedo={canRedo}
+                    onUndo={() => effects.collaboration.undo(document.id)}
+                    onRedo={() => effects.collaboration.redo(document.id)}
+                />
                 {machine.states.length > 0 && (
                     <FlowCheck
                         machine={machine}
@@ -495,14 +483,14 @@ function FlowWorkspace() {
                     />
                 )}
                 <a
-                    className={styles.play}
+                    className={pageBarStyles.primary}
                     aria-label="Play prototype"
                     href={`/prototype${playFrom ? `?screen=${encodeURIComponent(playFrom)}` : ''}`}
                 >
                     <Icon icon={{ component: Play, size: 16 }} />
-                    Play
+                    <span>Play</span>
                 </a>
-            </header>
+            </PageBar>
             <p role="status" aria-live="polite" className={styles.hidden} data-flow-announce="">
                 {announcement}
             </p>

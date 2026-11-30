@@ -1,0 +1,81 @@
+import { ArrowLeft, Redo2, Undo2 } from 'lucide-react';
+import React, { type FC, type MouseEventHandler, type ReactNode } from 'react';
+import { Icon } from 'src/ui/components/Icon';
+import styles from './styles.css';
+
+export { styles as pageBarStyles };
+
+/**
+ * The header of every page: back on the left, the page centred, actions on the right.
+ * Glass only where it floats over a board or player; solid on pages.
+ */
+export const PageBar: FC<{
+    back: { href: string; label: string; onClick?: MouseEventHandler<HTMLAnchorElement> };
+    title: string;
+    /** The document the page belongs to, shown before the title. */
+    name?: string;
+    detail?: string;
+    glass?: boolean;
+    className?: string;
+    children?: ReactNode;
+}> = ({ back, title, name, detail, glass, className, children }) => (
+    <header
+        className={className ? `${styles.bar} ${className}` : styles.bar}
+        data-glass={glass || undefined}
+    >
+        <a
+            className={styles.back}
+            href={back.href}
+            onClick={back.onClick}
+            aria-label={`Back to ${back.label.toLowerCase()}`}
+        >
+            <Icon icon={{ component: ArrowLeft, size: 18 }} />
+            <span>{back.label}</span>
+        </a>
+        <div className={styles.identity}>
+            {name && (
+                <>
+                    <span className={styles.name} title={name}>
+                        {name}
+                    </span>
+                    <span className={styles.separator} aria-hidden="true">
+                        ·
+                    </span>
+                </>
+            )}
+            <span className={styles.page}>
+                <h1>{title}</h1>
+                {detail && ` · ${detail}`}
+            </span>
+        </div>
+        <div className={styles.actions}>{children}</div>
+    </header>
+);
+
+export const PageBarHistory: FC<{
+    canUndo: boolean;
+    canRedo: boolean;
+    onUndo: () => void;
+    onRedo: () => void;
+}> = ({ canUndo, canRedo, onUndo, onRedo }) => (
+    <div className={styles.history} role="group" aria-label="Document history">
+        <button
+            type="button"
+            disabled={!canUndo}
+            aria-label="Undo"
+            title="Undo (Ctrl/⌘ Z)"
+            onClick={onUndo}
+        >
+            <Icon icon={{ component: Undo2, size: 18 }} />
+        </button>
+        <button
+            type="button"
+            disabled={!canRedo}
+            aria-label="Redo"
+            title="Redo (Ctrl/⌘ Shift Z)"
+            onClick={onRedo}
+        >
+            <Icon icon={{ component: Redo2, size: 18 }} />
+        </button>
+    </div>
+);

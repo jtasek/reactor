@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { Icon } from 'src/ui/components/Icon';
+import { pageBarStyles } from 'src/ui/components/PageBar';
 import type { FlowRef, Machine } from 'src/app/flowMachine';
 import type { Point } from 'src/app/types';
 import styles from './Flow.css';
@@ -79,7 +80,7 @@ export function FlowCheck({
     return (
         <div ref={root} className={styles.checkRoot}>
             <button
-                className={styles.check}
+                className={`${pageBarStyles.action} ${styles.check}`}
                 data-flow-check={count}
                 data-problems={count > 0}
                 aria-expanded={open}

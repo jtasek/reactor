@@ -1,0 +1,159 @@
+.bar {
+    position: sticky;
+    top: 12px;
+    z-index: 2;
+    /* The title stays centred whatever the two sides hold. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    min-height: 48px;
+    margin: 12px 12px 0;
+    padding: 0 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--box-shadow);
+    color: var(--text-color);
+    font-family: var(--font-ui);
+    font-size: var(--font-size-body);
+}
+.bar[data-glass] {
+    background: var(--control-background);
+    backdrop-filter: var(--backdrop-filter);
+}
+.bar :is(.back, .action, .primary),
+.bar .history button {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+.bar :is(.back, .action, .primary):focus-visible,
+.bar .history button:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 1px;
+}
+.bar :is(.back, .action):hover:not(:disabled),
+.bar .history button:hover:not(:disabled) {
+    background: var(--menu-hover);
+}
+.bar :is(.action, .primary):disabled,
+.bar .history button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.bar .back {
+    justify-self: start;
+}
+/* The one main action of the page. */
+.bar .primary {
+    padding: 0 14px;
+    color: var(--on-selection-color);
+    background: var(--selection-color);
+    font-weight: var(--font-weight-semibold);
+}
+.bar .primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--selection-color) 88%, #000);
+}
+.identity {
+    min-width: 0;
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+    align-items: baseline;
+    line-height: var(--line-height-callout);
+    white-space: nowrap;
+}
+.bar .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: var(--font-weight-semibold);
+}
+.bar :is(.separator, .page) {
+    flex: none;
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-callout);
+}
+.bar .page h1 {
+    display: inline;
+    margin: 0;
+    font: inherit;
+    letter-spacing: normal;
+}
+.bar .page:first-child {
+    color: var(--text-color);
+    font-size: inherit;
+    font-weight: var(--font-weight-semibold);
+}
+.actions {
+    display: flex;
+    justify-self: end;
+    align-items: center;
+    gap: 4px;
+}
+.history {
+    display: flex;
+    border-radius: var(--radius-full);
+    background: var(--field-background);
+}
+.bar .history button {
+    padding: 0 8px;
+}
+
+@media (pointer: coarse) {
+    .bar :is(.back, .action, .primary),
+    .bar .history button {
+        min-height: 44px;
+    }
+}
+@media (max-width: 600px) {
+    .bar {
+        display: flex;
+        margin: 8px 8px 0;
+    }
+    .identity {
+        flex: 1;
+    }
+    .back > span,
+    .bar :is(.name, .separator),
+    .primary > span {
+        display: none;
+    }
+    .bar .page {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--text-color);
+        font-size: inherit;
+        font-weight: var(--font-weight-semibold);
+    }
+    .bar .primary {
+        width: 32px;
+        padding: 0;
+    }
+}
+@media (max-width: 380px) {
+    .identity {
+        visibility: hidden;
+    }
+}
+@media (prefers-reduced-transparency: reduce) {
+    .bar[data-glass] {
+        background: var(--surface);
+        backdrop-filter: none;
+    }
+}

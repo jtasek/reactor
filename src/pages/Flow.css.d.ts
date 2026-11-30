@@ -3,7 +3,6 @@ declare namespace FlowCssNamespace {
     add: string;
     badge: string;
     board: string;
-    canvasLabel: string;
     check: string;
     checkCount: string;
     checkLabel: string;
@@ -11,7 +10,6 @@ declare namespace FlowCssNamespace {
     checkRoot: string;
     connections: string;
     control: string;
-    documentName: string;
     dot: string;
     effect: string;
     empty: string;
@@ -24,7 +22,6 @@ declare namespace FlowCssNamespace {
     groupNote: string;
     handle: string;
     hidden: string;
-    history: string;
     list: string;
     live: string;
     more: string;
@@ -32,14 +29,11 @@ declare namespace FlowCssNamespace {
     newState: string;
     noteDot: string;
     notice: string;
-    play: string;
     problem: string;
     screen: string;
     screenName: string;
     sentence: string;
-    summary: string;
     thumb: string;
-    title: string;
     toolbar: string;
     world: string;
   }
