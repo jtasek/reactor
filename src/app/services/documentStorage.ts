@@ -527,8 +527,9 @@ export function readShapeGeometry(value: unknown) {
                 )
             };
         default:
+            if (typeof s.type !== 'string') throw new Error('Expected a shape type');
             throw new UnreadableContent(
-                `it has ${String(s.type)} shapes, which this version does not draw`
+                `it has ${s.type} shapes, which this version does not draw`
             );
     }
 }

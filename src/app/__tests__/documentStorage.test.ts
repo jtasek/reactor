@@ -87,6 +87,13 @@ describe('document storage', () => {
         expect(
             opened({ version: 1, currentDocumentId: 'd', documents: { d: { id: 'd' } } })
         ).toEqual([]);
+
+        delete (Object.values(saved.documents.e.shapes)[0] as { type?: string }).type;
+        migratePersistedState(saved, undefined, onUnreadable);
+        expect(onUnreadable).toHaveBeenLastCalledWith({
+            name: 'Old',
+            reason: 'part of it is damaged or in a form this version cannot read'
+        });
     });
 
     it.each([-1, 0, 1.5, SCHEMA_VERSION + 1])(
