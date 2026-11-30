@@ -30,6 +30,7 @@
     display: inline-flex;
     margin: 0 4px;
     font-size: var(--font-size-callout);
+    white-space: nowrap;
 }
 
 .documentList button {
@@ -495,6 +496,15 @@
 
     .panel {
         padding: 20px 16px 0;
+    }
+
+    /* The avatar alone, so the page title keeps its place; the name stays for screen readers. */
+    .account [data-account-name] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 
     .search {

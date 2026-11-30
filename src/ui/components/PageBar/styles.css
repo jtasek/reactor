@@ -145,6 +145,9 @@
         width: 32px;
         padding: 0;
     }
+    .bar .action {
+        padding: 0 8px;
+    }
 }
 @media (max-width: 380px) {
     .identity {
