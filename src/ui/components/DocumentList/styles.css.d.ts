@@ -1,32 +1,31 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
     account: string;
+    badge: string;
     browseControls: string;
     card: string;
-    cardFooter: string;
-    cardHeader: string;
+    cardInfo: string;
     cardTitle: string;
     changeOutline: string;
     clearFilters: string;
     current: string;
-    dateFilter: string;
+    deletedLink: string;
     deletedName: string;
     documentList: string;
     empty: string;
     filterSummary: string;
     grid: string;
-    iconActions: string;
+    hidden: string;
     iconButton: string;
     layoutToggle: string;
     meta: string;
+    more: string;
     nameButton: string;
     nameInput: string;
     panel: string;
-    resultCount: string;
     search: string;
+    sort: string;
     subtitle: string;
-    tagFilter: string;
-    templateMark: string;
     thumbnail: string;
     thumbnailEmpty: string;
     thumbnailSvg: string;

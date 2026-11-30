@@ -14,11 +14,14 @@ import { daysLeftInRecentlyDeleted, documentModifiedLabel } from 'src/app/docume
 import { tagKey, type TagTone } from 'src/app/tagTones';
 import { Button } from '../Controls';
 import { Dialog } from '../Dialog';
-import { CalendarDays, Clock, Copy, LayoutTemplate, Pencil, RotateCcw, Trash2 } from 'lucide-react';
+import { Copy, Ellipsis, LayoutTemplate, Pencil, RotateCcw, Tag, Trash2 } from 'lucide-react';
+import type { Point } from 'src/app/types';
+import { ExplorerMenu, type ExplorerMenuItem } from '../Explorer/ExplorerMenu';
 import { Avatars } from '../Avatars';
 import { documentPeople } from './documentPeople';
 import { DocumentTags } from './DocumentTags';
 import { DocumentThumbnail } from './DocumentThumbnail';
+import { TagPicker } from './TagPicker';
 import styles from './styles.css';
 
 const daysLeftLabel = (days: number) => (days === 1 ? '1 day left' : `${days} days left`);
@@ -65,8 +68,10 @@ export const DocumentCard: FC<Props> = ({
     const [confirming, setConfirming] = useState(false);
     const [editingName, setEditingName] = useState(false);
     const [draftName, setDraftName] = useState('');
+    const [menuAt, setMenuAt] = useState<Point>();
+    const [editingTags, setEditingTags] = useState(false);
     const nameInput = useRef<HTMLInputElement>(null);
-    const renameButton = useRef<HTMLButtonElement>(null);
+    const moreButton = useRef<HTMLButtonElement>(null);
     const restoreRenameFocus = useRef(false);
     // A browser that blurs the field as it is removed must not save what Escape discarded.
     const discardingName = useRef(false);
@@ -81,7 +86,7 @@ export const DocumentCard: FC<Props> = ({
 
         if (restoreRenameFocus.current) {
             restoreRenameFocus.current = false;
-            renameButton.current?.focus();
+            moreButton.current?.focus();
         }
     }, [editingName]);
 
@@ -170,15 +175,98 @@ export const DocumentCard: FC<Props> = ({
             }
         });
 
+    const edited = documentModifiedLabel(document.modified, now);
+    const menuItems: ExplorerMenuItem[] = deleted
+        ? [
+              {
+                  id: 'restore',
+                  label: 'Restore',
+                  icon: { component: RotateCcw, size: 16 },
+                  disabled: !canDelete,
+                  onRun: restore
+              },
+              {
+                  id: 'delete',
+                  label: 'Delete now…',
+                  icon: { component: Trash2, size: 16 },
+                  danger: true,
+                  disabled: !canDelete,
+                  onRun: confirmDelete
+              }
+          ]
+        : [
+              {
+                  id: 'rename',
+                  label: 'Rename',
+                  icon: { component: Pencil, size: 16 },
+                  disabled: readOnly,
+                  onRun: beginRename
+              },
+              {
+                  id: 'duplicate',
+                  label: 'Duplicate',
+                  icon: { component: Copy, size: 16 },
+                  onRun: clone
+              },
+              {
+                  id: 'template',
+                  label: 'Save as template',
+                  icon: { component: LayoutTemplate, size: 16 },
+                  onRun: keepAsTemplate
+              },
+              {
+                  id: 'tags',
+                  label: 'Tags…',
+                  icon: { component: Tag, size: 16 },
+                  disabled: readOnly,
+                  onRun: () => setEditingTags(true)
+              },
+              'separator',
+              {
+                  id: 'delete',
+                  label: 'Delete',
+                  icon: { component: Trash2, size: 16 },
+                  danger: true,
+                  disabled: !canDelete,
+                  onRun: trash
+              }
+          ];
+    const openMenu = () => {
+        const box = moreButton.current?.getBoundingClientRect();
+
+        setMenuAt(menuAt || !box ? undefined : { x: box.left, y: box.bottom + 4 });
+    };
+
     return (
         <li
             className={styles.card}
             aria-current={current || undefined}
             data-deleted={deleted ? true : undefined}
+            data-menu={menuAt || editingTags ? true : undefined}
             onDoubleClick={openCard}
         >
-            <header className={styles.cardHeader}>
+            <div className={styles.thumbnail} role="presentation" onClick={openPreview}>
+                <DocumentThumbnail document={document} />
+            </div>
+            <button
+                ref={moreButton}
+                type="button"
+                className={styles.more}
+                aria-label={`Actions for ${document.name}`}
+                title="Actions"
+                aria-haspopup="menu"
+                aria-expanded={Boolean(menuAt)}
+                onClick={openMenu}
+            >
+                <Ellipsis size={18} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+            <div className={styles.cardInfo}>
                 <div className={styles.cardTitle}>
+                    {current && (
+                        <span className={styles.current} title="Open now">
+                            <span className={styles.hidden}>Current</span>
+                        </span>
+                    )}
                     {deleted ? (
                         <span className={styles.deletedName}>{document.name}</span>
                     ) : editingName ? (
@@ -202,136 +290,71 @@ export const DocumentCard: FC<Props> = ({
                             {document.name}
                         </button>
                     )}
-                    {current && <span className={styles.current}>Current</span>}
                     {outdated ? (
                         <span
-                            className={styles.current}
+                            className={styles.badge}
                             title="A newer version of Reactor is available. Reload to edit."
                         >
                             Reload to edit
                         </span>
                     ) : (
-                        readOnly && <span className={styles.current}>View only</span>
+                        readOnly && <span className={styles.badge}>View only</span>
                     )}
-                </div>
-                <span className={styles.meta}>
                     <Avatars people={documentPeople(document).map((name) => ({ name }))} />
+                </div>
+                <div className={styles.meta}>
                     <time
                         dateTime={document.modified.toISOString()}
                         title={`Last edited ${document.modified.toLocaleString()}`}
                     >
-                        <CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />
-                        {documentModifiedLabel(document.modified, now)}
+                        Edited{' '}
+                        {edited === 'Today' || edited === 'Yesterday'
+                            ? edited.toLowerCase()
+                            : edited}
                     </time>
-                    {deleted ? (
-                        <span>
-                            <Clock size={14} strokeWidth={1.5} aria-hidden="true" />
-                            {daysLeftLabel(daysLeftInRecentlyDeleted(deleted, now))}
-                        </span>
-                    ) : (
-                        <span>
-                            {document.shapesIds.length}{' '}
-                            {document.shapesIds.length === 1 ? 'shape' : 'shapes'}
-                        </span>
-                    )}
-                </span>
-            </header>
-            <div className={styles.thumbnail} role="presentation" onClick={openPreview}>
-                <DocumentThumbnail document={document} />
-            </div>
-            <div className={styles.cardFooter}>
-                {deleted && document.template ? (
-                    <span className={styles.templateMark}>
-                        <LayoutTemplate size={14} strokeWidth={1.5} aria-hidden="true" />
-                        Template
-                    </span>
-                ) : deleted || readOnly ? (
-                    <div />
-                ) : (
-                    <DocumentTags
-                        tags={[...document.tags]}
-                        availableTags={availableTags}
-                        tagTones={tagTones}
-                        onChange={changeTags}
-                        onTone={onTagTone}
-                        onFilter={onFilterTag}
-                    />
-                )}
-                <div
-                    className={styles.iconActions}
-                    role="group"
-                    aria-label={`Actions for ${document.name}`}
-                >
-                    {deleted ? (
+                    {deleted && (
                         <>
-                            <button
-                                className={styles.iconButton}
-                                type="button"
-                                aria-label={`Restore ${document.name}`}
-                                title={`Restore ${document.name}`}
-                                disabled={!canDelete}
-                                onClick={restore}
-                            >
-                                <RotateCcw size={16} strokeWidth={1.5} aria-hidden="true" />
-                            </button>
-                            <button
-                                className={styles.iconButton}
-                                type="button"
-                                data-action="delete"
-                                aria-label={`Delete ${document.name} now`}
-                                title={`Delete ${document.name} now`}
-                                disabled={!canDelete}
-                                onClick={confirmDelete}
-                            >
-                                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
-                            </button>
+                            <span aria-hidden="true">·</span>
+                            <span>{daysLeftLabel(daysLeftInRecentlyDeleted(deleted, now))}</span>
                         </>
-                    ) : (
+                    )}
+                    {deleted && document.template && (
                         <>
-                            <button
-                                ref={renameButton}
-                                className={styles.iconButton}
-                                type="button"
-                                aria-label={`Rename ${document.name}`}
-                                title={`Rename ${document.name}`}
-                                disabled={readOnly}
-                                onClick={beginRename}
-                            >
-                                <Pencil size={16} strokeWidth={1.5} aria-hidden="true" />
-                            </button>
-                            <button
-                                className={styles.iconButton}
-                                type="button"
-                                aria-label={`Clone ${document.name}`}
-                                title={`Clone ${document.name}`}
-                                onClick={clone}
-                            >
-                                <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
-                            </button>
-                            <button
-                                className={styles.iconButton}
-                                type="button"
-                                aria-label={`Save ${document.name} as a template`}
-                                title={`Save ${document.name} as a template`}
-                                onClick={keepAsTemplate}
-                            >
-                                <LayoutTemplate size={16} strokeWidth={1.5} aria-hidden="true" />
-                            </button>
-                            <button
-                                className={styles.iconButton}
-                                type="button"
-                                data-action="delete"
-                                aria-label={`Delete ${document.name}`}
-                                title={`Delete ${document.name}`}
-                                disabled={!canDelete}
-                                onClick={trash}
-                            >
-                                <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
-                            </button>
+                            <span aria-hidden="true">·</span>
+                            <span>Template</span>
                         </>
                     )}
                 </div>
+                {!deleted && document.tags.length > 0 && (
+                    <DocumentTags
+                        tags={[...document.tags]}
+                        tagTones={tagTones}
+                        onFilter={onFilterTag}
+                    />
+                )}
             </div>
+            {menuAt && (
+                <ExplorerMenu
+                    label={`Actions for ${document.name}`}
+                    position={menuAt}
+                    anchor={moreButton.current}
+                    items={menuItems}
+                    onClose={() => setMenuAt(undefined)}
+                />
+            )}
+            {editingTags && moreButton.current && (
+                <TagPicker
+                    anchor={moreButton.current}
+                    title="Edit tags"
+                    availableTags={availableTags}
+                    tagTones={tagTones}
+                    selectedTags={[...document.tags]}
+                    onChange={changeTags}
+                    onTone={onTagTone}
+                    onClose={() => setEditingTags(false)}
+                    allowCreate
+                />
+            )}
             <Dialog
                 title={`Delete “${document.name}” now?`}
                 description="It is deleted for good, on every device. This can’t be undone."
