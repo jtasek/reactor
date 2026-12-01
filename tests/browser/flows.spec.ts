@@ -1129,9 +1129,7 @@ test('shows creation only once, starts with unassigned controls and labels the s
     await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
     const inspector = page.getByRole('complementary', { name: 'Page Home' });
     await expect(inspector.getByText('Start page', { exact: true })).toBeVisible();
-    await expect(inspector.getByRole('button', { name: 'Start page', exact: true })).toHaveCount(
-        0
-    );
+    await expect(inspector.getByRole('button', { name: 'Start page', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Add interaction', exact: true }).click();
     const sources = page.getByRole('complementary', { name: 'Choose a control' });
     await expect(sources.getByRole('button', { name: /^Continue button/ })).toHaveCount(0);
