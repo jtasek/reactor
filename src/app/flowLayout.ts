@@ -197,8 +197,28 @@ function crosses(from: Point, to: Point, card: FlowCard) {
     );
 }
 
-const clear = (points: Point[], cards: readonly FlowCard[]) =>
-    points.slice(1).every((to, index) => cards.every((card) => !crosses(points[index], to, card)));
+/** Only cards within the path's bounds can be crossed, so the rest are skipped. */
+function clear(points: Point[], cards: readonly FlowCard[]) {
+    const xs = points.map((point) => point.x);
+    const ys = points.map((point) => point.y);
+    const [left, right, top, bottom] = [
+        Math.min(...xs),
+        Math.max(...xs),
+        Math.min(...ys),
+        Math.max(...ys)
+    ];
+    const near = cards.filter(
+        (card) =>
+            card.x < right &&
+            card.x + card.width > left &&
+            card.y < bottom &&
+            card.y + card.height > top
+    );
+
+    return points
+        .slice(1)
+        .every((to, index) => near.every((card) => !crosses(points[index], to, card)));
+}
 
 /** Drop repeated points; they make tiny rounded corners point in the wrong direction. */
 function compact(points: Point[]) {
@@ -287,17 +307,28 @@ function between(start: Point, end: Point, from: Side, to: Side, cards: readonly
     }
     const a = lead(start, from);
     const b = lead(end, to);
-    const candidates = cards.flatMap((card) => [
-        ...[card.y - FLOW.routeClearance, card.y + card.height + FLOW.routeClearance].map((y) =>
-            compact([start, a, { x: a.x, y }, { x: b.x, y }, b, end])
-        ),
-        ...[card.x - FLOW.routeClearance, card.x + card.width + FLOW.routeClearance].map((x) =>
-            compact([start, a, { x, y: a.y }, { x, y: b.y }, b, end])
-        )
-    ]);
+    // Cards in one row or column share their lanes; each lane is tried once.
+    const rows = new Set(
+        cards.flatMap((card) => [
+            card.y - FLOW.routeClearance,
+            card.y + card.height + FLOW.routeClearance
+        ])
+    );
+    const columns = new Set(
+        cards.flatMap((card) => [
+            card.x - FLOW.routeClearance,
+            card.x + card.width + FLOW.routeClearance
+        ])
+    );
+    const candidates = [
+        ...[...rows].map((y) => compact([start, a, { x: a.x, y }, { x: b.x, y }, b, end])),
+        ...[...columns].map((x) => compact([start, a, { x, y: a.y }, { x, y: b.y }, b, end]))
+    ];
+    // Shortest first, so only lanes up to the first clear one are checked.
     const local = candidates
-        .filter((points) => clear(points, cards))
-        .sort((first, second) => distance(first) - distance(second))[0];
+        .map((points) => ({ points, length: distance(points) }))
+        .sort((first, second) => first.length - second.length)
+        .find(({ points }) => clear(points, cards))?.points;
     if (local) {
         return { points: local, path: rounded(local) };
     }
@@ -312,7 +343,9 @@ function between(start: Point, end: Point, from: Side, to: Side, cards: readonly
 export function routeLinks(
     machine: Machine,
     layout: FlowLayout,
-    anchors: ReadonlyMap<string, Point> = new Map()
+    anchors: ReadonlyMap<string, Point> = new Map(),
+    /** While a card is dragged, links of other cards keep their last route until the drop. */
+    drag?: { moving: string; previous: ReadonlyMap<string, FlowLink> }
 ): FlowLink[] {
     const cards = new Map(layout.cards.map((card) => [card.id, card]));
     const arriving = new Map<string, number[]>();
@@ -347,6 +380,15 @@ export function routeLinks(
                     occupied.every((value) => Math.abs(point[axis] - value) >= FLOW.lane)
                 ) ?? desired;
             arriving.set(key, [...occupied, end[axis]]);
+            const kept =
+                drag && source.id !== drag.moving && target.id !== drag.moving
+                    ? drag.previous.get(transition.key)
+                    : undefined;
+            if (kept) {
+                links.push(kept);
+
+                return;
+            }
             if (source === target) {
                 const upper = {
                     x: start.x,

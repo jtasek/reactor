@@ -320,6 +320,26 @@ describe('routeLinks', () => {
         }
     });
 
+    it('routes only the dragged screen’s links while it moves', () => {
+        const machine = flowMachine(template('settings'));
+        const layout = layoutFlow(machine);
+        const settled = routeLinks(machine, layout);
+        const moving = layout.cards[0].id;
+        const moved = offsetLayout(layout, { [moving]: { x: 0, y: 200 } });
+        const dragged = routeLinks(machine, moved, new Map(), {
+            moving,
+            previous: new Map(settled.map((link) => [link.key, link]))
+        });
+        for (const link of dragged) {
+            const before = settled.find((item) => item.key === link.key)!;
+            if (link.from === moving || link.to === moving) {
+                expect(link).not.toEqual(before);
+            } else {
+                expect(link).toBe(before);
+            }
+        }
+    });
+
     it('spreads arrowheads that arrive at the same screen', () => {
         const machine = flowMachine(template('settings'));
         const layout = layoutFlow(machine);

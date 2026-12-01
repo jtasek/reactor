@@ -31,7 +31,14 @@ import {
     type Transition,
     type IdleControl
 } from 'src/app/flowMachine';
-import { FLOW, layoutFlow, offsetLayout, routeLinks, type FlowLayout } from 'src/app/flowLayout';
+import {
+    FLOW,
+    layoutFlow,
+    offsetLayout,
+    routeLinks,
+    type FlowLayout,
+    type FlowLink
+} from 'src/app/flowLayout';
 import { isOutdated, isReadOnly } from 'src/app/documentAccess';
 import type { Document, InteractionSettings, Point } from 'src/app/types';
 import {
@@ -197,6 +204,11 @@ function FlowWorkspace() {
     });
     const [saveFailed, setSaveFailed] = useState(false);
     const dragStart = useRef<Point | undefined>(undefined);
+    // While a card is dragged, only its own links are routed again.
+    const [moving, setMoving] = useState<{
+        id: string;
+        previous: ReadonlyMap<string, FlowLink>;
+    }>();
     const keep = (next: Record<string, Point>) => {
         setOffsets(next);
         try {
@@ -211,8 +223,12 @@ function FlowWorkspace() {
         const next = { ...offsets, [id]: { x: origin.x + by.x, y: origin.y + by.y } };
         if (done) {
             dragStart.current = undefined;
+            setMoving(undefined);
             keep(next);
         } else {
+            if (moving?.id !== id) {
+                setMoving({ id, previous: new Map(links.map((link) => [link.key, link])) });
+            }
             setOffsets(next);
         }
     };
@@ -321,7 +337,16 @@ function FlowWorkspace() {
 
         return result;
     }, [layout, pictures, machine]);
-    const links = useMemo(() => routeLinks(machine, layout, anchors), [machine, layout, anchors]);
+    const links = useMemo(
+        () =>
+            routeLinks(
+                machine,
+                layout,
+                anchors,
+                moving && { moving: moving.id, previous: moving.previous }
+            ),
+        [machine, layout, anchors, moving]
+    );
 
     useEffect(() => {
         // The designer's shortcuts run only on the canvas page.
