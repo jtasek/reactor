@@ -32,6 +32,7 @@ import { useAiEdit, useAiEditView } from 'src/app/aiHooks';
 import { ResetDocumentDialog } from 'src/ui/components/ResetDocumentDialog';
 import { DocumentHistory } from 'src/ui/components/DocumentHistory';
 import { MoveDocuments } from 'src/ui/components/MoveDocuments';
+import { IncompatibleDocuments } from 'src/ui/components/IncompatibleDocuments';
 import { DocumentSize } from 'src/ui/components/DocumentSize';
 import { FirstRun } from 'src/ui/components/FirstRun';
 import { registerEditor } from './registerEditor';
@@ -125,6 +126,7 @@ export const Designer: FC = () => {
             <ResetDocumentDialog />
             <DocumentHistory />
             <MoveDocuments />
+            <IncompatibleDocuments />
             <DocumentSize />
             <FirstRun />
         </div>

@@ -187,27 +187,25 @@ describe('draw order', () => {
         ]);
     });
 
-    it('orders shapes saved before version 4 as they were saved, after a backup', async () => {
+    it('orders shapes saved before version 4 as they were saved', async () => {
         const original = saved([undefined, undefined, undefined], 3);
-        const { store, storage } = createTestStore({ [PERSISTENCE_KEY]: original });
+        const { store } = createTestStore({ [PERSISTENCE_KEY]: original });
 
         await store.onInitialize();
 
         const { shapes, shapesIds } = store.state.currentDocument;
 
-        expect(storage.get(`${PERSISTENCE_KEY}:backup`)).toBe(original);
         expect(shapesIds).toEqual(['s0', 's1', 's2']);
         expect(shapesIds.map((id) => shapes[id].order)).toEqual(['a0', 'a1', 'a2']);
         expect(store.state.notifications.filter(({ type }) => type === 'error')).toEqual([]);
     });
 
-    it('backs up a current save whose orders had to be repaired', async () => {
+    it('repairs a current save whose orders are invalid', async () => {
         const original = saved(['a1', 'zz']);
-        const { store, storage } = createTestStore({ [PERSISTENCE_KEY]: original });
+        const { store } = createTestStore({ [PERSISTENCE_KEY]: original });
 
         await store.onInitialize();
 
-        expect(storage.get(`${PERSISTENCE_KEY}:backup`)).toBe(original);
         expect(store.state.currentDocument.shapes.s1.order).toBe('a2');
     });
 });

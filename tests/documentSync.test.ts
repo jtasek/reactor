@@ -1,8 +1,19 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { createDocument, createShape } from 'src/app/factories';
 import { DocumentDatabase } from 'src/app/services/documentDatabase';
-import { PERSISTENCE_KEY, serializePersistedState } from 'src/app/services/documentStorage';
-import { MIGRATED_KEY, accountCopy } from 'src/app/services/documentSync';
+import {
+    PERSISTENCE_KEY,
+    SCHEMA_VERSION,
+    hydrateDocument,
+    serializePersistedState
+} from 'src/app/services/documentStorage';
+import { accountCopy } from 'src/app/services/documentSync';
+import {
+    deleteIncompatibleDocuments,
+    importIncompatibleDocuments,
+    incompatibleDocuments,
+    trackLocalDocument
+} from 'src/app/services/localSave';
 import type { AccountUser, Accounts } from 'src/app/services/accounts';
 import type { Channel } from 'src/app/services/tabSync';
 import { Hub } from './support/channel';
@@ -25,6 +36,15 @@ function localSave() {
         serializePersistedState({ currentDocumentId: 'saved', documents: { saved: document } })
     );
 }
+
+/** The saved rectangle of `localSave()` as a star, a shape type the editor does not have. */
+const stars = (save: { documents: { saved: { shapes: object } } }) =>
+    Object.fromEntries(
+        Object.entries(save.documents.saved.shapes).map(([key, shape]) => [
+            key,
+            { ...shape, type: 'star' }
+        ])
+    );
 
 /** Starts a copy of the editor on a device whose IndexedDB is `indexedDB`. */
 async function start(
@@ -74,14 +94,12 @@ describe('document sync', () => {
         vi.restoreAllMocks();
     });
 
-    it('moves the local storage save into the database once, backed up first', async () => {
+    it('moves the local storage save into the database once, and removes it', async () => {
         const indexedDB = new IDBFactory();
-        const original = localSave();
-        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: original } });
+        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: localSave() } });
 
         expect(Object.keys(first.store.state.documents)).toEqual(['saved']);
-        expect(first.storage.get(`${PERSISTENCE_KEY}:backup`)).toBe(original);
-        expect(first.storage.get(PERSISTENCE_KEY)).toBe(original);
+        await vi.waitFor(() => expect(first.storage.has(PERSISTENCE_KEY)).toBe(false));
         expect(first.store.state.loading).toBe(false);
 
         const later = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: '{unread' } });
@@ -89,6 +107,197 @@ describe('document sync', () => {
         expect(later.store.state.documents.saved.name).toBe('Saved drawing');
         expect(Object.keys(later.store.state.currentDocument.shapes)).toHaveLength(1);
         expect(messages(later)).toEqual([]);
+    });
+
+    /** Starts on a save holding `saved` and `old`, whose shape the editor does not have. */
+    const startWithOld = (indexedDB: IDBFactory) => {
+        const save = JSON.parse(localSave());
+        const old = createDocument({ id: 'old', name: 'Old drawing' });
+
+        save.documents.old = { ...JSON.parse(JSON.stringify(old)), shapes: stars(save) };
+
+        return start(indexedDB, { seed: { [PERSISTENCE_KEY]: JSON.stringify(save) } });
+    };
+
+    it('moves the documents it can read and keeps the rest for the person to decide', async () => {
+        const indexedDB = new IDBFactory();
+        const first = await startWithOld(indexedDB);
+
+        expect(Object.keys(first.store.state.documents)).toEqual(['saved']);
+        expect(messages(first)).toEqual([]);
+        expect(incompatibleDocuments(first.effects)).toEqual([
+            { key: 'old', name: 'Old drawing', reason: 'star shapes are no longer supported' }
+        ]);
+
+        const later = await start(indexedDB, { seed: Object.fromEntries(first.storage) });
+
+        expect(Object.keys(later.store.state.documents)).toEqual(['saved']);
+        expect(incompatibleDocuments(later.effects)).toHaveLength(1);
+    });
+
+    it('imports the kept documents without the shapes that cannot be read', async () => {
+        const indexedDB = new IDBFactory();
+        const first = await startWithOld(indexedDB);
+        const { documents, leftOut } = importIncompatibleDocuments(first.effects);
+
+        expect(documents.map(({ document: { id, shapes } }) => [id, shapes])).toEqual([
+            ['old', {}]
+        ]);
+        expect(leftOut).toEqual({ shapes: 1, documents: 0 });
+        expect(first.storage.has(PERSISTENCE_KEY)).toBe(true);
+        trackLocalDocument(
+            first.store.actions.addDocument,
+            first.effects,
+            documents[0].key,
+            documents[0].document.id
+        );
+        first.store.actions.addDocument(hydrateDocument(documents[0].document));
+        first.effects.collaboration.flush();
+        await vi.waitFor(async () =>
+            expect((await (await database(indexedDB)).documentIds()).sort()).toEqual([
+                'old',
+                'saved'
+            ])
+        );
+    });
+
+    it('keeps the only legacy copy when its initial database write fails', async () => {
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockRejectedValue(
+            new Error('QuotaExceededError')
+        );
+        const original = localSave();
+        const first = await start(new IDBFactory(), { seed: { [PERSISTENCE_KEY]: original } });
+        await vi.waitFor(() => expect(first.store.state.saveStatus.kind).toBe('notSaving'));
+        expect(first.storage.get(PERSISTENCE_KEY)).toBe(original);
+    });
+
+    it('does not acknowledge an unsaved recovery source when its database record is deleted', async () => {
+        const indexedDB = new IDBFactory();
+        const rejected: Array<(reason: Error) => void> = [];
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockImplementation(
+            () => new Promise((_resolve, reject) => rejected.push(reject))
+        );
+        const removed = vi.spyOn(DocumentDatabase.prototype, 'remove');
+        const original = localSave();
+        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: original } });
+        expect(first.store.state.saveStatus.kind).toBe('saving');
+        first.store.actions.removeDocument('saved');
+        first.effects.collaboration.flush();
+        await vi.waitFor(() => expect(removed).toHaveBeenCalledWith('saved'));
+        expect(await (await database(indexedDB)).documentIds()).toEqual([]);
+        expect(first.storage.get(PERSISTENCE_KEY)).toBe(original);
+        rejected.forEach((reject) => reject(new Error('Storage unavailable')));
+    });
+
+    it('retries the remaining legacy documents after a partially failed migration and reload', async () => {
+        const indexedDB = new IDBFactory();
+        const raw = JSON.parse(localSave());
+        raw.documents.other = { ...raw.documents.saved, id: 'other', name: 'Other drawing' };
+        const create = DocumentDatabase.prototype.create;
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockImplementation(function (
+            this: DocumentDatabase,
+            id,
+            update,
+            replace
+        ) {
+            if (id === 'other') {
+                return Promise.reject(new Error('Storage unavailable'));
+            }
+
+            return create.call(this, id, update, replace);
+        });
+        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: JSON.stringify(raw) } });
+        await vi.waitFor(() =>
+            expect(Object.keys(JSON.parse(first.storage.get(PERSISTENCE_KEY)!).documents)).toEqual([
+                'other'
+            ])
+        );
+        vi.restoreAllMocks();
+        const later = await start(indexedDB, { seed: Object.fromEntries(first.storage) });
+        expect(Object.keys(later.store.state.documents).sort()).toEqual(['other', 'saved']);
+        await vi.waitFor(() => expect(later.storage.has(PERSISTENCE_KEY)).toBe(false));
+    });
+
+    it('keeps an imported original until its replacement has been saved', async () => {
+        const first = await startWithOld(new IDBFactory());
+        const recovered = importIncompatibleDocuments(first.effects).documents[0];
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockRejectedValue(
+            new Error('QuotaExceededError')
+        );
+        trackLocalDocument(
+            first.store.actions.addDocument,
+            first.effects,
+            recovered.key,
+            recovered.document.id
+        );
+        first.store.actions.addDocument(hydrateDocument(recovered.document));
+        first.effects.collaboration.flush();
+        await vi.waitFor(() => expect(first.store.state.saveStatus.kind).toBe('notSaving'));
+        expect(incompatibleDocuments(first.effects).map(({ key }) => key)).toContain('old');
+    });
+
+    it('does not delete a document that still cannot be imported after removing bad shapes', async () => {
+        const first = await startWithOld(new IDBFactory());
+        const raw = JSON.parse(first.storage.get(PERSISTENCE_KEY)!);
+        raw.documents.old.frames = { broken: { id: 'broken', size: 'invalid' } };
+        first.storage.set(PERSISTENCE_KEY, JSON.stringify(raw));
+        const recovered = importIncompatibleDocuments(first.effects);
+        expect(recovered.documents).toEqual([]);
+        expect(recovered.leftOut.documents).toBe(1);
+        expect(first.storage.get(PERSISTENCE_KEY)).toBe(JSON.stringify(raw));
+    });
+
+    it('deletes only the requested incompatible documents while readable copies await saving', async () => {
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockRejectedValue(
+            new Error('QuotaExceededError')
+        );
+        const first = await startWithOld(new IDBFactory());
+        deleteIncompatibleDocuments(first.effects);
+        const kept = JSON.parse(first.storage.get(PERSISTENCE_KEY)!);
+        expect(Object.keys(kept.documents)).toEqual(['saved']);
+    });
+
+    it('deletes the kept documents when asked', async () => {
+        const first = await startWithOld(new IDBFactory());
+
+        deleteIncompatibleDocuments(first.effects);
+
+        await vi.waitFor(() => expect(first.storage.has(PERSISTENCE_KEY)).toBe(false));
+        expect(incompatibleDocuments(first.effects)).toEqual([]);
+    });
+
+    it('starts a new document when no saved document can be read', async () => {
+        const save = JSON.parse(localSave());
+
+        save.documents.saved.shapes = stars(save);
+        const { store, effects } = await start(new IDBFactory(), {
+            seed: { [PERSISTENCE_KEY]: JSON.stringify(save) }
+        });
+
+        expect(Object.keys(store.state.documents)).toHaveLength(1);
+        expect(store.state.documents.saved).toBeUndefined();
+        expect(messages({ store })).toEqual([]);
+        expect(incompatibleDocuments(effects)).toHaveLength(1);
+    });
+
+    it('removes a damaged save and starts a new document', async () => {
+        const { store, storage } = await start(new IDBFactory(), {
+            seed: { [PERSISTENCE_KEY]: '{unread' }
+        });
+
+        expect(Object.keys(store.state.documents)).toHaveLength(1);
+        expect(storage.has(PERSISTENCE_KEY)).toBe(false);
+        expect(messages({ store })).toEqual(['Removed saved documents (damaged).']);
+    });
+
+    it('keeps a save from a newer version and saves nothing until the page reloads', async () => {
+        const indexedDB = new IDBFactory();
+        const newer = JSON.stringify({ ...JSON.parse(localSave()), version: SCHEMA_VERSION + 1 });
+        const { store, storage } = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: newer } });
+
+        expect(storage.get(PERSISTENCE_KEY)).toBe(newer);
+        expect(messages({ store })[0]).toMatch(/newer version/);
+        expect(await (await database(indexedDB)).documentIds()).toEqual([]);
     });
 
     it('saves each change, so the next start loads it', async () => {
@@ -205,7 +414,7 @@ describe('document sync', () => {
 
         expect(Object.keys(store.state.documents)).toEqual(['saved']);
         expect(await (await database(indexedDB)).documentIds()).toEqual([]);
-        expect(storage.has(`${PERSISTENCE_KEY}:backup`)).toBe(false);
+        expect(storage.has(PERSISTENCE_KEY)).toBe(true);
     });
 
     it('leaves saved documents alone with autosave off, deleting included', async () => {
@@ -319,27 +528,6 @@ describe('document sync', () => {
         expect(Object.keys(a.store.state.documents)).not.toContain('test-document');
     });
 
-    it('finishes starting when the migration cannot be recorded', async () => {
-        const indexedDB = new IDBFactory();
-        const { store, effects } = createTestStore(
-            { [PERSISTENCE_KEY]: localSave() },
-            { autoSave: true, indexedDB }
-        );
-        const saveState = effects.saveState.getMockImplementation();
-
-        effects.saveState.mockImplementation((key, value) => {
-            if (key === MIGRATED_KEY) {
-                throw new DOMException('Quota exceeded', 'QuotaExceededError');
-            }
-
-            saveState?.(key, value);
-        });
-        await store.onInitialize();
-
-        expect(messages({ store })).toEqual([]);
-        expect(await (await database(indexedDB)).documentIds()).toEqual(['saved']);
-    });
-
     it('keeps a document another copy shared although that copy could not save it', async () => {
         const indexedDB = new IDBFactory();
         const hub = new Hub();
@@ -363,42 +551,6 @@ describe('document sync', () => {
         await new Promise((resolve) => setTimeout(resolve, 10));
 
         expect(b.store.state.documents.drawing).toBeDefined();
-    });
-
-    it('says only once, with autosave off too, that an older version saved after the move', async () => {
-        const indexedDB = new IDBFactory();
-        const moved = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: localSave() } });
-        const seed = {
-            ...Object.fromEntries(moved.storage),
-            [PERSISTENCE_KEY]: JSON.stringify({ ...JSON.parse(localSave()), note: 'older' })
-        };
-        const next = await start(indexedDB, { seed, autoSave: false });
-
-        expect(messages(next)).toHaveLength(1);
-        expect(
-            messages(
-                await start(indexedDB, { seed: Object.fromEntries(next.storage), autoSave: false })
-            )
-        ).toEqual([]);
-    });
-
-    it('says once when an older version saved to local storage after the move', async () => {
-        const indexedDB = new IDBFactory();
-        const moved = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: localSave() } });
-        const changed = JSON.stringify({
-            ...JSON.parse(localSave()),
-            currentDocumentId: 'saved',
-            note: 'saved by an older version'
-        });
-        const seed = { ...Object.fromEntries(moved.storage), [PERSISTENCE_KEY]: changed };
-        const next = await start(indexedDB, { seed });
-
-        expect(messages(next)).toEqual([
-            'An older version of the editor saved changes after your documents moved. They are not shown here; the save is kept in this browser.'
-        ]);
-        expect(
-            messages(await start(indexedDB, { seed: Object.fromEntries(next.storage) }))
-        ).toEqual([]);
     });
 
     it('keeps working, and says so, when documents cannot be saved', async () => {

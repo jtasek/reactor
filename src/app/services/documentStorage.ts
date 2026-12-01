@@ -527,7 +527,10 @@ export function readShapeGeometry(value: unknown) {
                 )
             };
         default:
-            throw new Error('Unsupported shape type');
+            if (typeof s.type !== 'string') {
+                throw new Error('Expected a shape type');
+            }
+            throw new UnreadableContent(`${s.type} shapes are no longer supported`);
     }
 }
 
@@ -1248,6 +1251,19 @@ export function readDocumentFields(value: unknown): DocumentFields {
     return readFields(record(value));
 }
 
+const readAnyShape = (value: unknown): ShapeData => readShape(value, readAnyShape);
+
+/** Whether a saved shape, with the shapes it holds, can be read. */
+export function isReadableShape(value: unknown): boolean {
+    try {
+        readAnyShape(value);
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 function readShapes(value: unknown, onRepair: () => void): Record<string, ShapeData> {
     const unordered: ShapeData[] = [];
     const read = (item: unknown): ShapeData => {
@@ -1423,6 +1439,22 @@ function showContainers(document: DocumentData): DocumentData {
     return { ...document, groups: show(document.groups), layers: show(document.layers) };
 }
 
+/** Saved content this version cannot read, with a reason meant for people. */
+class UnreadableContent extends Error {}
+
+/** A saved document that loading leaves out, under its key in the save, and why. */
+export interface UnreadableDocument {
+    key: string;
+    name: string;
+    reason: string;
+}
+
+const documentName = (value: unknown) => {
+    const name = value && typeof value === 'object' && 'name' in value ? value.name : undefined;
+
+    return typeof name === 'string' && name ? name : 'Untitled';
+};
+
 /**
  * v1 stored derived fields and used an incorrect default document map key; v1
  * and v2 group and layer visibility is migrated by `showContainers`. Shapes saved
@@ -1430,8 +1462,14 @@ function showContainers(document: DocumentData): DocumentData {
  * `onRepair` runs when loading changes saved content: shapes that get new orders
  * (all shapes saved before v4, and v4 shapes with missing, invalid or tied
  * orders) and references to missing shapes or components that are dropped.
+ * A document that cannot be read is left out and passed to `onUnreadable`; the
+ * save is null when it is not a save, is newer than this version, or holds nothing.
  */
-export function migratePersistedState(raw: unknown, onRepair = () => {}): PersistedState | null {
+export function migratePersistedState(
+    raw: unknown,
+    onRepair = () => {},
+    onUnreadable: (document: UnreadableDocument) => void = () => {}
+): PersistedState | null {
     try {
         const data = record(raw);
         const version = number(data.version, 1);
@@ -1443,31 +1481,41 @@ export function migratePersistedState(raw: unknown, onRepair = () => {}): Persis
         const entries = Object.entries(record(data.documents));
         const documents: Record<string, DocumentData> = {};
         let currentDocumentId = text(data.currentDocumentId);
+        let skipped = false;
 
         for (const [key, value] of entries) {
-            const read = readDocument(value, onRepair, version < 12);
-            const document = version === 1 || version === 2 ? showContainers(read) : read;
+            try {
+                const read = readDocument(value, onRepair, version < 12);
+                const document = version === 1 || version === 2 ? showContainers(read) : read;
 
-            if (version !== 1 && key !== document.id) {
-                return null;
-            }
+                if (version !== 1 && key !== document.id) {
+                    throw new UnreadableContent('saved under another ID');
+                }
 
-            if (Object.hasOwn(documents, document.id)) {
-                return null;
-            }
+                if (Object.hasOwn(documents, document.id)) {
+                    throw new UnreadableContent('duplicate ID');
+                }
 
-            documents[document.id] = document;
+                documents[document.id] = document;
 
-            if (key === data.currentDocumentId) {
-                currentDocumentId = document.id;
+                if (key === data.currentDocumentId) {
+                    currentDocumentId = document.id;
+                }
+            } catch (error) {
+                skipped = true;
+                onUnreadable({
+                    key,
+                    name: documentName(value),
+                    reason: error instanceof UnreadableContent ? error.message : 'damaged'
+                });
             }
         }
 
         if (!Object.hasOwn(documents, currentDocumentId)) {
-            currentDocumentId = Object.keys(documents)[0];
+            currentDocumentId = Object.keys(documents)[0] ?? '';
         }
 
-        if (!currentDocumentId) {
+        if (!currentDocumentId && !skipped) {
             return null;
         }
 

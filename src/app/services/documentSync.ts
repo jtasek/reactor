@@ -4,14 +4,7 @@ import type { Context } from 'src/app';
 import type { Application } from '../types';
 import { createDocument } from '../factories';
 import type { DocumentDatabase } from './documentDatabase';
-import {
-    PERSISTENCE_KEY,
-    SCHEMA_VERSION,
-    migratePersistedState,
-    readView,
-    restoreDocuments,
-    type View
-} from './documentStorage';
+import { PERSISTENCE_KEY, readView, restoreDocuments, type View } from './documentStorage';
 import type { ServerRecord, SyncStatus } from './api';
 import type { ServerSync } from './serverSync';
 import { TabSync } from './tabSync';
@@ -25,9 +18,6 @@ export const accountCopy = (owner: string) => ({
     viewKey: `${VIEW_KEY}:${owner}`,
     recordKey: `${PERSISTENCE_KEY}:server:${owner}`
 });
-
-/** A fingerprint of the local storage save as it was moved into the database. */
-export const MIGRATED_KEY = `${PERSISTENCE_KEY}:migrated`;
 
 /** How long a new device waits for the server's documents before starting a new one. */
 const SERVER_WAIT = 5000;
@@ -52,69 +42,12 @@ const captureView = ({
     )
 });
 
-/** A short, stable fingerprint of `text` (FNV-1a). */
-function fingerprint(text: string): string {
-    let hash = 0x811c9dc5;
-
-    for (let index = 0; index < text.length; index++) {
-        hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
-    }
-
-    return `${text.length}:${(hash >>> 0).toString(36)}`;
-}
-
 const AUTOSAVE_OFF = 'Autosave is off.';
-
-/** Loads the local storage save into the store; returns false when it cannot be saved on. */
-function loadLocalData({ effects, state, actions }: Context): boolean {
-    try {
-        const raw = effects.loadState(PERSISTENCE_KEY);
-
-        if (raw === undefined) {
-            return true;
-        }
-
-        let repaired = false;
-        const persisted = migratePersistedState(raw, () => {
-            repaired = true;
-        });
-
-        if (!persisted) {
-            effects.backupState(PERSISTENCE_KEY);
-            actions.displayError(
-                'Saved data could not be loaded. The original is preserved; autosave is disabled for this session.'
-            );
-
-            return false;
-        }
-
-        if (
-            repaired ||
-            (typeof raw === 'object' &&
-                raw !== null &&
-                'version' in raw &&
-                raw.version !== SCHEMA_VERSION)
-        ) {
-            effects.backupState(PERSISTENCE_KEY);
-        }
-
-        state.documents = restoreDocuments(persisted);
-        state.currentDocumentId = persisted.currentDocumentId;
-
-        return true;
-    } catch {
-        actions.displayError(
-            'Saved data could not be read or backed up. The original is preserved; autosave is disabled for this session.'
-        );
-
-        return false;
-    }
-}
 
 /**
  * Loads the saved documents, then saves this copy's changes and shares them with
  * the other copies open on the device. Documents are saved in IndexedDB, each on its
- * own; the first time, the local storage save is backed up and moved there. A
+ * own; the first time, the local storage save is moved there. A
  * document that fails to load is left as saved, and the view is saved per device.
  * Other copies' messages are only taken once loading is done; what they sent
  * meanwhile is picked up from the database and by catching up. With an `owner`,
@@ -272,6 +205,19 @@ export async function startDocumentSync(
         );
     };
 
+    const acknowledgeLocalSave = (documentId: string) => {
+        if (scope) {
+            return;
+        }
+        void import('./localSave')
+            .then(({ savedLocalDocument }) =>
+                savedLocalDocument(instance.actions.addDocument, documentId)
+            )
+            .catch(() => {
+                // Failed cleanup keeps the source available for recovery.
+            });
+    };
+
     /** Saves a document's whole state: as a new document, or added to its saved updates. */
     const saveWhole = (documentId: string, update: Uint8Array, replace = false) => {
         const target = database;
@@ -281,7 +227,12 @@ export async function startDocumentSync(
         }
 
         if (saved.has(documentId) && !replace) {
-            void store(documentId, () => target.append(documentId, update), true);
+            void store(
+                documentId,
+                () =>
+                    target.append(documentId, update).then(() => acknowledgeLocalSave(documentId)),
+                true
+            );
 
             return;
         }
@@ -293,6 +244,7 @@ export async function startDocumentSync(
                 target.create(documentId, update, replace).then(
                     () => {
                         confirmed.add(documentId);
+                        acknowledgeLocalSave(documentId);
                     },
                     (error: unknown) => {
                         saved.delete(documentId);
@@ -594,68 +546,27 @@ export async function startDocumentSync(
         }
     };
 
-    /** The local storage save's fingerprint, if there is one. */
-    const localSave = () => {
-        try {
-            const raw = effects.loadState(PERSISTENCE_KEY);
-
-            return raw === undefined ? undefined : fingerprint(JSON.stringify(raw));
-        } catch {
-            return undefined;
-        }
-    };
-
-    /** Records the local storage save the documents shown already account for. */
-    const remember = (value: string) => {
-        try {
-            effects.saveState(MIGRATED_KEY, value);
-        } catch {
-            // Without the record, the next start mentions the local storage save again.
-        }
-    };
-
     /** Moves the local storage save into the store, to be saved in the database. */
-    const migrate = () => {
-        const moved = localSave();
+    const migrate = async () => {
+        const loaded = await import('./localSave').then(
+            ({ loadLocalData }) =>
+                loadLocalData(
+                    context,
+                    restoreDocuments,
+                    !notSaving,
+                    instance.actions.addDocument,
+                    savedIds ?? []
+                ),
+            () => undefined
+        );
 
-        try {
-            if (!notSaving) {
-                effects.backupState(PERSISTENCE_KEY);
-            }
-        } catch {
-            notSaving = 'Saved data could not be backed up, so changes made here are not saved.';
-        }
-
-        if (!loadLocalData(context)) {
+        if (!loaded) {
             notSaving ??= 'Saved data could not be loaded, so changes made here are not saved.';
             // Loading said so already, with what became of the saved data.
-            announced = notSaving;
+            if (loaded === false) {
+                announced = notSaving;
+            }
         }
-
-        if (!notSaving && moved) {
-            remember(moved);
-        }
-    };
-
-    /** Tells the user once when an older build saved to local storage after the move. */
-    const noticeOlderSaves = () => {
-        const current = localSave();
-        let recorded: unknown;
-
-        try {
-            recorded = effects.loadState(MIGRATED_KEY);
-        } catch {
-            recorded = undefined;
-        }
-
-        if (current === undefined || current === recorded) {
-            return;
-        }
-
-        displayError(
-            'An older version of the editor saved changes after your documents moved. They are not shown here; the save is kept in this browser.'
-        );
-        remember(current);
     };
 
     const load = async (target: DocumentDatabase, documentIds: string[]) => {
@@ -680,10 +591,6 @@ export async function startDocumentSync(
 
         if (failed > 0) {
             displayError('A saved document could not be loaded. It is kept as it was saved.');
-        }
-
-        if (!scope) {
-            noticeOlderSaves();
         }
     };
 
@@ -728,8 +635,9 @@ export async function startDocumentSync(
 
     if (database && savedIds && savedIds.length > 0) {
         await load(database, savedIds);
-    } else if (savedIds && !scope) {
-        migrate();
+    }
+    if (savedIds && !scope) {
+        await migrate();
     }
 
     if (owner) {

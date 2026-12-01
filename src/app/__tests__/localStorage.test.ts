@@ -1,4 +1,4 @@
-import { backupState, loadState, saveState } from '../services/localStorage';
+import { loadState, saveState } from '../services/localStorage';
 
 describe('local storage boundary', () => {
     const storage = new Map<string, string>();
@@ -33,37 +33,6 @@ describe('local storage boundary', () => {
         storage.set('reactor', 'null');
 
         expect(loadState('reactor')).toBeNull();
-    });
-
-    it('backs up the original bytes without overwriting previous backups', () => {
-        const original = ' {invalid JSON';
-
-        vi.spyOn(Date, 'now').mockReturnValue(100);
-        storage.set('reactor', original);
-
-        backupState('reactor');
-        storage.set('reactor', 'different original');
-        backupState('reactor');
-
-        expect(storage.get('reactor')).toBe('different original');
-        expect(storage.get('reactor:backup:100')).toBe(original);
-        expect(storage.get('reactor:backup:100:1')).toBe('different original');
-    });
-
-    it('reuses identical backups across repeated loads instead of filling storage', () => {
-        storage.set('reactor', 'original');
-        storage.set('reactor:backup:old', 'original');
-
-        backupState('reactor');
-
-        expect(setItem).not.toHaveBeenCalled();
-        expect(storage.size).toBe(2);
-    });
-
-    it('does not create a backup when storage is empty', () => {
-        backupState('reactor');
-
-        expect(setItem).not.toHaveBeenCalled();
     });
 
     it('reports malformed JSON instead of hiding it as empty storage', () => {
