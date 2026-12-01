@@ -49,6 +49,7 @@ declare namespace StylesCssNamespace {
     limit: string;
     note: string;
     pair: string;
+    pairField: string;
     propertyMapping: string;
     prototypeState: string;
     prototypeStateRow: string;
@@ -65,6 +66,7 @@ declare namespace StylesCssNamespace {
     stateType: string;
     stateValue: string;
     subRow: string;
+    unit: string;
     variablePicker: string;
     variantActions: string;
     variantSummary: string;

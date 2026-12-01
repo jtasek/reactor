@@ -56,7 +56,7 @@ test('an opacity follows a number variable as typed into its field', async ({ pa
     await addVariable(page, 'faded', 'Number');
     await field(page, 'Value of faded').fill('40');
     await field(page, 'Value of faded').press('Enter');
-    await field(page, 'Variable for Opacity (%)').selectOption({ label: 'faded' });
+    await field(page, 'Variable for Opacity').selectOption({ label: 'faded' });
 
     await expect(drawn).toHaveAttribute('opacity', '0.4');
 

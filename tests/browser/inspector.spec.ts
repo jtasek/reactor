@@ -193,8 +193,8 @@ test('opacity is set by its field or its slider and draws the shape see-through'
     await drawRect(page, { x: 100, y: 100 }, { x: 150, y: 150 });
 
     const drawn = shapes(page).first().locator('> g').first();
-    const number = page.getByRole('spinbutton', { name: 'Opacity (%)' });
-    const slider = page.getByRole('slider', { name: 'Opacity (%)' });
+    const number = page.getByRole('spinbutton', { name: 'Opacity' });
+    const slider = page.getByRole('slider', { name: 'Opacity' });
 
     await expect(number).toHaveValue('100');
     await expect(slider).toHaveValue('100');
@@ -216,8 +216,8 @@ test('the opacity slider is hidden for mixed values and disabled on a locked sha
     await openEditor(page, ['Inspector']);
     await drawRect(page, { x: 100, y: 100 }, { x: 150, y: 150 });
 
-    const number = page.getByRole('spinbutton', { name: 'Opacity (%)' });
-    const slider = page.getByRole('slider', { name: 'Opacity (%)' });
+    const number = page.getByRole('spinbutton', { name: 'Opacity' });
+    const slider = page.getByRole('slider', { name: 'Opacity' });
 
     await number.fill('40');
     await number.press('Enter');

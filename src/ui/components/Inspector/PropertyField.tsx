@@ -1,4 +1,12 @@
-import React, { FC, KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
+import React, {
+    ChangeEvent,
+    FC,
+    KeyboardEvent,
+    useCallback,
+    useEffect,
+    useRef,
+    useState
+} from 'react';
 import { CircleMinus, CirclePlus } from 'lucide-react';
 import type { PropertyRow, PropertyValue } from 'src/app/properties';
 import type { Variable } from 'src/app/types';
@@ -29,37 +37,19 @@ interface Props {
 }
 
 /**
- * One property as a typed field: a checkbox for booleans (indeterminate when
- * mixed), otherwise a text or number input. Typing edits a draft that is applied
+ * The typed text of a text or number field. Typing edits a draft that is applied
  * on Enter, on blur or when the pointer is pressed elsewhere, to the shapes
  * selected when typing began; Escape discards it. The field then shows the
  * shapes' actual value again, so a rejected edit does not linger. Mixed values
- * show an empty input with a "Mixed" placeholder. A property every shape takes
- * from one variable shows the variable instead of a field, so it is changed in the
- * Variables panel, never by accident for every shape using it. Enter also leaves
- * the Name field.
+ * show an empty input with a "Mixed" placeholder. Enter also leaves the Name
+ * field.
  */
-export const PropertyField: FC<Props> = ({
-    row,
-    shapeIds,
-    onChange,
-    variables,
-    unavailableVariables = [],
-    variable,
-    note,
-    onBind,
-    onUnbind,
-    exposure
-}) => {
-    const { property, value, mixed, readOnly } = row;
-    const id = `property-${property.key}`;
-    const shown = mixed || value === undefined ? '' : String(value);
-    const variableHint =
-        variables.length > 0
-            ? `Use a variable for ${property.label}`
-            : 'No compatible variables. Create one in the Variables panel.';
+function useDraft(row: PropertyRow, shapeIds: string[], onChange: Props['onChange']) {
+    const { property, value, mixed } = row;
+    const zero = property.kind === 'number' ? property.zero : undefined;
+    const shown = mixed || value === undefined || (zero && value === 0) ? '' : String(value);
     const [edit, setEdit] = useState<{ text: string; shapeIds: string[] } | null>(null);
-    const input = useRef<HTMLInputElement>(null);
+    const ref = useRef<HTMLInputElement>(null);
 
     const apply = useCallback(() => {
         setEdit(null);
@@ -74,14 +64,15 @@ export const PropertyField: FC<Props> = ({
             return;
         }
 
-        const number = edit.text.trim() === '' ? NaN : Number(edit.text);
+        const text = edit.text.trim();
+        const number = text === '' ? (zero ? 0 : NaN) : Number(text);
 
         if (!Number.isFinite(number)) {
             return;
         }
 
         onChange(edit.shapeIds, property.key, number);
-    }, [edit, onChange, property]);
+    }, [edit, onChange, property, zero]);
 
     // Apply a pending edit before a press elsewhere acts on it: selecting another
     // shape can remove this field before it would lose focus.
@@ -91,7 +82,7 @@ export const PropertyField: FC<Props> = ({
         }
 
         const handlePointerDown = (event: PointerEvent) => {
-            if (event.target instanceof Node && input.current?.contains(event.target)) {
+            if (event.target instanceof Node && ref.current?.contains(event.target)) {
                 return;
             }
 
@@ -103,25 +94,134 @@ export const PropertyField: FC<Props> = ({
         return () => document.removeEventListener('pointerdown', handlePointerDown, true);
     }, [edit, apply]);
 
-    const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-        // Enter also confirms an input method composition; leave that alone.
-        if (event.nativeEvent.isComposing) {
-            return;
-        }
-
-        if (event.key === 'Enter') {
-            if (property.key === 'name') {
-                event.currentTarget.blur();
+    return {
+        ref,
+        value: edit?.text ?? shown,
+        placeholder: mixed ? 'Mixed' : zero,
+        onChange: (event: ChangeEvent<HTMLInputElement>) =>
+            setEdit({ text: event.target.value, shapeIds: edit?.shapeIds ?? shapeIds }),
+        onBlur: apply,
+        onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+            // Enter also confirms an input method composition; leave that alone.
+            if (event.nativeEvent.isComposing) {
                 return;
             }
 
-            apply();
-        }
+            if (event.key === 'Enter') {
+                if (property.key === 'name') {
+                    event.currentTarget.blur();
+                    return;
+                }
 
-        if (event.key === 'Escape') {
-            setEdit(null);
+                apply();
+            }
+
+            if (event.key === 'Escape') {
+                setEdit(null);
+            }
         }
     };
+}
+
+/** Picks a variable for the property; it shows only its mark. */
+const VariablePicker: FC<
+    Pick<Props, 'row' | 'shapeIds' | 'variables' | 'unavailableVariables' | 'onBind'>
+> = ({ row, shapeIds, variables, unavailableVariables = [], onBind }) => {
+    const { property, readOnly } = row;
+    const hint =
+        variables.length > 0
+            ? `Use a variable for ${property.label}`
+            : 'No compatible variables. Create one in the Variables panel.';
+
+    return (
+        <select
+            className={styles.variablePicker}
+            aria-label={`Variable for ${property.label}`}
+            title={readOnly ? 'This property is read-only' : hint}
+            value=""
+            disabled={readOnly || variables.length === 0}
+            onChange={(event) => onBind(shapeIds, property.key, event.target.value)}
+        >
+            <option value="" disabled>
+                ◇
+            </option>
+            {variables.map((item) => (
+                <option
+                    key={item.id}
+                    value={item.id}
+                    disabled={unavailableVariables.includes(item.id)}
+                >
+                    {item.name}
+                    {unavailableVariables.includes(item.id)
+                        ? ' — modes unavailable for this property'
+                        : ''}
+                </option>
+            ))}
+        </select>
+    );
+};
+
+/** The variable a property follows, in place of its field, with a button to stop. */
+const BoundVariable: FC<{
+    id: string;
+    row: PropertyRow;
+    variable: Variable;
+    /** Names the value when no label element does. */
+    named?: boolean;
+    onUnbind: () => void;
+}> = ({ id, row, variable, named, onUnbind }) => (
+    <>
+        <output
+            id={id}
+            className={styles.bound}
+            title={variable.name}
+            aria-label={named ? row.property.label : undefined}
+        >
+            ◆ {variable.name}
+        </output>
+        <button
+            type="button"
+            aria-label={`Stop using ${variable.name} for ${row.property.label}`}
+            disabled={row.readOnly}
+            onClick={onUnbind}
+        >
+            ×
+        </button>
+    </>
+);
+
+/**
+ * One property as a typed field: a checkbox for booleans (indeterminate when
+ * mixed), otherwise a text or number input that edits as `useDraft` describes.
+ * A property every shape takes from one variable shows the variable instead of
+ * a field, so it is changed in the Variables panel, never by accident for every
+ * shape using it.
+ */
+export const PropertyField: FC<Props> = ({
+    row,
+    shapeIds,
+    onChange,
+    variables,
+    unavailableVariables,
+    variable,
+    note,
+    onBind,
+    onUnbind,
+    exposure
+}) => {
+    const { property, value, mixed, readOnly } = row;
+    const id = `property-${property.key}`;
+    const draft = useDraft(row, shapeIds, onChange);
+    const textField = (
+        <input
+            {...draft}
+            id={id}
+            type={property.kind === 'number' ? 'number' : 'text'}
+            step={property.kind === 'number' ? 'any' : undefined}
+            readOnly={readOnly}
+        />
+    );
+    const unit = property.kind === 'number' ? property.unit : undefined;
 
     return (
         <tr data-property={property.key}>
@@ -154,47 +254,23 @@ export const PropertyField: FC<Props> = ({
                     </button>
                 )}
                 {!variable && property.write && property.kind !== 'choice' && (
-                    <select
-                        className={styles.variablePicker}
-                        aria-label={`Variable for ${property.label}`}
-                        title={readOnly ? 'This property is read-only' : variableHint}
-                        value=""
-                        disabled={readOnly || variables.length === 0}
-                        onChange={(event) => onBind(shapeIds, property.key, event.target.value)}
-                    >
-                        <option value="" disabled>
-                            ◇
-                        </option>
-                        {variables.map((item) => (
-                            <option
-                                key={item.id}
-                                value={item.id}
-                                disabled={unavailableVariables.includes(item.id)}
-                            >
-                                {item.name}
-                                {unavailableVariables.includes(item.id)
-                                    ? ' — modes unavailable for this property'
-                                    : ''}
-                            </option>
-                        ))}
-                    </select>
+                    <VariablePicker
+                        row={row}
+                        shapeIds={shapeIds}
+                        variables={variables}
+                        unavailableVariables={unavailableVariables}
+                        onBind={onBind}
+                    />
                 )}
             </td>
             <td>
                 {variable ? (
-                    <>
-                        <output id={id} className={styles.bound} title={variable.name}>
-                            ◆ {variable.name}
-                        </output>
-                        <button
-                            type="button"
-                            aria-label={`Stop using ${variable.name} for ${property.label}`}
-                            disabled={readOnly}
-                            onClick={() => onUnbind(shapeIds, property.key)}
-                        >
-                            ×
-                        </button>
-                    </>
+                    <BoundVariable
+                        id={id}
+                        row={row}
+                        variable={variable}
+                        onUnbind={() => onUnbind(shapeIds, property.key)}
+                    />
                 ) : property.kind === 'boolean' ? (
                     <input
                         id={id}
@@ -266,24 +342,13 @@ export const PropertyField: FC<Props> = ({
                             </button>
                         ))}
                     </div>
+                ) : unit ? (
+                    <span className={styles.unit}>
+                        {textField}
+                        <span aria-hidden="true">{unit}</span>
+                    </span>
                 ) : (
-                    <input
-                        ref={input}
-                        id={id}
-                        type={property.kind === 'number' ? 'number' : 'text'}
-                        step={property.kind === 'number' ? 'any' : undefined}
-                        value={edit?.text ?? shown}
-                        placeholder={mixed ? 'Mixed' : undefined}
-                        readOnly={readOnly}
-                        onChange={(event) =>
-                            setEdit({
-                                text: event.target.value,
-                                shapeIds: edit?.shapeIds ?? shapeIds
-                            })
-                        }
-                        onBlur={apply}
-                        onKeyDown={handleKeyDown}
-                    />
+                    textField
                 )}
                 {property.kind === 'number' && property.range && !mixed && !variable && (
                     <SharedOnRelease>
@@ -310,5 +375,84 @@ export const PropertyField: FC<Props> = ({
                 )}
             </td>
         </tr>
+    );
+};
+
+/**
+ * Two properties read together, such as X and Y, as one row of two fields, each
+ * named by a letter inside it. Each field has its own variable mark at its end.
+ */
+export const PropertyPair: FC<{
+    label: string;
+    fields: (Omit<Props, 'exposure'> & { letter: string })[];
+}> = ({ label, fields }) => (
+    <tr data-property-pair={label}>
+        <th scope="row">{label}</th>
+        <td>
+            <div className={styles.pair}>
+                {fields.map((field) => (
+                    <PairField key={field.row.property.key} {...field} />
+                ))}
+            </div>
+            {fields.map(
+                ({ row, note }) =>
+                    note && (
+                        <small key={row.property.key} className={styles.note} role="note">
+                            {note}
+                        </small>
+                    )
+            )}
+        </td>
+    </tr>
+);
+
+const PairField: FC<Omit<Props, 'exposure' | 'note'> & { letter: string }> = ({
+    letter,
+    row,
+    shapeIds,
+    onChange,
+    variables,
+    unavailableVariables,
+    variable,
+    onBind,
+    onUnbind
+}) => {
+    const { property, readOnly } = row;
+    const id = `property-${property.key}`;
+    const draft = useDraft(row, shapeIds, onChange);
+
+    return (
+        <span className={`${styles.limit} ${styles.pairField}`} data-property={property.key}>
+            <span aria-hidden="true">{letter}</span>
+            {variable ? (
+                <BoundVariable
+                    named
+                    id={id}
+                    row={row}
+                    variable={variable}
+                    onUnbind={() => onUnbind(shapeIds, property.key)}
+                />
+            ) : (
+                <>
+                    <input
+                        {...draft}
+                        id={id}
+                        aria-label={property.label}
+                        type="number"
+                        step="any"
+                        readOnly={readOnly}
+                    />
+                    {property.write && (
+                        <VariablePicker
+                            row={row}
+                            shapeIds={shapeIds}
+                            variables={variables}
+                            unavailableVariables={unavailableVariables}
+                            onBind={onBind}
+                        />
+                    )}
+                </>
+            )}
+        </span>
     );
 };

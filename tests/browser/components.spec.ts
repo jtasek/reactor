@@ -179,9 +179,14 @@ test('instance fields stay usable at default and minimum panel widths', async ({
         const xBox = (await x.boundingBox())!;
         const yBox = (await y.boundingBox())!;
         expect(xBox.width).toBeGreaterThan(50);
-        // Instances use the same one-row-per-value grid as every other selection.
-        expect(yBox.x).toBe(xBox.x);
-        expect(yBox.y).toBeGreaterThan(xBox.y);
+        // X and Y share a row, and stack when the panel is too narrow for both.
+        if (width === 160) {
+            expect(yBox.x).toBe(xBox.x);
+            expect(yBox.y).toBeGreaterThan(xBox.y);
+        } else {
+            expect(yBox.y).toBe(xBox.y);
+            expect(yBox.x).toBeGreaterThan(xBox.x + xBox.width);
+        }
         if (width === 160) {
             continue;
         }
