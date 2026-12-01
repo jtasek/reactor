@@ -519,7 +519,7 @@ function FlowWorkspace() {
                     `${screen.name} ${item.control}`.toLowerCase().includes(sourceSearch)
             )
         }))
-        .filter((screen) => !choosing || !sourceSearch || screen.controls.length > 0);
+        .filter((screen) => !choosing || screen.controls.length > 0);
     const inspect = (key: string) => {
         returnTo.current = undefined;
         setChoosing(false);
@@ -806,7 +806,7 @@ function FlowWorkspace() {
                                             <Icon
                                                 icon={{
                                                     component:
-                                                        isTransition(item) && item.event === 'enter'
+                                                        item.event === 'enter'
                                                             ? CornerDownLeft
                                                             : MousePointerClick,
                                                     size: 16

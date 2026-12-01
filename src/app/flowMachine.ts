@@ -36,6 +36,7 @@ export interface IdleControl {
     key: string;
     instanceId: string;
     control: string;
+    event: 'tap' | 'enter';
     editable: boolean;
 }
 
@@ -125,6 +126,7 @@ export function flowMachine(document: Document): Machine {
                         key: control.key,
                         instanceId: control.instanceId,
                         control: control.name,
+                        event: control.enter ? 'enter' : 'tap',
                         editable: control.editable
                     });
                 }

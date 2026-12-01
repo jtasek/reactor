@@ -350,34 +350,66 @@ export function routeLinks(
     const cards = new Map(layout.cards.map((card) => [card.id, card]));
     const arriving = new Map<string, number[]>();
     const links: FlowLink[] = [];
+    const sides = (state: Machine['states'][number], index: number) => {
+        const source = cards.get(state.id)!;
+        const transition = state.transitions[index];
+        const target =
+            transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
+        if (!target) {
+            return undefined;
+        }
+        const at = anchors.get(transition.key) ?? {
+            x: source.x + source.width / 2,
+            y: source.y + (FLOW.thumbHeight * (index + 1)) / (state.transitions.length + 1)
+        };
+        const [from, to] =
+            target === source ? (['right', 'right'] as const) : facing(source, target);
+
+        return { source, target, from, to, start: port(source, from, at) };
+    };
+    // An arrowhead keeps clear of the handles where links leave the same edge.
+    const departing = new Map<string, number[]>();
+    for (const state of machine.states) {
+        if (!cards.has(state.id)) {
+            continue;
+        }
+        state.transitions.forEach((_, index) => {
+            const route = sides(state, index);
+            if (route && route.source !== route.target) {
+                const key = `${route.source.id}:${route.from}`;
+                const axis = route.from === 'left' || route.from === 'right' ? 'y' : 'x';
+                departing.set(key, [...(departing.get(key) ?? []), route.start[axis]]);
+            }
+        });
+    }
     for (const state of machine.states) {
         const source = cards.get(state.id);
         if (!source) {
             continue;
         }
         state.transitions.forEach((transition, index) => {
-            const target =
-                transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
-            if (!target) {
+            const route = sides(state, index);
+            if (!route) {
                 return;
             }
-            const at = anchors.get(transition.key) ?? {
-                x: source.x + source.width / 2,
-                y: source.y + (FLOW.thumbHeight * (index + 1)) / (state.transitions.length + 1)
-            };
-            const [from, to] =
-                target === source ? (['right', 'right'] as const) : facing(source, target);
-            const start = port(source, from, at);
+            const { target, from, to, start } = route;
             const desired = port(target, to, start);
             const key = `${target.id}:${to}`;
             const occupied = arriving.get(key) ?? [];
+            const handles = target === source ? [] : (departing.get(key) ?? []);
             const axis = to === 'left' || to === 'right' ? 'y' : 'x';
-            const values = [0, ...occupied.flatMap((_, slot) => [slot + 1, -(slot + 1)])].map(
-                (slot) => port(target, to, { ...desired, [axis]: desired[axis] + slot * FLOW.lane })
+            const tries = occupied.length + handles.length * 2 + 1;
+            const values = [
+                0,
+                ...Array.from({ length: tries }, (_, slot) => [slot + 1, -(slot + 1)]).flat()
+            ].map((slot) =>
+                port(target, to, { ...desired, [axis]: desired[axis] + slot * FLOW.lane })
             );
             const end =
-                values.find((point) =>
-                    occupied.every((value) => Math.abs(point[axis] - value) >= FLOW.lane)
+                values.find(
+                    (point) =>
+                        occupied.every((value) => Math.abs(point[axis] - value) >= FLOW.lane) &&
+                        handles.every((value) => Math.abs(point[axis] - value) >= FLOW.portLead)
                 ) ?? desired;
             arriving.set(key, [...occupied, end[axis]]);
             const kept =
