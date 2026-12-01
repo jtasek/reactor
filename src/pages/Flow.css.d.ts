@@ -2,14 +2,12 @@ declare namespace FlowCssNamespace {
   export interface IFlowCss {
     badge: string;
     board: string;
-    canvasLabel: string;
     check: string;
     checkCount: string;
     checkLabel: string;
     checkPanel: string;
     checkRoot: string;
     connections: string;
-    documentName: string;
     dot: string;
     empty: string;
     fit: string;
@@ -21,7 +19,6 @@ declare namespace FlowCssNamespace {
     groupNote: string;
     handle: string;
     hidden: string;
-    history: string;
     interactionCount: string;
     linkHit: string;
     list: string;
@@ -31,15 +28,12 @@ declare namespace FlowCssNamespace {
     name: string;
     noteDot: string;
     notice: string;
-    play: string;
     ports: string;
     problem: string;
     screen: string;
     screenName: string;
     sentence: string;
-    summary: string;
     thumb: string;
-    title: string;
     toolbar: string;
     workspace: string;
     world: string;

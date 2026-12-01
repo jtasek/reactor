@@ -1,6 +1,4 @@
 .documentList {
-    /* Clears the menu bar, when shown, which floats over the page's top right. */
-    --documents-top: 72px;
     --documents-max-width: 1120px;
     --document-card-min-width: 280px;
     background: var(--documents-background);
@@ -9,7 +7,7 @@
     font-family: var(--font-ui);
     height: 100%;
     overflow: auto;
-    padding: var(--documents-top) 32px 40px;
+    padding: 0 0 40px;
 }
 
 .documentList * {
@@ -19,79 +17,20 @@
 .panel {
     margin: 0 auto;
     max-width: var(--documents-max-width);
-}
-
-.bar {
-    align-items: center;
-    color: var(--document-secondary-color);
-    display: flex;
-    font-size: var(--font-size-body);
-    gap: 16px;
-    margin: -24px 0 12px;
-    min-height: 32px;
-}
-
-.documentList .back {
-    align-items: center;
-    border-radius: var(--radius-md);
-    color: var(--selection-color);
-    display: inline-flex;
-    gap: 2px;
-    min-width: 0;
-    padding: 4px 8px 4px 2px;
-    text-decoration: none;
-}
-
-.back span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.documentList .back:hover {
-    background: var(--field-background);
-}
-
-.documentList .back:focus-visible,
-.barStatus a:focus-visible {
-    outline: var(--focus-ring-width) solid var(--focus-ring-color);
-    outline-offset: 2px;
-}
-
-.barStatus {
-    align-items: center;
-    display: flex;
-    flex: none;
-    gap: 16px;
-    margin-left: auto;
-}
-
-.barStatus a {
-    color: var(--selection-color);
-    text-decoration: none;
-}
-
-.header {
-    align-items: center;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px;
-    justify-content: space-between;
-    margin-bottom: 28px;
-}
-
-.header h1 {
-    font-size: var(--font-size-display);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: var(--tracking-display);
-    line-height: var(--line-height-display);
-    margin: 0;
+    padding: 28px 32px 0;
 }
 
 .subtitle {
     color: var(--document-secondary-color);
     font-size: var(--font-size-body);
-    margin: 4px 0 0;
+    margin: 0 0 20px;
+}
+
+.account {
+    display: inline-flex;
+    margin: 0 4px;
+    font-size: var(--font-size-callout);
+    white-space: nowrap;
 }
 
 .documentList button {
@@ -113,20 +52,6 @@
 .documentList select:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 2px;
-}
-
-.documentList .newButton {
-    align-items: center;
-    backdrop-filter: var(--backdrop-filter);
-    background: var(--control-background);
-    border: 1px solid var(--glass-highlight);
-    border-radius: var(--radius-full);
-    box-shadow: var(--box-shadow);
-    display: inline-flex;
-    font-weight: var(--font-weight-medium);
-    gap: 6px;
-    min-height: 40px;
-    padding: 8px 16px;
 }
 
 .browseControls {
@@ -566,7 +491,20 @@
 
 @media (max-width: 700px) {
     .documentList {
-        padding: var(--documents-top) 16px 24px;
+        padding-bottom: 24px;
+    }
+
+    .panel {
+        padding: 20px 16px 0;
+    }
+
+    /* The avatar alone, so the page title keeps its place; the name stays for screen readers. */
+    .account [data-account-name] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
     }
 
     .search {
@@ -626,7 +564,6 @@
 
 @supports not (backdrop-filter: blur(1px)) {
     .toast,
-    .documentList .newButton,
     .layoutToggle,
     .iconActions:hover,
     .iconActions:focus-within {
@@ -636,7 +573,6 @@
 
 @media (prefers-reduced-transparency: reduce) {
     .toast,
-    .documentList .newButton,
     .layoutToggle,
     .iconActions:hover,
     .iconActions:focus-within {
@@ -652,8 +588,3 @@
     gap: 4px;
 }
 
-.creationActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}

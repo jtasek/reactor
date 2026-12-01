@@ -1,5 +1,4 @@
 import {
-    ArrowLeft,
     Info,
     Monitor,
     Moon,
@@ -14,6 +13,7 @@ import {
 import { Icon } from 'src/ui/components/Icon';
 import { Button, Field, Select } from 'src/ui/components/Controls';
 import { Dialog } from 'src/ui/components/Dialog';
+import { PageBar, pageBarStyles } from 'src/ui/components/PageBar';
 import { DeviceMenu, framed } from './DeviceMenu';
 import { DEVICE_SIZES, deviceOfSize } from 'src/app/services/deviceSizes';
 import { SharePrototype } from './SharePrototype';
@@ -185,61 +185,55 @@ function PrototypeWorkspace() {
 
     return (
         <main className={styles.prototype}>
-            <header className={styles.bar}>
-                <a href="/" className={styles.back} aria-label="Canvas">
-                    <Icon icon={{ component: ArrowLeft, size: 18 }} />
-                    <span>Canvas</span>
-                </a>
-                <div className={styles.identity}>
-                    <h1 className={styles.documentName} title={document.name}>
-                        {document.name}
-                    </h1>
-                    {screens.length > 0 && (
-                        <span className={styles.summary}>
-                            · {screens.length} {screens.length === 1 ? 'page' : 'pages'}
-                        </span>
-                    )}
-                </div>
-                <div className={styles.barActions}>
-                    {aiAvailable && editable && screens.length > 0 && (
-                        <button
-                            ref={aiButton}
-                            type="button"
-                            className={styles.roundButton}
-                            aria-label="AI bar"
-                            title="Change what taps do in words"
-                            aria-pressed={aiBar}
-                            onClick={() => setAiBar(!aiBar)}
-                        >
-                            <Icon icon={{ component: Sparkles, size: 18 }} />
-                        </button>
-                    )}
+            <PageBar
+                back={{ href: '/', label: 'Canvas' }}
+                name={document.name}
+                title="Prototype"
+                detail={
+                    screens.length > 0
+                        ? `${screens.length} ${screens.length === 1 ? 'page' : 'pages'}`
+                        : undefined
+                }
+                glass
+            >
+                {aiAvailable && editable && screens.length > 0 && (
                     <button
+                        ref={aiButton}
                         type="button"
                         className={styles.roundButton}
-                        aria-label="Prototype settings"
-                        title="Settings"
-                        onClick={() => setSettings(true)}
+                        aria-label="AI bar"
+                        title="Change what taps do in words"
+                        aria-pressed={aiBar}
+                        onClick={() => setAiBar(!aiBar)}
                     >
-                        <Icon icon={{ component: SlidersHorizontal, size: 18 }} />
+                        <Icon icon={{ component: Sparkles, size: 18 }} />
                     </button>
-                    <DownloadPrototype
-                        session={session}
-                        inspection={inspection}
-                        contexts={'contexts' in contexts ? contexts.contexts : []}
-                    />
-                    <AccessibilityCheck
-                        session={session}
-                        contexts={contexts}
-                        onShow={(id) => locate({ kind: 'shape', id, message: '' })}
-                    />
-                    <SharePrototype session={session} inspection={inspection} />
-                    <a href="/flow" className={styles.flowLink} aria-label="Flow" title="Flow">
-                        <Icon icon={{ component: Workflow, size: 18 }} />
-                        <span>Flow</span>
-                    </a>
-                </div>
-            </header>
+                )}
+                <button
+                    type="button"
+                    className={styles.roundButton}
+                    aria-label="Prototype settings"
+                    title="Settings"
+                    onClick={() => setSettings(true)}
+                >
+                    <Icon icon={{ component: SlidersHorizontal, size: 18 }} />
+                </button>
+                <DownloadPrototype
+                    session={session}
+                    inspection={inspection}
+                    contexts={'contexts' in contexts ? contexts.contexts : []}
+                />
+                <AccessibilityCheck
+                    session={session}
+                    contexts={contexts}
+                    onShow={(id) => locate({ kind: 'shape', id, message: '' })}
+                />
+                <SharePrototype session={session} inspection={inspection} />
+                <a href="/flow" className={pageBarStyles.primary} aria-label="Flow" title="Flow">
+                    <Icon icon={{ component: Workflow, size: 18 }} />
+                    <span>Flow</span>
+                </a>
+            </PageBar>
             <Dialog
                 title="Prototype settings"
                 visible={settings}

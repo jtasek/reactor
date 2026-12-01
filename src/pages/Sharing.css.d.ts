@@ -13,6 +13,8 @@ declare namespace SharingCssNamespace {
     problem: string;
     result: string;
     secondary: string;
+    sheet: string;
+    viewer: string;
   }
 }
 

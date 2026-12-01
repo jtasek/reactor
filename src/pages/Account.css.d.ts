@@ -2,7 +2,6 @@ declare namespace AccountCssNamespace {
   export interface IAccountCss {
     actions: string;
     agreement: string;
-    brand: string;
     card: string;
     content: string;
     fields: string;

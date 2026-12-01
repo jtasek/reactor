@@ -151,15 +151,12 @@ test('lets an admin turn AI off for a workspace on the Sharing page', async ({ p
     await page.goto('/sharing');
 
     const section = page.getByRole('region', { name: 'AI' });
-    const toggle = section.getByRole('checkbox', {
-        name: 'Let members use Edit with words in this workspace’s documents'
-    });
+    const toggle = section.getByRole('checkbox', { name: 'Members can use Edit with words' });
     await expect(toggle).toBeChecked();
-    await expect(section.getByText(/Reactor keeps who asked/)).toBeVisible();
+    await expect(section.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
 
     await toggle.click();
     await expect(toggle).not.toBeChecked();
-    await expect(section.getByText(/AI is off/)).toBeVisible();
     expect(changes).toEqual([{ enabled: false }]);
 
     await toggle.click();
@@ -169,7 +166,7 @@ test('lets an admin turn AI off for a workspace on the Sharing page', async ({ p
     // The editor in this tab follows at once.
     await toggle.click();
     await expect(toggle).not.toBeChecked();
-    await page.getByRole('link', { name: 'Documents', exact: true }).click();
+    await page.getByRole('link', { name: 'Back to documents', exact: true }).click();
     await page.getByRole('button', { name: 'Open Plan', exact: true }).click();
     await expect(page.getByRole('navigation', { name: 'Application' })).toBeVisible();
     await expect(editWithWords(page)).toHaveCount(0);

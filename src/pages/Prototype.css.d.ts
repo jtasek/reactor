@@ -1,9 +1,6 @@
 declare namespace PrototypeCssNamespace {
   export interface IPrototypeCss {
     aiBar: string;
-    back: string;
-    bar: string;
-    barActions: string;
     combinations: string;
     contexts: string;
     controls: string;
@@ -18,10 +15,7 @@ declare namespace PrototypeCssNamespace {
     deviceMenu: string;
     deviceRow: string;
     deviceSearch: string;
-    documentName: string;
-    flowLink: string;
     frameSwitch: string;
-    identity: string;
     linkPill: string;
     linkRow: string;
     links: string;
@@ -40,7 +34,6 @@ declare namespace PrototypeCssNamespace {
     shareSummary: string;
     sharedLink: string;
     sharing: string;
-    summary: string;
   }
 }
 
