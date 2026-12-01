@@ -372,11 +372,11 @@ div.menuSheet button {
 
 /* Manage layers: a small glass sheet over the outline. */
 .layerManager {
-    background: var(--control-background);
-    backdrop-filter: var(--backdrop-filter);
-    border: 1px solid var(--hairline-color);
+    background: var(--glass-background);
+    backdrop-filter: var(--glass-filter);
+    border: 0;
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     left: 6px;
     padding: 8px;
     position: absolute;

@@ -8,21 +8,6 @@
     --dv-tint: var(--selection-color);
     --dv-tint-soft: color-mix(in srgb, var(--selection-color) 12%, transparent);
     --dv-tint-ring: color-mix(in srgb, var(--selection-color) 40%, transparent);
-    --dv-glass: color-mix(in srgb, var(--surface) 70%, transparent);
-    --dv-glass-strong: color-mix(in srgb, var(--surface) 86%, transparent);
-    --dv-sidebar: color-mix(in srgb, var(--documents-background) 72%, transparent);
-    --dv-rim: inset 0 0.5px 0 var(--glass-highlight), 0 0 0 0.5px var(--hairline-color);
-    --dv-float: inset 0 0.5px 0 var(--glass-highlight), 0 0 0 0.5px var(--hairline-color),
-        0 8px 24px -10px rgb(0 0 0 / 22%);
-    --dv-card: 0 0 0 0.5px var(--hairline-color), 0 1px 2px rgb(0 0 0 / 6%),
-        0 6px 16px -8px rgb(0 0 0 / 14%);
-    --dv-card-selected: 0 0 0 2px var(--dv-tint-ring), 0 8px 22px -10px rgb(26 93 219 / 35%);
-    --dv-sheet: 0 -0.5px 0 var(--hairline-color), 0 -10px 30px -18px rgb(0 0 0 / 30%);
-    --dv-pill: 0 0 0 0.5px var(--hairline-color), 0 1px 3px rgb(0 0 0 / 12%);
-    --dv-ring: 0 0 0 3px var(--dv-tint-ring);
-    --dv-error-ring: 0 0 0 1.5px var(--error-color);
-    --dv-hairline: 0 0 0 0.5px var(--hairline-color);
-    --dv-under: 0 0.5px 0 var(--hairline-color);
     --dv-dots: radial-gradient(rgb(0 0 0 / 10%) 1px, transparent 1px);
 
     display: grid;
@@ -75,9 +60,9 @@
 .dataView input:not([type='checkbox']):focus-visible,
 .dataView select:focus-visible,
 .dataView textarea:focus-visible {
-    outline: none;
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 0;
     background-color: var(--surface);
-    box-shadow: var(--dv-ring);
 }
 
 .dataView button {
@@ -111,8 +96,8 @@
 
 .dataView button:focus-visible,
 .dataView summary:focus-visible {
-    outline: none;
-    box-shadow: var(--dv-ring);
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 0;
 }
 
 .dataView .primary {
@@ -208,16 +193,15 @@
     overflow: auto;
     padding: 10px 8px;
     border-right: 0.5px solid var(--hairline-color);
-    background: var(--dv-sidebar);
-    backdrop-filter: var(--backdrop-filter);
+    background: var(--documents-background);
 }
 
 .dataView .tree input[type='search'] {
     flex: none;
     margin-bottom: 6px;
     border-radius: var(--radius-full);
-    background-color: var(--dv-glass-strong);
-    box-shadow: var(--dv-rim);
+    background-color: var(--glass-background);
+    box-shadow: var(--shadow-sm);
 }
 
 .listHeading {
@@ -323,8 +307,8 @@
 }
 
 .dataView .treeField[aria-pressed='true'] {
-    background: var(--dv-glass-strong);
-    box-shadow: var(--dv-pill);
+    background: var(--glass-background);
+    box-shadow: var(--shadow-sm);
 }
 
 .treeField small[data-problem],
@@ -342,8 +326,8 @@
 .dataView .newEntity input {
     flex: 1 1 0;
     border-radius: var(--radius-full);
-    background-color: var(--dv-glass-strong);
-    box-shadow: var(--dv-rim);
+    background-color: var(--glass-background);
+    box-shadow: var(--shadow-sm);
 }
 
 .dataView .newEntity button {
@@ -381,9 +365,9 @@
     margin: 10px 12px 0;
     padding: 5px 14px;
     border-radius: var(--radius-full);
-    background: var(--dv-glass);
-    backdrop-filter: var(--backdrop-filter);
-    box-shadow: var(--dv-float);
+    background: var(--glass-background);
+    backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow-lg);
     font-size: var(--font-size-callout);
 }
 
@@ -411,7 +395,8 @@
 .card[data-dragging] {
     z-index: 2;
     cursor: grabbing;
-    box-shadow: var(--dv-card-selected);
+    outline: 2px solid var(--dv-tint-ring);
+    box-shadow: var(--shadow-lg);
     opacity: 0.94;
 }
 
@@ -470,11 +455,12 @@
     overflow: hidden;
     border-radius: var(--radius-lg);
     background: var(--surface);
-    box-shadow: var(--dv-card);
+    box-shadow: var(--shadow-md);
 }
 
 .card[data-selected] {
-    box-shadow: var(--dv-card-selected);
+    outline: 2px solid var(--dv-tint-ring);
+    box-shadow: var(--shadow-lg);
 }
 
 .dataView .cardHeader,
@@ -540,7 +526,7 @@
     padding: 0 14px 16px;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     background: var(--surface);
-    box-shadow: var(--dv-sheet);
+    box-shadow: var(--shadow-lg);
 }
 
 .drawer > :first-child {
@@ -557,9 +543,9 @@
     gap: 8px;
     margin: 0 -14px;
     padding: 10px 14px;
-    background: var(--dv-glass-strong);
-    backdrop-filter: var(--backdrop-filter);
-    box-shadow: var(--dv-under);
+    border-bottom: 0.5px solid var(--hairline-color);
+    background: var(--glass-background);
+    backdrop-filter: var(--glass-filter);
 }
 
 .drawer > .drawerHeader:first-child {
@@ -585,7 +571,7 @@
     background: var(--surface);
     color: var(--text-color);
     font-weight: var(--font-weight-semibold);
-    box-shadow: var(--dv-pill);
+    box-shadow: var(--shadow-sm);
 }
 
 .message,
@@ -644,7 +630,7 @@
 .records {
     overflow: auto;
     border-radius: var(--radius-lg);
-    box-shadow: var(--dv-hairline);
+    box-shadow: var(--edge);
 }
 
 .records table {
@@ -736,7 +722,8 @@
 .dataView .records td[data-problem] input,
 .dataView .records td[data-problem] select,
 .dataView .valueEditor[data-problem] input {
-    box-shadow: var(--dv-error-ring);
+    outline: var(--focus-ring-width) solid var(--error-color);
+    outline-offset: 0;
 }
 
 .tableEmpty {
@@ -802,7 +789,7 @@
 .dataView .ruleForm input,
 .dataView .ruleForm select {
     background-color: var(--surface);
-    box-shadow: var(--dv-hairline);
+    box-shadow: var(--edge);
 }
 
 .newField label:first-child {
@@ -828,7 +815,7 @@
     overflow: hidden;
     list-style: none;
     border-radius: var(--radius-lg);
-    box-shadow: var(--dv-hairline);
+    box-shadow: var(--edge);
 }
 
 .field {
@@ -949,7 +936,7 @@
     margin-bottom: 8px;
     padding: 10px 14px;
     border-radius: var(--radius-lg);
-    box-shadow: var(--dv-hairline);
+    box-shadow: var(--edge);
 }
 
 .rule p {
@@ -988,7 +975,7 @@
     border: 0;
     border-radius: var(--radius-md);
     background: var(--surface);
-    box-shadow: var(--dv-hairline);
+    box-shadow: var(--edge);
 }
 
 .conditions legend {

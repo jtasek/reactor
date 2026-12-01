@@ -76,10 +76,10 @@
 }
 
 .panel {
-    backdrop-filter: var(--backdrop-filter);
-    background-color: var(--control-background);
+    backdrop-filter: var(--glass-filter);
+    background-color: var(--glass-background);
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     color: var(--text-color);
     display: flex;
     flex: 0 1 auto;
@@ -337,7 +337,7 @@
 }
 
 .panel.lifted {
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     opacity: var(--panel-lifted-opacity);
     position: fixed;
     /* Above the dock zones, so the panel stays in view wherever it is dragged. */
@@ -358,9 +358,9 @@
 }
 
 .dragPreview {
-    background: var(--control-background);
+    background: var(--glass-background);
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     color: var(--text-color);
     left: 0;
     padding: 4px 8px;

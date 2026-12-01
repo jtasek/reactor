@@ -35,10 +35,10 @@
 }
 
 .commandBar {
-    backdrop-filter: var(--backdrop-filter);
-    background-color: var(--control-background);
+    backdrop-filter: var(--glass-filter);
+    background-color: var(--glass-background);
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     display: flex;
     flex-direction: row;
     list-style: none;
@@ -53,10 +53,10 @@
 
 .componentNavigation {
     align-items: center;
-    backdrop-filter: var(--backdrop-filter);
-    background-color: var(--control-background);
+    backdrop-filter: var(--glass-filter);
+    background-color: var(--glass-background);
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     display: flex;
     gap: 8px;
     margin-bottom: var(--panel-gap);
@@ -110,10 +110,10 @@
 }
 
 .info {
-    backdrop-filter: var(--backdrop-filter);
-    background-color: var(--control-background);
+    backdrop-filter: var(--glass-filter);
+    background-color: var(--glass-background);
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     font-size: var(--font-size-body);
     line-height: 1.5;
     overflow: auto;

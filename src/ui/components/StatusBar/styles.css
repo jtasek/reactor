@@ -1,9 +1,9 @@
 .statusBar {
   align-items: stretch;
-  backdrop-filter: var(--backdrop-filter);
-  background-color: var(--control-background);
+  backdrop-filter: var(--glass-filter);
+  background-color: var(--glass-background);
   bottom: 0;
-  box-shadow: var(--shadow-status-bar);
+  box-shadow: var(--shadow-sm);
   box-sizing: border-box;
   color: var(--text-secondary-color);
   display: flex;

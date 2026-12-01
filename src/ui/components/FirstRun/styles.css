@@ -1,8 +1,8 @@
 .start {
     background: var(--surface);
-    border: 1px solid var(--hairline-color);
+    border: 0;
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     color: var(--ink-strong);
     left: 50%;
     max-height: calc(100dvh - 160px);
@@ -84,10 +84,10 @@
 
 .guide {
     background: var(--surface);
-    border: 1px solid var(--hairline-color);
+    border: 0;
     border-radius: var(--radius-lg);
     bottom: 48px;
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     color: var(--ink-strong);
     font-size: var(--font-size-body);
     padding: 12px 14px;

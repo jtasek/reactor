@@ -130,9 +130,9 @@
 
 .headerMenuContents {
     background: var(--panel-content-background);
-    border: 1px solid var(--hairline-color);
+    border: 0;
     border-radius: var(--radius-md);
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     min-width: min(170px, calc(100cqw - 20px));
     padding: 6px;
     position: absolute;
@@ -944,7 +944,7 @@
     background: var(--panel-content-background);
     border: 1px solid var(--hairline-color);
     border-radius: var(--radius-sm);
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     max-width: 180px;
     position: absolute;
     right: 0;
@@ -1399,7 +1399,7 @@
 
 .inspector td .segments button[aria-pressed='true'] {
     background: var(--panel-content-background);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     color: var(--text-color-hover);
 }
 

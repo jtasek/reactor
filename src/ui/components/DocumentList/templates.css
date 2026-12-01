@@ -67,7 +67,7 @@
     background: var(--surface);
     border: 0;
     border-radius: 50%;
-    box-shadow: var(--chip-shadow);
+    box-shadow: var(--shadow-sm);
     color: var(--text-secondary-color);
     cursor: pointer;
     display: grid;
@@ -133,11 +133,9 @@
 }
 
 .card:hover {
-    --card-hover-shadow: 0 4px 14px color-mix(in srgb, var(--selection-color) 14%, transparent);
-
     background-color: color-mix(in srgb, var(--selection-color) 3%, var(--surface));
     border-color: color-mix(in srgb, var(--selection-color) 45%, var(--action-border));
-    box-shadow: var(--card-hover-shadow);
+    box-shadow: var(--shadow-md);
     transform: translateY(-1px);
 }
 

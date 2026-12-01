@@ -1,8 +1,8 @@
 .stack {
-  backdrop-filter: var(--backdrop-filter);
-  background-color: var(--control-background);
+  backdrop-filter: var(--glass-filter);
+  background-color: var(--glass-background);
   border-radius: var(--radius-lg);
-  box-shadow: var(--box-shadow);
+  box-shadow: var(--shadow-sm);
   color: var(--text-color);
   right: 350px;
   padding: 10px;

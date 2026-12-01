@@ -1,9 +1,9 @@
 .contextMenu {
-    background: var(--control-background);
-    backdrop-filter: var(--backdrop-filter);
-    border: 1px solid var(--hairline-color);
+    background: var(--glass-background);
+    backdrop-filter: var(--glass-filter);
+    border: 0;
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     box-sizing: border-box;
     color: var(--text-color);
     max-height: calc(100vh - 16px);
@@ -70,7 +70,7 @@
 }
 
 .nameInput {
-    background: var(--control-background);
+    background: var(--glass-background);
     border: 1px solid var(--focus-ring-color);
     border-radius: var(--radius-sm);
     color: var(--text-color);

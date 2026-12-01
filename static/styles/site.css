@@ -90,7 +90,6 @@ body,
   --tag-gray-background: #eef0f6;
   --tag-gray-color: #656972;
   --tag-gray-swatch: #898c94;
-  --tag-swatch-edge: inset 0 0 0 0.5px rgba(0, 0, 0, 0.14);
   --guide-color: #d1006e;
   --selection-color: #1a5ddb;
   --on-selection-color: #fff;
@@ -113,7 +112,8 @@ body,
   --text-color: var(--label-primary);
   --text-color-hover: var(--label-strong);
   --text-secondary-color: var(--label-secondary);
-  --backdrop-filter: blur(24px) saturate(180%);
+  --glass-background: rgba(255, 255, 255, .82);
+  --glass-filter: blur(24px) saturate(180%);
   --border-color: rgba(0, 0, 0, .3);
   --control-track-color: rgba(0, 0, 0, .42);
   --radius-sm: 4px;
@@ -122,10 +122,14 @@ body,
   --radius-xl: 20px;
   --radius-full: 999px;
   --panel-gap: 8px;
-  --box-shadow: 0 1px 2px rgba(0, 0, 0, .1);
-  --box-shadow-hover: 0 4px 5px 0 rgba(0, 0, 0, .14), 0 1px 10px 0 rgba(0, 0, 0, .12),
-    0 2px 4px -1px rgba(0, 0, 0, .2);
-  --control-background: rgba(255, 255, 255, .82);
+  --shadow-sm: inset 0 0.5px 0 var(--glass-highlight), 0 0 0 0.5px var(--hairline-color),
+    0 1px 2px rgba(0, 0, 0, .08);
+  --shadow-md: inset 0 0.5px 0 var(--glass-highlight), 0 0 0 0.5px var(--hairline-color),
+    0 1px 2px rgba(0, 0, 0, .06), 0 6px 16px -8px rgba(0, 0, 0, .14);
+  --shadow-lg: inset 0 0.5px 0 var(--glass-highlight), 0 0 0 0.5px rgba(0, 0, 0, .1),
+    0 2px 6px rgba(0, 0, 0, .06), 0 12px 32px -12px rgba(0, 0, 0, .3);
+  --edge: 0 0 0 0.5px var(--hairline-color);
+  --edge-inset: inset 0 0 0 0.5px var(--action-border);
   --panel-content-background: #fff;
   --control-background-active: rgba(255, 255, 255, 1);
   --control-background-disabled: rgba(255, 255, 255, .3);
@@ -152,11 +156,6 @@ body,
   --switch-track-on: color-mix(in srgb, var(--selection-color) 50%, transparent);
   --switch-thumb: #fafafa;
   --switch-on: var(--selection-color);
-  --shadow-thumb: 0 2px 2px 0 rgba(0, 0, 0, .14), 0 3px 1px -2px rgba(0, 0, 0, .2),
-    0 1px 5px 0 rgba(0, 0, 0, .12);
-  --shadow-thumb-on: 0 3px 4px 0 rgba(0, 0, 0, .14), 0 3px 3px -2px rgba(0, 0, 0, .2),
-    0 1px 8px 0 rgba(0, 0, 0, .12);
-  --shadow-status-bar: 0 0 5px rgba(0, 0, 0, 0.5);
   --handle-stroke: #f8f8ff;
   --action-border-hover: rgb(0 0 0 / 35%);
   --focus-ring-color: var(--selection-color);
@@ -164,10 +163,10 @@ body,
 }
 
 .control {
-  background-color: var(--control-background);
-  backdrop-filter: var(--backdrop-filter);
+  background-color: var(--glass-background);
+  backdrop-filter: var(--glass-filter);
   border-radius: var(--radius-lg);
-  box-shadow: var(--box-shadow);
+  box-shadow: var(--shadow-sm);
   color: var(--text-color);
   user-select: none;
 }

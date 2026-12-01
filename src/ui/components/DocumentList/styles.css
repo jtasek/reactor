@@ -114,11 +114,11 @@
 }
 
 .layoutToggle {
-    backdrop-filter: var(--backdrop-filter);
-    background: var(--control-background);
-    border: 1px solid var(--glass-highlight);
+    backdrop-filter: var(--glass-filter);
+    background: var(--glass-background);
+    border: 0;
     border-radius: var(--radius-full);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     display: flex;
     gap: 2px;
     padding: 3px;
@@ -126,7 +126,7 @@
 
 .layoutToggle button[aria-pressed='true'] {
     background: var(--surface);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     color: var(--selection-color);
 }
 
@@ -263,7 +263,7 @@
 }
 
 .card:not([data-deleted]) .thumbnail:hover {
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-md);
     transform: translateY(-2px);
 }
 
@@ -331,11 +331,11 @@
 /* One menu for every action: shown on hover, focus or touch, and while open. */
 .documentList .more {
     align-items: center;
-    backdrop-filter: var(--backdrop-filter);
-    background: var(--control-background);
-    border: 1px solid var(--glass-highlight);
+    backdrop-filter: var(--glass-filter);
+    background: var(--glass-background);
+    border: 0;
     border-radius: 50%;
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     color: var(--document-title-color);
     display: flex;
     height: 32px;
@@ -409,11 +409,11 @@
 
 .toast {
     align-items: center;
-    backdrop-filter: var(--backdrop-filter);
-    background: var(--control-background);
-    border: 1px solid var(--glass-highlight);
+    backdrop-filter: var(--glass-filter);
+    background: var(--glass-background);
+    border: 0;
     border-radius: var(--radius-full);
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     display: flex;
     font-size: var(--font-size-body);
     gap: 12px;
