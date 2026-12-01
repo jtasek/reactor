@@ -177,7 +177,13 @@ test('asks what to do with saved documents it cannot open, and imports them with
 
     await expect(dialog).toContainText('Old drawing');
     await expect(dialog).toContainText('star shapes are no longer supported');
-    await dialog.getByRole('button', { name: 'Import documents' }).click();
+    const primary = dialog.getByRole('button', { name: 'Import documents' });
+    await expect(primary).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog.getByRole('button', { name: 'Delete documents' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(primary).toBeFocused();
+    await primary.click();
     await expect(page.getByRole('status')).toContainText('Imported 1 document without 1 shape.');
 
     await page.reload();
