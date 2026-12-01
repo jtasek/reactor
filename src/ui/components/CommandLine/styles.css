@@ -1,11 +1,11 @@
 /* The glass belongs to the floating frame; content stays on a readable surface. */
 .commandLine {
     --command-line-width: 600px;
-    backdrop-filter: var(--backdrop-filter);
-    background: var(--control-background);
+    backdrop-filter: var(--glass-filter);
+    background: var(--glass-background);
     border: 1px solid var(--hairline-color);
     border-radius: var(--radius-xl);
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
     box-sizing: border-box;
     color: var(--text-color-hover);
     display: flex;

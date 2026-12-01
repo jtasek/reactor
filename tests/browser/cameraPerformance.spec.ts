@@ -56,7 +56,7 @@ for (const gesture of ['pan', 'zoom', 'drag'] as const) {
             expect([5, 24]).toContain(blur);
             await page.evaluate((radius) => {
                 document.documentElement.style.setProperty(
-                    '--backdrop-filter',
+                    '--glass-filter',
                     `blur(${radius}px) saturate(180%)`
                 );
             }, blur);

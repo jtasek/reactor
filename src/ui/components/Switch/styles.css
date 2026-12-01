@@ -45,7 +45,7 @@
 .thumb {
     background-color: var(--switch-thumb);
     border-radius: 50%;
-    box-shadow: var(--shadow-thumb);
+    box-shadow: var(--shadow-sm);
     cursor: pointer;
     height: 14px;
     left: 1px;
@@ -57,7 +57,7 @@
 
 .selected .thumb {
     background-color: var(--switch-on);
-    box-shadow: var(--shadow-thumb-on);
+    box-shadow: var(--shadow-md);
     left: 21px;
 }
 

@@ -1,9 +1,9 @@
 .applicationBar {
     align-items: center;
-    backdrop-filter: var(--backdrop-filter);
-    background: var(--control-background);
+    backdrop-filter: var(--glass-filter);
+    background: var(--glass-background);
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     box-sizing: border-box;
     color: var(--text-color);
     display: flex;

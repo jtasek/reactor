@@ -14,7 +14,7 @@
 .preview > div {
     border: 1px solid var(--hairline-color);
     border-radius: var(--radius-md);
-    background: var(--control-background);
+    background: var(--glass-background);
 }
 .preview iframe {
     flex: 1;
@@ -124,7 +124,7 @@
 .toolbar > button {
     border: 1px solid var(--hairline-color);
     border-radius: var(--radius-xl);
-    background: var(--control-background);
+    background: var(--glass-background);
     min-height: 36px;
 }
 .toolbar > button {

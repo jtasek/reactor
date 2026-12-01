@@ -31,7 +31,7 @@
     min-height: 36px;
     border: 1px solid var(--hairline-color);
     border-radius: var(--radius-md);
-    background: var(--control-background);
+    background: var(--glass-background);
     color: var(--text-color);
     max-width: 100%;
     box-sizing: border-box;
@@ -100,7 +100,7 @@
     border: 1px solid var(--hairline-color);
     border-radius: var(--radius-lg);
     background: var(--surface);
-    box-shadow: var(--box-shadow-hover);
+    box-shadow: var(--shadow-lg);
 }
 .popover[data-align='end'] {
     left: auto;
@@ -143,7 +143,7 @@
     min-height: 32px;
     padding: 0 14px;
     border-radius: var(--radius-full);
-    background: var(--control-background);
+    background: var(--glass-background);
     white-space: nowrap;
 }
 .deviceButton small,
@@ -320,7 +320,7 @@
     overflow: hidden;
     border-radius: var(--radius-md);
     background: var(--surface);
-    box-shadow: var(--chip-shadow);
+    box-shadow: var(--shadow-sm);
     color: var(--selection-color);
 }
 .sharePicture svg {

@@ -1156,6 +1156,10 @@ and disappear on release/cancel. Tests: `guideInspector` and `guideIntersections
   background, box-shadow, font size or corner radius is not a variable; a line marked
   `no design token yet` is debt. Corners use four radii (`--radius-sm` 4, `--radius-md` 8,
   `--radius-lg` 12, `--radius-xl` 20), `--radius-full` for pills and `50%` for circles.
+  Shadows use three elevations (`--shadow-sm` resting, `--shadow-md` raised cards, `--shadow-lg`
+  menus, popovers, dialogs and sheets) and two hairlines (`--edge`, `--edge-inset`); glass is
+  `--glass-background` with `--glass-filter`, only on controls that float over content.
+  Stylelint allows no other `box-shadow` or `backdrop-filter`.
   Never remove an outline without drawing the focus ring (`--focus-ring-width` in
   `--focus-ring-color`) on `:focus-visible`.
 - **Controls**: page buttons, text fields, text areas and selects use `Button` (kinds
@@ -1164,7 +1168,7 @@ and disappear on release/cancel. Tests: `guideInspector` and `guideIntersections
   a failure shows as `Problem`, just above the action that failed.
   Dialog action buttons, the Inspector and canvas controls keep their own for now.
   A panel's frame (`PanelLayout`) draws the glass; its content does not draw it again but
-  sits on lighter cards (`--control-background`, `--radius-md`, `--panel-gap` from the frame)
+  sits on lighter cards (`--glass-background`, `--radius-md`, `--panel-gap` from the frame)
   with `--hairline-color` between rows, as the Inspector and the Explorer do.
 - **Style** (Prettier `.prettierrc`): 4-space indent, single quotes, semicolons, `printWidth`
   100, no trailing commas. ESLint enforces these plus `prettier/prettier: error`.

@@ -2,7 +2,7 @@
     align-items: center;
     background: var(--notice-background);
     border-radius: var(--radius-lg);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     color: var(--notice-color);
     display: flex;
     gap: 12px;

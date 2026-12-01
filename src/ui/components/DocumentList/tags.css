@@ -216,7 +216,7 @@
 
 .picker .toneButton::before {
     background: var(--tag-swatch);
-    box-shadow: var(--tag-swatch-edge);
+    box-shadow: var(--edge-inset);
     border-radius: 50%;
     content: '';
     height: 10px;
@@ -229,7 +229,7 @@
 
 .picker .toneSwatch {
     background: var(--tag-swatch);
-    box-shadow: var(--tag-swatch-edge);
+    box-shadow: var(--edge-inset);
     border: 0;
     border-radius: 50%;
     cursor: pointer;

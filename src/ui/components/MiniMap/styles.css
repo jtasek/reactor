@@ -1,5 +1,5 @@
 .minimap {
-  background-color: var(--control-background);
+  background-color: var(--glass-background);
   border-radius: var(--radius-md);
   color: var(--text-color);
   display: block;

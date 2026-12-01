@@ -194,7 +194,7 @@
     background: var(--panel-content-background);
     border: 1px solid var(--hairline-color);
     border-radius: var(--radius-md);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     color: var(--text-color);
     inset: auto;
     margin: 0;
@@ -461,7 +461,7 @@
     background-color: var(--panel-content-background);
     border: 1px solid var(--hairline-color);
     border-radius: var(--radius-md);
-    box-shadow: var(--box-shadow);
+    box-shadow: var(--shadow-sm);
     color: var(--text-color);
     inset: auto;
     margin: 0;
