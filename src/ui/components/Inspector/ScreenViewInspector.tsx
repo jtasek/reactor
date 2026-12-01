@@ -184,7 +184,7 @@ export function ScreenViewInspector({ id }: { id: string }) {
         view.layoutId && !data.layouts.some((layout) => layout.id === view.layoutId)
     );
     const canManage = !disabled && !pageLocked;
-    const choices = page ? [{ id: page.id, name: 'Shared layout' }, ...data.layouts] : [];
+    const choices = page ? [{ id: page.id, name: 'Main design' }, ...data.layouts] : [];
     const close = () => setTask(undefined);
     const open = (next: Task) => {
         setNewName('');
@@ -206,9 +206,9 @@ export function ScreenViewInspector({ id }: { id: string }) {
         });
     const taskTitle =
         task === 'settings'
-            ? `Page & layout settings · ${page?.name ?? 'Missing page'}`
+            ? `Page & design settings · ${page?.name ?? 'Missing page'}`
             : task === 'create'
-              ? 'Create independent layout'
+              ? 'Create separate design'
               : task === 'add'
                 ? 'Add Screen view'
                 : task === 'usage'
@@ -218,7 +218,7 @@ export function ScreenViewInspector({ id }: { id: string }) {
                     : 'About Screen views';
 
     return (
-        <div className={styles.inspector} aria-label="Page on canvas properties">
+        <div className={styles.inspector} aria-label="Screen view properties">
             <header className={`${styles.inspectorHeader} ${styles.viewHeader}`}>
                 <div className={styles.viewIdentity}>
                     <span>{page?.name ?? 'Missing page'} ·</span>
@@ -254,8 +254,8 @@ export function ScreenViewInspector({ id }: { id: string }) {
                 )}
                 {missingLayout && (
                     <p role="status" className={styles.viewProblem}>
-                        The selected layout is missing. Showing the shared layout; choose another
-                        layout to repair it.
+                        The chosen design is missing. Showing the main design; choose another design
+                        to repair it.
                     </p>
                 )}
                 <div className={styles.viewPair}>
@@ -296,9 +296,9 @@ export function ScreenViewInspector({ id }: { id: string }) {
                     ))}
                 </div>
                 {page && (
-                    <section className={styles.viewLayout} aria-label="Layout">
+                    <section className={styles.viewLayout} aria-label="Design">
                         <label>
-                            Layout
+                            Design
                             <select
                                 aria-label="Design at this size"
                                 value={
@@ -307,10 +307,10 @@ export function ScreenViewInspector({ id }: { id: string }) {
                                 disabled={!canManage}
                                 onChange={(event) => setLayout(event.target.value)}
                             >
-                                <option value="">Shared layout</option>
+                                <option value="">Main design</option>
                                 <option value="__auto">Automatic · Width</option>
                                 {missingLayout && (
-                                    <option value={view.layoutId}>Missing layout</option>
+                                    <option value={view.layoutId}>Missing design</option>
                                 )}
                                 {data.layouts.map((layout) => (
                                     <option key={layout.id} value={layout.id}>
@@ -350,7 +350,7 @@ export function ScreenViewInspector({ id }: { id: string }) {
                         },
                         {
                             id: 'settings',
-                            label: 'Page & layout settings…',
+                            label: 'Page & design settings…',
                             icon: { component: Settings2, size: 16 },
                             disabled: !page,
                             onRun: () => open('settings')
@@ -463,8 +463,8 @@ export function ScreenViewInspector({ id }: { id: string }) {
                                 }
                             />
                             <Select
-                                label="Edit layout"
-                                aria-label="Edit layout"
+                                label="Edit design"
+                                aria-label="Edit design"
                                 value={chosenLayout}
                                 onChange={(event) => setChosenLayout(event.target.value)}
                             >
@@ -479,7 +479,7 @@ export function ScreenViewInspector({ id }: { id: string }) {
                                 onClick={() => selectLayout(chosenLayout)}
                             >
                                 <Icon icon={{ component: Settings2, size: 16 }} />
-                                Edit selected layout settings
+                                Edit selected design settings
                             </Button>
                             {showRules || data.rules.length > 0 ? (
                                 <div className={styles.inspector}>
@@ -493,25 +493,25 @@ export function ScreenViewInspector({ id }: { id: string }) {
                             ) : (
                                 <Button onClick={() => setShowRules(true)}>
                                     <Icon icon={{ component: Settings2, size: 16 }} />
-                                    Configure automatic layouts…
+                                    Configure automatic designs…
                                 </Button>
                             )}
                             <Button disabled={!canManage} onClick={() => open('create')}>
                                 <Icon icon={{ component: CopyPlus, size: 16 }} />
-                                New layout…
+                                New design…
                             </Button>
                         </>
                     )}
                     {task === 'create' && (
                         <>
                             <FormField
-                                label="Layout name"
+                                label="Design name"
                                 ref={layoutName}
                                 value={newName}
                                 onChange={(event) => setNewName(event.target.value)}
                                 disabled={!canManage}
                             />
-                            <p>Starts as a copy of the layout this view shows.</p>
+                            <p>Starts as a copy of the design this view shows.</p>
                         </>
                     )}
                     {task === 'add' && (
@@ -540,7 +540,7 @@ export function ScreenViewInspector({ id }: { id: string }) {
                     )}
                     {task === 'usage' && (
                         <>
-                            <strong>{root?.screenLayout ? root.name : 'Shared layout'}</strong>
+                            <strong>{root?.screenLayout ? root.name : 'Main design'}</strong>
                             <ul>
                                 {data.viewNames.map((item) => (
                                     <li key={item.id}>{item.name}</li>
@@ -548,7 +548,7 @@ export function ScreenViewInspector({ id }: { id: string }) {
                             </ul>
                             <Button disabled={!canManage} onClick={() => open('create')}>
                                 <Icon icon={{ component: CopyPlus, size: 16 }} />
-                                Create an independent layout…
+                                Create a separate design…
                             </Button>
                         </>
                     )}
@@ -560,7 +560,7 @@ export function ScreenViewInspector({ id }: { id: string }) {
                                 position and size belong to this view.
                             </p>
                             <p>
-                                Layout artwork is shared by every view using that layout. “Used in…”
+                                A design’s artwork is shared by every view that shows it. “Used in…”
                                 shows where artwork edits appear.
                             </p>
                         </>

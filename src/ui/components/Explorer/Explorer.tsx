@@ -902,25 +902,9 @@ export const Explorer = memo(function Explorer() {
                         : (dragged) => moveIntoFrame(dragged, rootId)
                 }
                 menuActions={frameActions(screen)}
-                menuItems={
-                    screenViews.length > 0
-                        ? [
-                              { heading: 'Edit at size' },
-                              ...screenViews.map((view) => ({
-                                  id: `view:${view.id}`,
-                                  label: view.name,
-                                  checked: view.id === shownView?.id,
-                                  onRun: () => chooseView(view.id)
-                              }))
-                          ]
-                        : undefined
-                }
             >
                 {screenViews.map((view) => {
-                    const rawName = document.frames[view.id]?.name ?? view.name;
-                    const label = /^\d+(?:\.\d+)?\s*px$/i.test(rawName) ? 'View' : rawName;
                     const kind = deviceOfSize(DEVICE_SIZES, view.size)?.kind;
-                    // Unlisted sizes use their width as a visual hint; no device type is stored.
                     const Device =
                         kind === 'phone'
                             ? Smartphone
@@ -940,7 +924,7 @@ export const Explorer = memo(function Explorer() {
                         <ExplorerItem
                             key={view.id}
                             kind="frame"
-                            name={label}
+                            name={document.frames[view.id]?.name ?? view.name}
                             accessibleName={view.name}
                             description={`${view.name} · ${view.size.width} × ${view.size.height}`}
                             collapseId={

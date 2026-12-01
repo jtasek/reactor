@@ -232,22 +232,17 @@ export function explorerRevealKeys(document: Document, viewId?: string): string[
             openFrames(document.shapes[shapeId]?.parentFrameId)
         )
     );
-    if (document.selectedFrameId) {
-        const selectedFrame = document.frames[document.selectedFrameId];
-
+    const selectedFrame = document.frames[document.selectedFrameId ?? ''];
+    if (selectedFrame) {
         openFrames(
-            selectedFrame?.kind === 'view'
-                ? selectedFrame.id
-                : parents.get(document.selectedFrameId)
+            selectedFrame.kind === 'view' ? selectedFrame.id : parents.get(selectedFrame.id)
         );
     }
 
-    // Artwork appears inside the active placement, or the first view of its page.
     const views = Object.values(document.frames)
         .filter((frame) => frame.kind === 'view')
         .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-    const selectedView = document.frames[document.selectedFrameId ?? ''];
-    const active = selectedView?.kind === 'view' ? selectedView : document.frames[viewId ?? ''];
+    const active = selectedFrame?.kind === 'view' ? selectedFrame : document.frames[viewId ?? ''];
     for (const key of [...keys]) {
         if (!key.startsWith('screen:')) {
             continue;
