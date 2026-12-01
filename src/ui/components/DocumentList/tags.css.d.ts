@@ -1,6 +1,5 @@
 declare namespace TagsCssNamespace {
   export interface ITagsCss {
-    add: string;
     check: string;
     create: string;
     editor: string;

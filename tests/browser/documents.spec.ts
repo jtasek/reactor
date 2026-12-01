@@ -9,11 +9,16 @@ const showDocuments = (page: Page) =>
         .getByRole('link', { name: 'Documents' })
         .dispatchEvent('click');
 const rows = (page: Page) => page.getByRole('list', { name: 'Documents' }).getByRole('listitem');
-const shapeCount = (page: Page, row: number) =>
-    rows(page)
-        .nth(row)
-        .getByText(/^\d+ shapes?$/);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+/** Runs one action from a document's ⋯ menu. */
+async function act(page: Page, document: string, action: string) {
+    await button(page, `Actions for ${document}`).click();
+    await page
+        .getByRole('menu', { name: `Actions for ${document}` })
+        .getByRole('menuitem', { name: action, exact: true })
+        .click();
+}
 
 async function drawShapeAndShowDocuments(page: Page) {
     await openEditor(page);
@@ -73,24 +78,21 @@ test('documents can be listed, cloned, deleted, created and opened', async ({ pa
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toContainText('Untitled');
     await expect(rows(page).first()).toContainText('Current');
-    await expect(shapeCount(page, 0)).toHaveText('1 shape');
+    await expect(rows(page).first().locator('time')).toHaveText('Edited today');
     await expect(
         rows(page).first().getByRole('img', { name: 'Preview of Untitled' }).locator('rect')
     ).toHaveCount(1);
     await expect(button(page, 'New document').locator('svg')).toHaveCount(1);
-    await expect(button(page, 'Clone Untitled')).toHaveAttribute('title', 'Clone Untitled');
-    await expect(button(page, 'Clone Untitled').locator('svg')).toHaveCount(1);
-    expect((await button(page, 'Clone Untitled').boundingBox())!.width).toBe(32);
-    await expect(button(page, 'Delete Untitled')).toHaveAttribute('title', 'Delete Untitled');
-    await expect(button(page, 'Delete Untitled').locator('svg')).toHaveCount(1);
+    await expect(button(page, 'Actions for Untitled')).toHaveAttribute('aria-haspopup', 'menu');
+    expect((await button(page, 'Actions for Untitled').boundingBox())!.width).toBe(32);
 
-    await button(page, 'Clone Untitled').click();
+    await act(page, 'Untitled', 'Duplicate');
     await expect(rows(page)).toHaveCount(2);
     // The newest edit comes first.
     await expect(rows(page).first()).toContainText('Untitled copy');
 
     // Deleting moves a document to Recently Deleted, at once and undoably.
-    await button(page, 'Delete Untitled copy').click();
+    await act(page, 'Untitled copy', 'Delete');
     await expect(rows(page)).toHaveCount(1);
     await expect(page.getByRole('status').filter({ hasText: 'Moved' })).toHaveText(
         'Moved “Untitled copy” to Recently DeletedUndo'
@@ -99,7 +101,7 @@ test('documents can be listed, cloned, deleted, created and opened', async ({ pa
     await button(page, 'Undo').click();
     await expect(rows(page)).toHaveCount(2);
 
-    await button(page, 'Delete Untitled copy').click();
+    await act(page, 'Untitled copy', 'Delete');
     await expect(rows(page)).toHaveCount(1);
     await button(page, 'Recently Deleted (1)').click();
     await expect(page.getByRole('heading', { name: 'Recently Deleted' })).toBeVisible();
@@ -107,18 +109,18 @@ test('documents can be listed, cloned, deleted, created and opened', async ({ pa
     await expect(rows(page).first()).toContainText('30 days left');
     await expect(button(page, 'Open Untitled copy')).toHaveCount(0);
 
-    await button(page, 'Delete Untitled copy now').click();
+    await act(page, 'Untitled copy', 'Delete now…');
     const confirmation = page.getByRole('dialog', { name: 'Delete “Untitled copy” now?' });
     await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await confirmation.getByRole('button', { name: 'Cancel' }).click();
     await expect(confirmation).not.toBeVisible();
     await expect(rows(page)).toHaveCount(1);
 
-    await button(page, 'Delete Untitled copy now').click();
+    await act(page, 'Untitled copy', 'Delete now…');
     await confirmation.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(rows(page)).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Recently Deleted is empty' })).toBeVisible();
-    await button(page, 'Recently Deleted').click();
+    await button(page, 'Back to Documents').click();
     await expect(rows(page)).toHaveCount(1);
     await expect(button(page, 'Recently Deleted')).toHaveCount(0);
 
@@ -146,15 +148,17 @@ test('a click on the preview or a double click on the card opens it, not on its 
     const authors = rows(page).first().getByRole('img', { name: 'Ada, Lin', exact: true });
     await expect(authors).toBeVisible();
     await expect(authors.locator('svg')).toHaveCount(2);
-    await expect(rows(page).first().locator('time svg')).toHaveCount(1);
 
-    await button(page, 'Rename Interface kit').dblclick();
+    await button(page, 'Actions for Interface kit').dblclick();
+    await expect(page).toHaveURL(/\/documents$/);
+    await page.keyboard.press('Escape');
+    await act(page, 'Interface kit', 'Rename');
     const name = page.getByRole('textbox', { name: 'Name for Interface kit' });
     await name.dblclick();
     await expect(page).toHaveURL(/\/documents$/);
     await name.press('Escape');
 
-    await rows(page).first().getByRole('button', { name: 'Edit tags' }).click();
+    await act(page, 'Interface kit', 'Tags…');
     const tags = page.getByRole('dialog', { name: 'Edit tags' });
     await tags.getByRole('heading', { name: 'Edit tags' }).dblclick();
     await expect(page).toHaveURL(/\/documents$/);
@@ -175,23 +179,23 @@ test('a click on the preview or a double click on the card opens it, not on its 
     await expect(shapes(page)).toHaveCount(0);
 });
 
-test('a document can be renamed from its pencil button', async ({ page }) => {
+test('a document can be renamed from its menu', async ({ page }) => {
     await drawShapeAndShowDocuments(page);
 
-    await button(page, 'Rename Untitled').click();
+    await act(page, 'Untitled', 'Rename');
     const name = page.getByRole('textbox', { name: 'Name for Untitled' });
     await expect(name).toBeFocused();
     await name.fill('Storyboard');
     await name.press('Enter');
     await expect(rows(page).first()).toContainText('Storyboard');
-    await expect(button(page, 'Rename Storyboard')).toBeFocused();
+    await expect(button(page, 'Actions for Storyboard')).toBeFocused();
 
-    await button(page, 'Rename Storyboard').click();
+    await act(page, 'Storyboard', 'Rename');
     await page.getByRole('textbox', { name: 'Name for Storyboard' }).fill('Discarded name');
     await page.getByRole('textbox', { name: 'Name for Storyboard' }).press('Escape');
     await expect(rows(page).first()).toContainText('Storyboard');
     await expect(rows(page).first()).not.toContainText('Discarded name');
-    await expect(button(page, 'Rename Storyboard')).toBeFocused();
+    await expect(button(page, 'Actions for Storyboard')).toBeFocused();
 });
 
 test('a document thumbnail includes instance text overrides after loading', async ({ page }) => {
@@ -249,7 +253,7 @@ test('a document thumbnail includes instance text overrides after loading', asyn
 
 test('shortcuts do not change the shapes of a document that is not shown', async ({ page }) => {
     await drawShapeAndShowDocuments(page);
-    await expect(shapeCount(page, 0)).toHaveText('1 shape');
+    await expect(rows(page)).toHaveCount(1);
 
     await page.keyboard.press('Delete');
     await button(page, 'Open Untitled').click();
@@ -266,11 +270,11 @@ test('documents created or deleted in one tab are in the others', async ({ page 
     await showDocuments(otherTab);
     await expect(rows(otherTab)).toHaveCount(1);
 
-    await button(page, 'Clone Untitled').click();
+    await act(page, 'Untitled', 'Duplicate');
     await expect(rows(otherTab)).toHaveCount(2);
     await expect(rows(otherTab).first()).toContainText('Untitled copy');
 
-    await button(page, 'Delete Untitled copy').click();
+    await act(page, 'Untitled copy', 'Delete');
     await expect(rows(otherTab)).toHaveCount(1);
     await expect(button(otherTab, 'Recently Deleted (1)')).toBeVisible();
 
@@ -278,7 +282,7 @@ test('documents created or deleted in one tab are in the others', async ({ page 
     await expect(rows(otherTab)).toHaveCount(2);
 });
 
-test('document cards keep their title and date above the preview and switch to a list', async ({
+test('document cards show the preview, then the title and date, and switch to a list', async ({
     page
 }) => {
     await openDocumentExamples(page);
@@ -294,22 +298,13 @@ test('document cards keep their title and date above the preview and switch to a
     const card = rows(page).filter({ has: button(page, 'Open Interface kit') });
     const preview = card.getByRole('img', { name: 'Preview of Interface kit' });
     const name = card.getByRole('button', { name: 'Open Interface kit', exact: true });
-    const header = await card.locator('header').boundingBox();
     const cardPreview = await preview.boundingBox();
     const title = await name.boundingBox();
     const date = await card.locator('time').boundingBox();
 
-    await expect(card.locator('time')).toHaveText('Today');
-    expect(header!.y + header!.height).toBeLessThanOrEqual(cardPreview!.y);
-    expect(title!.x + title!.width).toBeLessThanOrEqual(date!.x);
-
-    for (const action of ['Rename', 'Clone', 'Delete']) {
-        const icon = card.getByRole('button', { name: `${action} Interface kit` }).locator('svg');
-
-        await expect(icon).toHaveAttribute('fill', 'none');
-        await expect(icon).toHaveAttribute('stroke', 'currentColor');
-        await expect(icon).toHaveAttribute('stroke-width', '1.5');
-    }
+    await expect(card.locator('time')).toHaveText('Edited today');
+    expect(cardPreview!.y + cardPreview!.height).toBeLessThanOrEqual(title!.y);
+    expect(title!.y + title!.height).toBeLessThanOrEqual(date!.y);
 
     await button(page, 'List view').click();
     await expect(button(page, 'List view')).toHaveAttribute('aria-pressed', 'true');
@@ -334,7 +329,7 @@ test('document cards keep their title and date above the preview and switch to a
 test('documents sort by name and the bar leads back to the open document', async ({ page }) => {
     await openDocumentExamples(page);
 
-    const sort = page.getByRole('button', { name: 'Sort by: Date edited' });
+    const sort = page.getByRole('button', { name: 'Sort by: Last edited' });
     await sort.click();
     await page.getByRole('menuitemradio', { name: 'Name', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Sort by: Name' })).toBeFocused();
@@ -358,58 +353,31 @@ test('the documents page keeps its layout after a reload', async ({ page }) => {
     await expect(button(page, 'List view')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('document name, date and tag filters work together', async ({ page }) => {
+test('search finds names and tags, and a tag on a card filters by it', async ({ page }) => {
     await openDocumentExamples(page);
 
     const search = page.getByRole('searchbox', { name: 'Search documents' });
-    const date = page.getByRole('button', { name: 'Last edited' });
-    const chooseDate = async (label: string) => {
-        await date.click();
-        await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-        await expect(date).toBeFocused();
-    };
 
     await search.fill(' CHECKOUT ');
     await expect(rows(page)).toHaveCount(1);
     await expect(button(page, 'Open Checkout flow')).toBeVisible();
-    await chooseDate('Today');
-    await expect(rows(page)).toHaveCount(0);
+    await search.fill('mobile');
+    await expect(rows(page)).toHaveCount(1);
+    await expect(button(page, 'Open Mobile onboarding')).toBeVisible();
+    await search.fill('client');
+    await expect(rows(page)).toHaveCount(3);
+    await search.fill('nothing like this');
     await expect(page.getByRole('heading', { name: 'No documents found' })).toBeVisible();
-    await search.fill('');
-    await expect(rows(page)).toHaveCount(1);
-    await expect(button(page, 'Open Interface kit')).toBeVisible();
-    await chooseDate('Past 7 days');
-    await expect(rows(page)).toHaveCount(2);
-    await chooseDate('Past 30 days');
-    await expect(rows(page)).toHaveCount(3);
-    await chooseDate('Any time');
+    await button(page, 'Clear filters').first().click();
     await expect(rows(page)).toHaveCount(4);
 
-    await button(page, 'Filter by tags').click();
-    const picker = page.getByRole('menu', { name: 'Filter by tags' });
-    const clientTag = picker.getByRole('menuitemcheckbox', { name: /^Client project$/i });
-
-    await expect(clientTag).toHaveCount(1);
-    await clientTag.click();
-    await expect(clientTag).toHaveAttribute('aria-checked', 'true');
-    await page.keyboard.press('Escape');
-    await expect(picker).not.toBeVisible();
-    await expect(button(page, 'Filter by tags')).toBeFocused();
-    await expect(rows(page)).toHaveCount(3);
-    await expect(button(page, 'Open Checkout flow')).toBeVisible();
-    await chooseDate('Today');
+    await rows(page)
+        .filter({ has: button(page, 'Open Interface kit') })
+        .getByRole('button', { name: 'UI kit', exact: true })
+        .click();
     await expect(rows(page)).toHaveCount(1);
-    await button(page, 'Clear filters').click();
+    await button(page, 'Remove UI kit filter').click();
     await expect(rows(page)).toHaveCount(4);
-    await date.click();
-    await expect(page.getByRole('menuitemradio', { name: 'Any time' })).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('menuitemradio', { name: 'Today', exact: true })).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(rows(page)).toHaveCount(1);
-    await button(page, 'Filter by tags').click();
-    await search.click();
-    await expect(picker).not.toBeVisible();
 });
 
 test('new tags persist and +N expands all document tags inline', async ({ page }) => {
@@ -417,7 +385,7 @@ test('new tags persist and +N expands all document tags inline', async ({ page }
 
     const card = rows(page).filter({ has: button(page, 'Open Interface kit') });
 
-    await card.getByRole('button', { name: 'Edit tags', exact: true }).click();
+    await act(page, 'Interface kit', 'Tags…');
     const picker = page.getByRole('dialog', { name: 'Edit tags' });
 
     await picker.getByRole('searchbox', { name: 'Search tags' }).fill('Design review');
@@ -449,9 +417,8 @@ test('tag edits apply at once, keep the focus where it was and stay as the picke
     await openDocumentExamples(page);
 
     const card = rows(page).filter({ has: button(page, 'Open Interface kit') });
-    const edit = card.getByRole('button', { name: 'Edit tags', exact: true });
 
-    await edit.click();
+    await act(page, 'Interface kit', 'Tags…');
     const picker = page.getByRole('dialog', { name: 'Edit tags' });
     const uiKit = picker.getByRole('checkbox', { name: 'UI kit', exact: true });
 
@@ -471,37 +438,32 @@ test('tag edits apply at once, keep the focus where it was and stay as the picke
     await expect(card.getByRole('button', { name: 'Fresh tag', exact: true })).toBeVisible();
 
     // Focus leaving the picker closes it.
-    await edit.click();
+    await act(page, 'Interface kit', 'Tags…');
     await picker.getByRole('searchbox', { name: 'Search tags' }).focus();
     await page.keyboard.press('Shift+Tab');
     await expect(picker).not.toBeVisible();
 });
 
-test('document search, filter typography and tag actions use consistent styling', async ({
-    page
-}) => {
+test('the search shows its focus ring and the sort menu matches its button', async ({ page }) => {
     await openDocumentExamples(page);
     const search = page.getByRole('searchbox', { name: 'Search documents' });
     await search.focus();
     await expect(search).toHaveCSS('outline-style', 'none');
     await expect(search.locator('..')).toHaveCSS('outline-style', 'solid');
-    const date = page.getByRole('button', { name: /^Last edited/ });
-    const tags = button(page, 'Filter by tags');
-    const typography = (element: HTMLElement) => {
-        const style = getComputedStyle(element);
-        return [style.fontFamily, style.fontSize, style.fontWeight, style.lineHeight];
-    };
-    expect(await date.evaluate(typography)).toEqual(await tags.evaluate(typography));
-    await tags.click();
-    const menu = page.getByRole('menu', { name: 'Filter by tags' });
-    const label = menu.getByRole('menuitemcheckbox').first().locator('span').last();
+    const sort = page.getByRole('button', { name: /^Sort by/ });
+    await sort.click();
+    const label = page
+        .getByRole('menu', { name: 'Sort by' })
+        .getByRole('menuitemradio')
+        .first()
+        .locator('span')
+        .first();
     await expect(label).toHaveCSS(
         'font-family',
-        await tags.evaluate((element) => getComputedStyle(element).fontFamily)
+        await sort.evaluate((element) => getComputedStyle(element).fontFamily)
     );
     await page.keyboard.press('Escape');
-    // The date filter's name holds its visible label.
-    await expect(date).toHaveAccessibleName('Last edited: Any time');
+    await expect(sort).toHaveAccessibleName('Sort by: Last edited');
 });
 
 test('a tag keeps the color picked for it on every document and after reloading', async ({
@@ -516,7 +478,7 @@ test('a tag keeps the color picked for it on every document and after reloading'
 
     // Mobile onboarding shows its third tag, Client project, behind +1.
     await expect(clientTags).toHaveCount(2);
-    await card.getByRole('button', { name: 'Edit tags', exact: true }).click();
+    await act(page, 'Interface kit', 'Tags…');
     const picker = page.getByRole('dialog', { name: 'Edit tags' });
     const color = picker.getByRole('button', { name: 'Color of Client project' });
 
@@ -531,7 +493,7 @@ test('a tag keeps the color picked for it on every document and after reloading'
         await expect(tag).toHaveAttribute('data-tone', 'purple');
     }
     // Picking a color is not an edit: the documents keep their order and dates.
-    await expect(card.locator('time')).toHaveText('Today');
+    await expect(card.locator('time')).toHaveText('Edited today');
     await page.keyboard.press('Escape');
 
     await button(page, 'Open Interface kit').click();
