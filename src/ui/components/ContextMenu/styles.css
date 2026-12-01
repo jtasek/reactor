@@ -1,7 +1,7 @@
 .contextMenu {
     background: var(--glass-background);
     backdrop-filter: var(--glass-filter);
-    border: 1px solid var(--hairline-color);
+    border: 0;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
     box-sizing: border-box;

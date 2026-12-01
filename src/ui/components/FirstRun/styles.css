@@ -1,6 +1,6 @@
 .start {
     background: var(--surface);
-    border: 1px solid var(--hairline-color);
+    border: 0;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
     color: var(--ink-strong);
@@ -84,7 +84,7 @@
 
 .guide {
     background: var(--surface);
-    border: 1px solid var(--hairline-color);
+    border: 0;
     border-radius: var(--radius-lg);
     bottom: 48px;
     box-shadow: var(--shadow-lg);

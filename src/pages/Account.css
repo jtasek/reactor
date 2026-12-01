@@ -24,7 +24,7 @@
 
 .card {
   background: var(--panel-content-background);
-  border: 1px solid var(--hairline-color);
+  border: 0;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   display: flex;

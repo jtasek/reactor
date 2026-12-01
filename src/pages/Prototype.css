@@ -97,7 +97,7 @@
     z-index: 3;
     box-sizing: border-box;
     padding: 6px;
-    border: 1px solid var(--hairline-color);
+    border: 0;
     border-radius: var(--radius-lg);
     background: var(--surface);
     box-shadow: var(--shadow-lg);

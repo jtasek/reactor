@@ -116,7 +116,7 @@
 .layoutToggle {
     backdrop-filter: var(--glass-filter);
     background: var(--glass-background);
-    border: 1px solid var(--glass-highlight);
+    border: 0;
     border-radius: var(--radius-full);
     box-shadow: var(--shadow-sm);
     display: flex;
@@ -333,7 +333,7 @@
     align-items: center;
     backdrop-filter: var(--glass-filter);
     background: var(--glass-background);
-    border: 1px solid var(--glass-highlight);
+    border: 0;
     border-radius: 50%;
     box-shadow: var(--shadow-sm);
     color: var(--document-title-color);
@@ -411,7 +411,7 @@
     align-items: center;
     backdrop-filter: var(--glass-filter);
     background: var(--glass-background);
-    border: 1px solid var(--glass-highlight);
+    border: 0;
     border-radius: var(--radius-full);
     box-shadow: var(--shadow-lg);
     display: flex;

@@ -7,7 +7,7 @@
 
     backdrop-filter: var(--glass-filter);
     background-color: var(--glass-background);
-    border: 1px solid var(--glass-highlight);
+    border: 0;
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-lg);
     box-sizing: border-box;

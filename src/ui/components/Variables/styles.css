@@ -192,7 +192,7 @@
 
 .previewPopover {
     background: var(--panel-content-background);
-    border: 1px solid var(--hairline-color);
+    border: 0;
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-sm);
     color: var(--text-color);
@@ -459,7 +459,7 @@
 
 .actionMenu {
     background-color: var(--panel-content-background);
-    border: 1px solid var(--hairline-color);
+    border: 0;
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-sm);
     color: var(--text-color);
