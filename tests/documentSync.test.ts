@@ -171,6 +171,24 @@ describe('document sync', () => {
         expect(first.storage.get(PERSISTENCE_KEY)).toBe(original);
     });
 
+    it('does not acknowledge an unsaved recovery source when its database record is deleted', async () => {
+        const indexedDB = new IDBFactory();
+        const rejected: Array<(reason: Error) => void> = [];
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockImplementation(
+            () => new Promise((_resolve, reject) => rejected.push(reject))
+        );
+        const removed = vi.spyOn(DocumentDatabase.prototype, 'remove');
+        const original = localSave();
+        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: original } });
+        expect(first.store.state.saveStatus.kind).toBe('saving');
+        first.store.actions.removeDocument('saved');
+        first.effects.collaboration.flush();
+        await vi.waitFor(() => expect(removed).toHaveBeenCalledWith('saved'));
+        expect(await (await database(indexedDB)).documentIds()).toEqual([]);
+        expect(first.storage.get(PERSISTENCE_KEY)).toBe(original);
+        rejected.forEach((reject) => reject(new Error('Storage unavailable')));
+    });
+
     it('retries the remaining legacy documents after a partially failed migration and reload', async () => {
         const indexedDB = new IDBFactory();
         const raw = JSON.parse(localSave());

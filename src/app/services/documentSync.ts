@@ -172,15 +172,6 @@ export async function startDocumentSync(
                     }
 
                     savedWhole.set(documentId, Math.max(savedWhole.get(documentId) ?? 0, number));
-                    if (!scope) {
-                        void import('./localSave')
-                            .then(({ savedLocalDocument }) =>
-                                savedLocalDocument(instance.actions.addDocument, documentId)
-                            )
-                            .catch(() => {
-                                // Failed cleanup keeps the source available for recovery.
-                            });
-                    }
 
                     if ((unsaved.get(documentId) ?? number) < number) {
                         unsaved.delete(documentId);
@@ -214,6 +205,19 @@ export async function startDocumentSync(
         );
     };
 
+    const acknowledgeLocalSave = (documentId: string) => {
+        if (scope) {
+            return;
+        }
+        void import('./localSave')
+            .then(({ savedLocalDocument }) =>
+                savedLocalDocument(instance.actions.addDocument, documentId)
+            )
+            .catch(() => {
+                // Failed cleanup keeps the source available for recovery.
+            });
+    };
+
     /** Saves a document's whole state: as a new document, or added to its saved updates. */
     const saveWhole = (documentId: string, update: Uint8Array, replace = false) => {
         const target = database;
@@ -223,7 +227,12 @@ export async function startDocumentSync(
         }
 
         if (saved.has(documentId) && !replace) {
-            void store(documentId, () => target.append(documentId, update), true);
+            void store(
+                documentId,
+                () =>
+                    target.append(documentId, update).then(() => acknowledgeLocalSave(documentId)),
+                true
+            );
 
             return;
         }
@@ -235,6 +244,7 @@ export async function startDocumentSync(
                 target.create(documentId, update, replace).then(
                     () => {
                         confirmed.add(documentId);
+                        acknowledgeLocalSave(documentId);
                     },
                     (error: unknown) => {
                         saved.delete(documentId);
