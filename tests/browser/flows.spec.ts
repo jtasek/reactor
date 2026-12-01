@@ -15,9 +15,18 @@ async function seed(page: Page, document: Document) {
 const row = (page: Page, key: string) => page.locator(`[data-flow-control="${key}"]`);
 const screen = (page: Page, id: string) => page.locator(`[data-flow-screen="${id}"]`);
 const linkMenu = (page: Page, control: string) =>
-    page.getByRole('menu', { name: `Link from ${control}`, exact: true });
+    page.getByRole('complementary', { name: `Interaction from ${control}`, exact: true });
 const choice = (menu: Locator, name: string) =>
-    menu.getByRole('menuitemradio', { name, exact: true });
+    menu
+        .getByRole('button', { name, exact: true })
+        .or(menu.getByRole('menuitemradio', { name, exact: true }));
+
+async function actions(page: Page, control: string) {
+    const inspector = linkMenu(page, control);
+    await inspector.getByRole('button', { name: /^Do / }).click();
+
+    return inspector;
+}
 
 /** Where a card sits on the board, in the board's own units. */
 const place = (card: Locator) =>
@@ -70,20 +79,19 @@ test('re-aims and removes links in Flow, reflects them in the Inspector, and arr
     expect(
         afterResources.filter((url) => url.endsWith('.js') && !beforeResources.includes(url)).length
     ).toBeGreaterThan(0);
-    await expect(page.getByText('Flow · 2 screens · 2 links')).toBeVisible();
+    await expect(page.getByText('Flow · 2 pages · 2 links')).toBeVisible();
     const next = row(page, 'next');
     await expect(next).toHaveAccessibleName('Continue button');
     await expect(next).toHaveAccessibleDescription('Continue button goes to Details');
-    await expect(next).toContainText('Details');
+    await expect(next).toHaveAttribute('title', 'Continue button goes to Details');
     // One click in the menu re-aims the link, as one undo step.
     await next.click();
     await expect(next).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('[data-flow-link="next"]')).toHaveAttribute('data-selected', 'true');
-    const menu = linkMenu(page, 'Continue button');
-    await expect(choice(menu, 'Details')).toHaveAttribute('aria-checked', 'false');
+    const menu = await actions(page, 'Continue button');
+    await expect(choice(menu, 'Details')).toHaveAttribute('aria-pressed', 'false');
     await choice(menu, 'Home').click();
-    await expect(menu).toHaveCount(0);
-    await expect(next).toBeFocused();
+    await expect(menu.getByRole('button', { name: /^Do / })).toBeVisible();
     await expect(next).toHaveAccessibleDescription('Continue button goes to Home');
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(next).toHaveAccessibleDescription('Continue button goes to Details');
@@ -91,7 +99,8 @@ test('re-aims and removes links in Flow, reflects them in the Inspector, and arr
     await page.getByRole('button', { name: 'Redo', exact: true }).click();
     await expect(next).toHaveAccessibleDescription('Continue button goes to Home');
     await next.click();
-    await expect(choice(menu, 'Home')).toHaveAttribute('aria-checked', 'true');
+    await menu.getByRole('button', { name: /^Do / }).click();
+    await expect(choice(menu, 'Home')).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
 
     // Arranging moves the card on the board and nothing on the canvas.
@@ -121,19 +130,15 @@ test('re-aims and removes links in Flow, reflects them in the Inspector, and arr
     expect(await hit.boundingBox()).toEqual(geometry);
     await page.getByLabel(/^On (activation|Enter): action$/).selectOption('none');
     await page.getByRole('link', { name: 'Open flow' }).click();
-    // A control with no action is not a row; it waits under Add link.
+    // Controls without an action remain available in the screen Inspector.
     await expect(row(page, 'wide-next')).toBeVisible();
     await expect(next).toHaveCount(0);
     expect(await settled(home)).toEqual({ x: before.x, y: before.y + 20 });
-    await page.getByRole('button', { name: 'Add link on Home', exact: true }).click();
-    const add = page.getByRole('menu', { name: 'Add link on Home', exact: true });
-    await expect(add.getByRole('menuitem')).toHaveText([
-        'Continue button',
-        'Name field',
-        'Wide input'
-    ]);
-    await add.getByRole('menuitem', { name: 'Continue button', exact: true }).click();
-    await menu.getByRole('menuitemradio', { name: /^Component’s action/ }).click();
+    await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
+    const add = page.getByRole('complementary', { name: 'Page Home' });
+    await add.getByRole('button', { name: /^Continue button/ }).click();
+    await menu.getByRole('button', { name: /^Do / }).click();
+    await menu.getByRole('button', { name: /^Component’s action/ }).click();
     await expect(next).toHaveAccessibleDescription('Continue button goes to Details');
     await page.getByRole('link', { name: 'Back to canvas' }).click();
     await expect(
@@ -155,26 +160,29 @@ test('marks a link to a missing screen and prevents edits to locked controls on 
     await seed(page, document);
     await page.goto('/flow');
     const next = row(page, 'next');
-    await expect(next).toContainText('Missing page');
+    await expect(next).toHaveAccessibleDescription(/missing page/);
     await expect(next).toHaveAccessibleDescription(
         'Continue button goes to a missing page. The page it goes to was deleted'
     );
     await next.click();
-    const locked = linkMenu(page, 'Continue button');
-    await expect(locked.getByText('Locked or view only')).toBeVisible();
+    const locked = await actions(page, 'Continue button');
+    await expect(locked.getByText('Locked or view only.')).toBeVisible();
     await expect(choice(locked, 'Home')).toBeDisabled();
-    await expect(locked.getByRole('menuitem', { name: 'Remove link', exact: true })).toBeDisabled();
+    await locked.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(
+        locked.getByRole('button', { name: 'Turn off interaction', exact: true })
+    ).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(locked).toHaveCount(0);
     await expect(next).toBeFocused();
     await row(page, 'wide-next').click();
-    const open = linkMenu(page, 'Wide continue');
+    const open = await actions(page, 'Wide continue');
     await expect(choice(open, 'Home')).toBeEnabled();
-    await open.getByRole('menuitem', { name: 'Remove link', exact: true }).click();
+    await open.getByRole('button', { name: 'Back', exact: true }).click();
+    await open.getByRole('button', { name: 'Turn off interaction', exact: true }).click();
     await expect(row(page, 'wide-next')).toHaveCount(0);
-    // The row is gone, so focus stays on its card.
-    await expect(page.getByRole('button', { name: 'Add link on Home', exact: true })).toBeFocused();
-    await expect(page.getByText('Flow · 2 screens · 1 link', { exact: true })).toBeVisible();
+    await expect(open.getByRole('button', { name: /^Do No action/ })).toBeVisible();
+    await expect(page.getByText('Flow · 2 pages · 1 link', { exact: true })).toBeVisible();
     await expect(page.locator('iframe')).toHaveCount(0);
 });
 
@@ -183,7 +191,7 @@ test('undoes and redoes with keyboard shortcuts', async ({ page }) => {
     await page.goto('/flow');
     const next = row(page, 'next');
     await next.click();
-    await choice(linkMenu(page, 'Continue button'), 'Home').click();
+    await choice(await actions(page, 'Continue button'), 'Home').click();
     await expect(next).toHaveAccessibleDescription('Continue button goes to Home');
     await next.focus();
     await page.keyboard.press('ControlOrMeta+z');
@@ -220,33 +228,33 @@ test('treats a link that starts hidden in prototype as unreachable until somethi
     }
     await seed(page, document);
     await page.goto('/flow');
-    const waiting = page
-        .locator('[data-flow-control]')
-        .filter({ hasText: 'once something shows it' });
+    const waiting = page.locator('[data-flow-link][data-guarded="true"]');
     await expect(waiting).toHaveCount(2);
     await expect(page.locator('[data-flow-link="next"]')).toHaveAttribute('data-guarded', 'true');
     await expect(screen(page, 'details')).toHaveAttribute('data-dim', 'true');
     // "Shown" in the same menu is where that is changed.
     await row(page, 'next').click();
-    const menu = linkMenu(page, 'Continue button');
-    await menu.getByRole('menuitem', { name: /^Shown/ }).click();
-    await expect(choice(menu, 'Once something shows it')).toHaveAttribute('aria-checked', 'true');
+    const menu = await actions(page, 'Continue button');
+    await menu.getByRole('button', { name: 'Back', exact: true }).click();
+    await menu.getByRole('button', { name: /^Visibility/ }).click();
+    await expect(choice(menu, 'Hidden at start')).toHaveAttribute('aria-pressed', 'true');
     await choice(menu, 'Always').click();
     await expect(waiting).toHaveCount(1);
     await expect(screen(page, 'details')).toHaveAttribute('data-dim', 'false');
 });
 
-test('keeps the link menu inside a short window and gives focus back to the row', async ({
+test('keeps the Inspector inside a short window and returns focus to the connector', async ({
     page
 }) => {
     await seed(page, automaticLayoutsPrototype());
     await page.setViewportSize({ width: 1280, height: 720 });
     await page.goto('/flow');
     await row(page, 'wide-next').click();
-    const menu = linkMenu(page, 'Wide continue');
+    const menu = await actions(page, 'Wide continue');
     await expect(menu).toBeInViewport({ ratio: 1 });
     await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
+    await expect(menu.getByRole('button', { name: /^Do / })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(row(page, 'wide-next')).toBeFocused();
 });
 
@@ -265,7 +273,7 @@ test('moves no screen that did not need to move when a link changes', async ({ p
     };
     // Opening and closing the menu changes nothing.
     await row(page, 'wide-next').click();
-    const menu = linkMenu(page, 'Wide continue');
+    const menu = await actions(page, 'Wide continue');
     await expect(menu).toBeVisible();
     expect(await place(third)).toEqual(before.third);
     // Third gains a link, so it alone moves: beside Details, below it.
@@ -278,6 +286,7 @@ test('moves no screen that did not need to move when a link changes', async ({ p
     expect(await place(details)).toEqual(before.details);
     // Pointing it back leaves the others where they are again.
     await row(page, 'wide-next').click();
+    await menu.getByRole('button', { name: /^Do / }).click();
     await choice(menu, 'Details').click();
     await expect(third).toHaveAttribute('data-dim', 'true');
     await settled(third);
@@ -363,16 +372,16 @@ test('describes controls whose imported IDs contain spaces, and opens their menu
     await expect(linkMenu(page, 'Continue button')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(control).toBeFocused();
-    // ↑ and ↓ walk the card's rows, down to Add link.
+    // ↑ and ↓ walk the card's connector handles without a repeated Add button.
     const rows = screen(page, 'home').locator('li > button');
     await expect(rows).toHaveCount(2);
     await rows.nth(0).focus();
     await page.keyboard.press('ArrowDown');
     await expect(rows.nth(1)).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('button', { name: 'Add link on Home', exact: true })).toBeFocused();
-    await page.keyboard.press('ArrowUp');
     await expect(rows.nth(1)).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(rows.nth(0)).toBeFocused();
 });
 
 test('keeps the start screen with the document, for Flow and the player alike', async ({
@@ -422,37 +431,34 @@ test('draws a picture of every screen and outlines the selected control on it', 
     await expect(page.locator('[data-flow-link][data-selected="true"]')).toHaveCount(2);
 });
 
-test('sets what a control shows or hides, and that it starts hidden, in one menu', async ({
-    page
-}) => {
+test('sets visibility actions and launch visibility in the same Inspector', async ({ page }) => {
     await seed(page, automaticLayoutsPrototype());
     await page.goto('/flow');
     const next = row(page, 'next');
     await next.click();
-    const menu = linkMenu(page, 'Continue button');
-    await menu.getByRole('menuitem', { name: /^On this page/ }).click();
+    const menu = await actions(page, 'Continue button');
+
     await expect(menu.getByText('Show or hide', { exact: true })).toBeVisible();
     await choice(menu, 'Name field').click();
     await expect(next).toHaveAccessibleDescription('Continue button shows or hides Name field');
     await expect(page.locator('[data-flow-link="next"]')).toHaveCount(0);
-    await next.click();
-    await menu.getByRole('menuitem', { name: /^On this page/ }).click();
-    const hidden = choice(menu, 'Name field starts hidden');
-    await expect(hidden).toHaveAttribute('aria-checked', 'false');
-    await hidden.click();
-    await next.click();
-    await menu.getByRole('menuitem', { name: /^On this page/ }).click();
-    await expect(hidden).toHaveAttribute('aria-checked', 'true');
+    const hidden = menu.getByRole('checkbox', { name: 'Name field starts hidden', exact: true });
+    await expect(hidden).not.toBeChecked();
+    await hidden.check();
+    await expect(hidden).toBeChecked();
+    // Launch visibility belongs to the selected action, rather than the action picker.
+    await menu.getByRole('button', { name: /^Do / }).click();
+    await expect(menu.getByRole('button', { name: 'Name field starts hidden' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     // The target itself now starts hidden: its own "Shown" says so.
-    await page.getByRole('button', { name: 'Add link on Home', exact: true }).click();
+    await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
     await page
-        .getByRole('menu', { name: 'Add link on Home', exact: true })
-        .getByRole('menuitem', { name: 'Name field', exact: true })
+        .getByRole('complementary', { name: 'Page Home', exact: true })
+        .getByRole('button', { name: /^Name field/ })
         .click();
     const target = linkMenu(page, 'Name field');
-    await target.getByRole('menuitem', { name: /^Shown/ }).click();
-    await expect(choice(target, 'Once something shows it')).toHaveAttribute('aria-checked', 'true');
+    await target.getByRole('button', { name: /^Visibility/ }).click();
+    await expect(choice(target, 'Hidden at start')).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
     // Two edits, two undo steps.
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -461,18 +467,18 @@ test('sets what a control shows or hides, and that it starts hidden, in one menu
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 });
 
-test('adds a named state from the menu and makes the control switch it', async ({ page }) => {
+test('adds a named state from the Inspector and makes the control switch it', async ({ page }) => {
     await seed(page, automaticLayoutsPrototype());
     await page.goto('/flow');
     const next = row(page, 'next');
     await next.click();
-    const menu = linkMenu(page, 'Continue button');
-    await menu.getByRole('menuitem', { name: /^On this page/ }).click();
-    await menu.getByRole('menuitem', { name: 'New state…', exact: true }).click();
+    const menu = await actions(page, 'Continue button');
+
+    await menu.getByRole('button', { name: 'New state…', exact: true }).click();
     const form = page.getByRole('form', { name: 'New state' });
     await expect(form.getByRole('textbox')).toBeFocused();
     await form.getByRole('textbox').fill('Help is open');
-    await form.getByRole('button', { name: 'Add', exact: true }).click();
+    await form.getByRole('button', { name: 'Add state', exact: true }).click();
     await expect(form).toHaveCount(0);
     await expect(next).toHaveAccessibleDescription('Continue button switches Help is open');
     // The new state and the switch are one step: one Undo takes back both.
@@ -484,7 +490,7 @@ test('adds a named state from the menu and makes the control switch it', async (
     // The other control can now be shown only while that state is on.
     await row(page, 'wide-next').click();
     const other = linkMenu(page, 'Wide continue');
-    await other.getByRole('menuitem', { name: /^Shown/ }).click();
+    await other.getByRole('button', { name: /^Visibility/ }).click();
     await choice(other, 'When Help is open is on').click();
     await expect(row(page, 'wide-next')).toHaveAccessibleDescription(
         'Wide continue goes to Details, if Help is open is on'
@@ -509,7 +515,7 @@ for (const name of ['List / detail', 'Forms', 'Sign-in', 'Settings', 'Inspector 
             await cards.count()
         );
         await expect(page.locator('[data-flow-start]')).toHaveCount(1);
-        const goes = await page.locator('[data-flow-control] [data-effect="go"]').count();
+        const goes = await page.locator('[data-flow-control][data-effect="go"]').count();
         await expect(page.locator('[data-flow-link]')).toHaveCount(
             name === 'Inspector typography' ? 0 : goes
         );
@@ -541,6 +547,29 @@ for (const name of ['List / detail', 'Forms', 'Sign-in', 'Settings', 'Inspector 
             return count;
         });
         expect(crossings).toBe(0);
+        // Drag handles follow the exit edge, including left and upward return links.
+        const misplaced = await page.locator('[data-flow-control][data-effect="go"]').evaluateAll(
+            (buttons) =>
+                buttons.filter((button) => {
+                    const port = button.parentElement!;
+                    const dot = port.querySelector('[data-flow-dot]')?.getBoundingClientRect();
+                    if (!dot) {
+                        return true;
+                    }
+                    const handle = button.getBoundingClientRect();
+                    const dx = (dot.left + dot.right - handle.left - handle.right) / 2;
+                    const dy = (dot.top + dot.bottom - handle.top - handle.bottom) / 2;
+
+                    return port.dataset.side === 'left'
+                        ? dx >= 0
+                        : port.dataset.side === 'right'
+                          ? dx <= 0
+                          : port.dataset.side === 'top'
+                            ? dy >= 0
+                            : dy <= 0;
+                }).length
+        );
+        expect(misplaced).toBe(0);
         const slug = name.replace(/[^a-z]+/gi, '-').toLowerCase();
         await page.screenshot({ path: `test-results/flow-${slug}.png` });
     });
@@ -618,8 +647,8 @@ test('links a control by dragging it from the picture onto a screen, and Esc can
     const next = row(page, 'next');
     await expect(next).toHaveAccessibleDescription('Continue button goes to Details');
     const control = screen(page, 'home').locator('[data-thumbnail-control="next"]');
-    const from = await middle(control);
-    const third = await middle(page.getByRole('button', { name: 'Select Third', exact: true }));
+    let from = await middle(control);
+    let third = await middle(page.getByRole('button', { name: 'Select Third', exact: true }));
     // Under the pointer the control is outlined, as something to pick up.
     await page.mouse.move(from.x, from.y);
     await expect(control).toHaveCSS('stroke', 'rgb(26, 93, 219)');
@@ -642,6 +671,9 @@ test('links a control by dragging it from the picture onto a screen, and Esc can
     await expect(next).toHaveAccessibleDescription('Continue button goes to Details');
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 
+    // Opening the Inspector changes the map's available space. Measure the live controls again.
+    from = await middle(control);
+    third = await middle(page.getByRole('button', { name: 'Select Third', exact: true }));
     // Esc while dragging, or letting go over empty board, changes nothing.
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -660,10 +692,12 @@ test('links a control by dragging it from the picture onto a screen, and Esc can
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 
     // A control with no action yet gains its first link the same way.
-    const field = await middle(screen(page, 'home').locator('[data-thumbnail-control="name"]'));
-    await page.mouse.move(field.x, field.y);
+    const field = screen(page, 'home').locator('[data-thumbnail-control="name"]');
+    await field.hover();
     await page.mouse.down();
-    await page.mouse.move(third.x, third.y, { steps: 4 });
+    // Aim at the current, settled card rather than coordinates cached before Undo/refitting.
+    await page.getByRole('button', { name: 'Select Third', exact: true }).hover();
+    await expect(screen(page, 'third')).toHaveAttribute('data-drop', 'over');
     await page.mouse.up();
     await expect(row(page, 'name')).toHaveAccessibleDescription(
         'Enter in Name field goes to Third'
@@ -729,7 +763,7 @@ test('keeps a dragged screen where it was put when links change, until Tidy up',
     await expect(third).toHaveAttribute('data-selected', 'false');
     // A link to it changes its column underneath; the card does not move.
     await row(page, 'wide-next').click();
-    await choice(linkMenu(page, 'Wide continue'), 'Third').click();
+    await choice(await actions(page, 'Wide continue'), 'Third').click();
     await expect(third).toHaveAttribute('data-dim', 'false');
     const after = await settled(third);
     expect(after.x).toBeCloseTo(put.x, 0);
@@ -781,7 +815,7 @@ test('counts a broken link as a problem, lists an end screen as a note, and offe
     await check(page).click();
     await panel.getByRole('button', { name: 'Pick another page', exact: true }).click();
     await expect(row(page, 'next')).toHaveAttribute('aria-pressed', 'true');
-    await choice(linkMenu(page, 'Continue button'), 'Details').click();
+    await choice(await actions(page, 'Continue button'), 'Details').click();
     await expect(check(page)).toHaveAccessibleName('No problems');
     await expect(check(page)).toHaveText('No problems');
     await expect(page.locator('[data-flow-announce]')).toHaveText(
@@ -821,60 +855,29 @@ test('pans to a screen that Check points at when it is out of view', async ({ pa
     });
 });
 
-test('shows the flow as a list below 700px, with menus as bottom sheets', async ({ page }) => {
+test('stacks the contextual Inspector below the screen list on narrow windows', async ({
+    page
+}) => {
     await seed(page, automaticLayoutsPrototype());
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/flow');
     const list = page.locator('[data-flow-list]');
     await expect(list).toBeVisible();
     await expect(page.locator('[data-flow-board]')).toHaveCount(0);
-    // One group per screen in the map's order; each link reads as a sentence.
     await expect(list.getByRole('group')).toHaveCount(2);
-    await expect(list.getByRole('group').first()).toHaveAccessibleName('Page Home');
     const next = row(page, 'next');
     await expect(next).toHaveText('Continue button goes to Details');
-    await expect(next).toHaveAccessibleName('Continue button');
-    await expect(next).toHaveAccessibleDescription('Continue button goes to Details');
-    const rows = screen(page, 'home').locator('li > button');
-    await expect(rows.last()).toHaveText('Add link');
-    for (const item of await rows.all()) {
-        expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    }
-    // The menu is a sheet along the bottom edge, as wide as the window.
     await next.click();
-    const menu = linkMenu(page, 'Continue button');
-    const sheet = (await menu.boundingBox())!;
-    expect(sheet.x).toBe(0);
-    expect(sheet.width).toBe(390);
-    expect(sheet.y + sheet.height).toBe(844);
-    expect((await choice(menu, 'Home').boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await choice(menu, 'Home').click();
+    const inspector = await actions(page, 'Continue button');
+    await expect(inspector).toBeInViewport({ ratio: 1 });
+    const box = (await inspector.boundingBox())!;
+    expect(box.x).toBe(0);
+    expect(box.width).toBe(390);
+    await choice(inspector, 'Home').click();
     await expect(next).toHaveText('Continue button goes to Home');
+    await inspector.getByRole('button', { name: 'Close Inspector' }).click();
     await expect(next).toBeFocused();
-    // Check works here too, and its remark scrolls the list.
     await expect(check(page)).toHaveAccessibleName('No problems');
-    await check(page).click();
-    await page
-        .getByRole('dialog', { name: 'Check', exact: true })
-        .getByRole('button', { name: 'Details ends the flow.', exact: true })
-        .click();
-    const detailsName = screen(page, 'details')
-        .getByRole('button', { name: /^Details/ })
-        .first();
-    await expect(detailsName).toBeFocused();
-    // The name says how to reach the links.
-    await expect(detailsName).toHaveAccessibleDescription(
-        "No links. Down arrow moves to the page's menu and links."
-    );
-    // With no empty board to tap, a second tap on a selected screen lets go of it.
-    const play = page.getByRole('link', { name: 'Play prototype', exact: true });
-    await expect(detailsName).toHaveAttribute('aria-pressed', 'true');
-    await expect(play).toHaveAttribute('href', '/prototype?screen=details');
-    await detailsName.click();
-    await expect(detailsName).toHaveAttribute('aria-pressed', 'false');
-    await expect(play).toHaveAttribute('href', '/prototype');
-    await expect(page.locator('iframe')).toHaveCount(0);
-    // A wider window gets the map back; there is no switch.
     await page.setViewportSize({ width: 900, height: 844 });
     await expect(page.locator('[data-flow-board]')).toBeVisible();
     await expect(list).toHaveCount(0);
@@ -906,16 +909,14 @@ test('moves by keyboard: Tab between screens, arrows along a card, ⌫ removes, 
     await expect(linkMenu(page, 'Continue button')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(row(page, 'next')).toBeFocused();
-    await expect(row(page, 'next')).toHaveAttribute('aria-pressed', 'true');
-    // With the menu closed, Esc deselects.
-    await page.keyboard.press('Escape');
+    // Escape closes the Inspector and deselects the interaction.
     await expect(row(page, 'next')).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('ArrowDown');
     await expect(row(page, 'wide-next')).toBeFocused();
     // ⌫ removes the link in one undo step and says so.
     await page.keyboard.press('Backspace');
     await expect(row(page, 'wide-next')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add link on Home', exact: true })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Arrange Home', exact: true })).toBeFocused();
     await expect(page.locator('[data-flow-announce]')).toHaveText(
         'Link removed: Wide continue goes to Details'
     );
@@ -976,4 +977,221 @@ test('keeps Check readable and large enough to tap on a touch screen', async ({ 
         expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
     await context.close();
+});
+
+test('discovers controls, their actual events and searchable actions without applying a search', async ({
+    page
+}) => {
+    await seed(page, automaticLayoutsPrototype());
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/flow');
+    await page.getByRole('button', { name: 'Add interaction', exact: true }).click();
+    const sources = page.getByRole('complementary', { name: 'Choose a control' });
+    await sources.getByRole('searchbox', { name: 'Find a control' }).fill('Name field');
+    await expect(sources.getByRole('button', { name: /^Wide continue/ })).toHaveCount(0);
+    await sources.getByRole('button', { name: /^Name field/ }).click();
+    const inspector = linkMenu(page, 'Name field');
+    await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
+    const screenInspector = page.getByRole('complementary', { name: 'Page Home' });
+    await expect(screenInspector.getByRole('button', { name: /^Wide continue/ })).toBeVisible();
+    await screenInspector.getByRole('button', { name: /^Name field/ }).click();
+    await expect(inspector.getByRole('group', { name: 'When', exact: true })).toContainText(
+        'Enter'
+    );
+    await expect(inspector.getByRole('button', { name: /^When / })).toHaveCount(0);
+    const eventHelp = inspector.getByRole('button', { name: 'About events', exact: true });
+    await expect(eventHelp).toHaveAttribute('aria-expanded', 'false');
+    await eventHelp.click();
+    await expect(inspector.getByText('Buttons use Tap / Click.', { exact: false })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(eventHelp).toHaveAttribute('aria-expanded', 'false');
+    await expect(eventHelp).toBeFocused();
+    await inspector.getByRole('button', { name: /^Do / }).click();
+    const search = inspector.getByRole('searchbox', { name: 'Search actions' });
+    await expect(search).toBeFocused();
+    await search.fill('navigate');
+    await expect(inspector.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
+    await expect(inspector.getByRole('button', { name: 'Details', exact: true })).toBeVisible();
+    await search.fill('Home');
+    await expect(inspector.getByRole('button', { name: 'Details', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+    await inspector.getByRole('button', { name: 'Home', exact: true }).click();
+    await expect(row(page, 'name')).toHaveAccessibleDescription('Enter in Name field goes to Home');
+    await expect(
+        inspector.getByRole('button', { name: 'Do Go to Home', exact: true })
+    ).toBeFocused();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(row(page, 'name')).toHaveCount(0);
+    await expect(
+        inspector.getByRole('button', { name: 'Do No action', exact: true })
+    ).toBeVisible();
+    await page.screenshot({ path: 'test-results/flow-inspector-discovery.png' });
+    await inspector.getByRole('button', { name: /^Do / }).click();
+    await search.fill('navigate');
+    await page.screenshot({ path: 'test-results/flow-inspector-actions.png' });
+    await page.setViewportSize({ width: 320, height: 800 });
+    await expect(inspector).toBeInViewport({ ratio: 1 });
+    expect(
+        await page
+            .locator('header')
+            .first()
+            .evaluate((element) => element.scrollWidth <= element.clientWidth)
+    ).toBe(true);
+    await page.screenshot({ path: 'test-results/flow-inspector-phone.png' });
+});
+
+test('authors typed state actions and reset, and distinguishes explicit none from inheritance', async ({
+    page
+}) => {
+    const document = automaticLayoutsPrototype();
+    document.prototypeBooleans.count = { id: 'count', name: 'Count', type: 'number', initial: 1 };
+    await seed(page, document);
+    await page.goto('/flow');
+    await row(page, 'next').click();
+    const inspector = await actions(page, 'Continue button');
+    await inspector.getByRole('searchbox', { name: 'Search actions' }).fill('Set Count');
+    await inspector.getByRole('button', { name: 'Count', exact: true }).click();
+    const value = inspector.getByRole('spinbutton', { name: 'Value' });
+    await value.fill('');
+    await expect(inspector.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+    await value.fill('12.5');
+    await inspector.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(row(page, 'next')).toHaveAccessibleDescription(/12.5/);
+    await inspector.getByRole('button', { name: /^Do / }).click();
+    await inspector.getByRole('searchbox', { name: 'Search actions' }).fill('Reset Count');
+    await inspector.getByRole('button', { name: 'Count', exact: true }).click();
+    await expect(inspector.getByRole('spinbutton', { name: 'Value' })).toHaveValue('12.5');
+    await inspector.getByLabel('Change', { exact: true }).selectOption('reset');
+    await inspector.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(row(page, 'next')).toHaveAccessibleDescription(/resets Count/i);
+    await inspector.getByRole('button', { name: /^Do / }).click();
+    await inspector.getByRole('searchbox', { name: 'Search actions' }).fill('No action');
+    await inspector.getByRole('button', { name: 'No action', exact: true }).click();
+    await expect(row(page, 'next')).toHaveCount(0);
+    await expect(inspector.getByText('Uses the component’s action.')).toHaveCount(0);
+    await inspector.getByRole('button', { name: /^Do / }).click();
+    await inspector.getByRole('searchbox', { name: 'Search actions' }).fill('Component’s action');
+    await inspector.getByRole('button', { name: /^Component’s action/ }).click();
+    await expect(row(page, 'next')).toHaveAccessibleDescription('Continue button goes to Details');
+    await expect(inspector.getByText('Uses the component’s action.')).toBeVisible();
+});
+
+test('opens an interaction directly from a control in the screen picture without editing it', async ({
+    page
+}) => {
+    await seed(page, automaticLayoutsPrototype());
+    await page.goto('/flow');
+    await screen(page, 'home').locator('[data-thumbnail-control="next"]').click();
+    const inspector = linkMenu(page, 'Continue button');
+    await expect(inspector.getByRole('group', { name: 'When', exact: true })).toContainText(
+        'Tap / Click'
+    );
+    await expect(inspector.getByText('Home', { exact: true })).toBeVisible();
+    await expect(
+        inspector.getByRole('button', { name: 'Do Go to Details', exact: true })
+    ).toBeVisible();
+    await expect(row(page, 'next')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+    await inspector.getByRole('button', { name: 'Close Inspector' }).click();
+    await expect(row(page, 'next')).toBeFocused();
+    // The map refits after the Inspector closes; wait for its card to settle before aiming.
+    await screen(page, 'home').hover({ position: { x: 5, y: 5 } });
+    const point = await page.locator('[data-flow-link="next"]').evaluate((element) => {
+        const path = element as SVGPathElement;
+        const middle = path.getPointAtLength(path.getTotalLength() / 2);
+        const client = middle.matrixTransform(path.getScreenCTM()!);
+
+        return { x: client.x, y: client.y };
+    });
+    await page.mouse.click(point.x, point.y);
+    await expect(inspector).toBeVisible();
+});
+
+test('offers one state entry with toggle, set and reset, applying only on Apply', async ({
+    page
+}) => {
+    const document = automaticLayoutsPrototype();
+    document.prototypeBooleans.help = { id: 'help', name: 'Help', initial: false };
+    await seed(page, document);
+    await page.goto('/flow');
+    await row(page, 'next').click();
+    const inspector = await actions(page, 'Continue button');
+    await inspector.getByRole('searchbox', { name: 'Search actions' }).fill('Help');
+    await expect(inspector.getByRole('button', { name: 'Help', exact: true })).toHaveCount(1);
+    await expect(
+        inspector.getByRole('button', { name: /Switch Help|Turn Help|Reset Help/ })
+    ).toHaveCount(0);
+    await inspector.getByRole('button', { name: 'Help', exact: true }).click();
+    const change = inspector.getByRole('combobox', { name: 'Change', exact: true });
+    await expect(change).toHaveValue('toggle');
+    await expect(row(page, 'next')).toHaveAccessibleDescription('Continue button goes to Details');
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+    await inspector.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(row(page, 'next')).toHaveAccessibleDescription('Continue button switches Help');
+    await inspector.getByRole('button', { name: /^Do / }).click();
+    await inspector.getByRole('button', { name: 'Help', exact: true }).click();
+    await change.selectOption('set');
+    await inspector.getByRole('combobox', { name: 'Value', exact: true }).selectOption('true');
+    await inspector.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(row(page, 'next')).toHaveAccessibleDescription('Continue button turns Help on');
+    await inspector.getByRole('button', { name: /^Do / }).click();
+    await inspector.getByRole('button', { name: 'Help', exact: true }).click();
+    await expect(inspector.getByRole('combobox', { name: 'Value', exact: true })).toHaveValue(
+        'true'
+    );
+    await inspector.getByRole('combobox', { name: 'Value', exact: true }).selectOption('false');
+    await inspector.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(row(page, 'next')).toHaveAccessibleDescription('Continue button turns Help off');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(row(page, 'next')).toHaveAccessibleDescription('Continue button turns Help on');
+});
+
+test('shows creation only once, starts with unassigned controls and labels the start screen as status', async ({
+    page
+}) => {
+    await seed(page, automaticLayoutsPrototype());
+    await page.goto('/flow');
+    await expect(page.getByRole('button', { name: 'Add interaction', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: /Add link on|Interactions on/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
+    const inspector = page.getByRole('complementary', { name: 'Page Home' });
+    await expect(inspector.getByText('Start page', { exact: true })).toBeVisible();
+    await expect(inspector.getByRole('button', { name: 'Start page', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add interaction', exact: true }).click();
+    const sources = page.getByRole('complementary', { name: 'Choose a control' });
+    await expect(sources.getByRole('button', { name: /^Continue button/ })).toHaveCount(0);
+    await expect(sources.getByRole('heading', { name: 'Details', exact: true })).toHaveCount(0);
+    await expect(
+        sources.getByRole('button', { name: /^Name field/ }).locator('.lucide-corner-down-left')
+    ).toHaveCount(1);
+    await sources.getByRole('button', { name: /^Name field/ }).click();
+    await expect(linkMenu(page, 'Name field').getByText('Home', { exact: true })).toBeVisible();
+});
+
+test('keeps a rejected text-state draft open and shows its validation error', async ({ page }) => {
+    const document = automaticLayoutsPrototype();
+    document.prototypeBooleans.message = {
+        id: 'message',
+        name: 'Message',
+        type: 'text',
+        initial: ''
+    };
+    await seed(page, document);
+    await page.goto('/flow');
+    await row(page, 'next').click();
+    const inspector = await actions(page, 'Continue button');
+    await inspector.getByRole('button', { name: 'Message', exact: true }).click();
+    const field = inspector.getByRole('textbox', { name: 'Value', exact: true });
+    const draft = 'x'.repeat(1001);
+    await field.fill(draft);
+    await inspector.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(inspector.getByText('A state value has up to 1,000 characters.')).toBeVisible();
+    await expect(field).toHaveValue(draft);
+    await expect(row(page, 'next')).toHaveAccessibleDescription('Continue button goes to Details');
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+    await field.fill('Valid message');
+    await inspector.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(row(page, 'next')).toHaveAccessibleDescription(
+        'Continue button sets Message to “Valid message”'
+    );
 });

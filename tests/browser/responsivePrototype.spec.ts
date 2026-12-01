@@ -270,19 +270,25 @@ test('keeps setup out of the player, restores focus and preserves input when cha
     await page.screenshot({ path: 'test-results/prototype-phone.png' });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.getByRole('link', { name: 'Flow', exact: true }).click();
-    // Flow has no side editor: one menu, opened from the row, holds every choice.
+    // Flow opens its contextual Inspector only after selecting an interaction.
     await expect(page.getByRole('complementary')).toHaveCount(0);
     await expect(page.getByRole('menu')).toHaveCount(0);
     await page.locator('[data-flow-control="next"]').click();
-    const menu = page.getByRole('menu', { name: 'Link from Continue button', exact: true });
-    await expect(menu.getByRole('menuitemradio', { name: 'Home', exact: true })).toBeVisible();
-    await expect(menu.getByRole('menuitemradio', { name: 'Always', exact: true })).toHaveCount(0);
-    await menu.getByRole('menuitem', { name: /^Shown/ }).click();
-    await expect(menu.getByRole('menuitemradio', { name: 'Always', exact: true })).toHaveAttribute(
-        'aria-checked',
+    const menu = page.getByRole('complementary', {
+        name: 'Interaction from Continue button',
+        exact: true
+    });
+    await menu.getByRole('button', { name: /^Do / }).click();
+    await expect(menu.getByRole('button', { name: 'Home', exact: true })).toBeVisible();
+    await expect(menu.getByRole('button', { name: 'Always', exact: true })).toHaveCount(0);
+    await menu.getByRole('button', { name: 'Back', exact: true }).click();
+    await menu.getByRole('button', { name: /^Visibility/ }).click();
+    await expect(menu.getByRole('button', { name: 'Always', exact: true })).toHaveAttribute(
+        'aria-pressed',
         'true'
     );
     await page.keyboard.press('Escape');
+    await menu.getByRole('button', { name: 'Close Inspector' }).click();
     await expect(page.locator('[data-flow-control="next"]')).toBeFocused();
     await expect(page.getByRole('menu')).toHaveCount(0);
 });

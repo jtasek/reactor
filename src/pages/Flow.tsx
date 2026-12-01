@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react';
+import { Play, Plus } from 'lucide-react';
 import { json } from 'overmind';
 import { Icon } from 'src/ui/components/Icon';
 import { PageBar, PageBarHistory, pageBarStyles } from 'src/ui/components/PageBar';
@@ -22,10 +22,24 @@ import {
     useReaction,
     useVariableContext
 } from 'src/app/hooks';
-import { flowMachine, sentence, type FlowRef } from 'src/app/flowMachine';
-import { layoutFlow, offsetLayout, routeLinks, type FlowLayout } from 'src/app/flowLayout';
+import {
+    flowMachine,
+    sentence,
+    type FlowRef,
+    type Transition,
+    type IdleControl
+} from 'src/app/flowMachine';
+import {
+    FLOW,
+    layoutFlow,
+    offsetLayout,
+    controlPorts,
+    routeLinks,
+    type FlowLayout,
+    type FlowLink
+} from 'src/app/flowLayout';
 import { isOutdated, isReadOnly } from 'src/app/documentAccess';
-import type { Document, Point } from 'src/app/types';
+import type { Document, InteractionSettings, Point } from 'src/app/types';
 import {
     drawingDocument,
     drawScreen,
@@ -34,7 +48,8 @@ import {
 import { ExplorerMenu, type ExplorerMenuItem } from 'src/ui/components/Explorer/ExplorerMenu';
 import { FlowBoard, type FlowSelection } from './FlowBoard';
 import { FlowCheck } from './FlowCheck';
-import { FlowLinkMenu } from './FlowLinkMenu';
+import { FlowInspector } from './FlowInspector';
+import { FlowScreenPanel } from './FlowScreenPanel';
 import { FlowList } from './FlowList';
 import { readFlowPositions } from './flowPositions';
 import styles from './Flow.css';
@@ -52,11 +67,7 @@ const FlowBar = lazy(() =>
 const REDRAW_AFTER_MS = 150;
 const DRAWN_FROM = ['shapes', 'frames', 'components', 'variables', 'dimensions'] as const;
 
-type Menu =
-    | { kind: 'link'; key: string; at: Point }
-    | { kind: 'add'; screenId: string; at: Point }
-    | { kind: 'screen'; screenId: string; at: Point }
-    | { kind: 'board'; at: Point };
+type Menu = { kind: 'screen'; screenId: string; at: Point } | { kind: 'board'; at: Point };
 
 /** Below this the map gives way to a list. */
 const NARROW = '(max-width: 699px)';
@@ -79,11 +90,26 @@ function useNarrow() {
 /** A row on a card, to give focus back to. */
 type Place = { key: string; screenId: string };
 
-/** Focuses a row, or its card's Add link once the row is gone. */
+/** Returns focus to the connector, or its screen when the interaction was removed. */
 function focusPlace(root: HTMLElement | null, place: Place) {
     (
         root?.querySelector<HTMLElement>(`[data-flow-control="${CSS.escape(place.key)}"]`) ??
-        root?.querySelector<HTMLElement>(`[data-flow-add="${CSS.escape(place.screenId)}"]`)
+        root?.querySelector<HTMLElement>(
+            `[data-flow-screen="${CSS.escape(place.screenId)}"] [data-flow-stop]`
+        )
+    )?.focus({ preventScroll: true });
+}
+
+function focusScreen(root: HTMLElement | null, screenId?: string) {
+    const screen = screenId
+        ? root?.querySelector<HTMLElement>(
+              `[data-flow-screen="${CSS.escape(screenId)}"] [data-flow-stop]`
+          )
+        : undefined;
+    (
+        screen ??
+        root?.querySelector<HTMLElement>('[aria-label="Add interaction"]:not(:disabled)') ??
+        root?.querySelector<HTMLElement>('[aria-label="Back to canvas"]')
     )?.focus({ preventScroll: true });
 }
 
@@ -134,6 +160,7 @@ function FlowWorkspace() {
     const [selection, setSelection] = useState<FlowSelection>();
     const [menu, setMenu] = useState<Menu>();
     const narrow = useNarrow();
+    const [choosing, setChoosing] = useState(false);
     // Set by the map: brings a Screen's card into view.
     const reveal = useRef<((screenId: string) => void) | undefined>(undefined);
     const { editFrame, editInteractions } = useActions();
@@ -171,6 +198,7 @@ function FlowWorkspace() {
     });
     const [saveFailed, setSaveFailed] = useState(false);
     const dragStart = useRef<Point | undefined>(undefined);
+    const [moving, setMoving] = useState<{ id: string; previous: ReadonlyMap<string, FlowLink> }>();
     const keep = (next: Record<string, Point>) => {
         setOffsets(next);
         try {
@@ -185,10 +213,15 @@ function FlowWorkspace() {
         const next = { ...offsets, [id]: { x: origin.x + by.x, y: origin.y + by.y } };
         if (done) {
             dragStart.current = undefined;
+            setMoving(undefined);
             keep(next);
-        } else {
-            setOffsets(next);
+
+            return;
         }
+        if (moving?.id !== id) {
+            setMoving({ id, previous: new Map(links.map((link) => [link.key, link])) });
+        }
+        setOffsets(next);
     };
 
     // The last automatic layout, so a new link moves only the Screens it has to.
@@ -245,7 +278,6 @@ function FlowWorkspace() {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- `laidOut` follows the machine.
     }, [laidOut, offsets]);
     const layout = useMemo(() => offsetLayout(laidOut, offsets), [laidOut, offsets]);
-    const links = routeLinks(machine, layout);
 
     const revision = useRevision(document.id, DRAWN_FROM);
     const pictures = useMemo(() => {
@@ -268,6 +300,47 @@ function FlowWorkspace() {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- drawn again when edits settle.
     }, [revision, document.id, simulation, narrow]);
 
+    const anchors = useMemo(() => {
+        const result = new Map<string, Point>();
+        const states = new Map(machine.states.map((state) => [state.id, state]));
+        for (const card of layout.cards) {
+            const drawing = pictures.drawings.get(card.id);
+            const screen = states.get(card.id);
+            if (!drawing || !screen) {
+                continue;
+            }
+            const scale = Math.min(
+                FLOW.cardWidth / drawing.width,
+                FLOW.thumbHeight / drawing.height
+            );
+            const left = card.x + (FLOW.cardWidth - drawing.width * scale) / 2;
+            const top = card.y + (FLOW.thumbHeight - drawing.height * scale) / 2;
+            for (const transition of screen.transitions) {
+                const box = drawing.boxes[transition.instanceId];
+                if (box) {
+                    result.set(transition.key, {
+                        x: left + (box.topLeft.x + box.width / 2 - drawing.x) * scale,
+                        y: top + (box.topLeft.y + box.height / 2 - drawing.y) * scale
+                    });
+                }
+            }
+        }
+
+        return result;
+    }, [layout, pictures, machine]);
+    const ports = useMemo(() => controlPorts(machine, layout, anchors), [machine, layout, anchors]);
+    const links = useMemo(
+        () =>
+            routeLinks(
+                machine,
+                layout,
+                anchors,
+                ports,
+                moving && { moving: moving.id, previous: moving.previous }
+            ),
+        [machine, layout, anchors, ports, moving]
+    );
+
     useEffect(() => {
         // The designer's shortcuts run only on the canvas page.
         const onKeyDown = (event: KeyboardEvent) => {
@@ -289,13 +362,13 @@ function FlowWorkspace() {
                 effects.collaboration.undo(document.id);
             }
         };
-        // Capturing, so undo works while a link menu, which keeps its keys to itself, is open.
+        // Capturing, so undo also works while a task in the Inspector is open.
         window.addEventListener('keydown', onKeyDown, true);
 
         return () => window.removeEventListener('keydown', onKeyDown, true);
     }, [canUndo, canRedo, effects, document.id]);
 
-    const selected = selection !== undefined;
+    const selected = selection !== undefined || choosing;
     useEffect(() => {
         if (!selected) {
             return;
@@ -303,16 +376,35 @@ function FlowWorkspace() {
         // Menus and popovers keep their Escape to themselves, so one that gets here deselects.
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key === 'Escape' && !event.defaultPrevented) {
+                setChoosing(false);
                 setSelection(undefined);
+                if (selection?.kind === 'link') {
+                    const source = machine.states.find((item) =>
+                        item.transitions.some((link) => link.key === selection.key)
+                    );
+                    if (source) {
+                        focusPlace(workspace.current, { key: selection.key, screenId: source.id });
+                    }
+                } else {
+                    focusScreen(
+                        workspace.current,
+                        selection?.kind === 'screen' ? selection.id : undefined
+                    );
+                }
             }
         };
         window.addEventListener('keydown', onKeyDown);
 
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [selected]);
+    }, [selected, selection, machine]);
 
     // Idle controls are never shared ones: those gain an action only at their source.
-    const controls = machine.states.flatMap((state) => [
+    const controls: Array<
+        (Transition | (IdleControl & { effect?: undefined })) & {
+            screenId: string;
+            shared: boolean;
+        }
+    > = machine.states.flatMap((state) => [
         ...state.transitions.map((control) => ({ ...control, screenId: state.id })),
         ...state.idle.map((control) => ({ ...control, screenId: state.id, shared: false }))
     ]);
@@ -328,18 +420,20 @@ function FlowWorkspace() {
             focusPlace(workspace.current, place);
         }
     }, [machine]);
-    // ⌫ on a row removes its link; focus moves to the card's Add link once the row is gone.
+    const changeInteraction = (instanceId: string, settings: InteractionSettings) => {
+        if (disabled || preview) {
+            return;
+        }
+        editInteractions({ target: 'instance', id: instanceId, settings });
+    };
+    // ⌫ removes an interaction; focus returns to its screen once the connector is gone.
     const remove = (key: string) => {
         const link = control(key);
-        if (!link || disabled || !link.editable || link.shared) {
+        if (!link || disabled || preview || !link.editable || link.shared) {
             return;
         }
         returnTo.current = { key, screenId: link.screenId };
-        editInteractions({
-            target: 'instance',
-            id: link.instanceId,
-            settings: { activate: null }
-        });
+        changeInteraction(link.instanceId, { activate: null });
     };
     // Selects what a remark is about, brings it into view and puts the keyboard on it.
     const show = (ref: FlowRef) => {
@@ -403,7 +497,33 @@ function FlowWorkspace() {
     const menuScreen = machine.states.find(
         (state) => menu && 'screenId' in menu && state.id === menu.screenId
     );
-    const menuControl = menu?.kind === 'link' ? control(menu.key) : undefined;
+    const selectedControl = selection?.kind === 'link' ? control(selection.key) : undefined;
+    const selectedScreen = machine.states.find(
+        (item) => selection?.kind === 'screen' && item.id === selection.id
+    );
+    const inspect = (key: string) => {
+        returnTo.current = undefined;
+        setChoosing(false);
+        setSelection({ kind: 'link', key });
+        setMenu(undefined);
+    };
+    const choose = (screenId?: string) => {
+        setSelection(screenId ? { kind: 'screen', id: screenId } : undefined);
+        setChoosing(true);
+    };
+    const closeInspector = () => {
+        const place = selectedControl
+            ? { key: selectedControl.key, screenId: selectedControl.screenId }
+            : undefined;
+        setChoosing(false);
+        setSelection(undefined);
+        if (place) {
+            focusRow(place);
+
+            return;
+        }
+        focusScreen(workspace.current, selectedScreen?.id);
+    };
     const screenItems = (): ExplorerMenuItem[] =>
         menuScreen
             ? [
@@ -412,7 +532,10 @@ function FlowWorkspace() {
                       label: 'Start here',
                       checked: machine.initial === menuScreen.id,
                       disabled:
-                          disabled || !menuScreen.available || machine.initial === menuScreen.id,
+                          disabled ||
+                          Boolean(preview) ||
+                          !menuScreen.available ||
+                          machine.initial === menuScreen.id,
                       onRun: () => editFrame({ kind: 'start', id: menuScreen.id })
                   },
                   {
@@ -428,23 +551,6 @@ function FlowWorkspace() {
                       : [])
               ]
             : [];
-    const addItems = (): ExplorerMenuItem[] =>
-        menuScreen && menu
-            ? menuScreen.idle.length > 0
-                ? [
-                      { heading: 'Add a link from' },
-                      ...menuScreen.idle.map(
-                          (item): ExplorerMenuItem => ({
-                              id: item.key,
-                              label: item.control,
-                              disabled: disabled || !item.editable,
-                              keepOpen: true,
-                              onRun: () => setMenu({ kind: 'link', key: item.key, at: menu.at })
-                          })
-                      )
-                  ]
-                : [{ heading: 'Every control here has a link' }]
-            : [];
 
     return (
         <main ref={workspace} className={styles.flow}>
@@ -455,11 +561,20 @@ function FlowWorkspace() {
                 title="Flow"
                 detail={
                     machine.states.length > 0
-                        ? `${count(machine.states.length, 'screen')} · ${count(linkCount, 'link')}`
+                        ? `${count(machine.states.length, 'page')} · ${count(linkCount, 'link')}`
                         : undefined
                 }
                 glass
             >
+                <button
+                    className={pageBarStyles.action}
+                    aria-label="Add interaction"
+                    disabled={disabled || Boolean(preview)}
+                    onClick={() => choose()}
+                >
+                    <Icon icon={{ component: Plus, size: 18 }} />
+                    <span className={styles.addLabel}>Add interaction</span>
+                </button>
                 <PageBarHistory
                     canUndo={canUndo}
                     canRedo={canRedo}
@@ -469,16 +584,16 @@ function FlowWorkspace() {
                 {machine.states.length > 0 && (
                     <FlowCheck
                         machine={machine}
-                        disabled={disabled}
+                        disabled={disabled || Boolean(preview)}
                         onStart={(id) => editFrame({ kind: 'start', id })}
                         onShow={show}
-                        onFix={(ref, at) => {
+                        onFix={(ref) => {
                             show(ref);
-                            setMenu(
-                                ref.key
-                                    ? { kind: 'link', key: ref.key, at }
-                                    : { kind: 'add', screenId: ref.screenId, at }
-                            );
+                            if (ref.key) {
+                                inspect(ref.key);
+                            } else {
+                                choose(ref.screenId);
+                            }
                         }}
                     />
                 )}
@@ -499,91 +614,122 @@ function FlowWorkspace() {
                     Arrangement could not be saved on this device.
                 </p>
             )}
-            {machine.states.length === 0 ? (
-                <p className={styles.empty}>
-                    Create a page on the canvas to begin connecting your application.
-                </p>
-            ) : narrow ? (
-                <FlowList
-                    proposed={preview?.changed}
-                    machine={machine}
-                    order={order}
-                    selection={selection}
-                    canEdit={!disabled}
-                    onSelect={setSelection}
-                    onRemove={remove}
-                    onLinkMenu={(key, at) => {
-                        returnTo.current = undefined;
-                        setSelection({ kind: 'link', key });
-                        setMenu({ kind: 'link', key, at });
-                    }}
-                    onAddMenu={(screenId, at) => setMenu({ kind: 'add', screenId, at })}
-                    onScreenMenu={(screenId, at) => {
-                        setSelection({ kind: 'screen', id: screenId });
-                        setMenu({ kind: 'screen', screenId, at });
-                    }}
-                />
-            ) : (
-                <FlowBoard
-                    handle={reveal}
-                    onRemove={remove}
-                    machine={machine}
-                    layout={layout}
-                    links={links}
-                    document={pictures.document}
-                    drawings={pictures.drawings}
-                    selection={selection}
-                    proposed={preview?.changed}
-                    canArrange
-                    canConnect={!disabled && !preview}
-                    canTidy={canTidy}
-                    onConnect={(instanceId, screenId) => {
-                        editInteractions({
-                            target: 'instance',
-                            id: instanceId,
-                            settings: { activate: { type: 'navigate', screenId } }
-                        });
-                        const linked = controls.find((item) => item.instanceId === instanceId);
-                        if (linked) {
-                            setSelection({ kind: 'link', key: linked.key });
+            <div
+                className={styles.workspace}
+                data-inspecting={Boolean(selectedControl || selectedScreen || choosing)}
+            >
+                <div className={styles.map}>
+                    {machine.states.length === 0 ? (
+                        <p className={styles.empty}>
+                            Create a page on the canvas to begin connecting your application.
+                        </p>
+                    ) : narrow ? (
+                        <FlowList
+                            proposed={preview?.changed}
+                            machine={machine}
+                            order={order}
+                            selection={selection}
+                            canEdit={!disabled && !preview}
+                            onSelect={(next) => {
+                                setChoosing(false);
+                                setSelection(next);
+                            }}
+                            onRemove={remove}
+                            onInspect={inspect}
+                            onScreenMenu={(screenId, at) => {
+                                setSelection({ kind: 'screen', id: screenId });
+                                setMenu({ kind: 'screen', screenId, at });
+                            }}
+                        />
+                    ) : (
+                        <FlowBoard
+                            handle={reveal}
+                            onRemove={remove}
+                            machine={machine}
+                            layout={layout}
+                            links={links}
+                            ports={ports}
+                            document={pictures.document}
+                            drawings={pictures.drawings}
+                            selection={selection}
+                            proposed={preview?.changed}
+                            canArrange
+                            canConnect={!disabled && !preview}
+                            canTidy={canTidy}
+                            onConnect={(instanceId, screenId) => {
+                                if (disabled || preview) {
+                                    return;
+                                }
+                                changeInteraction(instanceId, {
+                                    activate: { type: 'navigate', screenId }
+                                });
+                                const linked = controls.find(
+                                    (item) => item.instanceId === instanceId
+                                );
+                                if (linked) {
+                                    setSelection({ kind: 'link', key: linked.key });
+                                }
+                            }}
+                            onBoardMenu={(at) => setMenu({ kind: 'board', at })}
+                            onSelect={(next) => {
+                                setChoosing(false);
+                                setSelection(next);
+                            }}
+                            onMove={move}
+                            onInspect={inspect}
+                            onScreenMenu={(screenId, at) => {
+                                setSelection({ kind: 'screen', id: screenId });
+                                setMenu({ kind: 'screen', screenId, at });
+                            }}
+                        />
+                    )}
+                </div>
+                {selectedControl && !choosing ? (
+                    <FlowInspector
+                        key={selectedControl.key}
+                        instanceId={selectedControl.instanceId}
+                        name={selectedControl.control}
+                        screenName={
+                            machine.states.find((screen) => screen.id === selectedControl.screenId)
+                                ?.name ?? 'Page'
                         }
-                    }}
-                    onBoardMenu={(at) => setMenu({ kind: 'board', at })}
-                    onSelect={setSelection}
-                    onMove={move}
-                    onLinkMenu={(key, at) => {
-                        returnTo.current = undefined;
-                        setSelection({ kind: 'link', key });
-                        setMenu({ kind: 'link', key, at });
-                    }}
-                    onAddMenu={(screenId, at) => setMenu({ kind: 'add', screenId, at })}
-                    onScreenMenu={(screenId, at) => {
-                        setSelection({ kind: 'screen', id: screenId });
-                        setMenu({ kind: 'screen', screenId, at });
-                    }}
-                />
-            )}
+                        shared={selectedControl.shared}
+                        readOnly={Boolean(preview)}
+                        note={
+                            selectedControl.effect !== undefined
+                                ? [
+                                      selectedControl.broken,
+                                      selectedControl.inactive === 'hidden'
+                                          ? 'Hidden in Prototype.'
+                                          : selectedControl.inactive === 'unusedVariant'
+                                            ? 'In an unused component variant.'
+                                            : undefined
+                                  ]
+                                      .filter(Boolean)
+                                      .join(' ')
+                                : undefined
+                        }
+                        onClose={closeInspector}
+                    />
+                ) : (
+                    (selectedScreen || choosing) && (
+                        <FlowScreenPanel
+                            key={`${selectedScreen?.id ?? 'all'}:${choosing}`}
+                            machine={machine}
+                            screen={selectedScreen}
+                            choosing={choosing}
+                            disabled={disabled || Boolean(preview)}
+                            onInspect={inspect}
+                            onStart={(id) => editFrame({ kind: 'start', id })}
+                            onClose={closeInspector}
+                        />
+                    )
+                )}
+            </div>
             {aiAvailable && editable && machine.states.length > 0 && (
                 <Suspense fallback={null}>
                     <FlowBar documentId={document.id} onPreview={setPreview} />
                 </Suspense>
-            )}
-            {menu?.kind === 'link' && menuControl && (
-                <FlowLinkMenu
-                    key={menu.key}
-                    instanceId={menuControl.instanceId}
-                    name={menuControl.control}
-                    shared={menuControl.shared}
-                    position={menu.at}
-                    sheet={narrow}
-                    onClose={() => {
-                        const place = { key: menu.key, screenId: menuControl.screenId };
-                        setMenu(undefined);
-                        focusRow(place);
-                        // A choice may remove the row: focus follows once the map has changed.
-                        returnTo.current = place;
-                    }}
-                />
             )}
             {menu?.kind === 'board' && (
                 <ExplorerMenu
@@ -599,16 +745,12 @@ function FlowWorkspace() {
                     onClose={() => setMenu(undefined)}
                 />
             )}
-            {menu && (menu.kind === 'add' || menu.kind === 'screen') && menuScreen && (
+            {menu?.kind === 'screen' && menuScreen && (
                 <ExplorerMenu
-                    label={
-                        menu.kind === 'add'
-                            ? `Add link on ${menuScreen.name}`
-                            : `Page ${menuScreen.name}`
-                    }
+                    label={`Page ${menuScreen.name}`}
                     position={menu.at}
                     sheet={narrow}
-                    items={menu.kind === 'add' ? addItems() : screenItems()}
+                    items={screenItems()}
                     onClose={() => setMenu(undefined)}
                 />
             )}

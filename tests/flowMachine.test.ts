@@ -5,6 +5,7 @@ import { createDocument } from 'src/app/factories';
 import { effectText, flowMachine, guardText, sentence } from 'src/app/flowMachine';
 import {
     FLOW,
+    controlPorts,
     layoutFlow,
     offsetLayout,
     routeLinks,
@@ -78,6 +79,7 @@ describe('flowMachine', () => {
         expect(form.transitions.map((transition) => transition.control)).toEqual([
             'Preview confirmation'
         ]);
+        expect(form.idle.every((control) => control.event === 'enter')).toBe(true);
         expect(form.idle.map((control) => control.control)).toEqual([
             'Your name',
             'Email',
@@ -266,16 +268,130 @@ describe('routeLinks', () => {
         }
     });
 
-    it('starts at the row and ends on an edge of the target', () => {
+    it('starts beside the control and ends on the facing edge of the target', () => {
         const machine = flowMachine(template('list-detail'));
         const layout = layoutFlow(machine);
         const [first] = routeLinks(machine, layout);
         const [source, target] = layout.cards;
         expect(first.points[0]).toEqual({
             x: source.x + FLOW.cardWidth,
-            y: source.y + FLOW.thumbHeight + FLOW.nameHeight + FLOW.rowHeight / 2
+            y: source.y + FLOW.thumbHeight / 3
         });
         expect(first.points.at(-1)!.x).toBe(target.x);
+    });
+
+    it('keeps a return connection in the gap between facing screen edges', () => {
+        const machine = flowMachine(template('list-detail'));
+        const layout = layoutFlow(machine);
+        const returning = routeLinks(machine, layout).find(
+            (link) => link.from === machine.states[1].id
+        )!;
+        const source = layout.cards.find((card) => card.id === returning.from)!;
+        const target = layout.cards.find((card) => card.id === returning.to)!;
+        expect(returning.points[0].x).toBe(source.x);
+        expect(returning.points.at(-1)!.x).toBe(target.x + target.width);
+        expect(
+            returning.points.every(
+                (point) => point.x >= target.x + target.width && point.x <= source.x
+            )
+        ).toBe(true);
+    });
+
+    it('follows a measured control anchor rather than the old footer row', () => {
+        const machine = flowMachine(template('list-detail'));
+        const layout = layoutFlow(machine);
+        const key = machine.states[0].transitions[0].key;
+        const y = layout.cards[0].y + 60;
+        const first = routeLinks(machine, layout, new Map([[key, { x: 0, y }]]))[0];
+        expect(first.points[0].y).toBe(y);
+    });
+
+    it('separates same-row handles and keeps incoming arrows clear of departures', () => {
+        const machine = flowMachine(fixture());
+        const layout = layoutFlow(machine);
+        const home = layout.cards[0];
+        const keys = machine.states[0].transitions.map((item) => item.key);
+        const anchors = new Map(keys.map((key) => [key, { x: home.x, y: home.y + 60 }]));
+        const starts = controlPorts(machine, layout, anchors);
+        expect(Math.abs(starts.get(keys[0])!.y - starts.get(keys[1])!.y)).toBeGreaterThanOrEqual(
+            FLOW.handleRadius * 2
+        );
+        machine.states[1].transitions.push({
+            ...machine.states[0].transitions[0],
+            key: 'return',
+            effect: { kind: 'go', to: home.id, name: 'Home' }
+        });
+        const arrival = routeLinks(machine, layout, anchors)
+            .find((link) => link.key === 'return')!
+            .points.at(-1)!;
+        for (const point of starts.values()) {
+            expect(Math.abs(arrival.y - point.y)).toBeGreaterThanOrEqual(
+                FLOW.handleRadius + FLOW.arrowRadius
+            );
+        }
+    });
+
+    it('reserves handles for local actions as well as navigation', () => {
+        const machine = flowMachine(fixture());
+        machine.states[0].transitions[1].effect = { kind: 'toggleState', state: 'Help' };
+        const layout = layoutFlow(machine);
+        const anchors = new Map(
+            machine.states[0].transitions.map((item) => [item.key, { x: 200, y: 170 }])
+        );
+        const ports = [...controlPorts(machine, layout, anchors).values()];
+        expect(Math.abs(ports[0].y - ports[1].y)).toBeGreaterThanOrEqual(FLOW.handleRadius * 2);
+    });
+
+    it('uses top and bottom ports when one screen is directly below another', () => {
+        const machine = flowMachine(fixture());
+        const layout = layoutFlow(machine);
+        const source = layout.cards[0];
+        const target = layout.cards[1];
+        const moved = offsetLayout(layout, {
+            [target.id]: { x: source.x - target.x, y: source.y + source.height + 80 - target.y }
+        });
+        const link = routeLinks(machine, moved)[0];
+        expect(link.points[0].y).toBe(source.y + source.height);
+        expect(link.points.at(-1)!.y).toBe(moved.cards[1].y);
+        for (const card of moved.cards) {
+            expect(crosses(link, card)).toBe(false);
+        }
+    });
+
+    it('routes only the dragged screen’s links while it moves', () => {
+        const machine = flowMachine(template('settings'));
+        const layout = layoutFlow(machine);
+        const settled = routeLinks(machine, layout);
+        const moving = layout.cards[0].id;
+        const moved = offsetLayout(layout, { [moving]: { x: 0, y: 200 } });
+        const dragged = routeLinks(machine, moved, new Map(), undefined, {
+            moving,
+            previous: new Map(settled.map((link) => [link.key, link]))
+        });
+        for (const link of dragged) {
+            const before = settled.find((item) => item.key === link.key)!;
+            if (link.from === moving || link.to === moving) {
+                expect(link).not.toEqual(before);
+            } else {
+                expect(link).toBe(before);
+            }
+        }
+    });
+
+    it('does not reuse a link retargeted while another page is dragged', () => {
+        const machine = flowMachine(template('forms'));
+        const layout = layoutFlow(machine);
+        const before = routeLinks(machine, layout);
+        const moving = machine.states[2].id;
+        const transition = machine.states[0].transitions[0];
+        transition.effect = { kind: 'go', to: machine.states[0].id, name: 'Home' };
+        const links = routeLinks(machine, layout, new Map(), undefined, {
+            moving,
+            previous: new Map(before.map((link) => [link.key, link]))
+        });
+        const changed = links.find((link) => link.key === transition.key)!;
+        expect(changed.to).toBe(machine.states[0].id);
+        expect(changed).not.toBe(before.find((link) => link.key === transition.key));
     });
 
     it('spreads arrowheads that arrive at the same screen', () => {

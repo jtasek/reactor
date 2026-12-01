@@ -1,19 +1,22 @@
 import type { Machine } from './flowMachine';
-import type { Point } from './types';
+import type { Point, Side } from './types';
 
-/** The drawing's fixed measures; `Flow.css` draws cards and rows at exactly these sizes. */
+/** Fixed screen-card measures shared with `Flow.css`. */
 export const FLOW = {
     cardWidth: 264,
     thumbHeight: 170,
     nameHeight: 36,
-    rowHeight: 30,
     columnGap: 150,
     rowGap: 56,
     margin: 80,
     /** Room above the cards for links that travel back or over a column. */
     top: 110,
-    lane: 9,
-    corner: 32
+    handleRadius: 14,
+    arrowRadius: 6,
+    corner: 16,
+    portInset: 20,
+    portLead: 18,
+    routeClearance: 20
 } as const;
 
 export interface FlowCard {
@@ -31,14 +34,7 @@ export interface FlowLayout {
     height: number;
 }
 
-export const cardHeight = (rows: number) =>
-    FLOW.thumbHeight + FLOW.nameHeight + rows * FLOW.rowHeight;
-
-/** Where a transition row's link leaves its card: the middle of the row's trailing edge. */
-export const rowAnchor = (card: FlowCard, row: number): Point => ({
-    x: card.x + card.width,
-    y: card.y + FLOW.thumbHeight + FLOW.nameHeight + row * FLOW.rowHeight + FLOW.rowHeight / 2
-});
+export const cardHeight = () => FLOW.thumbHeight + FLOW.nameHeight;
 
 /**
  * Screens in columns by how many links they are from the start; ones nothing leads to go
@@ -108,7 +104,7 @@ export function layoutFlow(machine: Machine, previous?: FlowLayout): FlowLayout 
         arrive.sort((a, b) => pull(a) - pull(b) || documentOrder.get(a)! - documentOrder.get(b)!);
         let next = FLOW.top;
         [...stay, ...arrive].forEach((id) => {
-            const height = cardHeight(byId.get(id)!.transitions.length);
+            const height = cardHeight();
             // A Screen that stays is pushed down only when one above it grew into it.
             const y = Math.max(next, kept(id) ?? next);
             cards.push({
@@ -183,89 +179,305 @@ function rounded(points: Point[]): string {
     return parts.join(' ');
 }
 
-/** One smooth curve from the first point to the last, leaving and arriving level, as on the Data page. */
-function curve(points: Point[]): string {
-    const [start, end] = [points[0], points[points.length - 1]];
-    const middle = (start.x + end.x) / 2;
+/** Whether an orthogonal segment passes through a card, rather than along its edge. */
+function crosses(from: Point, to: Point, card: FlowCard) {
+    if (from.x === to.x) {
+        return (
+            from.x > card.x &&
+            from.x < card.x + card.width &&
+            Math.max(from.y, to.y) > card.y &&
+            Math.min(from.y, to.y) < card.y + card.height
+        );
+    }
 
-    return `M ${start.x} ${start.y} C ${middle} ${start.y} ${middle} ${end.y} ${end.x} ${end.y}`;
+    return (
+        from.y > card.y &&
+        from.y < card.y + card.height &&
+        Math.max(from.x, to.x) > card.x &&
+        Math.min(from.x, to.x) < card.x + card.width
+    );
 }
 
-/**
- * Links that stay in the gaps between columns and above the cards, so none passes under a
- * card of the automatic layout. A link to the next column is one curve through the gap
- * between them; one further on, or back, climbs over the cards; one within a column uses the
- * gap to its right; one to its own Screen is a small loop.
- */
-export function routeLinks(machine: Machine, layout: FlowLayout): FlowLink[] {
-    const cards = new Map(layout.cards.map((card) => [card.id, card]));
-    const top = Math.min(...layout.cards.map((card) => card.y));
-    const arriving = new Map<string, number>();
-    const leaving = new Map<number, number>();
-    const entering = new Map<number, number>();
-    let over = 0;
-    const links: FlowLink[] = [];
-    const take = <K>(counts: Map<K, number>, key: K) => {
-        const count = counts.get(key) ?? 0;
-        counts.set(key, count + 1);
+const clear = (points: Point[], cards: readonly FlowCard[]) =>
+    points.slice(1).every((to, index) => cards.every((card) => !crosses(points[index], to, card)));
 
-        return count;
+/** Drop repeated points; they make tiny rounded corners point in the wrong direction. */
+function compact(points: Point[]) {
+    return points.filter(
+        (point, index) =>
+            index === 0 || point.x !== points[index - 1].x || point.y !== points[index - 1].y
+    );
+}
+
+const distance = (points: Point[]) =>
+    points
+        .slice(1)
+        .reduce(
+            (sum, point, index) =>
+                sum + Math.abs(point.x - points[index].x) + Math.abs(point.y - points[index].y),
+            0
+        );
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
+
+function facing(source: FlowCard, target: FlowCard): [Side, Side] {
+    if (target.x >= source.x + source.width) {
+        return ['right', 'left'];
+    }
+    if (source.x >= target.x + target.width) {
+        return ['left', 'right'];
+    }
+    if (target.y >= source.y + source.height) {
+        return ['bottom', 'top'];
+    }
+    if (source.y >= target.y + target.height) {
+        return ['top', 'bottom'];
+    }
+
+    return target.x > source.x ? ['right', 'left'] : ['left', 'right'];
+}
+
+function port(card: FlowCard, side: Side, at: Point): Point {
+    const inset = FLOW.portInset;
+    if (side === 'left' || side === 'right') {
+        return {
+            x: side === 'left' ? card.x : card.x + card.width,
+            y: clamp(at.y, card.y + inset, card.y + FLOW.thumbHeight - inset)
+        };
+    }
+
+    return {
+        x: clamp(at.x, card.x + inset, card.x + card.width - inset),
+        y: side === 'top' ? card.y : card.y + card.height
     };
+}
+
+function lead(point: Point, side: Side) {
+    const offset = FLOW.portLead;
+    const steps: Record<Side, Point> = {
+        left: { x: -offset, y: 0 },
+        right: { x: offset, y: 0 },
+        top: { x: 0, y: -offset },
+        bottom: { x: 0, y: offset }
+    };
+
+    return { x: point.x + steps[side].x, y: point.y + steps[side].y };
+}
+
+/** Prefer the nearby gap. Only an obstructed link needs a lane around other cards. */
+function between(start: Point, end: Point, from: Side, to: Side, cards: readonly FlowCard[]) {
+    const horizontal = from === 'left' || from === 'right';
+    const mid = horizontal ? (start.x + end.x) / 2 : (start.y + end.y) / 2;
+    const direct = horizontal
+        ? [start, { x: mid, y: start.y }, { x: mid, y: end.y }, end]
+        : [start, { x: start.x, y: mid }, { x: end.x, y: mid }, end];
+    if (clear(direct, cards)) {
+        const path = horizontal
+            ? `M ${start.x} ${start.y} C ${mid} ${start.y} ${mid} ${end.y} ${end.x} ${end.y}`
+            : `M ${start.x} ${start.y} C ${start.x} ${mid} ${end.x} ${mid} ${end.x} ${end.y}`;
+
+        const envelopeClear = cards.every(
+            (card) =>
+                Math.max(start.x, end.x) <= card.x ||
+                Math.min(start.x, end.x) >= card.x + card.width ||
+                Math.max(start.y, end.y) <= card.y ||
+                Math.min(start.y, end.y) >= card.y + card.height
+        );
+
+        return { points: direct, path: envelopeClear ? path : rounded(compact(direct)) };
+    }
+    const a = lead(start, from);
+    const b = lead(end, to);
+    // Bound the search to the blocking corridor and the whole board. Testing a lane
+    // for every card against every other card made routing quadratic while dragging.
+    const corridor = cards.filter((card) =>
+        direct.slice(1).some((point, index) => crosses(direct[index], point, card))
+    );
+    const lanes = (obstacles: readonly FlowCard[]) => {
+        const left = Math.min(...obstacles.map((card) => card.x)) - FLOW.routeClearance;
+        const right =
+            Math.max(...obstacles.map((card) => card.x + card.width)) + FLOW.routeClearance;
+        const top = Math.min(...obstacles.map((card) => card.y)) - FLOW.routeClearance;
+        const bottom =
+            Math.max(...obstacles.map((card) => card.y + card.height)) + FLOW.routeClearance;
+
+        return [
+            ...[top, bottom].map((y) => compact([start, a, { x: a.x, y }, { x: b.x, y }, b, end])),
+            ...[left, right].map((x) => compact([start, a, { x, y: a.y }, { x, y: b.y }, b, end]))
+        ];
+    };
+    const candidates = [...lanes(corridor), ...lanes(cards)];
+    const local = candidates
+        .filter((points) => clear(points, cards))
+        .sort((first, second) => distance(first) - distance(second))[0];
+    if (local) {
+        return { points: local, path: rounded(local) };
+    }
+    // Overlapping manual placements can block a port; retain a visible connection.
+    const y = Math.min(...cards.map((card) => card.y)) - FLOW.routeClearance;
+    const points = compact([start, a, { x: a.x, y }, { x: b.x, y }, b, end]);
+
+    return { points, path: rounded(points) };
+}
+
+type ReservedPort = { point: Point; radius: number };
+
+/** Leave room for the visible handle, not just for the line's one-pixel origin. */
+function reservePort(
+    card: FlowCard,
+    side: Side,
+    at: Point,
+    radius: number,
+    occupied: Map<string, ReservedPort[]>
+): Point {
+    const key = `${card.id}:${side}`;
+    const taken = occupied.get(key) ?? [];
+    const axis = side === 'left' || side === 'right' ? 'y' : 'x';
+    const desired = port(card, side, at);
+    const candidates = [
+        desired,
+        ...taken.flatMap((item) =>
+            [-1, 1].map((sign) =>
+                port(card, side, {
+                    ...desired,
+                    [axis]: item.point[axis] + sign * (radius + item.radius)
+                })
+            )
+        )
+    ].sort((a, b) => Math.abs(a[axis] - desired[axis]) - Math.abs(b[axis] - desired[axis]));
+    const clearance = (point: Point) =>
+        Math.min(
+            ...taken.map((item) => Math.abs(point[axis] - item.point[axis]) - radius - item.radius)
+        );
+    // Dense cards retain every action; choose the least crowded spot if the edge is full.
+    const point =
+        candidates.find((candidate) => clearance(candidate) >= 0) ??
+        candidates.sort((a, b) => clearance(b) - clearance(a))[0];
+    taken.push({ point, radius });
+    occupied.set(key, taken);
+
+    return point;
+}
+
+/** Allocate every outgoing handle before any arrowheads, including local actions. */
+export function controlPorts(
+    machine: Machine,
+    layout: FlowLayout,
+    anchors: ReadonlyMap<string, Point> = new Map()
+): Map<string, Point> {
+    const cards = new Map(layout.cards.map((card) => [card.id, card]));
+    const occupied = new Map<string, ReservedPort[]>();
+    const result = new Map<string, Point>();
     for (const state of machine.states) {
         const source = cards.get(state.id);
         if (!source) {
             continue;
         }
-        state.transitions.forEach((transition, row) => {
+        state.transitions.forEach((transition, index) => {
             const target =
                 transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
-            if (!target) {
-                return;
+            const side = target && target !== source ? facing(source, target)[0] : 'right';
+            const at = anchors.get(transition.key) ?? {
+                x: source.x + source.width / 2,
+                y: source.y + (FLOW.thumbHeight * (index + 1)) / (state.transitions.length + 1)
+            };
+            result.set(transition.key, reservePort(source, side, at, FLOW.handleRadius, occupied));
+        });
+    }
+
+    return result;
+}
+
+/** Facing ports keep return links local; authored control positions are optional fallbacks. */
+export function routeLinks(
+    machine: Machine,
+    layout: FlowLayout,
+    anchors: ReadonlyMap<string, Point> = new Map(),
+    departures: ReadonlyMap<string, Point> = controlPorts(machine, layout, anchors),
+    drag?: { moving: string; previous: ReadonlyMap<string, FlowLink> }
+): FlowLink[] {
+    const cards = new Map(layout.cards.map((card) => [card.id, card]));
+    const occupied = new Map<string, ReservedPort[]>();
+    // Arrivals cannot cover an outgoing handle, even if its transition is visited later.
+    for (const state of machine.states) {
+        const source = cards.get(state.id);
+        if (!source) {
+            continue;
+        }
+        for (const transition of state.transitions) {
+            const point = departures.get(transition.key);
+            if (!point) {
+                continue;
             }
-            const start = rowAnchor(source, row);
-            let points: Point[];
-            if (target === source) {
-                const reach = start.x + 22;
-                points = [
+            const target =
+                transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
+            const side = target && target !== source ? facing(source, target)[0] : 'right';
+            const key = `${source.id}:${side}`;
+            const taken = occupied.get(key) ?? [];
+            taken.push({ point, radius: FLOW.handleRadius });
+            occupied.set(key, taken);
+        }
+    }
+    const links: FlowLink[] = [];
+    for (const state of machine.states) {
+        const source = cards.get(state.id);
+        if (!source) {
+            continue;
+        }
+        for (const transition of state.transitions) {
+            const target =
+                transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
+            const start = departures.get(transition.key);
+            if (!target || !start) {
+                continue;
+            }
+            const [from, to] =
+                target === source ? (['right', 'right'] as const) : facing(source, target);
+            const end = reservePort(target, to, start, FLOW.arrowRadius, occupied);
+            const kept =
+                drag && source.id !== drag.moving && target.id !== drag.moving
+                    ? drag.previous.get(transition.key)
+                    : undefined;
+            const previousStart = kept?.points[0];
+            const previousEnd = kept?.points.at(-1);
+            if (
+                kept &&
+                kept.from === source.id &&
+                kept.to === target.id &&
+                previousStart?.x === start.x &&
+                previousStart.y === start.y &&
+                previousEnd?.x === end.x &&
+                previousEnd.y === end.y
+            ) {
+                links.push(kept);
+
+                continue;
+            }
+            if (source === target) {
+                const reach = start.x + FLOW.portLead * 2;
+                const points = compact([
                     start,
                     { x: reach, y: start.y },
-                    { x: reach, y: start.y - 18 },
-                    { x: start.x, y: start.y - 18 }
-                ];
-            } else {
-                // Arrowheads spread down the picture instead of meeting at one point.
-                const slot = take(arriving, target.id);
-                const y = target.y + 22 + (slot % 9) * 16;
-                const out = start.x + 24 + (take(leaving, source.column) % 9) * FLOW.lane;
-                if (target.column === source.column + 1 && target.x > out) {
-                    points = [start, { x: out, y: start.y }, { x: out, y }, { x: target.x, y }];
-                } else if (target.column === source.column) {
-                    const edge = target.x + target.width;
-                    points = [start, { x: out, y: start.y }, { x: out, y }, { x: edge, y }];
-                } else {
-                    const into = target.x - 24 - (take(entering, target.column) % 9) * FLOW.lane;
-                    const lane = top - 24 - (over++ % 7) * FLOW.lane;
-                    points = [
-                        start,
-                        { x: out, y: start.y },
-                        { x: out, y: lane },
-                        { x: into, y: lane },
-                        { x: into, y },
-                        { x: target.x, y }
-                    ];
-                }
+                    { x: reach, y: end.y },
+                    end
+                ]);
+                links.push({
+                    key: transition.key,
+                    from: source.id,
+                    to: target.id,
+                    points,
+                    path: rounded(points)
+                });
+
+                continue;
             }
             links.push({
                 key: transition.key,
                 from: source.id,
                 to: target.id,
-                points,
-                path:
-                    points.length === 4 && target.column === source.column + 1
-                        ? curve(points)
-                        : rounded(points)
+                ...between(start, end, from, to, layout.cards)
             });
-        });
+        }
     }
 
     return links;
