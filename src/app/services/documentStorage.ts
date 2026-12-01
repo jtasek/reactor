@@ -527,7 +527,9 @@ export function readShapeGeometry(value: unknown) {
                 )
             };
         default:
-            if (typeof s.type !== 'string') throw new Error('Expected a shape type');
+            if (typeof s.type !== 'string') {
+                throw new Error('Expected a shape type');
+            }
             throw new UnreadableContent(`${s.type} shapes are no longer supported`);
     }
 }

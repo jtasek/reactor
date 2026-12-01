@@ -11,7 +11,8 @@ import { accountCopy } from 'src/app/services/documentSync';
 import {
     deleteIncompatibleDocuments,
     importIncompatibleDocuments,
-    incompatibleDocuments
+    incompatibleDocuments,
+    trackLocalDocument
 } from 'src/app/services/localSave';
 import type { AccountUser, Accounts } from 'src/app/services/accounts';
 import type { Channel } from 'src/app/services/tabSync';
@@ -98,7 +99,7 @@ describe('document sync', () => {
         const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: localSave() } });
 
         expect(Object.keys(first.store.state.documents)).toEqual(['saved']);
-        expect(first.storage.has(PERSISTENCE_KEY)).toBe(false);
+        await vi.waitFor(() => expect(first.storage.has(PERSISTENCE_KEY)).toBe(false));
         expect(first.store.state.loading).toBe(false);
 
         const later = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: '{unread' } });
@@ -139,11 +140,18 @@ describe('document sync', () => {
         const first = await startWithOld(indexedDB);
         const { documents, leftOut } = importIncompatibleDocuments(first.effects);
 
-        expect(documents.map(({ id, shapes }) => [id, shapes])).toEqual([['old', {}]]);
+        expect(documents.map(({ document: { id, shapes } }) => [id, shapes])).toEqual([
+            ['old', {}]
+        ]);
         expect(leftOut).toEqual({ shapes: 1, documents: 0 });
-        expect(first.storage.has(PERSISTENCE_KEY)).toBe(false);
-
-        first.store.actions.addDocument(hydrateDocument(documents[0]));
+        expect(first.storage.has(PERSISTENCE_KEY)).toBe(true);
+        trackLocalDocument(
+            first.store.actions.addDocument,
+            first.effects,
+            documents[0].key,
+            documents[0].document.id
+        );
+        first.store.actions.addDocument(hydrateDocument(documents[0].document));
         first.effects.collaboration.flush();
         await vi.waitFor(async () =>
             expect((await (await database(indexedDB)).documentIds()).sort()).toEqual([
@@ -153,12 +161,90 @@ describe('document sync', () => {
         );
     });
 
+    it('keeps the only legacy copy when its initial database write fails', async () => {
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockRejectedValue(
+            new Error('QuotaExceededError')
+        );
+        const original = localSave();
+        const first = await start(new IDBFactory(), { seed: { [PERSISTENCE_KEY]: original } });
+        await vi.waitFor(() => expect(first.store.state.saveStatus.kind).toBe('notSaving'));
+        expect(first.storage.get(PERSISTENCE_KEY)).toBe(original);
+    });
+
+    it('retries the remaining legacy documents after a partially failed migration and reload', async () => {
+        const indexedDB = new IDBFactory();
+        const raw = JSON.parse(localSave());
+        raw.documents.other = { ...raw.documents.saved, id: 'other', name: 'Other drawing' };
+        const create = DocumentDatabase.prototype.create;
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockImplementation(function (
+            this: DocumentDatabase,
+            id,
+            update,
+            replace
+        ) {
+            if (id === 'other') {
+                return Promise.reject(new Error('Storage unavailable'));
+            }
+
+            return create.call(this, id, update, replace);
+        });
+        const first = await start(indexedDB, { seed: { [PERSISTENCE_KEY]: JSON.stringify(raw) } });
+        await vi.waitFor(() =>
+            expect(Object.keys(JSON.parse(first.storage.get(PERSISTENCE_KEY)!).documents)).toEqual([
+                'other'
+            ])
+        );
+        vi.restoreAllMocks();
+        const later = await start(indexedDB, { seed: Object.fromEntries(first.storage) });
+        expect(Object.keys(later.store.state.documents).sort()).toEqual(['other', 'saved']);
+        await vi.waitFor(() => expect(later.storage.has(PERSISTENCE_KEY)).toBe(false));
+    });
+
+    it('keeps an imported original until its replacement has been saved', async () => {
+        const first = await startWithOld(new IDBFactory());
+        const recovered = importIncompatibleDocuments(first.effects).documents[0];
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockRejectedValue(
+            new Error('QuotaExceededError')
+        );
+        trackLocalDocument(
+            first.store.actions.addDocument,
+            first.effects,
+            recovered.key,
+            recovered.document.id
+        );
+        first.store.actions.addDocument(hydrateDocument(recovered.document));
+        first.effects.collaboration.flush();
+        await vi.waitFor(() => expect(first.store.state.saveStatus.kind).toBe('notSaving'));
+        expect(incompatibleDocuments(first.effects).map(({ key }) => key)).toContain('old');
+    });
+
+    it('does not delete a document that still cannot be imported after removing bad shapes', async () => {
+        const first = await startWithOld(new IDBFactory());
+        const raw = JSON.parse(first.storage.get(PERSISTENCE_KEY)!);
+        raw.documents.old.frames = { broken: { id: 'broken', size: 'invalid' } };
+        first.storage.set(PERSISTENCE_KEY, JSON.stringify(raw));
+        const recovered = importIncompatibleDocuments(first.effects);
+        expect(recovered.documents).toEqual([]);
+        expect(recovered.leftOut.documents).toBe(1);
+        expect(first.storage.get(PERSISTENCE_KEY)).toBe(JSON.stringify(raw));
+    });
+
+    it('deletes only the requested incompatible documents while readable copies await saving', async () => {
+        vi.spyOn(DocumentDatabase.prototype, 'create').mockRejectedValue(
+            new Error('QuotaExceededError')
+        );
+        const first = await startWithOld(new IDBFactory());
+        deleteIncompatibleDocuments(first.effects);
+        const kept = JSON.parse(first.storage.get(PERSISTENCE_KEY)!);
+        expect(Object.keys(kept.documents)).toEqual(['saved']);
+    });
+
     it('deletes the kept documents when asked', async () => {
         const first = await startWithOld(new IDBFactory());
 
         deleteIncompatibleDocuments(first.effects);
 
-        expect(first.storage.has(PERSISTENCE_KEY)).toBe(false);
+        await vi.waitFor(() => expect(first.storage.has(PERSISTENCE_KEY)).toBe(false));
         expect(incompatibleDocuments(first.effects)).toEqual([]);
     });
 

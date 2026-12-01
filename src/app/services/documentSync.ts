@@ -172,6 +172,15 @@ export async function startDocumentSync(
                     }
 
                     savedWhole.set(documentId, Math.max(savedWhole.get(documentId) ?? 0, number));
+                    if (!scope) {
+                        void import('./localSave')
+                            .then(({ savedLocalDocument }) =>
+                                savedLocalDocument(instance.actions.addDocument, documentId)
+                            )
+                            .catch(() => {
+                                // Failed cleanup keeps the source available for recovery.
+                            });
+                    }
 
                     if ((unsaved.get(documentId) ?? number) < number) {
                         unsaved.delete(documentId);
@@ -530,14 +539,23 @@ export async function startDocumentSync(
     /** Moves the local storage save into the store, to be saved in the database. */
     const migrate = async () => {
         const loaded = await import('./localSave').then(
-            ({ loadLocalData }) => loadLocalData(context, restoreDocuments, !notSaving),
+            ({ loadLocalData }) =>
+                loadLocalData(
+                    context,
+                    restoreDocuments,
+                    !notSaving,
+                    instance.actions.addDocument,
+                    savedIds ?? []
+                ),
             () => undefined
         );
 
         if (!loaded) {
             notSaving ??= 'Saved data could not be loaded, so changes made here are not saved.';
             // Loading said so already, with what became of the saved data.
-            if (loaded === false) announced = notSaving;
+            if (loaded === false) {
+                announced = notSaving;
+            }
         }
     };
 
@@ -607,7 +625,8 @@ export async function startDocumentSync(
 
     if (database && savedIds && savedIds.length > 0) {
         await load(database, savedIds);
-    } else if (savedIds && !scope) {
+    }
+    if (savedIds && !scope) {
         await migrate();
     }
 

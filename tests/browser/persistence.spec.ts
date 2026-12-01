@@ -1,3 +1,5 @@
+import { createDocument } from 'src/app/factories';
+import { serializePersistedState } from 'src/app/services/documentStorage';
 import { expect, test, type Page } from '@playwright/test';
 import { drawRect, openEditor, shapes } from './support/editor';
 
@@ -247,4 +249,90 @@ test('open tabs share their changes, and both survive a reload', async ({ page }
     await page.reload();
 
     await expect(shapes(page)).toHaveCount(2);
+});
+
+function recoverySave(id: string, damaged = false) {
+    const document = createDocument({ id, name: 'Recovery drawing' });
+    const saved = serializePersistedState({ currentDocumentId: id, documents: { [id]: document } });
+
+    return JSON.stringify({
+        ...saved,
+        documents: {
+            [id]: {
+                ...saved.documents[id],
+                shapes: { bad: { id: 'bad', type: 'star' } },
+                ...(damaged ? { frames: { broken: { id: 'broken', size: 'invalid' } } } : {})
+            }
+        }
+    });
+}
+
+test('keeps unrecoverable documents available after Import and reports the failure', async ({
+    page
+}) => {
+    const original = recoverySave('broken', true);
+    await page.addInitScript((raw) => localStorage.setItem('reactor', raw), original);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto('/');
+    const dialog = page.getByRole('dialog', { name: 'Some saved documents can’t be opened' });
+    await dialog.getByRole('button', { name: 'Import documents' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('The originals are kept');
+    expect(await page.evaluate(() => localStorage.getItem('reactor'))).toBe(original);
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
+        true
+    );
+    await page.screenshot({ path: 'test-results/recovery-error-phone.png' });
+});
+
+test('shows a deletion failure and keeps the recovery dialog open', async ({ page }) => {
+    await page.addInitScript((raw) => {
+        localStorage.setItem('reactor', raw);
+        const remove = Storage.prototype.removeItem;
+        Storage.prototype.removeItem = function (key) {
+            if (key === 'reactor') {
+                throw new Error('Storage unavailable');
+            }
+            return remove.call(this, key);
+        };
+    }, recoverySave('old'));
+    await page.goto('/');
+    const dialog = page.getByRole('dialog', { name: 'Some saved documents can’t be opened' });
+    await dialog.getByRole('button', { name: 'Delete documents' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('could not be deleted');
+});
+
+test('recovers a colliding document into a new ID without dropping either document', async ({
+    page
+}) => {
+    const document = createDocument({ id: 'collision', name: 'Existing drawing' });
+    const saved = serializePersistedState({
+        currentDocumentId: document.id,
+        documents: { [document.id]: document }
+    });
+    await page.addInitScript((raw) => {
+        if (!sessionStorage.getItem('seeded')) {
+            localStorage.setItem('reactor', raw);
+            sessionStorage.setItem('seeded', 'true');
+        }
+    }, JSON.stringify(saved));
+    await page.goto('/documents');
+    await expect(
+        page.getByRole('button', { name: 'Open Existing drawing', exact: true })
+    ).toBeVisible();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('reactor'))).toBeNull();
+    await page.evaluate((raw) => localStorage.setItem('reactor', raw), recoverySave('collision'));
+    await page.reload();
+    await page.getByRole('dialog').getByRole('button', { name: 'Import documents' }).click();
+    await expect(
+        page.getByRole('button', { name: 'Open Existing drawing', exact: true })
+    ).toBeVisible();
+    await expect(
+        page.getByRole('button', { name: 'Open Recovery drawing', exact: true })
+    ).toBeVisible();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('reactor'))).toBeNull();
+    await page.reload();
+    await expect(
+        page.getByRole('button', { name: 'Open Recovery drawing', exact: true })
+    ).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 });

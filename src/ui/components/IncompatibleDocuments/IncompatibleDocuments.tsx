@@ -4,9 +4,10 @@ import { hydrateDocument } from 'src/app/services/documentStorage';
 import {
     deleteIncompatibleDocuments,
     importIncompatibleDocuments,
-    incompatibleDocuments
+    incompatibleDocuments,
+    trackLocalDocument
 } from 'src/app/services/localSave';
-import { Button } from '../Controls';
+import { Button, Problem } from '../Controls';
 import { Dialog } from '../Dialog';
 import styles from './styles.css';
 
@@ -20,8 +21,9 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
  */
 export const IncompatibleDocuments: FC = () => {
     const effects = useEffects();
-    const { addDocument, displayError, displaySuccess } = useActions();
+    const { addDocument, displaySuccess } = useActions();
     const held = useAppState((state) => state.documents);
+    const [problem, setProblem] = useState<string>();
     const [documents, setDocuments] = useState(() => incompatibleDocuments(effects));
 
     if (documents.length === 0) {
@@ -29,29 +31,47 @@ export const IncompatibleDocuments: FC = () => {
     }
 
     const remove = () => {
-        deleteIncompatibleDocuments(effects);
-        setDocuments([]);
+        try {
+            deleteIncompatibleDocuments(
+                effects,
+                documents.map(({ key }) => key)
+            );
+            setDocuments([]);
+        } catch {
+            setProblem('The saved documents could not be deleted. Try again.');
+        }
     };
 
     const importAll = () => {
-        setDocuments([]);
+        setProblem(undefined);
 
         try {
-            const { documents: read, leftOut } = importIncompatibleDocuments(effects);
-
-            read.filter(({ id }) => !Object.hasOwn(held, id)).forEach((document) =>
-                addDocument(hydrateDocument(document))
+            const { documents: read, leftOut } = importIncompatibleDocuments(
+                effects,
+                documents.map(({ key }) => key)
             );
+
+            read.forEach(({ key, document }) => {
+                const id = Object.hasOwn(held, document.id) ? effects.newId() : document.id;
+                trackLocalDocument(addDocument, effects, key, id);
+                addDocument(hydrateDocument({ ...document, id }));
+            });
+            if (leftOut.documents === 0) {
+                setDocuments([]);
+            }
             if (read.length > 0) {
                 displaySuccess(
                     `Imported ${plural(read.length, 'document')}${leftOut.shapes > 0 ? ` without ${plural(leftOut.shapes, 'shape')}` : ''}.`
                 );
             }
             if (leftOut.documents > 0) {
-                displayError(`${plural(leftOut.documents, 'document')} could not be imported.`);
+                setDocuments(documents.filter(({ key }) => !read.some((item) => item.key === key)));
+                setProblem(
+                    `${plural(leftOut.documents, 'document')} could not be imported. The originals are kept.`
+                );
             }
         } catch {
-            displayError('The documents could not be imported.');
+            setProblem('The documents could not be imported. The originals are kept.');
         }
     };
 
@@ -80,6 +100,7 @@ export const IncompatibleDocuments: FC = () => {
                     </li>
                 ))}
             </ul>
+            {problem && <Problem>{problem}</Problem>}
         </Dialog>
     );
 };
