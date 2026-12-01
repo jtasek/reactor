@@ -79,7 +79,7 @@ test('re-aims and removes links in Flow, reflects them in the Inspector, and arr
     expect(
         afterResources.filter((url) => url.endsWith('.js') && !beforeResources.includes(url)).length
     ).toBeGreaterThan(0);
-    await expect(page.getByText('Flow · 2 screens · 2 links')).toBeVisible();
+    await expect(page.getByText('Flow · 2 pages · 2 links')).toBeVisible();
     const next = row(page, 'next');
     await expect(next).toHaveAccessibleName('Continue button');
     await expect(next).toHaveAccessibleDescription('Continue button goes to Details');
@@ -135,7 +135,7 @@ test('re-aims and removes links in Flow, reflects them in the Inspector, and arr
     await expect(next).toHaveCount(0);
     expect(await settled(home)).toEqual({ x: before.x, y: before.y + 20 });
     await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
-    const add = page.getByRole('complementary', { name: 'Screen Home' });
+    const add = page.getByRole('complementary', { name: 'Page Home' });
     await add.getByRole('button', { name: /^Continue button/ }).click();
     await menu.getByRole('button', { name: /^Do / }).click();
     await menu.getByRole('button', { name: /^Component’s action/ }).click();
@@ -170,7 +170,7 @@ test('marks a link to a missing screen and prevents edits to locked controls on 
     await expect(choice(locked, 'Home')).toBeDisabled();
     await locked.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(
-        locked.getByRole('button', { name: 'Remove interaction', exact: true })
+        locked.getByRole('button', { name: 'Turn off interaction', exact: true })
     ).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(locked).toHaveCount(0);
@@ -179,10 +179,10 @@ test('marks a link to a missing screen and prevents edits to locked controls on 
     const open = await actions(page, 'Wide continue');
     await expect(choice(open, 'Home')).toBeEnabled();
     await open.getByRole('button', { name: 'Back', exact: true }).click();
-    await open.getByRole('button', { name: 'Remove interaction', exact: true }).click();
+    await open.getByRole('button', { name: 'Turn off interaction', exact: true }).click();
     await expect(row(page, 'wide-next')).toHaveCount(0);
     await expect(open.getByRole('button', { name: /^Do No action/ })).toBeVisible();
-    await expect(page.getByText('Flow · 2 screens · 1 link', { exact: true })).toBeVisible();
+    await expect(page.getByText('Flow · 2 pages · 1 link', { exact: true })).toBeVisible();
     await expect(page.locator('iframe')).toHaveCount(0);
 });
 
@@ -453,7 +453,7 @@ test('sets visibility actions and launch visibility in the same Inspector', asyn
     // The target itself now starts hidden: its own "Shown" says so.
     await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
     await page
-        .getByRole('complementary', { name: 'Screen Home', exact: true })
+        .getByRole('complementary', { name: 'Page Home', exact: true })
         .getByRole('button', { name: /^Name field/ })
         .click();
     const target = linkMenu(page, 'Name field');
@@ -547,6 +547,29 @@ for (const name of ['List / detail', 'Forms', 'Sign-in', 'Settings', 'Inspector 
             return count;
         });
         expect(crossings).toBe(0);
+        // Drag handles follow the exit edge, including left and upward return links.
+        const misplaced = await page.locator('[data-flow-control][data-effect="go"]').evaluateAll(
+            (buttons) =>
+                buttons.filter((button) => {
+                    const port = button.parentElement!;
+                    const dot = port.querySelector('[data-flow-dot]')?.getBoundingClientRect();
+                    if (!dot) {
+                        return true;
+                    }
+                    const handle = button.getBoundingClientRect();
+                    const dx = (dot.left + dot.right - handle.left - handle.right) / 2;
+                    const dy = (dot.top + dot.bottom - handle.top - handle.bottom) / 2;
+
+                    return port.dataset.side === 'left'
+                        ? dx >= 0
+                        : port.dataset.side === 'right'
+                          ? dx <= 0
+                          : port.dataset.side === 'top'
+                            ? dy >= 0
+                            : dy <= 0;
+                }).length
+        );
+        expect(misplaced).toBe(0);
         const slug = name.replace(/[^a-z]+/gi, '-').toLowerCase();
         await page.screenshot({ path: `test-results/flow-${slug}.png` });
     });
@@ -850,7 +873,7 @@ test('stacks the contextual Inspector below the screen list on narrow windows', 
     expect(box.width).toBe(390);
     await choice(inspector, 'Home').click();
     await expect(next).toHaveText('Continue button goes to Home');
-    await inspector.getByRole('button', { name: 'Close interaction Inspector' }).click();
+    await inspector.getByRole('button', { name: 'Close Inspector' }).click();
     await expect(next).toBeFocused();
     await expect(check(page)).toHaveAccessibleName('No problems');
     await page.setViewportSize({ width: 900, height: 844 });
@@ -967,7 +990,7 @@ test('discovers controls, their actual events and searchable actions without app
     await sources.getByRole('button', { name: /^Name field/ }).click();
     const inspector = linkMenu(page, 'Name field');
     await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
-    const screenInspector = page.getByRole('complementary', { name: 'Screen Home' });
+    const screenInspector = page.getByRole('complementary', { name: 'Page Home' });
     await expect(screenInspector.getByRole('button', { name: /^Wide continue/ })).toBeVisible();
     await screenInspector.getByRole('button', { name: /^Name field/ }).click();
     await expect(inspector.getByRole('group', { name: 'When', exact: true })).toContainText(
@@ -1067,7 +1090,7 @@ test('opens an interaction directly from a control in the screen picture without
     ).toBeVisible();
     await expect(row(page, 'next')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
-    await inspector.getByRole('button', { name: 'Close interaction Inspector' }).click();
+    await inspector.getByRole('button', { name: 'Close Inspector' }).click();
     await expect(row(page, 'next')).toBeFocused();
     const point = await page.locator('[data-flow-link="next"]').evaluate((element) => {
         const path = element as SVGPathElement;
@@ -1127,14 +1150,44 @@ test('shows creation only once, starts with unassigned controls and labels the s
     await expect(page.getByRole('button', { name: 'Add interaction', exact: true })).toHaveCount(1);
     await expect(page.getByRole('button', { name: /Add link on|Interactions on/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
-    const inspector = page.getByRole('complementary', { name: 'Screen Home' });
-    await expect(inspector.getByText('Start screen', { exact: true })).toBeVisible();
-    await expect(inspector.getByRole('button', { name: 'Start screen', exact: true })).toHaveCount(
-        0
-    );
+    const inspector = page.getByRole('complementary', { name: 'Page Home' });
+    await expect(inspector.getByText('Start page', { exact: true })).toBeVisible();
+    await expect(inspector.getByRole('button', { name: 'Start page', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Add interaction', exact: true }).click();
     const sources = page.getByRole('complementary', { name: 'Choose a control' });
     await expect(sources.getByRole('button', { name: /^Continue button/ })).toHaveCount(0);
+    await expect(sources.getByRole('heading', { name: 'Details', exact: true })).toHaveCount(0);
+    await expect(
+        sources.getByRole('button', { name: /^Name field/ }).locator('.lucide-corner-down-left')
+    ).toHaveCount(1);
     await sources.getByRole('button', { name: /^Name field/ }).click();
     await expect(linkMenu(page, 'Name field').getByText('Home', { exact: true })).toBeVisible();
+});
+
+test('keeps a rejected text-state draft open and shows its validation error', async ({ page }) => {
+    const document = automaticLayoutsPrototype();
+    document.prototypeBooleans.message = {
+        id: 'message',
+        name: 'Message',
+        type: 'text',
+        initial: ''
+    };
+    await seed(page, document);
+    await page.goto('/flow');
+    await row(page, 'next').click();
+    const inspector = await actions(page, 'Continue button');
+    await inspector.getByRole('button', { name: 'Message', exact: true }).click();
+    const field = inspector.getByRole('textbox', { name: 'Value', exact: true });
+    const draft = 'x'.repeat(1001);
+    await field.fill(draft);
+    await inspector.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(inspector.getByText('A state value has up to 1,000 characters.')).toBeVisible();
+    await expect(field).toHaveValue(draft);
+    await expect(row(page, 'next')).toHaveAccessibleDescription('Continue button goes to Details');
+    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+    await field.fill('Valid message');
+    await inspector.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(row(page, 'next')).toHaveAccessibleDescription(
+        'Continue button sets Message to “Valid message”'
+    );
 });

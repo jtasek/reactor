@@ -57,10 +57,6 @@ export const WorkspaceMembers: FC<{ workspaceId: string; onRemoved: (email: stri
     return (
         <section className={styles.card} aria-labelledby="members-heading">
             <h2 id="members-heading">Members</h2>
-            <p className={styles.secondary}>
-                Access applies to all documents in this workspace. Owner and admin access are
-                protected.
-            </p>
             {people === undefined ? (
                 !problem && <p role="status">Loading members…</p>
             ) : (
@@ -83,17 +79,13 @@ export const WorkspaceMembers: FC<{ workspaceId: string; onRemoved: (email: stri
                                 <div className={styles.memberActions}>
                                     {removing === person.id ? (
                                         <>
-                                            <p>
-                                                Remove {person.email}? They will lose access to all
-                                                workspace documents, and their pending invitations
-                                                will be revoked.
-                                            </p>
+                                            <p>Remove {person.email} from this workspace?</p>
                                             <Button
                                                 kind="destructive"
                                                 disabled={busy}
                                                 onClick={() => change(person)}
                                             >
-                                                Confirm removal
+                                                Remove
                                             </Button>
                                             <Button
                                                 disabled={busy}
@@ -115,8 +107,8 @@ export const WorkspaceMembers: FC<{ workspaceId: string; onRemoved: (email: stri
                                                     )
                                                 }
                                             >
-                                                <option value="editor">Editor</option>
-                                                <option value="viewer">Viewer</option>
+                                                <option value="editor">Can edit</option>
+                                                <option value="viewer">Can view</option>
                                             </Select>
                                             <Button
                                                 disabled={busy}

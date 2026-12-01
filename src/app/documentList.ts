@@ -1,15 +1,11 @@
 import type { Document, DocumentsLayout } from './types';
 import { AUTOMATIC_TAG_TONES, isTagTone, tagKey, type TagTone } from './tagTones';
 
-export type DocumentDateFilter = 'all' | 'today' | 'week' | 'month';
-
 export interface DocumentListFilters {
     query: string;
-    date: DocumentDateFilter;
     tags: readonly string[];
 }
 
-const FILTER_DAYS = { today: 1, week: 7, month: 30 };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How many days Recently Deleted keeps a document before deleting it for good. */
@@ -56,30 +52,23 @@ export const normalizeTags = (tags: string[]): string[] => {
 const dayStart = (date: Date, offset = 0) =>
     new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
 
+/** The query matches the name or a tag; any chosen tag must be on the document. */
 export function matchesDocument(
-    document: Pick<Document, 'name' | 'modified' | 'tags'>,
-    filters: DocumentListFilters,
-    referenceDate: Date
+    document: Pick<Document, 'name' | 'tags'>,
+    filters: DocumentListFilters
 ): boolean {
-    if (!document.name.toLowerCase().includes(filters.query.trim().toLowerCase())) {
-        return false;
-    }
-
+    const query = filters.query.trim().toLowerCase();
     const documentTags = new Set(document.tags.map(tagKey));
 
-    if (filters.tags.length && !filters.tags.some((tag) => documentTags.has(tagKey(tag)))) {
+    if (
+        query &&
+        !document.name.toLowerCase().includes(query) &&
+        ![...documentTags].some((tag) => tag.includes(query))
+    ) {
         return false;
     }
 
-    if (filters.date === 'all') {
-        return true;
-    }
-
-    // Count local calendar days, including today, rather than elapsed 24-hour periods.
-    return (
-        document.modified >= dayStart(referenceDate, 1 - FILTER_DAYS[filters.date]) &&
-        document.modified < dayStart(referenceDate, 1)
-    );
+    return !filters.tags.length || filters.tags.some((tag) => documentTags.has(tagKey(tag)));
 }
 
 export function documentModifiedLabel(

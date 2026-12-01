@@ -1248,14 +1248,19 @@ Add link), counted `problems` and uncounted `notes`, with `sentence()` as each r
 description. `flowLayout.ts` is pure too: `layoutFlow(machine, previous)` puts Screens in
 columns by distance from the start and, given the previous layout, moves only Screens whose
 column changed; `routeLinks` chooses facing ports and short curves, with local lanes when
-another card obstructs the gap. Ports follow measured control positions when available.
+another card obstructs the gap. Lane candidates are bounded, so dragging does not test each
+card against every other card per link. `controlPorts` reserves outgoing handles before
+arrowheads; ports follow measured control positions when available.
 Card sizes come from its `FLOW` constants, which `Flow.css` reads as variables; change
 them there only. `pages/FlowBoard.tsx` pans and zooms by writing one transform (no render),
-`pages/FlowInspector.tsx` is the contextual interaction editor: When shows the role-derived event with optional help, Do searches grouped actions
-and targets, and Visibility retains existing conditions. Each state opens one contextual
-Toggle/Set/Reset form; reopening it retains the authored value. Screen names open their controls;
-the header is the single Add interaction entry and offers unassigned controls. Choices use `useRoleEditor` and one guarded `editInteractions` call; inherited and
-explicit no-action choices remain distinct. Add interaction opens a searchable source chooser.
+`pages/FlowInspector.tsx` is the contextual interaction editor: When shows the role-derived
+event with optional help, Do searches grouped actions and targets, and Visibility retains
+existing conditions. Each state opens one contextual Toggle/Set/Reset form; reopening it
+retains the authored value. `FlowScreenPanel` lists a page’s controls, or unassigned controls
+from Add interaction in the shared page header. Choices use `useRoleEditor` and one guarded
+`editInteractions` call; inherited and explicit no-action choices remain distinct. The action
+returns validation errors and owns its undo batch; creating state with an assigned action
+remains one undo step.
 The Inspector is read-only while an AI proposal is shown. The machine is recomputed once per
 edit and thumbnails are drawn from a plain `json()` copy once edits pause: tracked reads per
 render cost a drag its frame rate.

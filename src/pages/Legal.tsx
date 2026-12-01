@@ -1,5 +1,6 @@
 import React, { FC } from 'react';
 import { LEGAL_VERSION } from 'src/shared/legal';
+import { PageBar } from 'src/ui/components/PageBar';
 import styles from './Account.css';
 import { PRIVACY, TERMS } from './legalText';
 
@@ -11,10 +12,12 @@ export const Legal: FC<{ page: keyof typeof LEGAL_PAGES }> = ({ page }) => {
 
     return (
         <main className={styles.page}>
+            <PageBar
+                back={{ href: '/documents', label: 'Documents' }}
+                title="Reactor"
+                heading={false}
+            />
             <div className={`${styles.content} ${styles.wide}`}>
-                <a className={styles.brand} href="/documents" aria-label="Reactor documents">
-                    Reactor
-                </a>
                 <article className={`${styles.card} ${styles.legal}`}>
                     <h1>{title}</h1>
                     <p className={styles.secondary}>
@@ -33,7 +36,6 @@ export const Legal: FC<{ page: keyof typeof LEGAL_PAGES }> = ({ page }) => {
                     <a href={page === 'terms' ? '/privacy' : '/terms'}>
                         {page === 'terms' ? PRIVACY.title : TERMS.title}
                     </a>
-                    <a href="/documents">Back to Documents</a>
                 </nav>
             </div>
         </main>

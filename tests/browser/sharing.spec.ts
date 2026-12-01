@@ -53,17 +53,17 @@ test('creates a scoped invitation link and revokes it at narrow and normal width
     await page.goto('/sharing');
     await page.getByLabel('Email', { exact: true }).fill('recipient@example.com');
     await page.getByRole('combobox', { name: 'Access', exact: true }).selectOption('viewer');
-    await page.getByRole('button', { name: 'Create invitation', exact: true }).click();
+    await page.getByRole('button', { name: 'Create link', exact: true }).click();
     await expect(page.getByLabel('Invitation link')).toHaveValue(
         `http://127.0.0.1:4173/invite#${token}`
     );
     await expect(
         page.getByRole('region', { name: 'Pending invitations' }).getByRole('list')
     ).toContainText('recipient@example.com');
-    await expect(page.getByText('including documents added later.')).toBeVisible();
+    await expect(page.getByText('Invite people to every document in a workspace.')).toBeVisible();
     await page.screenshot({ path: '/tmp/reactor-sharing-normal.png' });
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByRole('button', { name: 'Copy invitation link' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
     expect(
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
     ).toBe(true);
@@ -226,12 +226,11 @@ test('cached viewers can read and zoom but cannot use editor controls or rename/
     );
     await account(page);
     await page.goto('/documents');
-    await expect(
-        page.getByRole('button', { name: 'Rename Shared sketch', exact: true })
-    ).toBeDisabled();
-    await expect(
-        page.getByRole('button', { name: 'Delete Shared sketch', exact: true })
-    ).toBeDisabled();
+    await page.getByRole('button', { name: 'Actions for Shared sketch', exact: true }).click();
+    const actions = page.getByRole('menu', { name: 'Actions for Shared sketch' });
+    await expect(actions.getByRole('menuitem', { name: 'Rename', exact: true })).toBeDisabled();
+    await expect(actions.getByRole('menuitem', { name: 'Delete', exact: true })).toBeDisabled();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Open Shared sketch', exact: true }).click();
     await expect(
         page.getByText('View only — changes from editors appear here automatically.')
@@ -325,13 +324,9 @@ test('waits for the initial invitation list before enabling creation so a stale 
     });
     await page.goto('/sharing');
     await page.getByLabel('Email', { exact: true }).fill('recipient@example.com');
-    await expect(
-        page.getByRole('button', { name: 'Create invitation', exact: true })
-    ).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Create link', exact: true })).toBeDisabled();
     release();
-    await expect(
-        page.getByRole('button', { name: 'Create invitation', exact: true })
-    ).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Create link', exact: true })).toBeEnabled();
 });
 
 test('admins manage editor/viewer members, confirm removals, and cannot edit protected owners', async ({
@@ -367,7 +362,7 @@ test('admins manage editor/viewer members, confirm removals, and cannot edit pro
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.goto('/sharing');
     await page.getByLabel('Email', { exact: true }).fill(member.email);
-    await page.getByRole('button', { name: 'Create invitation', exact: true }).click();
+    await page.getByRole('button', { name: 'Create link', exact: true }).click();
     await expect(page.getByLabel('Invitation link')).toBeVisible();
     await page
         .getByRole('combobox', { name: 'Access for recipient@example.com' })
@@ -391,7 +386,7 @@ test('admins manage editor/viewer members, confirm removals, and cannot edit pro
     expect(removed).toBe(false);
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await page.getByRole('button', { name: 'Remove recipient@example.com', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirm removal', exact: true }).click();
+    await region.getByRole('button', { name: 'Remove', exact: true }).click();
     await expect(region.getByText('Grace', { exact: true })).toHaveCount(0);
     expect(removed).toBe(true);
     await expect(page.getByText('No pending invitations.')).toBeVisible();

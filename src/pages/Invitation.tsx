@@ -9,6 +9,7 @@ import {
 } from 'src/app/services/invitations';
 import { SignInForm } from './Account';
 import { Button, Problem } from 'src/ui/components/Controls';
+import { PageBar, pageBarStyles } from 'src/ui/components/PageBar';
 import styles from './Sharing.css';
 
 export const Invitation: FC = () => {
@@ -70,10 +71,16 @@ const InvitationDetails: FC<{ token?: string }> = ({ token }) => {
     };
     return (
         <main className={styles.page}>
+            <PageBar
+                back={{ href: '/documents', label: 'Documents' }}
+                title="Reactor"
+                heading={false}
+            >
+                <a className={pageBarStyles.action} href="/account">
+                    Account
+                </a>
+            </PageBar>
             <div className={styles.content}>
-                <nav aria-label="Invitation page">
-                    <a href="/documents">Documents</a> · <a href="/account">Account</a>
-                </nav>
                 <section className={styles.card}>
                     <h1>Workspace invitation</h1>
                     {!token ? (

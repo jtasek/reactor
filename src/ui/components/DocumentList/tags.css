@@ -103,8 +103,7 @@
     cursor: pointer;
 }
 
-.tags .more,
-.tags .add {
+.tags .more {
     align-items: center;
     background: transparent;
     border: 0;
@@ -291,14 +290,12 @@
 
     /* The pills keep their size; an invisible margin around them takes the touch. */
     .tags button.pill,
-    .tags .more,
-    .tags .add {
+    .tags .more {
         position: relative;
     }
 
     .tags button.pill::after,
-    .tags .more::after,
-    .tags .add::after {
+    .tags .more::after {
         content: '';
         inset: -11px -4px;
         position: absolute;

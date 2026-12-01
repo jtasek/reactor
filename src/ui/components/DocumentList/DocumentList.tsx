@@ -11,20 +11,17 @@ import React, {
 import type { Document, DocumentsLayout } from 'src/app/types';
 import type { TagTone } from 'src/app/tagTones';
 import {
+    ArrowLeft,
     ArrowUpDown,
-    CalendarDays,
     ChevronDown,
     LayoutGrid,
     List,
-    Plus,
     Search,
-    Tag,
     Trash2,
     X
 } from 'lucide-react';
 import { useActions, useAppState } from 'src/app/hooks';
 import {
-    DocumentDateFilter,
     RECENTLY_DELETED_DAYS,
     chosenTagTones,
     documentTagTone,
@@ -60,7 +57,7 @@ interface Props {
 type DocumentSort = 'modified' | 'created' | 'name';
 
 const SORT_OPTIONS: { value: DocumentSort; label: string }[] = [
-    { value: 'modified', label: 'Date edited' },
+    { value: 'modified', label: 'Last edited' },
     { value: 'created', label: 'Date created' },
     { value: 'name', label: 'Name' }
 ];
@@ -79,13 +76,6 @@ const SORTS: Record<DocumentSort, (first: Listed, second: Listed) => number> = {
         second.modified.getTime() - first.modified.getTime()
 };
 
-const DATE_OPTIONS: { value: DocumentDateFilter; label: string }[] = [
-    { value: 'all', label: 'Any time' },
-    { value: 'today', label: 'Today' },
-    { value: 'week', label: 'Past 7 days' },
-    { value: 'month', label: 'Past 30 days' }
-];
-
 export const DocumentList: FC<Props> = ({
     documents,
     currentDocumentId,
@@ -103,13 +93,10 @@ export const DocumentList: FC<Props> = ({
     const signedIn = useAppState((state) => state.account.kind === 'signedIn');
     const undoButton = useRef<HTMLButtonElement>(null);
     const [query, setQuery] = useState('');
-    const [date, setDate] = useState<DocumentDateFilter>('all');
     const [tags, setTags] = useState<string[]>([]);
     const [sort, setSort] = useState<DocumentSort>('modified');
-    const [filterMenu, setFilterMenu] = useState<'sort' | 'date' | 'tags' | null>(null);
+    const [sortMenu, setSortMenu] = useState(false);
     const sortButton = useRef<HTMLButtonElement>(null);
-    const dateButton = useRef<HTMLButtonElement>(null);
-    const tagsButton = useRef<HTMLButtonElement>(null);
     const [now, setNow] = useState(() => new Date());
     const tagTones = chosenTagTones(documents);
     const availableTags = normalizeTags(documents.flatMap((document) => document.tags)).sort(
@@ -118,13 +105,12 @@ export const DocumentList: FC<Props> = ({
     const deletedCount = documents.filter(({ deleted }) => deleted).length;
     const visibleDocuments = documents
         .filter(({ deleted }) => Boolean(deleted) === showDeleted)
-        .filter((document) => matchesDocument(document, { query, date, tags }, now))
+        .filter((document) => matchesDocument(document, { query, tags }))
         .sort(SORTS[sort]);
     const sortLabel = SORT_OPTIONS.find(({ value }) => value === sort)?.label;
-    const dateLabel = DATE_OPTIONS.find(({ value }) => value === date)?.label;
-    const filtered = query !== '' || date !== 'all' || tags.length > 0;
+    const filtered = query !== '' || tags.length > 0;
 
-    // The labels and date filters change only as a day begins.
+    // "Edited today" changes only as a day begins.
     useEffect(() => {
         const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
         const timer = window.setTimeout(() => setNow(new Date()), midnight.getTime() - Date.now());
@@ -175,13 +161,6 @@ export const DocumentList: FC<Props> = ({
         setTrashed(null);
     };
     const search = (event: ChangeEvent<HTMLInputElement>) => setQuery(event.target.value);
-    const changeDate = (selected: string) => {
-        const option = DATE_OPTIONS.find(({ value }) => value === selected);
-
-        if (option) {
-            setDate(option.value);
-        }
-    };
     const changeSort = (selected: string) => {
         const option = SORT_OPTIONS.find(({ value }) => value === selected);
 
@@ -191,17 +170,10 @@ export const DocumentList: FC<Props> = ({
     };
     const clearFilters = () => {
         setQuery('');
-        setDate('all');
         setTags([]);
     };
     const filterTag = (tag: string) => setTags([tag]);
-    const closeFilterMenu = useCallback(() => setFilterMenu(null), []);
-    const toggleTag = (tag: string) =>
-        setTags((current) =>
-            current.some((value) => value.toLowerCase() === tag.toLowerCase())
-                ? current.filter((value) => value.toLowerCase() !== tag.toLowerCase())
-                : [...current, tag]
-        );
+    const closeSortMenu = useCallback(() => setSortMenu(false), []);
 
     return (
         <main className={styles.documentList}>
@@ -215,91 +187,41 @@ export const DocumentList: FC<Props> = ({
                     />
                 </Suspense>
             )}
+            <DocumentsBar
+                title={showDeleted ? 'Recently Deleted' : 'Documents'}
+                onTemplates={() => setTemplatesOpen(true)}
+                onCreate={onCreate}
+            />
             <div className={styles.panel}>
-                <DocumentsBar />
-                <header className={styles.header}>
-                    <div>
-                        <h1>{showDeleted ? 'Recently Deleted' : 'Documents'}</h1>
-                        {showDeleted && (
-                            <p className={styles.subtitle}>
-                                Documents here are deleted for good {RECENTLY_DELETED_DAYS} days
-                                after they were moved here.
-                            </p>
-                        )}
-                    </div>
-                    <div className={styles.creationActions}>
-                        <button
-                            className={styles.newButton}
-                            type="button"
-                            onClick={() => setTemplatesOpen(true)}
-                        >
-                            Templates
-                        </button>
-                        <button className={styles.newButton} type="button" onClick={onCreate}>
-                            <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
-                            New document
-                        </button>
-                    </div>
-                </header>
+                {showDeleted && (
+                    <p className={styles.subtitle}>
+                        Documents here are deleted for good {RECENTLY_DELETED_DAYS} days after they
+                        were moved here.
+                    </p>
+                )}
                 <div className={styles.browseControls}>
                     <label className={styles.search}>
                         <Search size={18} strokeWidth={1.5} aria-hidden="true" />
                         <input
                             type="search"
                             aria-label="Search documents"
-                            placeholder="Search documents"
+                            placeholder="Search documents and tags"
                             value={query}
                             onChange={search}
                         />
                     </label>
                     <button
-                        ref={dateButton}
-                        type="button"
-                        className={styles.dateFilter}
-                        aria-label={`Last edited: ${dateLabel}`}
-                        aria-haspopup="menu"
-                        aria-expanded={filterMenu === 'date'}
-                        onClick={() => setFilterMenu(filterMenu === 'date' ? null : 'date')}
-                    >
-                        <CalendarDays size={16} strokeWidth={1.5} aria-hidden="true" />
-                        {dateLabel}
-                        <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
-                    </button>
-                    <button
-                        ref={tagsButton}
-                        className={styles.tagFilter}
-                        type="button"
-                        aria-haspopup="menu"
-                        aria-expanded={filterMenu === 'tags'}
-                        aria-label="Filter by tags"
-                        onClick={() => setFilterMenu(filterMenu === 'tags' ? null : 'tags')}
-                    >
-                        <Tag size={18} strokeWidth={1.5} aria-hidden="true" />
-                        Tags{tags.length > 0 && ` (${tags.length})`}
-                    </button>
-                    {/* Signed in, the server may keep documents deleted for good. */}
-                    {(deletedCount > 0 || showDeleted || signedIn) && (
-                        <button
-                            className={styles.tagFilter}
-                            type="button"
-                            aria-pressed={showDeleted}
-                            onClick={toggleDeleted}
-                        >
-                            <Trash2 size={18} strokeWidth={1.5} aria-hidden="true" />
-                            Recently Deleted{deletedCount > 0 && ` (${deletedCount})`}
-                        </button>
-                    )}
-                    <button
                         ref={sortButton}
                         type="button"
-                        className={styles.dateFilter}
+                        className={styles.sort}
                         aria-label={`Sort by: ${sortLabel}`}
                         aria-haspopup="menu"
-                        aria-expanded={filterMenu === 'sort'}
-                        onClick={() => setFilterMenu(filterMenu === 'sort' ? null : 'sort')}
+                        aria-expanded={sortMenu}
+                        onClick={() => setSortMenu(!sortMenu)}
                     >
                         <ArrowUpDown size={16} strokeWidth={1.5} aria-hidden="true" />
                         {sortLabel}
+                        <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
                     </button>
                     <div className={styles.layoutToggle} role="group" aria-label="Document layout">
                         <button
@@ -348,7 +270,7 @@ export const DocumentList: FC<Props> = ({
                             Clear filters
                         </button>
                     )}
-                    <span className={styles.resultCount} role="status">
+                    <span className={styles.hidden} role="status">
                         {visibleDocuments.length}{' '}
                         {visibleDocuments.length === 1 ? 'document' : 'documents'}
                     </span>
@@ -396,6 +318,24 @@ export const DocumentList: FC<Props> = ({
                         <ServerDeleted onRestored={setRestored} />
                     </Suspense>
                 )}
+                {/* Signed in, the server may keep documents deleted for good. */}
+                {(deletedCount > 0 || showDeleted || signedIn) && (
+                    <button
+                        className={styles.deletedLink}
+                        type="button"
+                        aria-pressed={showDeleted}
+                        onClick={toggleDeleted}
+                    >
+                        {showDeleted ? (
+                            <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
+                        ) : (
+                            <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                        )}
+                        {showDeleted
+                            ? 'Back to Documents'
+                            : `Recently Deleted${deletedCount > 0 ? ` (${deletedCount})` : ''}`}
+                    </button>
+                )}
                 <div className={styles.toastRegion} role="status">
                     {restored && (
                         <div className={styles.toast}>
@@ -425,39 +365,14 @@ export const DocumentList: FC<Props> = ({
                         </div>
                     )}
                 </div>
-                {filterMenu === 'tags' && tagsButton.current && (
-                    <FilterMenu
-                        anchor={tagsButton.current}
-                        title="Filter by tags"
-                        options={availableTags.map((tag) => ({
-                            value: tag,
-                            label: tag,
-                            tone: documentTagTone(tag, tagTones)
-                        }))}
-                        selected={tags}
-                        multiple
-                        onSelect={toggleTag}
-                        onClose={closeFilterMenu}
-                    />
-                )}
-                {filterMenu === 'sort' && sortButton.current && (
+                {sortMenu && sortButton.current && (
                     <FilterMenu
                         anchor={sortButton.current}
                         title="Sort by"
                         options={SORT_OPTIONS}
-                        selected={[sort]}
+                        selected={sort}
                         onSelect={changeSort}
-                        onClose={closeFilterMenu}
-                    />
-                )}
-                {filterMenu === 'date' && dateButton.current && (
-                    <FilterMenu
-                        anchor={dateButton.current}
-                        title="Last edited"
-                        options={DATE_OPTIONS}
-                        selected={[date]}
-                        onSelect={changeDate}
-                        onClose={closeFilterMenu}
+                        onClose={closeSortMenu}
                     />
                 )}
             </div>

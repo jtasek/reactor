@@ -122,7 +122,7 @@ function below(element: Element): Point {
 const Rows = memo(function Rows({
     state,
     card,
-    links,
+    ports,
     selectedLink,
     proposed,
     canConnect,
@@ -132,7 +132,7 @@ const Rows = memo(function Rows({
 }: {
     state: FlowState;
     card: FlowLayout['cards'][number];
-    links: ReadonlyMap<string, FlowLink>;
+    ports: ReadonlyMap<string, Point>;
     selectedLink?: string;
     proposed?: ReadonlySet<string>;
     onInspect: (key: string) => void;
@@ -142,16 +142,8 @@ const Rows = memo(function Rows({
 }) {
     return (
         <ul className={styles.ports}>
-            {state.transitions.map((transition, index) => {
-                const route = links.get(transition.key);
-                const point = route?.points[0] ?? {
-                    x: card.x + card.width,
-                    y:
-                        card.y +
-                        FLOW.portInset +
-                        ((index + 1) * (FLOW.thumbHeight - FLOW.portInset * 2)) /
-                            (state.transitions.length + 1)
-                };
+            {state.transitions.map((transition) => {
+                const point = ports.get(transition.key)!;
                 const id = `flow-row-${state.id}-${transition.key}`.replace(/[^\w-]/g, '_');
                 const editable = canConnect && transition.editable && !transition.shared;
 
@@ -159,6 +151,15 @@ const Rows = memo(function Rows({
                     <li
                         key={transition.key}
                         style={{ left: point.x - card.x, top: point.y - card.y }}
+                        data-side={
+                            point.x === card.x
+                                ? 'left'
+                                : point.x === card.x + card.width
+                                  ? 'right'
+                                  : point.y === card.y
+                                    ? 'top'
+                                    : 'bottom'
+                        }
                     >
                         <button
                             data-effect={transition.effect.kind}
@@ -217,6 +218,7 @@ export function FlowBoard({
     machine,
     layout,
     links,
+    ports,
     document,
     drawings,
     selection,
@@ -236,6 +238,7 @@ export function FlowBoard({
     machine: Machine;
     layout: FlowLayout;
     links: FlowLink[];
+    ports: ReadonlyMap<string, Point>;
     /** The laid-out document the drawings were made from. */
     document: Document;
     drawings: Map<string, ScreenDrawing>;
@@ -635,7 +638,6 @@ export function FlowBoard({
     const selectedScreen = selection?.kind === 'screen' ? selection.id : undefined;
     const selectedLink = selection?.kind === 'link' ? selection.key : undefined;
     const cards = new Map(layout.cards.map((card) => [card.id, card]));
-    const routes = useMemo(() => new Map(links.map((link) => [link.key, link])), [links]);
     const transitions = new Map(
         machine.states.flatMap((state) =>
             state.transitions.map((transition) => [transition.key, transition] as const)
@@ -956,7 +958,7 @@ export function FlowBoard({
                             <Rows
                                 state={state}
                                 card={card}
-                                links={routes}
+                                ports={ports}
                                 selectedLink={
                                     state.transitions.some(
                                         (transition) => transition.key === selectedLink

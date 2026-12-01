@@ -2,9 +2,11 @@
   background: var(--documents-background);
   box-sizing: border-box;
   color: var(--text-color);
+  display: flex;
+  flex-direction: column;
   height: 100%;
   overflow: auto;
-  padding: 32px 16px;
+  padding-bottom: 32px;
 }
 
 .content {
@@ -12,18 +14,12 @@
   flex-direction: column;
   gap: 24px;
   justify-content: center;
+  flex: 1 0 auto;
   margin: 0 auto;
   max-width: 420px;
-  min-height: 100%;
-}
-
-.brand {
-  align-self: center;
-  color: var(--ink-strong);
-  /* stylelint-disable-next-line scale-unlimited/declaration-strict-value -- the wordmark, not a text style */
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
+  padding: 32px 16px 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .card {

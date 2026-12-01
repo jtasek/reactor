@@ -5,6 +5,7 @@ import { createDocument } from 'src/app/factories';
 import { effectText, flowMachine, guardText, sentence } from 'src/app/flowMachine';
 import {
     FLOW,
+    controlPorts,
     layoutFlow,
     offsetLayout,
     routeLinks,
@@ -78,6 +79,7 @@ describe('flowMachine', () => {
         expect(form.transitions.map((transition) => transition.control)).toEqual([
             'Preview confirmation'
         ]);
+        expect(form.idle.every((control) => control.event === 'enter')).toBe(true);
         expect(form.idle.map((control) => control.control)).toEqual([
             'Your name',
             'Email',
@@ -302,6 +304,42 @@ describe('routeLinks', () => {
         const y = layout.cards[0].y + 60;
         const first = routeLinks(machine, layout, new Map([[key, { x: 0, y }]]))[0];
         expect(first.points[0].y).toBe(y);
+    });
+
+    it('separates same-row handles and keeps incoming arrows clear of departures', () => {
+        const machine = flowMachine(fixture());
+        const layout = layoutFlow(machine);
+        const home = layout.cards[0];
+        const keys = machine.states[0].transitions.map((item) => item.key);
+        const anchors = new Map(keys.map((key) => [key, { x: home.x, y: home.y + 60 }]));
+        const starts = controlPorts(machine, layout, anchors);
+        expect(Math.abs(starts.get(keys[0])!.y - starts.get(keys[1])!.y)).toBeGreaterThanOrEqual(
+            FLOW.handleRadius * 2
+        );
+        machine.states[1].transitions.push({
+            ...machine.states[0].transitions[0],
+            key: 'return',
+            effect: { kind: 'go', to: home.id, name: 'Home' }
+        });
+        const arrival = routeLinks(machine, layout, anchors)
+            .find((link) => link.key === 'return')!
+            .points.at(-1)!;
+        for (const point of starts.values()) {
+            expect(Math.abs(arrival.y - point.y)).toBeGreaterThanOrEqual(
+                FLOW.handleRadius + FLOW.arrowRadius
+            );
+        }
+    });
+
+    it('reserves handles for local actions as well as navigation', () => {
+        const machine = flowMachine(fixture());
+        machine.states[0].transitions[1].effect = { kind: 'toggleState', state: 'Help' };
+        const layout = layoutFlow(machine);
+        const anchors = new Map(
+            machine.states[0].transitions.map((item) => [item.key, { x: 200, y: 170 }])
+        );
+        const ports = [...controlPorts(machine, layout, anchors).values()];
+        expect(Math.abs(ports[0].y - ports[1].y)).toBeGreaterThanOrEqual(FLOW.handleRadius * 2);
     });
 
     it('uses top and bottom ports when one screen is directly below another', () => {

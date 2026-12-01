@@ -21,31 +21,10 @@
     width: 100%;
 }
 
-.pageHeader {
-    align-items: center;
-    border-bottom: 1px solid var(--hairline-color);
-    display: flex;
-    flex-shrink: 0;
-    flex-wrap: wrap;
-    gap: 16px;
-    padding: 16px 24px;
-}
-
-.pageTitle {
-    flex: 1;
-    min-width: 120px;
-    overflow-wrap: anywhere;
-}
-
-.pageTitle h1 {
-    font-size: var(--font-size-title);
-    letter-spacing: var(--tracking-title);
-    margin: 0 0 4px;
-}
-
-.pageTitle span {
+.saveStatus {
     color: var(--text-secondary-color);
     font-size: var(--font-size-callout);
+    margin-right: 4px;
 }
 
 .searchBar {

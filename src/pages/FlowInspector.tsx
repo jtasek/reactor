@@ -87,7 +87,6 @@ export function FlowInspector({
     const [stateChange, setStateChange] = useState<StateAction['change']>('set');
     const [eventHelp, setEventHelp] = useState(false);
     const data = useRoleEditor(undefined, instanceId);
-    const documentId = useAppState((state) => state.currentDocument.id);
     const { editInteractions, unselectShapes, selectShape } = useActions();
     const effects = useEffects();
     const panel = useRef<HTMLElement>(null);
@@ -162,7 +161,7 @@ export function FlowInspector({
             <aside className={styles.inspector} aria-label={`Interaction from ${name}`}>
                 <header className={styles.header}>
                     <h2>{name}</h2>
-                    <Button kind="quiet" aria-label="Close interaction Inspector" onClick={onClose}>
+                    <Button kind="quiet" aria-label="Close Inspector" onClick={onClose}>
                         <Icon icon={{ component: X, size: 18 }} />
                     </Button>
                 </header>
@@ -183,9 +182,7 @@ export function FlowInspector({
         if (off) {
             return 'This interaction cannot be edited right now.';
         }
-        effects.collaboration.startBatch(documentId, { kind: 'person' });
         const result = editInteractions({ target: 'instance', id: instanceId, settings });
-        effects.collaboration.flush();
         setProblem(typeof result === 'string' ? result : undefined);
 
         return result;
@@ -395,7 +392,10 @@ export function FlowInspector({
         ...pages.here,
         { heading: 'Defaults' },
         ...pages.link.filter(
-            (item) => typeof item === 'object' && 'id' in item && item.id === 'inherit'
+            (item) =>
+                'id' in item &&
+                item.id === 'inherit' &&
+                Boolean(data.sourceActivation || !data.actionInherited)
         ),
         {
             id: 'none',
@@ -422,7 +422,7 @@ export function FlowInspector({
                     <span className={styles.eyebrow}>{screenName}</span>
                     <h2>{name}</h2>
                 </div>
-                <Button kind="quiet" aria-label="Close interaction Inspector" onClick={onClose}>
+                <Button kind="quiet" aria-label="Close Inspector" onClick={onClose}>
                     <Icon icon={{ component: X, size: 18 }} />
                 </Button>
             </header>
@@ -546,7 +546,7 @@ export function FlowInspector({
                                 disabled={off}
                                 onClick={() => update({ activate: null })}
                             >
-                                Remove interaction
+                                Turn off interaction
                             </Button>
                         )}
                     </div>
@@ -686,8 +686,7 @@ export function FlowInspector({
                                                         : item.id.startsWith('variant:')
                                                           ? Layers
                                                           : item.id.startsWith('visibility:') ||
-                                                              item.id.startsWith('shown:') ||
-                                                              item.id === 'starts-hidden'
+                                                              item.id.startsWith('shown:')
                                                             ? Eye
                                                             : item.id === 'new-state'
                                                               ? Plus
@@ -711,7 +710,8 @@ export function FlowInspector({
                                 })}
                                 {page !== 'shown' &&
                                     data.variantTargets.length === 0 &&
-                                    (!query.trim() || /variant|component/i.test(query)) && (
+                                    visibleItems.length === 0 &&
+                                    /variant|component/i.test(query) && (
                                         <p className={styles.note}>
                                             Component variants require a component family on this
                                             page.
@@ -719,7 +719,8 @@ export function FlowInspector({
                                     )}
                                 {page !== 'shown' &&
                                     data.visibilityTargets.length === 0 &&
-                                    (!query.trim() || /show|hide|visibility/i.test(query)) && (
+                                    visibleItems.length === 0 &&
+                                    /show|hide|visibility/i.test(query) && (
                                         <p className={styles.note}>
                                             Show or hide requires another compatible component on
                                             this page.

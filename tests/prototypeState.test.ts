@@ -623,3 +623,42 @@ it('reads documents and shared links from before typed state', () => {
     old.screens.forEach((screen) => screen.nodes.forEach((node) => visit(node as never)));
     expect(readPreview(old)).toEqual(drawing);
 });
+
+it('creates state and its assigned action together with one-step undo and collaboration', async () => {
+    const { document, button } = fixture();
+    document.id = DOCUMENT_ID;
+    const copies = await createCopies(
+        2,
+        (store) => {
+            store.actions.addDocument(document);
+            store.actions.openDocument(DOCUMENT_ID);
+        },
+        500
+    );
+    const [a, b] = copies;
+    const before = JSON.parse(JSON.stringify(button.interactions));
+    edit(a, (actions) =>
+        expect(
+            actions.editInteractions({
+                target: 'state',
+                kind: 'add',
+                name: 'New flag',
+                initial: false,
+                switchedBy: button.id
+            })
+        ).toBeUndefined()
+    );
+    settle(copies);
+    const added = Object.values(shownDocument(b).prototypeBooleans).find(
+        (state) => state.name === 'New flag'
+    )!;
+    expect(added).toBeDefined();
+    expect(shownDocument(b).shapes[button.id]).toMatchObject({
+        interactions: { activate: { type: 'state', change: 'toggle', stateId: added.id } }
+    });
+    a.collaboration.undo(DOCUMENT_ID);
+    settle(copies);
+    expect(shownDocument(b).prototypeBooleans[added.id]).toBeUndefined();
+    expect(shownDocument(b).shapes[button.id]).toMatchObject({ interactions: before });
+    copies.forEach((copy) => copy.collaboration.dispose());
+});

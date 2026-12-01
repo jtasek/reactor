@@ -9,22 +9,13 @@ import { useAnchoredPopup } from './useAnchoredPopup';
 interface Props {
     anchor: HTMLButtonElement;
     title: string;
-    options: { value: string; label: string; tone?: string }[];
-    selected: string[];
-    multiple?: boolean;
+    options: { value: string; label: string }[];
+    selected: string;
     onSelect: (value: string) => void;
     onClose: () => void;
 }
 
-export function FilterMenu({
-    anchor,
-    title,
-    options,
-    selected,
-    multiple,
-    onSelect,
-    onClose
-}: Props) {
+export function FilterMenu({ anchor, title, options, selected, onSelect, onClose }: Props) {
     const menu = useRef<HTMLDivElement>(null);
 
     useAnchoredPopup(menu, anchor, onClose);
@@ -52,10 +43,8 @@ export function FilterMenu({
     };
     const choose = (value: string) => {
         onSelect(value);
-        if (!multiple) {
-            anchor.focus();
-            onClose();
-        }
+        anchor.focus();
+        onClose();
     };
 
     return createPortal(
@@ -68,28 +57,23 @@ export function FilterMenu({
             onKeyDown={navigate}
         >
             <div className={`${menuStyles.header} ${tagStyles.heading}`}>{title}</div>
-            {options.map(({ value, label, tone }) => (
+            {options.map(({ value, label }) => (
                 <button
                     key={value}
                     type="button"
-                    role={multiple ? 'menuitemcheckbox' : 'menuitemradio'}
-                    aria-checked={selected.some(
-                        (item) => item.toLowerCase() === value.toLowerCase()
-                    )}
+                    role="menuitemradio"
+                    aria-checked={selected === value}
                     className={`${menuStyles.row} ${tagStyles.option}`}
                     onClick={() => choose(value)}
                 >
-                    <span className={tone ? tagStyles.pill : menuStyles.rowLabel} data-tone={tone}>
-                        {label}
-                    </span>
+                    <span className={menuStyles.rowLabel}>{label}</span>
                     <span className={tagStyles.check}>
-                        {selected.some((item) => item.toLowerCase() === value.toLowerCase()) && (
+                        {selected === value && (
                             <Check size={16} strokeWidth={1.5} aria-hidden="true" />
                         )}
                     </span>
                 </button>
             ))}
-            {options.length === 0 && <div className={menuStyles.header}>No tags yet</div>}
         </div>,
         document.body
     );
