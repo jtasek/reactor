@@ -1,6 +1,6 @@
 .documents {
     --incompatible-list-height: 14rem;
-    --incompatible-row-padding: 0.375rem 0;
+    --incompatible-row-padding: 0.5rem 0;
 
     list-style: none;
     margin: 0;
@@ -10,12 +10,23 @@
 }
 
 .documents li {
-    border-bottom: 1px solid var(--hairline-color);
     display: flex;
     flex-direction: column;
+    gap: var(--space-row);
+    overflow-wrap: anywhere;
     padding: var(--incompatible-row-padding);
 }
 
+.documents li + li {
+    border-top: 1px solid var(--hairline-color);
+}
+
+.documents li > span {
+    font-weight: var(--font-weight-medium);
+}
+
 .documents small {
-    color: var(--ink-muted);
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-callout);
+    line-height: var(--line-height-callout);
 }

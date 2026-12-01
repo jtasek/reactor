@@ -1,4 +1,4 @@
-import React, { FC, useState } from 'react';
+import React, { FC, useRef, useState } from 'react';
 import { useActions, useAppState, useEffects } from 'src/app/hooks';
 import { hydrateDocument } from 'src/app/services/documentStorage';
 import {
@@ -14,13 +14,14 @@ import styles from './styles.css';
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /**
- * Lists the saved documents the editor can no longer open, with Import first so
- * opening never lands on Delete. Delete removes them;
+ * Lists saved documents the editor can no longer open. Import receives initial focus
+ * so Delete is never the default action. Delete removes them;
  * Import opens them without the shapes that cannot be read. Closing asks again
  * on the next start.
  */
 export const IncompatibleDocuments: FC = () => {
     const effects = useEffects();
+    const primary = useRef<HTMLButtonElement>(null);
     const { addDocument, displaySuccess } = useActions();
     const held = useAppState((state) => state.documents);
     const [problem, setProblem] = useState<string>();
@@ -80,14 +81,15 @@ export const IncompatibleDocuments: FC = () => {
             title="Some saved documents can’t be opened"
             description="Import them without the parts that fail, or delete them."
             visible
+            initialFocus={primary}
             onClose={() => setDocuments([])}
             actions={
                 <>
-                    <Button kind="primary" onClick={importAll}>
-                        Import documents
-                    </Button>
-                    <Button kind="destructive" onClick={remove}>
+                    <Button kind="secondary" onClick={remove}>
                         Delete documents
+                    </Button>
+                    <Button ref={primary} kind="primary" onClick={importAll}>
+                        Import documents
                     </Button>
                 </>
             }
