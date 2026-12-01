@@ -35,7 +35,8 @@ import {
     offsetLayout,
     controlPorts,
     routeLinks,
-    type FlowLayout
+    type FlowLayout,
+    type FlowLink
 } from 'src/app/flowLayout';
 import { isOutdated, isReadOnly } from 'src/app/documentAccess';
 import type { Document, InteractionSettings, Point } from 'src/app/types';
@@ -197,6 +198,7 @@ function FlowWorkspace() {
     });
     const [saveFailed, setSaveFailed] = useState(false);
     const dragStart = useRef<Point | undefined>(undefined);
+    const [moving, setMoving] = useState<{ id: string; previous: ReadonlyMap<string, FlowLink> }>();
     const keep = (next: Record<string, Point>) => {
         setOffsets(next);
         try {
@@ -211,10 +213,15 @@ function FlowWorkspace() {
         const next = { ...offsets, [id]: { x: origin.x + by.x, y: origin.y + by.y } };
         if (done) {
             dragStart.current = undefined;
+            setMoving(undefined);
             keep(next);
-        } else {
-            setOffsets(next);
+
+            return;
         }
+        if (moving?.id !== id) {
+            setMoving({ id, previous: new Map(links.map((link) => [link.key, link])) });
+        }
+        setOffsets(next);
     };
 
     // The last automatic layout, so a new link moves only the Screens it has to.
@@ -323,8 +330,15 @@ function FlowWorkspace() {
     }, [layout, pictures, machine]);
     const ports = useMemo(() => controlPorts(machine, layout, anchors), [machine, layout, anchors]);
     const links = useMemo(
-        () => routeLinks(machine, layout, anchors, ports),
-        [machine, layout, anchors, ports]
+        () =>
+            routeLinks(
+                machine,
+                layout,
+                anchors,
+                ports,
+                moving && { moving: moving.id, previous: moving.previous }
+            ),
+        [machine, layout, anchors, ports, moving]
     );
 
     useEffect(() => {

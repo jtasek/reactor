@@ -692,10 +692,12 @@ test('links a control by dragging it from the picture onto a screen, and Esc can
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
 
     // A control with no action yet gains its first link the same way.
-    const field = await middle(screen(page, 'home').locator('[data-thumbnail-control="name"]'));
-    await page.mouse.move(field.x, field.y);
+    const field = screen(page, 'home').locator('[data-thumbnail-control="name"]');
+    await field.hover();
     await page.mouse.down();
-    await page.mouse.move(third.x, third.y, { steps: 4 });
+    // Aim at the current, settled card rather than coordinates cached before Undo/refitting.
+    await page.getByRole('button', { name: 'Select Third', exact: true }).hover();
+    await expect(screen(page, 'third')).toHaveAttribute('data-drop', 'over');
     await page.mouse.up();
     await expect(row(page, 'name')).toHaveAccessibleDescription(
         'Enter in Name field goes to Third'
@@ -1092,6 +1094,8 @@ test('opens an interaction directly from a control in the screen picture without
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
     await inspector.getByRole('button', { name: 'Close Inspector' }).click();
     await expect(row(page, 'next')).toBeFocused();
+    // The map refits after the Inspector closes; wait for its card to settle before aiming.
+    await screen(page, 'home').hover({ position: { x: 5, y: 5 } });
     const point = await page.locator('[data-flow-link="next"]').evaluate((element) => {
         const path = element as SVGPathElement;
         const middle = path.getPointAtLength(path.getTotalLength() / 2);

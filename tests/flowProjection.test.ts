@@ -129,6 +129,34 @@ it('reflects shared action edits, undo and remote edits without changing screen 
     expect(target(b)).toBe('details');
 });
 
+it('makes each of two quick action edits its own undo step', async () => {
+    const [a] = await createCopies(1, (store) => {
+        const document = previewFixture();
+        document.id = store.state.currentDocumentId;
+        const saved = serializePersistedState({
+            currentDocumentId: document.id,
+            documents: { [document.id]: document }
+        });
+        store.actions.addDocument(restoreDocuments(migratePersistedState(saved)!)[document.id]);
+    });
+    const target = () =>
+        projectFlow(shownDocument(a))[0].controls.find((control) => control.instanceId === 'next')
+            ?.target;
+    edit(a, (actions) => {
+        actions.editInteractions({
+            target: 'instance',
+            id: 'next',
+            settings: { activate: { type: 'navigate', screenId: 'home' } }
+        });
+        actions.editInteractions({ target: 'instance', id: 'next', settings: { activate: null } });
+    });
+    expect(target()).toBeUndefined();
+    a.collaboration.undo(DOCUMENT_ID);
+    expect(target()).toBe('home');
+    a.collaboration.undo(DOCUMENT_ID);
+    expect(target()).toBe('details');
+});
+
 it('ignores invalid local diagram positions without reading them as document geometry', () => {
     expect(readFlowPositions(null)).toEqual({});
     expect(

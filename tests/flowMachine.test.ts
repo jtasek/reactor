@@ -358,6 +358,42 @@ describe('routeLinks', () => {
         }
     });
 
+    it('routes only the dragged screen’s links while it moves', () => {
+        const machine = flowMachine(template('settings'));
+        const layout = layoutFlow(machine);
+        const settled = routeLinks(machine, layout);
+        const moving = layout.cards[0].id;
+        const moved = offsetLayout(layout, { [moving]: { x: 0, y: 200 } });
+        const dragged = routeLinks(machine, moved, new Map(), undefined, {
+            moving,
+            previous: new Map(settled.map((link) => [link.key, link]))
+        });
+        for (const link of dragged) {
+            const before = settled.find((item) => item.key === link.key)!;
+            if (link.from === moving || link.to === moving) {
+                expect(link).not.toEqual(before);
+            } else {
+                expect(link).toBe(before);
+            }
+        }
+    });
+
+    it('does not reuse a link retargeted while another page is dragged', () => {
+        const machine = flowMachine(template('forms'));
+        const layout = layoutFlow(machine);
+        const before = routeLinks(machine, layout);
+        const moving = machine.states[2].id;
+        const transition = machine.states[0].transitions[0];
+        transition.effect = { kind: 'go', to: machine.states[0].id, name: 'Home' };
+        const links = routeLinks(machine, layout, new Map(), undefined, {
+            moving,
+            previous: new Map(before.map((link) => [link.key, link]))
+        });
+        const changed = links.find((link) => link.key === transition.key)!;
+        expect(changed.to).toBe(machine.states[0].id);
+        expect(changed).not.toBe(before.find((link) => link.key === transition.key));
+    });
+
     it('spreads arrowheads that arrive at the same screen', () => {
         const machine = flowMachine(template('settings'));
         const layout = layoutFlow(machine);

@@ -393,7 +393,8 @@ export function routeLinks(
     machine: Machine,
     layout: FlowLayout,
     anchors: ReadonlyMap<string, Point> = new Map(),
-    departures: ReadonlyMap<string, Point> = controlPorts(machine, layout, anchors)
+    departures: ReadonlyMap<string, Point> = controlPorts(machine, layout, anchors),
+    drag?: { moving: string; previous: ReadonlyMap<string, FlowLink> }
 ): FlowLink[] {
     const cards = new Map(layout.cards.map((card) => [card.id, card]));
     const occupied = new Map<string, ReservedPort[]>();
@@ -433,6 +434,25 @@ export function routeLinks(
             const [from, to] =
                 target === source ? (['right', 'right'] as const) : facing(source, target);
             const end = reservePort(target, to, start, FLOW.arrowRadius, occupied);
+            const kept =
+                drag && source.id !== drag.moving && target.id !== drag.moving
+                    ? drag.previous.get(transition.key)
+                    : undefined;
+            const previousStart = kept?.points[0];
+            const previousEnd = kept?.points.at(-1);
+            if (
+                kept &&
+                kept.from === source.id &&
+                kept.to === target.id &&
+                previousStart?.x === start.x &&
+                previousStart.y === start.y &&
+                previousEnd?.x === end.x &&
+                previousEnd.y === end.y
+            ) {
+                links.push(kept);
+
+                continue;
+            }
             if (source === target) {
                 const reach = start.x + FLOW.portLead * 2;
                 const points = compact([
