@@ -1,7 +1,6 @@
-import { Play, Plus, X, MousePointerClick, ChevronRight, CornerDownLeft } from 'lucide-react';
+import { Play, Plus } from 'lucide-react';
 import { json } from 'overmind';
 import { Icon } from 'src/ui/components/Icon';
-import { Button, Field } from 'src/ui/components/Controls';
 import { PageBar, PageBarHistory, pageBarStyles } from 'src/ui/components/PageBar';
 import { registerEditor } from './registerEditor';
 import React, {
@@ -26,7 +25,6 @@ import {
 import {
     flowMachine,
     sentence,
-    effectText,
     type FlowRef,
     type Transition,
     type IdleControl
@@ -35,6 +33,7 @@ import {
     FLOW,
     layoutFlow,
     offsetLayout,
+    controlPorts,
     routeLinks,
     type FlowLayout,
     type FlowLink
@@ -50,7 +49,7 @@ import { ExplorerMenu, type ExplorerMenuItem } from 'src/ui/components/Explorer/
 import { FlowBoard, type FlowSelection } from './FlowBoard';
 import { FlowCheck } from './FlowCheck';
 import { FlowInspector } from './FlowInspector';
-import inspectorStyles from './FlowInspector.css';
+import { FlowScreenPanel } from './FlowScreenPanel';
 import { FlowList } from './FlowList';
 import { readFlowPositions } from './flowPositions';
 import styles from './Flow.css';
@@ -69,10 +68,6 @@ const REDRAW_AFTER_MS = 150;
 const DRAWN_FROM = ['shapes', 'frames', 'components', 'variables', 'dimensions'] as const;
 
 type Menu = { kind: 'screen'; screenId: string; at: Point } | { kind: 'board'; at: Point };
-
-function isTransition(control: IdleControl): control is Transition {
-    return 'effect' in control;
-}
 
 /** Below this the map gives way to a list. */
 const NARROW = '(max-width: 699px)';
@@ -166,7 +161,6 @@ function FlowWorkspace() {
     const [menu, setMenu] = useState<Menu>();
     const narrow = useNarrow();
     const [choosing, setChoosing] = useState(false);
-    const [sourceQuery, setSourceQuery] = useState('');
     // Set by the map: brings a Screen's card into view.
     const reveal = useRef<((screenId: string) => void) | undefined>(undefined);
     const { editFrame, editInteractions } = useActions();
@@ -204,11 +198,7 @@ function FlowWorkspace() {
     });
     const [saveFailed, setSaveFailed] = useState(false);
     const dragStart = useRef<Point | undefined>(undefined);
-    // While a card is dragged, only its own links are routed again.
-    const [moving, setMoving] = useState<{
-        id: string;
-        previous: ReadonlyMap<string, FlowLink>;
-    }>();
+    const [moving, setMoving] = useState<{ id: string; previous: ReadonlyMap<string, FlowLink> }>();
     const keep = (next: Record<string, Point>) => {
         setOffsets(next);
         try {
@@ -225,12 +215,13 @@ function FlowWorkspace() {
             dragStart.current = undefined;
             setMoving(undefined);
             keep(next);
-        } else {
-            if (moving?.id !== id) {
-                setMoving({ id, previous: new Map(links.map((link) => [link.key, link])) });
-            }
-            setOffsets(next);
+
+            return;
         }
+        if (moving?.id !== id) {
+            setMoving({ id, previous: new Map(links.map((link) => [link.key, link])) });
+        }
+        setOffsets(next);
     };
 
     // The last automatic layout, so a new link moves only the Screens it has to.
@@ -337,15 +328,17 @@ function FlowWorkspace() {
 
         return result;
     }, [layout, pictures, machine]);
+    const ports = useMemo(() => controlPorts(machine, layout, anchors), [machine, layout, anchors]);
     const links = useMemo(
         () =>
             routeLinks(
                 machine,
                 layout,
                 anchors,
+                ports,
                 moving && { moving: moving.id, previous: moving.previous }
             ),
-        [machine, layout, anchors, moving]
+        [machine, layout, anchors, ports, moving]
     );
 
     useEffect(() => {
@@ -508,18 +501,6 @@ function FlowWorkspace() {
     const selectedScreen = machine.states.find(
         (item) => selection?.kind === 'screen' && item.id === selection.id
     );
-    const sourceSearch = sourceQuery.trim().toLowerCase();
-    const sources = machine.states
-        .filter((screen) => !selectedScreen || screen.id === selectedScreen.id)
-        .map((screen) => ({
-            ...screen,
-            controls: (choosing ? screen.idle : [...screen.transitions, ...screen.idle]).filter(
-                (item) =>
-                    !choosing ||
-                    `${screen.name} ${item.control}`.toLowerCase().includes(sourceSearch)
-            )
-        }))
-        .filter((screen) => !choosing || screen.controls.length > 0);
     const inspect = (key: string) => {
         returnTo.current = undefined;
         setChoosing(false);
@@ -527,7 +508,6 @@ function FlowWorkspace() {
         setMenu(undefined);
     };
     const choose = (screenId?: string) => {
-        setSourceQuery('');
         setSelection(screenId ? { kind: 'screen', id: screenId } : undefined);
         setChoosing(true);
     };
@@ -544,13 +524,6 @@ function FlowWorkspace() {
         }
         focusScreen(workspace.current, selectedScreen?.id);
     };
-    useEffect(() => {
-        if (choosing) {
-            workspace.current
-                ?.querySelector<HTMLElement>('[aria-label="Choose a control"] input')
-                ?.focus();
-        }
-    }, [choosing]);
     const screenItems = (): ExplorerMenuItem[] =>
         menuScreen
             ? [
@@ -588,7 +561,7 @@ function FlowWorkspace() {
                 title="Flow"
                 detail={
                     machine.states.length > 0
-                        ? `${count(machine.states.length, 'screen')} · ${count(linkCount, 'link')}`
+                        ? `${count(machine.states.length, 'page')} · ${count(linkCount, 'link')}`
                         : undefined
                 }
                 glass
@@ -599,8 +572,8 @@ function FlowWorkspace() {
                     disabled={disabled || Boolean(preview)}
                     onClick={() => choose()}
                 >
-                    <Icon icon={{ component: Plus, size: 16 }} />
-                    <span>Add interaction</span>
+                    <Icon icon={{ component: Plus, size: 18 }} />
+                    <span className={styles.addLabel}>Add interaction</span>
                 </button>
                 <PageBarHistory
                     canUndo={canUndo}
@@ -675,6 +648,7 @@ function FlowWorkspace() {
                             machine={machine}
                             layout={layout}
                             links={links}
+                            ports={ports}
                             document={pictures.document}
                             drawings={pictures.drawings}
                             selection={selection}
@@ -717,7 +691,7 @@ function FlowWorkspace() {
                         name={selectedControl.control}
                         screenName={
                             machine.states.find((screen) => screen.id === selectedControl.screenId)
-                                ?.name ?? 'Screen'
+                                ?.name ?? 'Page'
                         }
                         shared={selectedControl.shared}
                         readOnly={Boolean(preview)}
@@ -739,108 +713,16 @@ function FlowWorkspace() {
                     />
                 ) : (
                     (selectedScreen || choosing) && (
-                        <aside
-                            className={inspectorStyles.inspector}
-                            aria-label={
-                                choosing ? 'Choose a control' : `Page ${selectedScreen?.name}`
-                            }
-                        >
-                            <header className={inspectorStyles.header}>
-                                <div>
-                                    <span className={inspectorStyles.eyebrow}>
-                                        {choosing ? 'Add interaction' : 'Page'}
-                                    </span>
-                                    <h2>{selectedScreen?.name ?? 'Choose a control'}</h2>
-                                </div>
-                                <Button
-                                    kind="quiet"
-                                    aria-label="Close Inspector"
-                                    onClick={closeInspector}
-                                >
-                                    <Icon icon={{ component: X, size: 18 }} />
-                                </Button>
-                            </header>
-                            {choosing ? (
-                                <Field
-                                    label="Find a control"
-                                    type="search"
-                                    value={sourceQuery}
-                                    onChange={(event) => setSourceQuery(event.target.value)}
-                                />
-                            ) : (
-                                <>
-                                    {machine.initial === selectedScreen?.id ? (
-                                        <span className={inspectorStyles.status}>
-                                            <Icon icon={{ component: Play, size: 14 }} />
-                                            Start page
-                                        </span>
-                                    ) : (
-                                        <Button
-                                            disabled={
-                                                disabled ||
-                                                Boolean(preview) ||
-                                                !selectedScreen?.available
-                                            }
-                                            onClick={() =>
-                                                selectedScreen &&
-                                                editFrame({ kind: 'start', id: selectedScreen.id })
-                                            }
-                                        >
-                                            Start here
-                                        </Button>
-                                    )}
-
-                                    <h3>Interactions</h3>
-                                </>
-                            )}
-                            {sources.map((screen) => (
-                                <section key={screen.id} className={inspectorStyles.task}>
-                                    {!selectedScreen && <h3>{screen.name}</h3>}
-                                    {screen.controls.map((item) => (
-                                        <button
-                                            key={item.key}
-                                            className={inspectorStyles.choice}
-                                            onClick={() => inspect(item.key)}
-                                        >
-                                            <Icon
-                                                icon={{
-                                                    component:
-                                                        item.event === 'enter'
-                                                            ? CornerDownLeft
-                                                            : MousePointerClick,
-                                                    size: 16
-                                                }}
-                                            />
-                                            <span>
-                                                {item.control}
-                                                <small>
-                                                    {isTransition(item)
-                                                        ? effectText(item.effect)
-                                                        : 'No action'}
-                                                </small>
-                                            </span>
-                                            <Icon icon={{ component: ChevronRight, size: 14 }} />
-                                        </button>
-                                    ))}
-                                    {screen.transitions.length + screen.idle.length === 0 && (
-                                        <p className={inspectorStyles.note}>
-                                            Add a button or input to this page to give it
-                                            interactions.
-                                        </p>
-                                    )}
-                                </section>
-                            ))}
-                            {choosing &&
-                                sources.every((screen) => screen.controls.length === 0) && (
-                                    <p className={inspectorStyles.note}>
-                                        {sourceSearch
-                                            ? 'No matching controls without an interaction.'
-                                            : controls.length > 0
-                                              ? 'All controls have an interaction. Select a connector to edit it.'
-                                              : 'Add a button or input on the canvas to create an interaction.'}
-                                    </p>
-                                )}
-                        </aside>
+                        <FlowScreenPanel
+                            key={`${selectedScreen?.id ?? 'all'}:${choosing}`}
+                            machine={machine}
+                            screen={selectedScreen}
+                            choosing={choosing}
+                            disabled={disabled || Boolean(preview)}
+                            onInspect={inspect}
+                            onStart={(id) => editFrame({ kind: 'start', id })}
+                            onClose={closeInspector}
+                        />
                     )
                 )}
             </div>

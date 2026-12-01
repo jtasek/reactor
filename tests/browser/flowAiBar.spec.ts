@@ -30,7 +30,7 @@ test('the AI bar on Flow proposes a link, drawn dashed until Accept', async ({ p
     await seed(page);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/flow?ai=local');
-    await expect(page.getByText('Flow · 2 screens · 0 links')).toBeVisible();
+    await expect(page.getByText('Flow · 2 pages · 0 links')).toBeVisible();
     await expect(bar(page).getByRole('textbox', { name: 'Change to make' })).toHaveAttribute(
         'placeholder',
         'Describe a link, like “Open Details when I click Continue”'
@@ -55,7 +55,7 @@ test('the AI bar on Flow proposes a link, drawn dashed until Accept', async ({ p
     await reply.getByRole('button', { name: 'Accept' }).click();
     await expect(reply).toContainText('Applied 1 change.');
     await expect(row).not.toHaveAttribute('data-proposed');
-    await expect(page.getByText('Flow · 2 screens · 1 link')).toBeVisible();
+    await expect(page.getByText('Flow · 2 pages · 1 link')).toBeVisible();
 
     await ask(page, 'start on Details');
     await expect(page.locator('[data-flow-screen="details"]')).toHaveAttribute(
@@ -64,7 +64,7 @@ test('the AI bar on Flow proposes a link, drawn dashed until Accept', async ({ p
     );
     // Undo a committed link while the proposed start page is still drawn.
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByText('Flow · 2 screens · 0 links')).toBeVisible();
+    await expect(page.getByText('Flow · 2 pages · 0 links')).toBeVisible();
     await expect(page.locator('[data-flow-link="next"]')).toHaveCount(0);
     await expect(page.locator('[data-flow-screen="details"]')).toHaveAttribute(
         'data-proposed',
@@ -79,7 +79,7 @@ test('the AI bar on Flow proposes a link, drawn dashed until Accept', async ({ p
 test('the AI bar is not offered on Flow without AI', async ({ page }) => {
     await seed(page);
     await page.goto('/flow');
-    await expect(page.getByText('Flow · 2 screens · 0 links')).toBeVisible();
+    await expect(page.getByText('Flow · 2 pages · 0 links')).toBeVisible();
     await expect(bar(page)).toHaveCount(0);
 });
 

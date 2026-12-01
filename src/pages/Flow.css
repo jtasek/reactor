@@ -31,9 +31,10 @@
     cursor: default;
 }
 
-/* One bar above the map and its contextual Inspector. */
+/* One header above the map and its contextual Inspector. */
 .flow .toolbar {
-    margin: 12px;
+    position: relative;
+    margin-bottom: 12px;
 }
 .checkPanel a,
 .checkPanel button {
@@ -497,6 +498,23 @@
     background: var(--surface);
     pointer-events: none;
 }
+.ports li[data-side='left'] .dot {
+    right: auto;
+    left: -10px;
+}
+.ports li:is([data-side='top'], [data-side='bottom']) .dot {
+    right: auto;
+    left: 50%;
+    margin-left: -4.5px;
+    margin-top: 0;
+}
+.ports li[data-side='top'] .dot {
+    top: -10px;
+}
+.ports li[data-side='bottom'] .dot {
+    top: auto;
+    bottom: -10px;
+}
 .dot[data-draggable='true'] {
     pointer-events: auto;
     cursor: crosshair;
@@ -607,4 +625,10 @@
     pointer-events: stroke;
     cursor: pointer;
     vector-effect: non-scaling-stroke;
+}
+
+@media (max-width: 600px) {
+    .addLabel {
+        display: none;
+    }
 }

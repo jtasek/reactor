@@ -467,3 +467,44 @@ it('keeps variant actions with the family', () => {
     });
     expect(document.components.family.interactions).toEqual({ activate: null });
 });
+
+it('returns invalid state action errors without discarding the previous action', () => {
+    const { store, document, instance, change } = fixture();
+    store.actions.editInteractions({
+        target: 'state',
+        kind: 'add',
+        name: 'Message',
+        type: 'text',
+        initial: ''
+    });
+    const stateId = Object.values(document.prototypeBooleans)[0].id;
+    const before = json(instance().interactions);
+    const problem = change('instance', {
+        activate: { type: 'state', change: 'set', stateId, value: 'x'.repeat(1001) }
+    });
+    expect(problem).toBe('A state value has up to 1,000 characters.');
+    expect(instance().interactions).toEqual(before);
+    expect(
+        change('instance', { activate: { type: 'state', change: 'reset', stateId: 'missing' } })
+    ).toBeTypeOf('string');
+    expect(instance().interactions).toEqual(before);
+});
+
+it('keeps rapid action edits in separate undo steps at the shared action boundary', async () => {
+    const [copy] = await createCopies(1, setup, 500);
+    edit(copy, (actions) => {
+        actions.editInteractions({ target: 'instance', id: 'next', settings: navigate('home') });
+        actions.editInteractions({ target: 'instance', id: 'next', settings: { activate: null } });
+    });
+    const action = () =>
+        effectiveActivation(
+            shownDocument(copy).components.button,
+            shownDocument(copy).shapes.next as InstanceShape
+        );
+    expect(action()).toBeNull();
+    copy.collaboration.undo(DOCUMENT_ID);
+    expect(action()).toEqual(navigate('home').activate);
+    copy.collaboration.undo(DOCUMENT_ID);
+    expect(action()).toEqual(navigate('details').activate);
+    copy.collaboration.dispose();
+});

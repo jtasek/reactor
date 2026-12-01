@@ -11,7 +11,8 @@ export const FLOW = {
     margin: 80,
     /** Room above the cards for links that travel back or over a column. */
     top: 110,
-    lane: 9,
+    handleRadius: 14,
+    arrowRadius: 6,
     corner: 16,
     portInset: 20,
     portLead: 18,
@@ -197,28 +198,8 @@ function crosses(from: Point, to: Point, card: FlowCard) {
     );
 }
 
-/** Only cards within the path's bounds can be crossed, so the rest are skipped. */
-function clear(points: Point[], cards: readonly FlowCard[]) {
-    const xs = points.map((point) => point.x);
-    const ys = points.map((point) => point.y);
-    const [left, right, top, bottom] = [
-        Math.min(...xs),
-        Math.max(...xs),
-        Math.min(...ys),
-        Math.max(...ys)
-    ];
-    const near = cards.filter(
-        (card) =>
-            card.x < right &&
-            card.x + card.width > left &&
-            card.y < bottom &&
-            card.y + card.height > top
-    );
-
-    return points
-        .slice(1)
-        .every((to, index) => near.every((card) => !crosses(points[index], to, card)));
-}
+const clear = (points: Point[], cards: readonly FlowCard[]) =>
+    points.slice(1).every((to, index) => cards.every((card) => !crosses(points[index], to, card)));
 
 /** Drop repeated points; they make tiny rounded corners point in the wrong direction. */
 function compact(points: Point[]) {
@@ -307,28 +288,28 @@ function between(start: Point, end: Point, from: Side, to: Side, cards: readonly
     }
     const a = lead(start, from);
     const b = lead(end, to);
-    // Cards in one row or column share their lanes; each lane is tried once.
-    const rows = new Set(
-        cards.flatMap((card) => [
-            card.y - FLOW.routeClearance,
-            card.y + card.height + FLOW.routeClearance
-        ])
+    // Bound the search to the blocking corridor and the whole board. Testing a lane
+    // for every card against every other card made routing quadratic while dragging.
+    const corridor = cards.filter((card) =>
+        direct.slice(1).some((point, index) => crosses(direct[index], point, card))
     );
-    const columns = new Set(
-        cards.flatMap((card) => [
-            card.x - FLOW.routeClearance,
-            card.x + card.width + FLOW.routeClearance
-        ])
-    );
-    const candidates = [
-        ...[...rows].map((y) => compact([start, a, { x: a.x, y }, { x: b.x, y }, b, end])),
-        ...[...columns].map((x) => compact([start, a, { x, y: a.y }, { x, y: b.y }, b, end]))
-    ];
-    // Shortest first, so only lanes up to the first clear one are checked.
+    const lanes = (obstacles: readonly FlowCard[]) => {
+        const left = Math.min(...obstacles.map((card) => card.x)) - FLOW.routeClearance;
+        const right =
+            Math.max(...obstacles.map((card) => card.x + card.width)) + FLOW.routeClearance;
+        const top = Math.min(...obstacles.map((card) => card.y)) - FLOW.routeClearance;
+        const bottom =
+            Math.max(...obstacles.map((card) => card.y + card.height)) + FLOW.routeClearance;
+
+        return [
+            ...[top, bottom].map((y) => compact([start, a, { x: a.x, y }, { x: b.x, y }, b, end])),
+            ...[left, right].map((x) => compact([start, a, { x, y: a.y }, { x, y: b.y }, b, end]))
+        ];
+    };
+    const candidates = [...lanes(corridor), ...lanes(cards)];
     const local = candidates
-        .map((points) => ({ points, length: distance(points) }))
-        .sort((first, second) => first.length - second.length)
-        .find(({ points }) => clear(points, cards))?.points;
+        .filter((points) => clear(points, cards))
+        .sort((first, second) => distance(first) - distance(second))[0];
     if (local) {
         return { points: local, path: rounded(local) };
     }
@@ -339,105 +320,146 @@ function between(start: Point, end: Point, from: Side, to: Side, cards: readonly
     return { points, path: rounded(points) };
 }
 
-/** Facing ports keep return links local; authored control positions are optional fallbacks. */
-export function routeLinks(
+type ReservedPort = { point: Point; radius: number };
+
+/** Leave room for the visible handle, not just for the line's one-pixel origin. */
+function reservePort(
+    card: FlowCard,
+    side: Side,
+    at: Point,
+    radius: number,
+    occupied: Map<string, ReservedPort[]>
+): Point {
+    const key = `${card.id}:${side}`;
+    const taken = occupied.get(key) ?? [];
+    const axis = side === 'left' || side === 'right' ? 'y' : 'x';
+    const desired = port(card, side, at);
+    const candidates = [
+        desired,
+        ...taken.flatMap((item) =>
+            [-1, 1].map((sign) =>
+                port(card, side, {
+                    ...desired,
+                    [axis]: item.point[axis] + sign * (radius + item.radius)
+                })
+            )
+        )
+    ].sort((a, b) => Math.abs(a[axis] - desired[axis]) - Math.abs(b[axis] - desired[axis]));
+    const clearance = (point: Point) =>
+        Math.min(
+            ...taken.map((item) => Math.abs(point[axis] - item.point[axis]) - radius - item.radius)
+        );
+    // Dense cards retain every action; choose the least crowded spot if the edge is full.
+    const point =
+        candidates.find((candidate) => clearance(candidate) >= 0) ??
+        candidates.sort((a, b) => clearance(b) - clearance(a))[0];
+    taken.push({ point, radius });
+    occupied.set(key, taken);
+
+    return point;
+}
+
+/** Allocate every outgoing handle before any arrowheads, including local actions. */
+export function controlPorts(
     machine: Machine,
     layout: FlowLayout,
-    anchors: ReadonlyMap<string, Point> = new Map(),
-    /** While a card is dragged, links of other cards keep their last route until the drop. */
-    drag?: { moving: string; previous: ReadonlyMap<string, FlowLink> }
-): FlowLink[] {
+    anchors: ReadonlyMap<string, Point> = new Map()
+): Map<string, Point> {
     const cards = new Map(layout.cards.map((card) => [card.id, card]));
-    const arriving = new Map<string, number[]>();
-    const links: FlowLink[] = [];
-    const sides = (state: Machine['states'][number], index: number) => {
-        const source = cards.get(state.id)!;
-        const transition = state.transitions[index];
-        const target =
-            transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
-        if (!target) {
-            return undefined;
-        }
-        const at = anchors.get(transition.key) ?? {
-            x: source.x + source.width / 2,
-            y: source.y + (FLOW.thumbHeight * (index + 1)) / (state.transitions.length + 1)
-        };
-        const [from, to] =
-            target === source ? (['right', 'right'] as const) : facing(source, target);
-
-        return { source, target, from, to, start: port(source, from, at) };
-    };
-    // An arrowhead keeps clear of the handles where links leave the same edge.
-    const departing = new Map<string, number[]>();
-    for (const state of machine.states) {
-        if (!cards.has(state.id)) {
-            continue;
-        }
-        state.transitions.forEach((_, index) => {
-            const route = sides(state, index);
-            if (route && route.source !== route.target) {
-                const key = `${route.source.id}:${route.from}`;
-                const axis = route.from === 'left' || route.from === 'right' ? 'y' : 'x';
-                departing.set(key, [...(departing.get(key) ?? []), route.start[axis]]);
-            }
-        });
-    }
+    const occupied = new Map<string, ReservedPort[]>();
+    const result = new Map<string, Point>();
     for (const state of machine.states) {
         const source = cards.get(state.id);
         if (!source) {
             continue;
         }
         state.transitions.forEach((transition, index) => {
-            const route = sides(state, index);
-            if (!route) {
-                return;
+            const target =
+                transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
+            const side = target && target !== source ? facing(source, target)[0] : 'right';
+            const at = anchors.get(transition.key) ?? {
+                x: source.x + source.width / 2,
+                y: source.y + (FLOW.thumbHeight * (index + 1)) / (state.transitions.length + 1)
+            };
+            result.set(transition.key, reservePort(source, side, at, FLOW.handleRadius, occupied));
+        });
+    }
+
+    return result;
+}
+
+/** Facing ports keep return links local; authored control positions are optional fallbacks. */
+export function routeLinks(
+    machine: Machine,
+    layout: FlowLayout,
+    anchors: ReadonlyMap<string, Point> = new Map(),
+    departures: ReadonlyMap<string, Point> = controlPorts(machine, layout, anchors),
+    drag?: { moving: string; previous: ReadonlyMap<string, FlowLink> }
+): FlowLink[] {
+    const cards = new Map(layout.cards.map((card) => [card.id, card]));
+    const occupied = new Map<string, ReservedPort[]>();
+    // Arrivals cannot cover an outgoing handle, even if its transition is visited later.
+    for (const state of machine.states) {
+        const source = cards.get(state.id);
+        if (!source) {
+            continue;
+        }
+        for (const transition of state.transitions) {
+            const point = departures.get(transition.key);
+            if (!point) {
+                continue;
             }
-            const { target, from, to, start } = route;
-            const desired = port(target, to, start);
-            const key = `${target.id}:${to}`;
-            const occupied = arriving.get(key) ?? [];
-            const handles = target === source ? [] : (departing.get(key) ?? []);
-            const axis = to === 'left' || to === 'right' ? 'y' : 'x';
-            const tries = occupied.length + handles.length * 2 + 1;
-            const values = [
-                0,
-                ...Array.from({ length: tries }, (_, slot) => [slot + 1, -(slot + 1)]).flat()
-            ].map((slot) =>
-                port(target, to, { ...desired, [axis]: desired[axis] + slot * FLOW.lane })
-            );
-            const end =
-                values.find(
-                    (point) =>
-                        occupied.every((value) => Math.abs(point[axis] - value) >= FLOW.lane) &&
-                        handles.every((value) => Math.abs(point[axis] - value) >= FLOW.portLead)
-                ) ?? desired;
-            arriving.set(key, [...occupied, end[axis]]);
+            const target =
+                transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
+            const side = target && target !== source ? facing(source, target)[0] : 'right';
+            const key = `${source.id}:${side}`;
+            const taken = occupied.get(key) ?? [];
+            taken.push({ point, radius: FLOW.handleRadius });
+            occupied.set(key, taken);
+        }
+    }
+    const links: FlowLink[] = [];
+    for (const state of machine.states) {
+        const source = cards.get(state.id);
+        if (!source) {
+            continue;
+        }
+        for (const transition of state.transitions) {
+            const target =
+                transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
+            const start = departures.get(transition.key);
+            if (!target || !start) {
+                continue;
+            }
+            const [from, to] =
+                target === source ? (['right', 'right'] as const) : facing(source, target);
+            const end = reservePort(target, to, start, FLOW.arrowRadius, occupied);
             const kept =
                 drag && source.id !== drag.moving && target.id !== drag.moving
                     ? drag.previous.get(transition.key)
                     : undefined;
-            if (kept) {
+            const previousStart = kept?.points[0];
+            const previousEnd = kept?.points.at(-1);
+            if (
+                kept &&
+                kept.from === source.id &&
+                kept.to === target.id &&
+                previousStart?.x === start.x &&
+                previousStart.y === start.y &&
+                previousEnd?.x === end.x &&
+                previousEnd.y === end.y
+            ) {
                 links.push(kept);
 
-                return;
+                continue;
             }
             if (source === target) {
-                const upper = {
-                    x: start.x,
-                    y: clamp(
-                        start.y - source.y > FLOW.portInset + FLOW.portLead * 2
-                            ? start.y - FLOW.portLead * 2
-                            : start.y + FLOW.portLead * 2,
-                        source.y + FLOW.portInset,
-                        source.y + FLOW.thumbHeight - FLOW.portInset
-                    )
-                };
                 const reach = start.x + FLOW.portLead * 2;
                 const points = compact([
                     start,
                     { x: reach, y: start.y },
-                    { x: reach, y: upper.y },
-                    upper
+                    { x: reach, y: end.y },
+                    end
                 ]);
                 links.push({
                     key: transition.key,
@@ -447,7 +469,7 @@ export function routeLinks(
                     path: rounded(points)
                 });
 
-                return;
+                continue;
             }
             links.push({
                 key: transition.key,
@@ -455,7 +477,7 @@ export function routeLinks(
                 to: target.id,
                 ...between(start, end, from, to, layout.cards)
             });
-        });
+        }
     }
 
     return links;

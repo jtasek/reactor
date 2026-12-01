@@ -105,7 +105,8 @@ test('saves a document as a template, finds it by search and starts a new docume
     await page.getByRole('button', { name: 'Use Sign-in template', exact: true }).click();
     await expect(page.locator('#screen-views > g')).toHaveCount(3);
     await page.goto('/documents');
-    await page.getByRole('button', { name: 'Save Sign-in starter as a template' }).click();
+    await page.getByRole('button', { name: 'Actions for Sign-in starter', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Save as template', exact: true }).click();
     await expect(page.getByText('Saved “Sign-in starter” as a template')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Documents' }).getByRole('listitem')).toHaveCount(
         2
@@ -139,7 +140,8 @@ test('marks templates while editing, undoes a delete in the picker and tags dele
     await page.getByRole('button', { name: 'Use Sign-in template', exact: true }).click();
     await expect(page.locator('#screen-views > g')).toHaveCount(3);
     await page.goto('/documents');
-    await page.getByRole('button', { name: 'Save Sign-in starter as a template' }).click();
+    await page.getByRole('button', { name: 'Actions for Sign-in starter', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Save as template', exact: true }).click();
     await page.getByRole('button', { name: 'Show templates' }).click();
     const picker = page.getByRole('dialog', { name: 'Start with a template' });
     const yours = picker.getByRole('region', { name: 'Your templates' });

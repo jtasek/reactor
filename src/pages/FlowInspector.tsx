@@ -233,18 +233,14 @@ export function FlowInspector({
                     onRun: () => act({ type: 'navigate', screenId: screen.id })
                 })
             ),
-            ...(data.sourceActivation
-                ? [
-                      {
-                          id: 'inherit',
-                          label: 'Component’s action',
-                          detail: describe(data.sourceActivation),
-                          checked: data.actionInherited,
-                          disabled: off,
-                          onRun: () => update({})
-                      }
-                  ]
-                : [])
+            {
+                id: 'inherit',
+                label: 'Component’s action',
+                detail: describe(data.sourceActivation),
+                checked: data.actionInherited,
+                disabled: off,
+                onRun: () => update({})
+            }
         ],
         here: [
             ...data.variantTargets.flatMap((item): Item[] => [
@@ -396,7 +392,10 @@ export function FlowInspector({
         ...pages.here,
         { heading: 'Defaults' },
         ...pages.link.filter(
-            (item) => typeof item === 'object' && 'id' in item && item.id === 'inherit'
+            (item) =>
+                'id' in item &&
+                item.id === 'inherit' &&
+                Boolean(data.sourceActivation || !data.actionInherited)
         ),
         {
             id: 'none',
@@ -547,7 +546,7 @@ export function FlowInspector({
                                 disabled={off}
                                 onClick={() => update({ activate: null })}
                             >
-                                Remove interaction
+                                Turn off interaction
                             </Button>
                         )}
                     </div>
@@ -709,6 +708,24 @@ export function FlowInspector({
                                         </button>
                                     );
                                 })}
+                                {page !== 'shown' &&
+                                    data.variantTargets.length === 0 &&
+                                    visibleItems.length === 0 &&
+                                    /variant|component/i.test(query) && (
+                                        <p className={styles.note}>
+                                            Component variants require a component family on this
+                                            page.
+                                        </p>
+                                    )}
+                                {page !== 'shown' &&
+                                    data.visibilityTargets.length === 0 &&
+                                    visibleItems.length === 0 &&
+                                    /show|hide|visibility/i.test(query) && (
+                                        <p className={styles.note}>
+                                            Show or hide requires another compatible component on
+                                            this page.
+                                        </p>
+                                    )}
                             </div>
                         </>
                     )}

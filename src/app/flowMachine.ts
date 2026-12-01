@@ -33,10 +33,10 @@ export interface Transition {
 }
 
 export interface IdleControl {
+    event: Transition['event'];
     key: string;
     instanceId: string;
     control: string;
-    event: 'tap' | 'enter';
     editable: boolean;
 }
 

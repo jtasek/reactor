@@ -1,5 +1,6 @@
 declare namespace FlowCssNamespace {
   export interface IFlowCss {
+    addLabel: string;
     badge: string;
     board: string;
     check: string;

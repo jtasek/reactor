@@ -226,12 +226,11 @@ test('cached viewers can read and zoom but cannot use editor controls or rename/
     );
     await account(page);
     await page.goto('/documents');
-    await expect(
-        page.getByRole('button', { name: 'Rename Shared sketch', exact: true })
-    ).toBeDisabled();
-    await expect(
-        page.getByRole('button', { name: 'Delete Shared sketch', exact: true })
-    ).toBeDisabled();
+    await page.getByRole('button', { name: 'Actions for Shared sketch', exact: true }).click();
+    const actions = page.getByRole('menu', { name: 'Actions for Shared sketch' });
+    await expect(actions.getByRole('menuitem', { name: 'Rename', exact: true })).toBeDisabled();
+    await expect(actions.getByRole('menuitem', { name: 'Delete', exact: true })).toBeDisabled();
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Open Shared sketch', exact: true }).click();
     await expect(
         page.getByText('View only — changes from editors appear here automatically.')
