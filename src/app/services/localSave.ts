@@ -131,9 +131,16 @@ export function loadLocalData(
 
     if (persisted) {
         const restored = restore(persisted);
-        state.documents = known.length > 0 ? { ...restored, ...state.documents } : restored;
         if (known.length === 0) {
+            state.documents = restored;
             state.currentDocumentId = persisted.currentDocumentId;
+        } else {
+            // Documents already in the database stay as saved there.
+            for (const [id, document] of Object.entries(restored)) {
+                if (!known.includes(id) && !Object.hasOwn(state.documents, id)) {
+                    state.documents[id] = document;
+                }
+            }
         }
     } else {
         actions.displayError('Removed saved documents (damaged).');
