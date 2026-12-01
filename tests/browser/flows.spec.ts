@@ -135,7 +135,7 @@ test('re-aims and removes links in Flow, reflects them in the Inspector, and arr
     await expect(next).toHaveCount(0);
     expect(await settled(home)).toEqual({ x: before.x, y: before.y + 20 });
     await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
-    const add = page.getByRole('complementary', { name: 'Screen Home' });
+    const add = page.getByRole('complementary', { name: 'Page Home' });
     await add.getByRole('button', { name: /^Continue button/ }).click();
     await menu.getByRole('button', { name: /^Do / }).click();
     await menu.getByRole('button', { name: /^Component’s action/ }).click();
@@ -453,7 +453,7 @@ test('sets visibility actions and launch visibility in the same Inspector', asyn
     // The target itself now starts hidden: its own "Shown" says so.
     await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
     await page
-        .getByRole('complementary', { name: 'Screen Home', exact: true })
+        .getByRole('complementary', { name: 'Page Home', exact: true })
         .getByRole('button', { name: /^Name field/ })
         .click();
     const target = linkMenu(page, 'Name field');
@@ -850,7 +850,7 @@ test('stacks the contextual Inspector below the screen list on narrow windows', 
     expect(box.width).toBe(390);
     await choice(inspector, 'Home').click();
     await expect(next).toHaveText('Continue button goes to Home');
-    await inspector.getByRole('button', { name: 'Close interaction Inspector' }).click();
+    await inspector.getByRole('button', { name: 'Close Inspector' }).click();
     await expect(next).toBeFocused();
     await expect(check(page)).toHaveAccessibleName('No problems');
     await page.setViewportSize({ width: 900, height: 844 });
@@ -967,7 +967,7 @@ test('discovers controls, their actual events and searchable actions without app
     await sources.getByRole('button', { name: /^Name field/ }).click();
     const inspector = linkMenu(page, 'Name field');
     await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
-    const screenInspector = page.getByRole('complementary', { name: 'Screen Home' });
+    const screenInspector = page.getByRole('complementary', { name: 'Page Home' });
     await expect(screenInspector.getByRole('button', { name: /^Wide continue/ })).toBeVisible();
     await screenInspector.getByRole('button', { name: /^Name field/ }).click();
     await expect(inspector.getByRole('group', { name: 'When', exact: true })).toContainText(
@@ -1067,7 +1067,7 @@ test('opens an interaction directly from a control in the screen picture without
     ).toBeVisible();
     await expect(row(page, 'next')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
-    await inspector.getByRole('button', { name: 'Close interaction Inspector' }).click();
+    await inspector.getByRole('button', { name: 'Close Inspector' }).click();
     await expect(row(page, 'next')).toBeFocused();
     const point = await page.locator('[data-flow-link="next"]').evaluate((element) => {
         const path = element as SVGPathElement;
@@ -1127,9 +1127,9 @@ test('shows creation only once, starts with unassigned controls and labels the s
     await expect(page.getByRole('button', { name: 'Add interaction', exact: true })).toHaveCount(1);
     await expect(page.getByRole('button', { name: /Add link on|Interactions on/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Arrange Home', exact: true }).click();
-    const inspector = page.getByRole('complementary', { name: 'Screen Home' });
-    await expect(inspector.getByText('Start screen', { exact: true })).toBeVisible();
-    await expect(inspector.getByRole('button', { name: 'Start screen', exact: true })).toHaveCount(
+    const inspector = page.getByRole('complementary', { name: 'Page Home' });
+    await expect(inspector.getByText('Start page', { exact: true })).toBeVisible();
+    await expect(inspector.getByRole('button', { name: 'Start page', exact: true })).toHaveCount(
         0
     );
     await page.getByRole('button', { name: 'Add interaction', exact: true }).click();

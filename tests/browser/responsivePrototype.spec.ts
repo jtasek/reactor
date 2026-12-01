@@ -288,7 +288,7 @@ test('keeps setup out of the player, restores focus and preserves input when cha
         'true'
     );
     await page.keyboard.press('Escape');
-    await menu.getByRole('button', { name: 'Close interaction Inspector' }).click();
+    await menu.getByRole('button', { name: 'Close Inspector' }).click();
     await expect(page.locator('[data-flow-control="next"]')).toBeFocused();
     await expect(page.getByRole('menu')).toHaveCount(0);
 });

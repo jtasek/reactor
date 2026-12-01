@@ -742,13 +742,13 @@ function FlowWorkspace() {
                         <aside
                             className={inspectorStyles.inspector}
                             aria-label={
-                                choosing ? 'Choose a control' : `Screen ${selectedScreen?.name}`
+                                choosing ? 'Choose a control' : `Page ${selectedScreen?.name}`
                             }
                         >
                             <header className={inspectorStyles.header}>
                                 <div>
                                     <span className={inspectorStyles.eyebrow}>
-                                        {choosing ? 'Add interaction' : 'Screen'}
+                                        {choosing ? 'Add interaction' : 'Page'}
                                     </span>
                                     <h2>{selectedScreen?.name ?? 'Choose a control'}</h2>
                                 </div>
@@ -772,15 +772,14 @@ function FlowWorkspace() {
                                     {machine.initial === selectedScreen?.id ? (
                                         <span className={inspectorStyles.status}>
                                             <Icon icon={{ component: Play, size: 14 }} />
-                                            Start screen
+                                            Start page
                                         </span>
                                     ) : (
                                         <Button
                                             disabled={
                                                 disabled ||
                                                 Boolean(preview) ||
-                                                !selectedScreen?.available ||
-                                                machine.initial === selectedScreen?.id
+                                                !selectedScreen?.available
                                             }
                                             onClick={() =>
                                                 selectedScreen &&
@@ -825,8 +824,8 @@ function FlowWorkspace() {
                                     ))}
                                     {screen.transitions.length + screen.idle.length === 0 && (
                                         <p className={inspectorStyles.note}>
-                                            Add a button or input on the canvas to connect this
-                                            screen.
+                                            Add a button or input to this page to give it
+                                            interactions.
                                         </p>
                                     )}
                                 </section>

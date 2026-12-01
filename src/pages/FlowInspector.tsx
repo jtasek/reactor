@@ -161,7 +161,7 @@ export function FlowInspector({
             <aside className={styles.inspector} aria-label={`Interaction from ${name}`}>
                 <header className={styles.header}>
                     <h2>{name}</h2>
-                    <Button kind="quiet" aria-label="Close interaction Inspector" onClick={onClose}>
+                    <Button kind="quiet" aria-label="Close Inspector" onClick={onClose}>
                         <Icon icon={{ component: X, size: 18 }} />
                     </Button>
                 </header>
@@ -233,14 +233,18 @@ export function FlowInspector({
                     onRun: () => act({ type: 'navigate', screenId: screen.id })
                 })
             ),
-            {
-                id: 'inherit',
-                label: 'Component’s action',
-                detail: describe(data.sourceActivation),
-                checked: data.actionInherited,
-                disabled: off,
-                onRun: () => update({})
-            }
+            ...(data.sourceActivation
+                ? [
+                      {
+                          id: 'inherit',
+                          label: 'Component’s action',
+                          detail: describe(data.sourceActivation),
+                          checked: data.actionInherited,
+                          disabled: off,
+                          onRun: () => update({})
+                      }
+                  ]
+                : [])
         ],
         here: [
             ...data.variantTargets.flatMap((item): Item[] => [
@@ -419,7 +423,7 @@ export function FlowInspector({
                     <span className={styles.eyebrow}>{screenName}</span>
                     <h2>{name}</h2>
                 </div>
-                <Button kind="quiet" aria-label="Close interaction Inspector" onClick={onClose}>
+                <Button kind="quiet" aria-label="Close Inspector" onClick={onClose}>
                     <Icon icon={{ component: X, size: 18 }} />
                 </Button>
             </header>
@@ -683,8 +687,7 @@ export function FlowInspector({
                                                         : item.id.startsWith('variant:')
                                                           ? Layers
                                                           : item.id.startsWith('visibility:') ||
-                                                              item.id.startsWith('shown:') ||
-                                                              item.id === 'starts-hidden'
+                                                              item.id.startsWith('shown:')
                                                             ? Eye
                                                             : item.id === 'new-state'
                                                               ? Plus
@@ -706,22 +709,6 @@ export function FlowInspector({
                                         </button>
                                     );
                                 })}
-                                {page !== 'shown' &&
-                                    data.variantTargets.length === 0 &&
-                                    (!query.trim() || /variant|component/i.test(query)) && (
-                                        <p className={styles.note}>
-                                            Component variants require a component family on this
-                                            page.
-                                        </p>
-                                    )}
-                                {page !== 'shown' &&
-                                    data.visibilityTargets.length === 0 &&
-                                    (!query.trim() || /show|hide|visibility/i.test(query)) && (
-                                        <p className={styles.note}>
-                                            Show or hide requires another compatible component on
-                                            this page.
-                                        </p>
-                                    )}
                             </div>
                         </>
                     )}
