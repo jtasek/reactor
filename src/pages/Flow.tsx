@@ -431,9 +431,7 @@ function FlowWorkspace() {
         if (disabled || preview) {
             return;
         }
-        effects.collaboration.startBatch(document.id, { kind: 'person' });
         editInteractions({ target: 'instance', id: instanceId, settings });
-        effects.collaboration.flush();
     };
     // ⌫ removes an interaction; focus returns to its screen once the connector is gone.
     const remove = (key: string) => {

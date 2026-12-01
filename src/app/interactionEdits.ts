@@ -87,17 +87,28 @@ export function editInteractions(
 
         return;
     }
-    const { state } = context;
+    return setInteractions(context, edit, true);
+}
+
+/**
+ * Sets a component's or instance's action and says why when it can't. `batch` makes the
+ * change one undo step of its own; a caller already inside a step passes false.
+ */
+function setInteractions(
+    { state, effects }: Context,
+    edit: InteractionEdit,
+    batch: boolean
+): string | undefined {
     const document = state.currentDocument;
     if (document.locked || isReadOnly(state) || state.events.pointer.gesture.kind !== 'idle') {
-        return;
+        return 'This document can’t be edited right now.';
     }
     const instance = edit.target === 'instance' ? document.shapes[edit.id] : undefined;
     if (
         edit.target === 'instance' &&
         (instance?.type !== 'instance' || isShapeLocked(document, edit.id))
     ) {
-        return;
+        return 'This control is locked or no longer available.';
     }
     const component =
         document.components[instance?.type === 'instance' ? instance.componentId : edit.id];
@@ -111,20 +122,29 @@ export function editInteractions(
                     item.variantIds?.includes(component.id)
                 )))
     ) {
-        return;
+        return 'This component’s action can’t be changed here.';
     }
     const settings = orUndefined(() => readInteractions(edit.settings));
     if (!settings) {
-        return;
+        return 'This action is not valid.';
     }
     const target = instance?.type === 'instance' ? instance : component;
-    if (activationProblem(document, settings, target)) {
-        return;
+    const problem = activationProblem(document, settings, target);
+    if (problem) {
+        return problem;
     }
     if (JSON.stringify(target.interactions) === JSON.stringify(settings)) {
-        return;
+        return undefined;
+    }
+    if (batch) {
+        effects.collaboration.startBatch(document.id, { kind: 'person' });
     }
     target.interactions = settings;
+    if (batch) {
+        effects.collaboration.flush();
+    }
+
+    return undefined;
 }
 
 /** Edits only the launch default, never a running player's boolean state. */
@@ -212,11 +232,15 @@ function editPrototypeState(context: Context, edit: PrototypeStateEdit): string 
             document.prototypeBooleans[id] = value;
         }
         if (edit.kind === 'add' && edit.switchedBy && type === 'boolean') {
-            editInteractions(context, {
-                target: 'instance',
-                id: edit.switchedBy,
-                settings: { activate: { type: 'state', change: 'toggle', stateId: id } }
-            });
+            setInteractions(
+                context,
+                {
+                    target: 'instance',
+                    id: edit.switchedBy,
+                    settings: { activate: { type: 'state', change: 'toggle', stateId: id } }
+                },
+                false
+            );
         }
         effects.collaboration.flush();
     } catch (error) {

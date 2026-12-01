@@ -87,7 +87,6 @@ export function FlowInspector({
     const [stateChange, setStateChange] = useState<StateAction['change']>('set');
     const [eventHelp, setEventHelp] = useState(false);
     const data = useRoleEditor(undefined, instanceId);
-    const documentId = useAppState((state) => state.currentDocument.id);
     const { editInteractions, unselectShapes, selectShape } = useActions();
     const effects = useEffects();
     const panel = useRef<HTMLElement>(null);
@@ -183,9 +182,7 @@ export function FlowInspector({
         if (off) {
             return 'This interaction cannot be edited right now.';
         }
-        effects.collaboration.startBatch(documentId, { kind: 'person' });
         const result = editInteractions({ target: 'instance', id: instanceId, settings });
-        effects.collaboration.flush();
         setProblem(typeof result === 'string' ? result : undefined);
 
         return result;
