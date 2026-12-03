@@ -275,7 +275,14 @@ test('a linked position field follows another variable or unlinks and keeps its 
     await linked(page, 'X').selectOption({ label: 'Gutter' });
     await expect(linked(page, 'X')).toHaveAccessibleName('X, 140, linked to Gutter');
 
+    // An arrow key opens the menu rather than picking the next entry, such as Unlink.
+    await linked(page, 'X').focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(linked(page, 'X')).toHaveAccessibleName('X, 140, linked to Gutter');
+
     await linked(page, 'X').selectOption({ label: 'Unlink, keep 140' });
     await expect(linked(page, 'X')).toHaveCount(0);
     await expect(field(page, 'X')).toHaveValue('140');
+    await expect(field(page, 'X')).toBeFocused();
 });

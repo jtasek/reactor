@@ -123,6 +123,24 @@ function useDraft(row: PropertyRow, shapeIds: string[], onChange: Props['onChang
     };
 }
 
+/**
+ * Arrow keys on a closed pop-up change its choice at once in some browsers, which
+ * here would link or unlink by accident; they open the menu instead.
+ */
+const openOnArrow = (event: KeyboardEvent<HTMLSelectElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+        return;
+    }
+    event.preventDefault();
+    try {
+        event.currentTarget.showPicker();
+    } catch {
+        // Without showPicker, Space and Enter still open it.
+    }
+};
+
+const unavailableNote = ' — modes unavailable for this property';
+
 /** Picks a variable for the property; it shows only its mark. */
 const VariablePicker: FC<
     Pick<Props, 'row' | 'shapeIds' | 'variables' | 'unavailableVariables' | 'onBind'>
@@ -140,6 +158,7 @@ const VariablePicker: FC<
             title={readOnly ? 'This property is read-only' : hint}
             value=""
             disabled={readOnly || variables.length === 0}
+            onKeyDown={openOnArrow}
             onChange={(event) => onBind(shapeIds, property.key, event.target.value)}
         >
             <option value="" disabled>
@@ -152,9 +171,7 @@ const VariablePicker: FC<
                     disabled={unavailableVariables.includes(item.id)}
                 >
                     {item.name}
-                    {unavailableVariables.includes(item.id)
-                        ? ' — modes unavailable for this property'
-                        : ''}
+                    {unavailableVariables.includes(item.id) ? unavailableNote : ''}
                 </option>
             ))}
         </select>
@@ -413,6 +430,15 @@ const PairField: FC<Omit<Props, 'exposure' | 'note'> & { letter: string }> = ({
     const { property, readOnly } = row;
     const id = `property-${property.key}`;
     const draft = useDraft(row, shapeIds, onChange);
+    // Unlinking from the menu removes it; focus moves on to the field it leaves.
+    const [unlinked, setUnlinked] = useState(false);
+
+    useEffect(() => {
+        if (unlinked && !variable) {
+            draft.ref.current?.focus();
+            setUnlinked(false);
+        }
+    }, [unlinked, variable, draft.ref]);
 
     return (
         <span
@@ -428,7 +454,10 @@ const PairField: FC<Omit<Props, 'exposure' | 'note'> & { letter: string }> = ({
                     variables={variables}
                     unavailableVariables={unavailableVariables}
                     onBind={(variableId) => onBind(shapeIds, property.key, variableId)}
-                    onUnbind={() => onUnbind(shapeIds, property.key)}
+                    onUnbind={() => {
+                        setUnlinked(true);
+                        onUnbind(shapeIds, property.key);
+                    }}
                 />
             ) : (
                 <>
@@ -485,6 +514,7 @@ const LinkedValue: FC<{
                 title={`${variable.name} = ${shown}`}
                 value={variable.id}
                 disabled={readOnly}
+                onKeyDown={openOnArrow}
                 onChange={(event) =>
                     event.target.value === UNLINK ? onUnbind() : onBind(event.target.value)
                 }
@@ -497,10 +527,13 @@ const LinkedValue: FC<{
                             disabled={unavailableVariables.includes(item.id)}
                         >
                             {item.name}
+                            {unavailableVariables.includes(item.id) ? unavailableNote : ''}
                         </option>
                     ))}
                 </optgroup>
-                <option value={UNLINK}>Unlink, keep {shown}</option>
+                <option value={UNLINK}>
+                    {mixed ? 'Unlink, keep each value' : `Unlink, keep ${shown}`}
+                </option>
             </select>
         </>
     );
