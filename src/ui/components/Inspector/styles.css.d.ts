@@ -47,6 +47,8 @@ declare namespace StylesCssNamespace {
     layoutChoice: string;
     layoutRule: string;
     limit: string;
+    linkMark: string;
+    linkMenu: string;
     note: string;
     pair: string;
     pairField: string;

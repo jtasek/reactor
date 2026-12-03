@@ -166,17 +166,10 @@ const BoundVariable: FC<{
     id: string;
     row: PropertyRow;
     variable: Variable;
-    /** Names the value when no label element does. */
-    named?: boolean;
     onUnbind: () => void;
-}> = ({ id, row, variable, named, onUnbind }) => (
+}> = ({ id, row, variable, onUnbind }) => (
     <>
-        <output
-            id={id}
-            className={styles.bound}
-            title={variable.name}
-            aria-label={named ? row.property.label : undefined}
-        >
+        <output id={id} className={styles.bound} title={variable.name}>
             ◆ {variable.name}
         </output>
         <button
@@ -380,7 +373,7 @@ export const PropertyField: FC<Props> = ({
 
 /**
  * Two properties read together, such as X and Y, as one row of two fields, each
- * named by a letter inside it. Each field has its own variable mark at its end.
+ * named by a letter inside it. Each field links to a variable on its own.
  */
 export const PropertyPair: FC<{
     label: string;
@@ -422,14 +415,19 @@ const PairField: FC<Omit<Props, 'exposure' | 'note'> & { letter: string }> = ({
     const draft = useDraft(row, shapeIds, onChange);
 
     return (
-        <span className={`${styles.limit} ${styles.pairField}`} data-property={property.key}>
+        <span
+            className={`${styles.limit} ${styles.pairField}`}
+            data-property={property.key}
+            data-linked={variable ? '' : undefined}
+        >
             <span aria-hidden="true">{letter}</span>
             {variable ? (
-                <BoundVariable
-                    named
-                    id={id}
+                <LinkedValue
                     row={row}
                     variable={variable}
+                    variables={variables}
+                    unavailableVariables={unavailableVariables}
+                    onBind={(variableId) => onBind(shapeIds, property.key, variableId)}
                     onUnbind={() => onUnbind(shapeIds, property.key)}
                 />
             ) : (
@@ -454,5 +452,56 @@ const PairField: FC<Omit<Props, 'exposure' | 'note'> & { letter: string }> = ({
                 </>
             )}
         </span>
+    );
+};
+
+const UNLINK = '';
+
+/**
+ * A pair field that follows a variable: its value in the link color with a ◆ at
+ * its end. Pressing anywhere on it opens a menu to follow another variable, or
+ * to unlink and keep the value.
+ */
+const LinkedValue: FC<{
+    row: PropertyRow;
+    variable: Variable;
+    variables: Variable[];
+    unavailableVariables?: string[];
+    onBind: (variableId: string) => void;
+    onUnbind: () => void;
+}> = ({ row, variable, variables, unavailableVariables = [], onBind, onUnbind }) => {
+    const { property, value, mixed, readOnly } = row;
+    const shown = mixed || value === undefined ? 'Mixed' : String(value);
+
+    return (
+        <>
+            <output aria-hidden="true">{shown}</output>
+            <span aria-hidden="true" className={styles.linkMark}>
+                ◆
+            </span>
+            <select
+                className={styles.linkMenu}
+                aria-label={`${property.label}, ${shown}, linked to ${variable.name}`}
+                title={`${variable.name} = ${shown}`}
+                value={variable.id}
+                disabled={readOnly}
+                onChange={(event) =>
+                    event.target.value === UNLINK ? onUnbind() : onBind(event.target.value)
+                }
+            >
+                <optgroup label={`${property.label} follows`}>
+                    {variables.map((item) => (
+                        <option
+                            key={item.id}
+                            value={item.id}
+                            disabled={unavailableVariables.includes(item.id)}
+                        >
+                            {item.name}
+                        </option>
+                    ))}
+                </optgroup>
+                <option value={UNLINK}>Unlink, keep {shown}</option>
+            </select>
+        </>
     );
 };

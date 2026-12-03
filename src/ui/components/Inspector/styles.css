@@ -316,22 +316,56 @@
     opacity: 0;
 }
 
-.inspector .pairField:has(> .bound) {
-    background-color: var(--field-background);
+.inspector .pairField[data-linked] {
+    background-color: var(--link-field-background);
     border-radius: var(--radius-sm);
-    display: flex;
+    color: var(--selection-color);
+    height: var(--field-height);
 }
 
-.inspector .pairField > .bound {
-    flex: 1;
-    max-width: none;
-    padding-left: 22px;
+.inspector .pairField[data-linked] > :is(span, output) {
+    color: inherit;
 }
 
-.inspector .pairField > .bound + button {
-    background-color: transparent;
-    flex: none;
-    margin-left: 0;
+.inspector .pairField[data-linked] > output {
+    display: block;
+    line-height: var(--field-height);
+    overflow: hidden;
+    padding: 0 var(--field-height) 0 22px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.inspector .pairField > .linkMark {
+    font-size: var(--font-size-caption);
+    left: auto;
+    right: 8px;
+}
+
+/* The whole field opens its menu; the menu itself is drawn by the system. */
+.linkMenu {
+    appearance: none;
+    cursor: pointer;
+    height: 100%;
+    inset: 0;
+    opacity: 0;
+    position: absolute;
+    width: 100%;
+}
+
+.inspector .pairField[data-linked]:has(.linkMenu:focus-visible) {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 1px;
+}
+
+/* A linked field that cannot change now reads as quiet text. */
+.inspector .pairField[data-linked]:has(.linkMenu:disabled) {
+    background-color: var(--field-background);
+    color: var(--label-secondary);
+}
+
+.linkMenu:disabled {
+    cursor: default;
 }
 
 /* A unit, such as %, sits at the end of its number field. */
