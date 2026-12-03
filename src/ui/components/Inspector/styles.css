@@ -340,6 +340,10 @@
     position: relative;
 }
 
+.inspector .unit > input[type='number'] {
+    padding-right: 24px;
+}
+
 .unit > span {
     color: var(--label-secondary);
     line-height: var(--field-height);
@@ -587,8 +591,10 @@
     color: var(--label-primary);
 }
 
+/* A picker with nothing to pick stays hidden and lets presses reach the field under it. */
 .variablePicker:disabled {
     cursor: default;
+    pointer-events: none;
 }
 
 @media (hover: none) {
