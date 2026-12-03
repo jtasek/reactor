@@ -74,6 +74,22 @@ describe('sharedProperties()', () => {
         expect(rows()).toMatchObject({ x: { value: 10 } });
     });
 
+    it('shows the box in whole numbers and other numbers to two places', () => {
+        const { rows, set } = setup({
+            type: 'rectangle',
+            position: { x: 10.4, y: 20 },
+            size: { width: 270.28, height: 30.6 }
+        });
+        set('rotation', 12.345);
+
+        expect(rows()).toMatchObject({
+            x: { value: 10 },
+            width: { value: 270 },
+            height: { value: 31 },
+            rotation: { value: 12.35 }
+        });
+    });
+
     it('offers nothing for an empty selection', () => {
         const { store } = setup();
 

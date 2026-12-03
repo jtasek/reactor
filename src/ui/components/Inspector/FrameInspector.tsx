@@ -17,66 +17,100 @@ import styles from './styles.css';
 import { MIN_FRAME_SIZE } from 'src/app/services/documentStorage';
 import type { Frame } from 'src/app/types';
 
-const Field: FC<{
+type FieldProps = {
     label: string;
     value: string | number;
     disabled: boolean;
     minimum?: number;
     prefix?: string;
     onCommit: (value: string) => void;
-}> = ({ label, value, disabled, minimum, prefix = 'Frame', onCommit }) => {
+};
+
+const fieldId = (label: string) => `frame-${label.replaceAll(' ', '-').toLowerCase()}`;
+
+const FieldInput: FC<FieldProps> = ({
+    label,
+    value,
+    disabled,
+    minimum,
+    prefix = 'Frame',
+    onCommit
+}) => {
     // Unsaved text, or null to show the stored value. Never resetting to a copy of
     // `value` means a commit can't briefly write the pre-commit value back.
     const [edit, setEdit] = useState<string | null>(null);
     const draft = edit ?? String(value);
-    const id = `frame-${label.replaceAll(' ', '-').toLowerCase()}`;
 
     // A stored change replaces unsaved text before paint, so it never lands after the
     // next focus and select-all.
     useLayoutEffect(() => setEdit(null), [value]);
 
     return (
-        <tr>
-            <th scope="row">
-                <label htmlFor={id}>{label}</label>
-            </th>
-            <td>
-                <input
-                    id={id}
-                    aria-label={`${prefix} ${label.toLowerCase()}`}
-                    type={typeof value === 'number' ? 'number' : 'text'}
-                    step={typeof value === 'number' ? 'any' : undefined}
-                    min={minimum}
-                    disabled={disabled}
-                    value={draft}
-                    onChange={(event) => setEdit(event.target.value)}
-                    onBlur={() => {
-                        const number = Number(draft);
-                        if (
-                            !draft.trim() ||
-                            (typeof value === 'number' &&
-                                (!Number.isFinite(number) ||
-                                    (minimum !== undefined && number < minimum)))
-                        ) {
-                            setEdit(null);
+        <input
+            id={fieldId(label)}
+            aria-label={`${prefix} ${label.toLowerCase()}`}
+            type={typeof value === 'number' ? 'number' : 'text'}
+            step={typeof value === 'number' ? 'any' : undefined}
+            min={minimum}
+            disabled={disabled}
+            value={draft}
+            onChange={(event) => setEdit(event.target.value)}
+            onBlur={() => {
+                const number = Number(draft);
+                if (
+                    edit === null ||
+                    !draft.trim() ||
+                    (typeof value === 'number' &&
+                        (!Number.isFinite(number) || (minimum !== undefined && number < minimum)))
+                ) {
+                    setEdit(null);
 
-                            return;
-                        }
+                    return;
+                }
 
-                        onCommit(draft);
-                        setEdit(null);
-                    }}
-                    onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                            event.preventDefault();
-                            event.currentTarget.blur();
-                        }
-                    }}
-                />
-            </td>
-        </tr>
+                onCommit(draft);
+                setEdit(null);
+            }}
+            onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    event.currentTarget.blur();
+                }
+            }}
+        />
     );
 };
+
+const Field: FC<FieldProps> = (props) => (
+    <tr>
+        <th scope="row">
+            <label htmlFor={fieldId(props.label)}>{props.label}</label>
+        </th>
+        <td>
+            <FieldInput {...props} />
+        </td>
+    </tr>
+);
+
+/** Two numbers read together, such as X and Y, as one row of fields named by their letters. */
+const FieldPair: FC<{ label: string; fields: (FieldProps & { letter: string })[] }> = ({
+    label,
+    fields
+}) => (
+    <tr>
+        <th scope="row">{label}</th>
+        <td>
+            <div className={styles.pair}>
+                {fields.map(({ letter, ...field }) => (
+                    <span key={field.label} className={`${styles.limit} ${styles.pairField}`}>
+                        <span aria-hidden="true">{letter}</span>
+                        <FieldInput {...field} />
+                    </span>
+                ))}
+            </div>
+        </td>
+    </tr>
+);
 
 /** Only a canvas gesture on this frame, or on a frame that carries it along, holds its fields. */
 const editedOnCanvas = (gesture: Gesture, id: string) =>
@@ -296,17 +330,17 @@ export const FrameInspector: FC<{ id: string }> = ({ id }) => {
                     )}
                     {!screenLayout && (
                         <>
-                            {(['x', 'y'] as const).map((key) => (
-                                <Field
-                                    key={key}
-                                    label={key.toUpperCase()}
-                                    value={frame.position[key]}
-                                    disabled={
+                            <FieldPair
+                                label="Position"
+                                fields={(['x', 'y'] as const).map((key) => ({
+                                    letter: key.toUpperCase(),
+                                    label: key.toUpperCase(),
+                                    value: Math.round(frame.position[key]),
+                                    disabled:
                                         disabled ||
                                         Boolean(moveProblem) ||
-                                        layout.managedFrames.has(id)
-                                    }
-                                    onCommit={(value) =>
+                                        layout.managedFrames.has(id),
+                                    onCommit: (value) =>
                                         editFrame({
                                             kind: 'update',
                                             id,
@@ -324,9 +358,8 @@ export const FrameInspector: FC<{ id: string }> = ({ id }) => {
                                                 }
                                             }
                                         })
-                                    }
-                                />
-                            ))}
+                                }))}
+                            />
                             {moveProblem && (
                                 <tr className={styles.footnote}>
                                     <td colSpan={2}>
@@ -336,17 +369,17 @@ export const FrameInspector: FC<{ id: string }> = ({ id }) => {
                                     </td>
                                 </tr>
                             )}
-                            {(['width', 'height'] as const).map((key) => (
-                                <Field
-                                    key={key}
-                                    label={key === 'width' ? 'Width' : 'Height'}
-                                    value={frame.size[key]}
-                                    minimum={MIN_FRAME_SIZE}
-                                    disabled={
+                            <FieldPair
+                                label="Size"
+                                fields={(['width', 'height'] as const).map((key) => ({
+                                    letter: key === 'width' ? 'W' : 'H',
+                                    label: key === 'width' ? 'Width' : 'Height',
+                                    value: Math.round(frame.size[key]),
+                                    minimum: MIN_FRAME_SIZE,
+                                    disabled:
                                         disabled ||
-                                        (frame.sizing?.[key]?.mode ?? 'fixed') !== 'fixed'
-                                    }
-                                    onCommit={(value) =>
+                                        (frame.sizing?.[key]?.mode ?? 'fixed') !== 'fixed',
+                                    onCommit: (value) =>
                                         editFrame({
                                             kind: 'update',
                                             id,
@@ -354,9 +387,8 @@ export const FrameInspector: FC<{ id: string }> = ({ id }) => {
                                                 size: { ...authoredSize!, [key]: Number(value) }
                                             }
                                         })
-                                    }
-                                />
-                            ))}
+                                }))}
+                            />
                         </>
                     )}
                 </PropertyGroup>

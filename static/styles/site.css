@@ -137,6 +137,7 @@ body,
   --control-delimiter: rgba(0, 0, 0, .25);
   --hairline-color: rgba(0, 0, 0, .08);
   --field-background: rgba(0, 0, 0, .05);
+  --link-field-background: color-mix(in srgb, var(--selection-color) 12%, transparent);
   --control-zindex: 100;
   --canvas: #e9e9e9;
   --canvas-dark: #2d2d2d;
