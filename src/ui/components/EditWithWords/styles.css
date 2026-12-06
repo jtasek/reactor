@@ -709,6 +709,7 @@ button.example:focus-visible {
 
 .bar .field:focus-within {
     box-shadow: none;
+    outline: none;
 }
 
 .barIcon {
