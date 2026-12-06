@@ -69,7 +69,14 @@ export async function openEditor(
     } = {}
 ) {
     await page.goto(debug ? '/?debug=on' : '/');
-    await expect(page.locator('svg#surface')).toBeVisible();
+    const surface = page.locator('svg#surface');
+    // Below the phone width the editor opens behind a notice; tests editing there choose to edit.
+    const editAnyway = page.getByRole('button', { name: 'Edit anyway', exact: true });
+    await expect(surface.or(editAnyway)).toBeVisible();
+    if (await editAnyway.isVisible()) {
+        await editAnyway.click();
+    }
+    await expect(surface).toBeVisible();
     await page.getByRole('button', { name: 'More panels' }).click();
 
     if (!controls.includes('Inspector')) {

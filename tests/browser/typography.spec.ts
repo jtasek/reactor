@@ -50,8 +50,6 @@ test.describe('touch typography', () => {
         );
         await page.screenshot({ path: 'test-results/typography-variables-touch.png' });
 
-        await page.goto('/');
-        await page.getByRole('button', { name: 'Edit anyway', exact: true }).click();
         await openEditor(page, ['Command Line']);
         await expect(page.getByRole('combobox', { name: 'Command', exact: true })).toHaveCSS(
             'font-size',
