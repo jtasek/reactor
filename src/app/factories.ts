@@ -60,6 +60,7 @@ import {
 } from './types';
 
 export const DEFAULT_ARROW_KEY_STEP = 10;
+export const DEFAULT_PHONE_WIDTH = 600;
 
 const componentSequence = new Sequence();
 const documentSequence = new Sequence();
@@ -367,6 +368,7 @@ export function createApplication(options: Partial<Application> = {}): Applicati
             documentSize: { ...DEFAULT_DOCUMENT_SIZE },
             errorReport: { ...DEFAULT_ERROR_REPORT },
             panelLayout: readPanelLayout(DEFAULT_PANEL_LAYOUT),
+            phoneWidth: DEFAULT_PHONE_WIDTH,
             viewportPresets: structuredClone(DEFAULT_VIEWPORT_PRESETS)
         },
         previewModes: {},

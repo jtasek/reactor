@@ -286,6 +286,43 @@
     .player {
         padding: 8px;
     }
+    .controlsRow {
+        position: relative;
+    }
+    .controlsRow > div {
+        flex-wrap: nowrap;
+        width: 100%;
+    }
+    .controlsRow .popoverRoot {
+        position: static;
+    }
+    .controlsRow .popover {
+        right: 0;
+    }
+    .controlsRow .deviceMenu {
+        width: auto;
+    }
+    .controlsRow > div > label {
+        flex: 1 1 0;
+        min-width: 5.5rem;
+        max-width: none;
+    }
+    .controlsRow > div > label:first-child {
+        flex: 2 1 0;
+    }
+    .controlsRow > div > label select {
+        max-width: none;
+    }
+    .prototype .deviceButton {
+        justify-content: center;
+        width: 32px;
+        padding: 0;
+        border: 0;
+        background: var(--field-background);
+    }
+    .prototype .deviceButton > :not(svg) {
+        display: none;
+    }
 }
 .sharing {
     display: grid;
