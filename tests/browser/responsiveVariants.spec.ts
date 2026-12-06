@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { responsiveVariantsDocument } from '../support/responsiveVariants';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { openEditor } from './support/editor';
+import { openPrototype } from './support/prototypeControls';
 
 async function openResponsive(page: Page) {
     const document = responsiveVariantsDocument();
@@ -73,8 +74,7 @@ test('resolves each view, explains Auto and preserves content through explicit c
         'font-size',
         '32px'
     );
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const runtime = page.frameLocator('iframe[title="Application preview"]');
+    const runtime = await openPrototype(page);
     await expect(runtime.locator('text').filter({ hasText: /^Continue$/ })).toHaveAttribute(
         'font-size',
         '32'

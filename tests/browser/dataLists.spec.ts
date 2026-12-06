@@ -3,6 +3,7 @@ import { dataListFixture } from '../support/dataList';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { showDataTab } from './support/dataView';
 import { openEditor } from './support/editor';
+import { backToCanvas, openPrototype } from './support/prototypeControls';
 
 test('binds an item template in Inspector, previews records independently and preserves binding after reload', async ({
     page
@@ -29,8 +30,7 @@ test('binds an item template in Inspector, previews records independently and pr
     await list.getByLabel('Item gap', { exact: true }).press('Enter');
     await expect(list).toContainText('2 items in Prototype');
     await page.screenshot({ path: testInfo.outputPath('list-inspector.png') });
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const preview = page.frameLocator('iframe[title="Application preview"]');
+    const preview = await openPrototype(page);
     await expect(
         preview.getByRole('list', { name: 'Customers' }).getByRole('listitem')
     ).toHaveCount(2);
@@ -45,17 +45,17 @@ test('binds an item template in Inspector, previews records independently and pr
         .click();
     await expect(list.getByLabel('Entity', { exact: true })).toHaveValue('customers');
     await expect(list.getByLabel('Item gap', { exact: true })).toHaveValue('12');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await openPrototype(page);
     await expect(preview.getByRole('textbox', { name: 'Ada', exact: true })).toHaveValue('Ada');
     await page.screenshot({ path: testInfo.outputPath('list-preview.png') });
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await backToCanvas(page);
     await page.setViewportSize({ width: 600, height: 850 });
     await list.getByLabel('Entity', { exact: true }).scrollIntoViewIfNeeded();
     await expect(list.getByLabel('Entity', { exact: true })).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath('list-narrow.png') });
 });
 
-test('keeps Preview running while a new record is blank and warns before deleting a field a list uses', async ({
+test('keeps Prototype running while a new record is blank and warns before deleting a field a list uses', async ({
     page
 }) => {
     const { document } = dataListFixture();
@@ -70,13 +70,12 @@ test('keeps Preview running while a new record is blank and warns before deletin
     await openEditor(page, ['Data']);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const preview = page.frameLocator('iframe[title="Application preview"]');
+    const preview = await openPrototype(page);
     await expect(
         preview.getByRole('list', { name: 'Customers' }).getByRole('listitem')
     ).toHaveCount(3);
     await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toHaveValue('Grace');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await backToCanvas(page);
     await showDataTab(panel, 'Fields');
     await panel.getByRole('button', { name: 'Delete Name…', exact: true }).click();
     await expect(panel.getByRole('alert')).toContainText(

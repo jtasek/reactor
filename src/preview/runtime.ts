@@ -25,8 +25,6 @@ const shared = window.location.pathname.replace(/\/$/, '') === '/share';
 /** A downloaded package carries its snapshot in the page and never talks to a server. */
 const packaged = document.getElementById('reactor-package');
 const standalone = shared || packaged !== null;
-const externalControls =
-    !standalone && new URLSearchParams(window.location.search).get('player') === 'prototype';
 const values = new Map<string, string>();
 let selectedRecord: { entityId: string; id: string } | undefined;
 /** Screen ID → entities its Selected record bindings show. */
@@ -61,8 +59,8 @@ let application: PreviewApplication | undefined;
 /** Images received so far. The editor sends each image once and later updates only refer to it. */
 let images: Record<string, string> = {};
 let currentScreen: string | undefined;
-/** The editor draws the screen picker and Layout itself. Older editors never say so. */
-let hostControls = false;
+/** In the editor, Prototype draws the page picker, Layout and Restart itself. */
+const hostControls = !standalone;
 /** The modes and sizes a package can be viewed in; the first is the session it was tested in. */
 let views: { name: string; application: PreviewApplication }[] = [];
 let currentView = 0;
@@ -387,7 +385,7 @@ function render() {
     label.append(select);
     const reset = document.createElement('button');
     reset.type = 'button';
-    reset.textContent = standalone ? 'Restart prototype' : 'Restart preview';
+    reset.textContent = 'Restart prototype';
     reset.addEventListener('click', () => {
         values.clear();
         selectedRecord = undefined;
@@ -396,8 +394,6 @@ function render() {
         states.clear();
         drafts.clear();
         currentScreen = undefined;
-        // Inspected Width and Layout return to the launch view's too.
-        port?.postMessage({ type: 'inspect-reset' });
         render();
     });
     navigation.append(label);
@@ -421,52 +417,7 @@ function render() {
         viewLabel.append(viewSelect);
         navigation.append(viewLabel);
     }
-    if (screen.layouts && !standalone) {
-        const widthLabel = document.createElement('label');
-        widthLabel.textContent = 'Width ';
-        const width = document.createElement('input');
-        width.type = 'number';
-        width.min = '1';
-        width.max = '10000';
-        width.value = String(screen.width);
-        width.setAttribute('aria-label', 'Preview width');
-        width.addEventListener('change', () => {
-            if (width.checkValidity() && Number.isFinite(width.valueAsNumber)) {
-                port?.postMessage({ type: 'inspect-width', width: width.valueAsNumber });
-            }
-        });
-        widthLabel.append(width);
-        const layoutLabel = document.createElement('label');
-        layoutLabel.textContent = 'Layout ';
-        const layouts = document.createElement('select');
-        layouts.setAttribute('aria-label', 'Preview layout');
-        const choices = [{ id: null, name: 'Auto · Width' }, ...screen.layouts];
-        if (screen.layoutChoice && !screen.layouts.some(({ id }) => id === screen.layoutChoice)) {
-            choices.push({ id: screen.layoutChoice, name: 'Missing layout — showing default' });
-        }
-        for (const choice of choices) {
-            const option = document.createElement('option');
-            option.value = JSON.stringify(choice.id);
-            option.textContent = choice.name;
-            layouts.append(option);
-        }
-        layouts.value = JSON.stringify(screen.layoutChoice ?? null);
-        layouts.addEventListener('change', () =>
-            port?.postMessage({
-                type: 'inspect-layout',
-                screenId: screen.id,
-                layoutId: JSON.parse(layouts.value)
-            })
-        );
-        layoutLabel.append(layouts);
-        if (!externalControls) {
-            navigation.append(widthLabel);
-        }
-        navigation.append(layoutLabel);
-    }
-    if (!externalControls) {
-        navigation.append(reset);
-    }
+    navigation.append(reset);
     const report =
         standalone && reportOpen ? auditScreen(screen, accessibilityRules, shownNode) : undefined;
     if (standalone) {
@@ -649,12 +600,6 @@ window.addEventListener('message', (event) => {
     }
     port = event.ports[0];
     port.onmessage = (event) => {
-        if (event.data?.type === 'player-controls') {
-            hostControls = externalControls;
-            render();
-
-            return;
-        }
         if (event.data?.type === 'outline') {
             outlined = new Set(
                 Array.isArray(event.data.shapeIds)
@@ -687,10 +632,7 @@ window.addEventListener('message', (event) => {
     };
     port.postMessage({
         type: 'ready',
-        version: PREVIEW_PROTOCOL_VERSION,
-        playerControls: true,
-        outline: true,
-        deviceFrame: true
+        version: PREVIEW_PROTOCOL_VERSION
     });
 });
 window.addEventListener('pagehide', () => port?.close());

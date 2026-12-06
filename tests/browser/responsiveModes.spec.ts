@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { responsiveDocument } from '../support/responsiveModes';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { openEditor } from './support/editor';
+import { backToCanvas, openPrototype, setPrototypeSetting } from './support/prototypeControls';
 import { variablesPanel } from './support/variables';
 
 async function openResponsive(page: Page, manual = false) {
@@ -51,8 +52,7 @@ test('resizes each Screen view independently, keeps Theme and explicit overrides
     await page.reload();
     await expect(button).toHaveAttribute('width', '240');
     await page.locator('#frames > [data-frame="mobile"]').press('Enter');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const runtime = page.frameLocator('iframe[title="Application preview"]');
+    const runtime = await openPrototype(page);
     await expect(runtime.locator('rect[width="240"]')).toHaveCount(1);
     await expect(runtime.locator('text')).toHaveAttribute('font-size', '20');
 });
@@ -96,7 +96,7 @@ test('authors optional rules without changing values, rejects duplicate widths a
 });
 
 for (const explicit of [false, true]) {
-    test(`Preview width ${explicit ? 'preserves explicit modes' : 'recomputes automatic modes'} while keeping Theme`, async ({
+    test(`Prototype width ${explicit ? 'preserves explicit modes' : 'recomputes automatic modes'} while keeping Theme`, async ({
         page
     }) => {
         const { mobile, inspector } = await openResponsive(page);
@@ -104,15 +104,14 @@ for (const explicit of [false, true]) {
         if (explicit) {
             await inspector.getByLabel('MediaSize mode', { exact: true }).selectOption('xs');
         }
-        await page.getByRole('button', { name: 'Preview', exact: true }).click();
-        const runtime = page.frameLocator('iframe[title="Application preview"]');
+        const runtime = await openPrototype(page);
         await expect(runtime.locator('rect')).toHaveAttribute('width', '80');
-        await runtime.getByLabel('Preview width').fill('800');
-        await runtime.getByLabel('Preview width').press('Tab');
+        await setPrototypeSetting(page, 'Prototype width', '800');
         await expect(runtime.locator('svg')).toHaveAttribute('width', '800');
         await expect(runtime.locator('rect')).toHaveAttribute('width', explicit ? '80' : '240');
         await expect(runtime.locator('text')).toHaveAttribute('font-size', explicit ? '14' : '20');
         await expect(runtime.locator('rect')).toHaveAttribute('fill', '#ddeeff');
+        await backToCanvas(page);
         await expect(mobile.locator('[data-cy="Button"]')).toHaveAttribute('width', '80');
     });
 }

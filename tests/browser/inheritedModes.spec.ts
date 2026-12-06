@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createComponent, createDocument, createShape } from 'src/app/factories';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { openEditor } from './support/editor';
+import { backToCanvas, openPrototype } from './support/prototypeControls';
 import { openModePreview } from './support/variables';
 import type { Frame } from 'src/app/types';
 
@@ -258,19 +259,16 @@ test('retains missing choices on reload, explains the fallback and allows Inheri
     await expect(desktop.locator('[data-cy="Body"]')).toHaveCSS('fill', 'rgb(221, 238, 255)');
 });
 
-test('launches Preview with the selected view’s colors and keeps its session independent of later view edits', async ({
-    page
-}) => {
+test('opens Prototype with the selected view’s colors', async ({ page }) => {
     const { inspector, desktop } = await openModes(page);
     await selectView(page, 'desktop');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const runtime = page.frameLocator('iframe[title="Application preview"]');
+    const runtime = await openPrototype(page);
     await expect(runtime.locator('rect[fill="#ddeeff"]')).toHaveCount(2);
+    await backToCanvas(page);
+    await selectView(page, 'desktop');
     await inspector.getByLabel('Palette mode', { exact: true }).selectOption('day');
     await expect(desktop.locator('[data-cy="Body"]')).toHaveCSS('fill', 'rgb(17, 34, 51)');
-    await expect(runtime.locator('rect[fill="#ddeeff"]')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await openPrototype(page);
     await expect(runtime.locator('rect[fill="#112233"]')).toHaveCount(2);
 });
 

@@ -26,8 +26,6 @@ import {
     Variables
 } from 'src/ui/components';
 import { useActions } from 'src/app/hooks';
-import { usePreviewOpen } from 'src/app/previewHooks';
-import { InteractivePreview } from 'src/ui/components/InteractivePreview';
 import { useAiEdit, useAiEditView } from 'src/app/aiHooks';
 import { ResetDocumentDialog } from 'src/ui/components/ResetDocumentDialog';
 import { DocumentHistory } from 'src/ui/components/DocumentHistory';
@@ -45,8 +43,7 @@ registerEditor();
 export const Designer: FC = () => {
     const aiEdit = useAiEdit();
     const aiEditView = useAiEditView();
-    const { closeAiEdit, closePreview } = useActions();
-    const previewOpen = usePreviewOpen();
+    const { closeAiEdit } = useActions();
     const readOnly = useAppState(isReadOnly);
     const debugMode = useDebugMode();
     const checking = useAppState(
@@ -78,15 +75,6 @@ export const Designer: FC = () => {
             <Canvas />
             <ContextMenu />
             <PanelLayout toolbar={<ToolBar />}>
-                <DockablePanel
-                    id="preview"
-                    title="Preview"
-                    docking="vertical"
-                    visible={previewOpen}
-                    onClose={() => closePreview()}
-                >
-                    <InteractivePreview />
-                </DockablePanel>
                 <DockablePanel
                     id="aiEdit"
                     title="AI chat"

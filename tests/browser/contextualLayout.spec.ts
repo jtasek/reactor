@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createDocument, createShape } from 'src/app/factories';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { expectPlacedCoordinate, openEditor, pointer } from './support/editor';
+import { openPrototype } from './support/prototypeControls';
 import type { Frame } from 'src/app/types';
 
 async function openLayout(page: Page, extraFrames: Record<string, Frame> = {}) {
@@ -162,7 +163,7 @@ test('authors number overrides and frame bindings, with inheritance, reload and 
     await expect(compact.locator('[data-cy="First"]')).toHaveAttribute('width', '40');
 });
 
-test('edits numeric mode values in Variables and keeps Preview geometry equal to its launch view', async ({
+test('edits numeric mode values in Variables and keeps Prototype geometry equal to its launch view', async ({
     page
 }) => {
     const { compact, comfortable } = await openLayout(page);
@@ -177,8 +178,7 @@ test('edits numeric mode values in Variables and keeps Preview geometry equal to
     await expect(comfortable.locator('[data-cy="First"]')).toHaveAttribute('width', '90');
     await expect(compact.locator('[data-cy="First"]')).toHaveAttribute('width', '40');
     await page.locator('#frames > [data-frame="comfortable"]').press('Enter');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const runtime = page.frameLocator('iframe[title="Application preview"]');
+    const runtime = await openPrototype(page);
     await expect(runtime.locator('rect[width="90"]')).toHaveCount(1);
     await page.screenshot({ path: 'test-results/reactor-contextual-layout.png' });
 });

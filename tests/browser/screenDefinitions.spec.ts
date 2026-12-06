@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { previewFixture } from '../support/preview';
 import { openEditor, pointer, selectTool } from './support/editor';
+import { backToCanvas, openPrototype } from './support/prototypeControls';
 
 const explorer = (page: Parameters<typeof openEditor>[0]) =>
     page.getByRole('region', { name: 'Explorer' });
@@ -65,23 +66,23 @@ test('keeps multiple screens and ordinary frames visible, persists conversion, a
     await page.reload();
     await expect(row(page, 'Checkout')).not.toHaveAttribute('aria-describedby');
     await expect(page.locator('svg#surface #frames > [data-frame]')).toHaveCount(4);
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    await expect(
-        page.getByText('Continue button links to an unavailable page', { exact: false })
-    ).toBeVisible();
-    const preview = page.frameLocator('iframe[title="Application preview"]');
-    await expect(preview.getByLabel('Preview page').locator('option')).toHaveCount(1);
+    const preview = await openPrototype(page);
+    const unavailable = page.locator('p', {
+        hasText: 'Continue button links to an unavailable page'
+    });
+    await expect(unavailable).toBeVisible();
+    await expect(page.getByLabel('Preview page').locator('option')).toHaveCount(1);
+    await backToCanvas(page);
     await row(page, 'Checkout').click();
     await page.getByLabel('Frame type', { exact: true }).selectOption('screen');
-    await expect(preview.getByLabel('Preview page').locator('option')).toHaveCount(2);
-    // The page list can update before the player has the button's link to the new page.
-    await expect(
-        page.getByText('Continue button links to an unavailable page', { exact: false })
-    ).toHaveCount(0);
+    await openPrototype(page);
+    await expect(page.getByLabel('Preview page').locator('option')).toHaveCount(2);
+    await expect(unavailable).toHaveCount(0);
+    await page.getByLabel('Preview page').selectOption({ label: 'Home' });
     await preview.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(preview.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await backToCanvas(page);
     await expect(page.locator('svg#surface #frames > [data-frame]')).toHaveCount(3);
-    await page.getByRole('button', { name: 'Close Preview', exact: true }).press('Enter');
     await page.screenshot({ path: '/tmp/reactor-screen-identity.png' });
     await page.setViewportSize({ width: 600, height: 850 });
     await row(page, 'Checkout · 320 px').click();

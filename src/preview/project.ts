@@ -56,7 +56,6 @@ import {
 } from '../shared/previewProtocol';
 
 export interface PreviewInspection {
-    width?: number;
     /** Undefined follows launch choice; null selects Auto; a screen ID selects Default. */
     layouts?: Record<string, string | null>;
 }
@@ -89,13 +88,13 @@ export function projectPreview(
     diagnostics: PreviewDiagnostic[] = []
 ): PreviewDrawing {
     const screens = screenFrames(authoredDocument);
-    const viewportWidth = inspection.width ?? session?.viewport?.width;
+    const viewportWidth = session?.viewport?.width;
     const address = {
         simulation: context,
         session: session?.modes,
         sessionScreenId: session?.scope === 'all-screens' ? undefined : session?.screenId
     };
-    // Without an inspection viewport, bindings and Hug/Fill still define each screen's size.
+    // Without a viewport, bindings and Hug/Fill still define each screen's size.
     const intrinsic =
         viewportWidth === undefined &&
         screens.some((screen) => screen.bindings?.width || screen.bindings?.height || screen.sizing)

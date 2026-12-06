@@ -15,6 +15,8 @@ import { screenLayoutsDocument } from './support/screenLayouts';
 import { automaticLayoutsPrototype } from './support/automaticScreenLayouts';
 import { editableScreenView } from 'src/app/screenViewEditing';
 
+const atWidth = (width: number) => ({ modes: {}, viewport: { width, height: 480 } });
+
 it('uses inclusive minimum widths while explicit and legacy default choices win', () => {
     const document = screenLayoutsDocument();
     document.frames.home.responsiveLayouts = {
@@ -133,24 +135,28 @@ it('retains explicit Preview choices through viewport changes and applies width 
         viewport: { width: 320, height: 480 },
         layoutMode: 'auto' as const
     };
-    const auto = projectPreview(document, {}, [], session, { width: 640 });
+    const auto = projectPreview(document, {}, [], {
+        ...session,
+        viewport: { width: 640, height: 480 }
+    });
     expect(auto.screens[0].nodes.map((node) => node.key)).toEqual([
         'home/wide-name',
         'home/wide-next'
     ]);
     expect(auto.screens.every((screen) => screen.width === 640)).toBe(true);
-    const inspected = projectPreview(document, {}, [], session, {
-        width: 800,
-        layouts: { home: 'home' }
-    });
-    expect(inspected.screens[0].nodes.map((node) => node.key)).toEqual(['home/next', 'home/name']);
-    const manual = projectPreview(
+    const inspected = projectPreview(
         document,
         {},
         [],
-        { ...session, layoutMode: undefined },
-        { width: 800 }
+        { ...session, viewport: { width: 800, height: 480 } },
+        { layouts: { home: 'home' } }
     );
+    expect(inspected.screens[0].nodes.map((node) => node.key)).toEqual(['home/next', 'home/name']);
+    const manual = projectPreview(document, {}, [], {
+        ...session,
+        layoutMode: undefined,
+        viewport: { width: 800, height: 480 }
+    });
     expect(manual.screens[0].nodes.map((node) => node.key)).toEqual(['home/next', 'home/name']);
     expect(document.frames.view.size.width).toBe(320);
 });
@@ -158,16 +164,16 @@ it('retains explicit Preview choices through viewport changes and applies width 
 it('shares input state only through explicit control and compatible property identities, retaining button actions', () => {
     const document = automaticLayoutsPrototype();
     const input = (width: number) =>
-        projectPreview(document, {}, [], null, { width }).screens[0].nodes.find(
+        projectPreview(document, {}, [], atWidth(width)).screens[0].nodes.find(
             (node) => node.control?.role === 'input'
         )!;
     expect(input(320).control!.stateKey).toBe(input(800).control!.stateKey);
     const incompatible = automaticLayoutsPrototype(false);
-    const alternate = projectPreview(incompatible, {}, [], null, { width: 800 });
+    const alternate = projectPreview(incompatible, {}, [], atWidth(800));
     expect(
         alternate.screens[0].nodes.find((node) => node.control?.role === 'input')!.control!.stateKey
     ).not.toBe(input(320).control!.stateKey);
-    const read = readPreview(projectPreview(document, {}, [], null, { width: 800 }));
+    const read = readPreview(projectPreview(document, {}, [], atWidth(800)));
     expect(
         read.screens[0].nodes.find((node) => node.control?.role === 'button')!.control!.navigateTo
     ).toBe('details');
@@ -180,7 +186,7 @@ it('does not share state for duplicate input identities in one layout', () => {
     const document = automaticLayoutsPrototype();
     document.shapes['wide-name'].parentFrameId = 'home';
     const warnings: string[] = [];
-    const preview = projectPreview(document, {}, warnings, null, { width: 320 });
+    const preview = projectPreview(document, {}, warnings, atWidth(320));
     const inputs = preview.screens[0].nodes.filter((node) => node.control?.role === 'input');
     expect(inputs).toHaveLength(2);
     expect(inputs.every((node) => node.control?.stateKey === undefined)).toBe(true);
@@ -320,22 +326,19 @@ it('refuses rule edits on locked screens and validates the extended Preview cont
     ).toThrow('Invalid preview control');
 });
 
-it.each(['launch', 'inspection'] as const)(
+it.each(['launch', 'resize'] as const)(
     'preserves destination height constraints when %s sets only its width',
     (kind) => {
         const document = automaticLayoutsPrototype();
         document.frames.details.sizing = { height: { mode: 'fixed', min: 700 } };
         const before = json(document.frames);
-        const session =
-            kind === 'launch'
-                ? { modes: {}, screenId: 'home', viewport: { width: 320, height: 480 } }
-                : undefined;
         const drawing = projectPreview(
             document,
             {},
             [],
-            session,
-            kind === 'inspection' ? { width: 800 } : {}
+            kind === 'launch'
+                ? { modes: {}, screenId: 'home', viewport: { width: 320, height: 480 } }
+                : atWidth(800)
         );
         expect(drawing.screens.find((screen) => screen.id === 'details')).toMatchObject({
             width: kind === 'launch' ? 320 : 800,

@@ -792,15 +792,6 @@ export type Application = {
     /** Where that chat is shown: its docked panel, or the bar over the canvas. */
     aiEditView: 'panel' | 'bar';
     guideDragActive: boolean;
-    previewDocumentId: string | null;
-    /** Modes captured when Preview opens, independent of later canvas simulation changes. */
-    previewModeContext: {
-        modes: VariableContext;
-        screenId?: string;
-        viewport?: Size;
-        layoutId?: string;
-        layoutMode?: 'auto';
-    } | null;
     devices: HashTable<Device>;
     documents: HashTable<Document>;
     documentsIds: string[];

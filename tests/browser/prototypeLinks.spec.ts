@@ -163,7 +163,6 @@ test('shares the chosen context as an independent snapshot, plays without cookie
     await expect(recipient.getByRole('combobox', { name: 'Preview page' })).toHaveValue('details');
     await expect(recipient.locator('svg')).toHaveAttribute('width', '640');
     await expect(recipient.locator('svg text').first()).toHaveCSS('fill', 'rgb(221, 238, 255)');
-    await expect(recipient.getByLabel('Preview width')).toHaveCount(0);
     await expect(recipient.getByLabel('Preview layout')).toHaveCount(0);
     await recipient.getByLabel('Preview page').selectOption('home');
     await recipient.getByRole('textbox', { name: 'Your name' }).fill('Recipient only');

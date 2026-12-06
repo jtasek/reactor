@@ -651,8 +651,8 @@ views. `screenLayouts.ts` resolves the greatest inclusive width threshold; expli
 win, and absent Auto preserves legacy Default. Rules may target the screen ID for Default.
 Missing targets and duplicate thresholds remain durable and diagnosable; ties sort by layout ID.
 Clone/paste remaps rules to the copied trees (rule links may reference later frames in that batch).
-Preview protocol v3 carries local layout choices and explicit input state keys. Width inspection
-applies to every destination; per-screen choices survive navigation but never enter document data.
+Preview protocol v3 carries local layout choices and explicit input state keys. The Prototype
+width applies to every destination; per-screen choices survive navigation but never enter document data.
 `RoleSettings.controlId` on an Input instance links it across layouts only with the same screen,
 component family and exposed Value property. Duplicate identities disable sharing with a warning;
 absent/incompatible controls reset. Buttons always use the active instance's authored action.
@@ -758,10 +758,10 @@ mode and its source. Authored choices are separate undo batches; local simulatio
 Empty maps are initialized at creation/read/migration so independent dimension edits merge.
 Artwork, nested instances, thumbnails and Preview use the same contexts without shared color
 or geometry writes. Default-mode selections always use base values. Instance mode metadata
-does not change `shapeGeometryKey` or force measurements. Preview captures a view's manual/explicit screen-root
-modes and start screen in local `previewModeContext`; descendants still override them, and
+does not change `shapeGeometryKey` or force measurements. Prototype seeds its session from a view's
+manual/explicit screen-root modes and start screen (`previewModes`); descendants still override them, and
 other Screens keep their own choices. Automatic width-selected modes are omitted from the
-snapshot so they follow Preview width changes; explicit Screen/view choices still win.
+seed so they follow Prototype width changes; explicit Screen/view choices still win.
 Manual launch inherits screen defaults. Session choices stay independent of later view/simulation edits.
 Clipboard transfers retain instance/frame choices and their dimension definitions, including
 dimensions used only by mode overrides; `pasteDimensions` reuses a target dimension with the
@@ -779,7 +779,7 @@ R4.4b extends this to contextual component geometry, typography and standalone C
 Inspector disables incompatible new mode bindings and describes the supported scope. Frame
 copying keeps base binding inputs while retaining projected placement, transfers dependencies,
 and remaps references before frame operations. Marquee projection caching is bypassed for numeric
-layout documents so changed inputs cannot leave stale hit bounds. Preview launch snapshots the
+layout documents so changed inputs cannot leave stale hit bounds. Prototype launch takes the
 view's viewport as well as its modes. The shared size/cycle evaluator remains authoritative.
 Schema v17 adds text mode values and optional `Text.wrapWidth`. `contextualGeometry` resolves
 instance paths recursively, respecting explicit property overrides, and `textMeasurement` caches
@@ -1310,7 +1310,7 @@ the last valid preview. `projectPreview` returns a drawing with image hash refer
 and allowlists the complete payload. Use `effects.assets.read` for local/authorized sync bytes,
 never arbitrary URLs. Verify content/hash, per-file bounds and decoding; keep the 8 MiB bound on
 decoded image bytes (`MAX_PREVIEW_IMAGE_BYTES`), separate from the drawing's 8 MiB JSON bound.
-Each channel sends an image once; later updates refer to it and `readPreview(value, known)` resolves it. Cache only for the open panel, prune unused entries, retry missing resources and
+Each channel sends an image once; later updates refer to it and `readPreview(value, known)` resolves it. Cache only for the open player, prune unused entries, retry missing resources and
 abort stale preparations. The sandbox receives only raster data URLs, with no new CSP origins. Its version handshake
 must succeed before the editor sends any application data; mismatches show an update notice.
 The canvas and runtime share the default outline token; text keeps the canvas font fallback.
@@ -1319,13 +1319,12 @@ List repetition remains a later increment. See README for hosting configuration.
 
 ## Prototype workspace
 
-`/prototype` (`pages/Prototype.tsx`) is a separately invoked lazy player. Its local `PreviewSession`
-is seeded once from `previewModes` or a validated Flow screen query, never stored in a document.
-`scope: all-screens` applies session viewport height as well as width and mode choices across
-navigation. Compact Preview retains its launch-screen scope and other destinations' height
-constraints. Both use `InteractivePreview`, its abortable image preparation, validated channel,
-opaque sandbox and last-valid projection. The runtime's `player=prototype` display hint hides
-its duplicate width/reset controls; it grants no permissions and changes no protocol payload.
+`/prototype` (`pages/Prototype.tsx`) is the only player (whole-app step C13 removed the editor's
+Preview panel). Its local `PreviewSession` is seeded once from `prototypeModes` or a validated
+screen query, never stored in a document. `scope: all-screens` applies session viewport height as
+well as width and mode choices across navigation. It uses `InteractivePreview`, its abortable image
+preparation, validated channel, opaque sandbox and last-valid projection. Inside the editor the
+runtime never draws its own page picker or Restart; only `/share` and downloaded packages do.
 Changing start screen, Reset or closing remounts/ends the runtime and clears local input state;
 viewport/mode changes keep it alive, preserving compatible state keys. Layout inspection remains
 per-screen and local; Prototype also receives inspection choices to include in shared snapshots. `PreviewDiagnostic` IDs stay in the editor, with Inspect links selecting

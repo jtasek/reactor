@@ -440,8 +440,6 @@ function PrototypeWorkspace() {
                             frame ? framed(deviceOfSize(DEVICE_SIZES, session.viewport)) : undefined
                         }
                         onScreen={setShownScreen}
-                        onWidth={(value) => resize('width', value)}
-                        onReset={reset}
                         onInspection={setInspection}
                         onLocate={locate}
                     />

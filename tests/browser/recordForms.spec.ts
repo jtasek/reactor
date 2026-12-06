@@ -2,8 +2,9 @@ import { expect, test } from '@playwright/test';
 import { recordDetailFixture } from '../support/dataList';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { openEditor } from './support/editor';
+import { openPrototype } from './support/prototypeControls';
 
-async function openFormEditor(
+async function openFormPlayer(
     page: import('@playwright/test').Page,
     change?: (document: ReturnType<typeof recordDetailFixture>['document']) => void
 ) {
@@ -35,19 +36,19 @@ async function openFormEditor(
         )
     );
     await openEditor(page);
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    const preview = await openPrototype(page);
     await expect(page.locator('iframe[title="Application preview"]')).toBeVisible();
     // The host's loading message moves the iframe when the runtime acknowledges its drawing.
     await expect(page.getByText('Loading preview…', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Preparing preview images…', { exact: true })).toHaveCount(0);
 
-    return page.frameLocator('iframe[title="Application preview"]');
+    return preview;
 }
 
 test('validates a record form, saves into list and detail, cancels drafts and resets sample values', async ({
     page
 }, info) => {
-    const preview = await openFormEditor(page);
+    const preview = await openFormPlayer(page);
     await expect(page.getByRole('button', { name: 'Edit record', exact: true })).toBeDisabled();
     await preview.getByRole('button', { name: 'Ada', exact: true }).click();
     await preview.getByRole('textbox', { name: 'Ada', exact: true }).fill('Unrelated input draft');
@@ -85,11 +86,11 @@ test('validates a record form, saves into list and detail, cancels drafts and re
     await expect(preview.getByRole('textbox', { name: 'Countess', exact: true })).toHaveValue(
         'Countess'
     );
-    await preview.getByLabel('Preview page').selectOption('home');
+    await page.getByLabel('Preview page').selectOption('home');
     await expect(preview.getByRole('button', { name: 'Countess', exact: true })).toBeVisible();
     await preview.getByRole('button', { name: 'Grace', exact: true }).click();
     await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toHaveValue('Grace');
-    await preview.getByRole('button', { name: 'Restart preview' }).click();
+    await page.getByRole('button', { name: 'Restart prototype' }).click();
     await expect(preview.getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
     await expect(preview.getByRole('button', { name: 'Countess', exact: true })).toHaveCount(0);
 });
@@ -98,7 +99,7 @@ test('keeps saved form values out of a second player and the persisted document'
     page,
     context
 }) => {
-    const preview = await openFormEditor(page);
+    const preview = await openFormPlayer(page);
     await preview.getByRole('button', { name: 'Ada', exact: true }).click();
     await page.getByRole('button', { name: 'Edit record', exact: true }).click();
     const form = page.getByRole('dialog', { name: 'Edit Customers record' });
@@ -109,13 +110,12 @@ test('keeps saved form values out of a second player and the persisted document'
     );
     const other = await context.newPage();
     await openEditor(other);
-    await other.getByRole('button', { name: 'Preview', exact: true }).click();
-    const second = other.frameLocator('iframe[title="Application preview"]');
+    const second = await openPrototype(other);
     await expect(second.getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
     await expect(second.getByRole('button', { name: 'Private', exact: true })).toHaveCount(0);
     await page.reload();
     await openEditor(page);
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await openPrototype(page);
     await expect(preview.getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
     await other.close();
 });
@@ -123,9 +123,7 @@ test('keeps saved form values out of a second player and the persisted document'
 test('supports the full Prototype header, narrow form layout, Escape and Restart', async ({
     page
 }, info) => {
-    await openFormEditor(page);
-    await page.getByRole('link', { name: 'Open prototype' }).click();
-    const preview = page.frameLocator('iframe[title="Application preview"]');
+    const preview = await openFormPlayer(page);
     await preview.getByRole('button', { name: 'Ada', exact: true }).click();
     await page.setViewportSize({ width: 600, height: 850 });
     const edit = page.getByRole('button', { name: 'Edit record', exact: true });
@@ -152,7 +150,7 @@ test('refuses a stale form after the record changes in another editor', async ({
     page,
     context
 }) => {
-    const preview = await openFormEditor(page);
+    const preview = await openFormPlayer(page);
     await preview.getByRole('button', { name: 'Ada', exact: true }).click();
     await page.getByRole('button', { name: 'Edit record', exact: true }).click();
     const form = page.getByRole('dialog', { name: 'Edit Customers record' });
@@ -183,8 +181,7 @@ test('hides Edit record in a preview with no selected-record binding', async ({ 
         )
     );
     await openEditor(page);
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const preview = page.frameLocator('iframe[title="Application preview"]');
+    const preview = await openPrototype(page);
     await expect(preview.getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit record', exact: true })).toHaveCount(0);
 });
@@ -192,7 +189,7 @@ test('hides Edit record in a preview with no selected-record binding', async ({ 
 test('refuses a record that breaks a rule and shows each message where it belongs', async ({
     page
 }, info) => {
-    const preview = await openFormEditor(page, (document) => {
+    const preview = await openFormPlayer(page, (document) => {
         document.dataRules.adult = {
             id: 'adult',
             entityId: 'customers',

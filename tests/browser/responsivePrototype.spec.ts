@@ -48,13 +48,11 @@ test('launches from a view, carries viewport and modes across navigation and pre
     await width(page, '800');
     await expect(runtime.locator('svg')).toHaveAttribute('viewBox', '1000 0 800 480');
     await expect(input).toHaveValue('Ada');
-    await expect(runtime.getByLabel('Preview width')).toHaveCount(0);
     await expect(runtime.getByLabel('Preview page')).toHaveCount(0);
-    await expect(runtime.getByLabel('Preview layout')).toHaveCount(0);
     const bounds = await runtime.locator('svg').boundingBox();
     const stage = await page.locator('iframe').boundingBox();
     expect(Math.abs(bounds!.x + bounds!.width / 2 - stage!.x - stage!.width / 2)).toBeLessThan(2);
-    await expect(runtime.getByRole('button', { name: 'Restart preview' })).toHaveCount(0);
+    await expect(runtime.getByRole('button', { name: 'Restart prototype' })).toHaveCount(0);
     await width(page, '0');
     await expectPrototypeSetting(page, 'Prototype width', '800');
     await setPrototypeSetting(page, 'Prototype height', '900');
@@ -293,38 +291,6 @@ test('keeps setup out of the player, restores focus and preserves input when cha
     await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
-test('keeps navigation in an older runtime without sending unsupported player commands', async ({
-    page
-}) => {
-    await seed(page);
-    await page.route('http://127.0.0.1:4194/?player=prototype', (route) =>
-        route.fulfill({
-            contentType: 'text/html',
-            body: `<html><body><label>Page <select aria-label="Preview page"><option>Home</option></select></label><p></p><script>
-                window.addEventListener('message', (event) => {
-                    const port = event.ports[0];
-                    port.onmessage = (message) => {
-                        if (message.data.type) {
-                            document.body.textContent = 'Unsupported command';
-                            return;
-                        }
-                        document.querySelector('p').textContent = 'Drawing received';
-                    };
-                    setTimeout(() => port.postMessage({type: 'ready', version: 3}), 1500);
-                });
-            </script></body></html>`
-        })
-    );
-    await page.goto('/prototype');
-    // Until the runtime answers, the picker holds its place so the toolbar doesn't shift.
-    await expect(page.getByLabel('Preview page')).toBeDisabled();
-    await expect(player(page).getByText('Drawing received')).toBeVisible();
-    await expect(player(page).getByLabel('Preview page')).toBeVisible();
-    await expect(page.getByLabel('Preview page')).toHaveCount(0);
-    await expect(player(page).getByText('Unsupported command')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Prototype settings' })).toBeVisible();
-});
-
 test('picks the prototype size from phones, tablets and desktops, upright or turned', async ({
     page
 }) => {
@@ -374,42 +340,4 @@ test('picks the prototype size from phones, tablets and desktops, upright or tur
     await menu.getByRole('button', { name: 'Desktop 1440 × 900' }).click();
     await expect(landscape).toBeDisabled();
     await expect(runtime.locator('svg')).toHaveAttribute('width', '1440');
-});
-
-test('does not send device-frame commands to an outline-only runtime', async ({ page }) => {
-    await seed(page);
-    await page.route('http://127.0.0.1:4194/?player=prototype', (route) =>
-        route.fulfill({
-            contentType: 'text/html',
-            body: `<html><body data-unsupported="none" data-draws="0"><p></p><script>
-                window.addEventListener('message', (event) => {
-                    const port = event.ports[0];
-                    port.onmessage = (message) => {
-                        const type = message.data.type;
-                        if (type && !['player-controls', 'outline', 'select-screen'].includes(type)) {
-                            document.body.dataset.unsupported = type;
-                            return;
-                        }
-                        if (!type) {
-                            document.querySelector('p').textContent = 'Drawing received';
-                            document.body.dataset.draws = String(Number(document.body.dataset.draws) + 1);
-                        }
-                    };
-                    port.postMessage({type: 'ready', version: 3, playerControls: true, outline: true});
-                });
-            </script></body></html>`
-        })
-    );
-    await page.goto('/prototype');
-    const runtime = player(page);
-    await expect(runtime.getByText('Drawing received')).toBeVisible();
-    await expect(runtime.locator('body')).toHaveAttribute('data-unsupported', 'none');
-    const devices = await openDeviceMenu(page);
-    await devices.getByRole('button', { name: 'iPhone 15 393 × 852' }).click();
-    await expect(page.getByRole('button', { name: 'Device', exact: true })).toContainText(
-        'iPhone 15'
-    );
-    // The updated drawing has arrived, including commands sent on device changes.
-    await expect(runtime.locator('body')).toHaveAttribute('data-unsupported', 'none');
-    await expect(page.getByText('Preview needs attention')).toHaveCount(0);
 });

@@ -4,6 +4,7 @@ import { screenLayoutsDocument } from '../support/screenLayouts';
 import { createDocument, createShape } from 'src/app/factories';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { openEditor, pointer, selectTool } from './support/editor';
+import { backToCanvas, openPrototype } from './support/prototypeControls';
 
 async function openLayouts(page: Page, document = screenLayoutsDocument()) {
     const saved = serializePersistedState({
@@ -42,10 +43,10 @@ test('chooses separate artwork, previews the same destination and retains choice
     await expect(choice).toHaveValue('compact');
     await expect(inspector.getByRole('button', { name: 'Used in 1 view' })).toBeVisible();
     await expect(inspector.getByText('Edits belong', { exact: false })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const runtime = page.frameLocator('iframe[title="Application preview"]');
+    const runtime = await openPrototype(page);
     await expect(runtime.locator('rect[width="200"]')).toHaveCount(1);
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await backToCanvas(page);
+    await selectView(page, 'mobile');
     await choice.selectOption('');
     await expect(mobile.locator('[data-cy="Default body"]')).toHaveAttribute('width', '220');
     await expect(mobile.locator('[data-cy="Compact body"]')).toHaveCount(0);
@@ -120,8 +121,7 @@ test('previews an alternate while the unused default layout overflows', async ({
     const { mobile } = await openLayouts(page, document);
     await selectView(page, 'mobile');
     await expect(mobile).not.toContainText('Contents overflow');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const runtime = page.frameLocator('iframe[title="Application preview"]');
+    const runtime = await openPrototype(page);
     await expect(runtime.locator('rect[width="200"]')).toHaveCount(1);
 });
 
