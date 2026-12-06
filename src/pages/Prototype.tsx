@@ -19,7 +19,6 @@ import { DEVICE_SIZES, deviceOfSize } from 'src/app/services/deviceSizes';
 import { SharePrototype } from './SharePrototype';
 import { DownloadPrototype } from './DownloadPrototype';
 import { AccessibilityCheck } from './AccessibilityCheck';
-import { Guide } from 'src/ui/components/FirstRun/Guide';
 import { registerEditor } from './registerEditor';
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useAiAvailable } from 'src/app/aiHooks';
@@ -461,7 +460,6 @@ function PrototypeWorkspace() {
                     </div>
                 </Suspense>
             )}
-            <Guide page="prototype" />
         </main>
     );
 }

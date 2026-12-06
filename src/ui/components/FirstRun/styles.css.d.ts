@@ -1,9 +1,6 @@
 declare namespace StylesCssNamespace {
     export interface IStylesCss {
         blank: string;
-        guide: string;
-        hidden: string;
-        mark: string;
         start: string;
         template: string;
         templates: string;

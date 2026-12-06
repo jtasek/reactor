@@ -962,6 +962,9 @@ end to end against PostgreSQL signed out, through sign-up and the move, to a lin
 under a minute. Not yet: editing a Screen view's text on the canvas, and a fitted camera for
 a document reopened after the move. Step 9 is complete.
 
+The guide card ("Share your first prototype") was removed on 2026-12-06 at JT's request; the
+starter templates on an empty canvas and Sign in to share stay.
+
 
 ## S1 step 10: Housekeeping
 

@@ -1,14 +1,12 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { useActions, useAppState } from 'src/app/hooks';
 import { markStarted, takeOpenAfterSignIn, useStarted } from 'src/app/firstRun';
-import { Guide } from './Guide';
 
 const StartPanel = lazy(() => import(/* webpackChunkName: "starter-templates" */ './StartPanel'));
 
 /**
  * The editor's first-run path: until the person has started a document on this device,
- * starter templates on an empty canvas; then a guide through editing, playing and sharing
- * the document started from one.
+ * starter templates on an empty canvas.
  */
 export function FirstRun() {
     const { openDocument } = useActions();
@@ -54,5 +52,5 @@ export function FirstRun() {
         );
     }
 
-    return <Guide page="editor" />;
+    return null;
 }
