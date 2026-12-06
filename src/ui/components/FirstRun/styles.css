@@ -80,3 +80,9 @@
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 2px;
 }
+
+@media (max-width: 36rem) {
+    .templates {
+        grid-template-columns: 1fr;
+    }
+}

@@ -4,6 +4,7 @@ import { screenFrames } from 'src/app/screens';
 import { Button } from 'src/ui/components/Controls';
 import { DocumentThumbnail } from 'src/ui/components/DocumentList/DocumentThumbnail';
 import { PageBar } from 'src/ui/components/PageBar';
+import { useOpenAfterSignIn } from 'src/ui/components/FirstRun';
 import styles from './PhoneNotice.css';
 
 const KEY = 'reactor.phoneEditing';
@@ -25,6 +26,7 @@ export const PhoneNotice: FC<{ onEdit: () => void }> = ({ onEdit }) => {
     const document = useCurrentDocument();
     const effects = useEffects();
     const playable = screenFrames(document).length > 0;
+    useOpenAfterSignIn();
     const edit = () => {
         try {
             sessionStorage.setItem(KEY, 'on');
