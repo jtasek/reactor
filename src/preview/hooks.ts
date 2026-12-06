@@ -12,26 +12,18 @@ export interface PreviewProjection {
     problem: string | null;
     warnings: string[];
     diagnostics: PreviewDiagnostic[];
-    /** True while a pointer gesture runs; the preview catches up when it ends. */
-    paused: boolean;
 }
 
 /** Read the drawing while Overmind tracks its actual dependencies. Image preparation
  * and final validation happen before transmission. Serialization avoids rebuilding an
- * unchanged view after selection-only edits. During a
- * drag only the gesture kind is read, so pointer moves don't rebuild the preview. */
+ * unchanged view after selection-only edits. */
 export const usePreviewProjection = (
-    inspection: PreviewInspection = {},
-    session?: PreviewSession,
-    records?: RecordSession
+    inspection: PreviewInspection,
+    session: PreviewSession,
+    records: RecordSession
 ) =>
     useAppState((state): PreviewProjection => {
-        if (state.events.pointer.gesture.kind !== 'idle') {
-            return { serialized: null, problem: null, warnings: [], diagnostics: [], paused: true };
-        }
-        const document = records
-            ? sessionDocument(state.currentDocument, records)
-            : state.currentDocument;
+        const document = sessionDocument(state.currentDocument, records);
         const warnings: string[] = [];
         const diagnostics: PreviewDiagnostic[] = [];
         // One entry per record and message, even when a source child is drawn by many instances.
@@ -54,7 +46,7 @@ export const usePreviewProjection = (
                 document,
                 {},
                 warnings,
-                session ?? state.previewModeContext,
+                session,
                 inspection,
                 diagnostics
             );
@@ -63,16 +55,14 @@ export const usePreviewProjection = (
                 serialized: JSON.stringify(drawing),
                 problem: null,
                 warnings: [...new Set(warnings)],
-                diagnostics: namedDiagnostics(),
-                paused: false
+                diagnostics: namedDiagnostics()
             };
         } catch (error) {
             return {
                 serialized: null,
                 problem: error instanceof Error ? error.message : 'Preview could not be updated.',
                 warnings: [],
-                diagnostics: namedDiagnostics(),
-                paused: false
+                diagnostics: namedDiagnostics()
             };
         }
     });

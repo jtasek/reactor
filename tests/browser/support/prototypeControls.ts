@@ -45,3 +45,14 @@ export async function setPrototypeSetting(page: Page, name: string, value: strin
 export async function expectPrototypeSetting(page: Page, name: string, value: string) {
     await withSetting(page, name, (field) => expect(field).toHaveValue(value));
 }
+
+/** Opens Prototype from the editor's rail; it starts at the selected page. */
+export async function openPrototype(page: Page) {
+    await page.getByRole('link', { name: 'Open prototype' }).click();
+
+    return page.frameLocator('iframe[title="Application preview"]');
+}
+
+export async function backToCanvas(page: Page) {
+    await page.getByRole('link', { name: 'Back to canvas', exact: true }).click();
+}

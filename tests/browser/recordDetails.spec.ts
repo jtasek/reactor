@@ -4,6 +4,7 @@ import { serializePersistedState } from 'src/app/services/documentStorage';
 import { projectPreview } from 'src/preview/project';
 import { PREVIEW_PROTOCOL_VERSION } from 'src/shared/previewProtocol';
 import { openEditor } from './support/editor';
+import { openPrototype } from './support/prototypeControls';
 
 test('configures selected-record binding and navigates by keyboard with isolated values and Reset', async ({
     page
@@ -36,34 +37,29 @@ test('configures selected-record binding and navigates by keyboard with isolated
     await expect(binding.getByLabel('Data field for Label')).toHaveValue('name');
     await binding.getByLabel('Show', { exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath('record-inspector.png') });
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const preview = page.frameLocator('iframe[title="Application preview"]');
-    await preview.getByLabel('Preview page').selectOption('details');
+    const preview = await openPrototype(page);
+    await page.getByLabel('Preview page').selectOption('details');
     await expect(preview.getByRole('textbox', { name: 'Your name', exact: true })).toHaveValue(
         'Your name'
     );
-    await preview.getByLabel('Preview page').selectOption('home');
+    await page.getByLabel('Preview page').selectOption('home');
     const ada = preview.getByRole('button', { name: 'Ada', exact: true });
     await ada.focus();
     await ada.press('Enter');
-    await expect(preview.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Preview page')).toHaveValue('details');
     await expect(preview.getByRole('textbox', { name: 'Ada', exact: true })).toHaveValue('Ada');
     await preview.getByRole('textbox', { name: 'Ada', exact: true }).fill('Edited Ada');
-    await preview.getByLabel('Preview page').selectOption('home');
+    await page.getByLabel('Preview page').selectOption('home');
     await preview.getByRole('button', { name: 'Grace', exact: true }).click();
     await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toHaveValue('Grace');
-    await preview.getByLabel('Preview page').selectOption('home');
+    await page.getByLabel('Preview page').selectOption('home');
     await ada.click();
     await expect(preview.getByRole('textbox', { name: 'Ada', exact: true })).toHaveValue(
         'Edited Ada'
     );
     await page.screenshot({ path: info.outputPath('record-detail.png') });
-    await binding.getByLabel('Data field for Label').selectOption('nickname');
-    await expect(preview.getByRole('textbox', { name: 'Countess', exact: true })).toHaveValue(
-        'Countess'
-    );
-    await preview.getByRole('button', { name: 'Restart preview' }).click();
-    await preview.getByLabel('Preview page').selectOption('details');
+    await page.getByRole('button', { name: 'Restart prototype' }).click();
+    await page.getByLabel('Preview page').selectOption('details');
     await expect(preview.getByRole('textbox', { name: 'Your name', exact: true })).toHaveValue(
         'Your name'
     );
@@ -74,6 +70,13 @@ test('configures selected-record binding and navigates by keyboard with isolated
         .getByRole('button', { name: 'Customer details', exact: true })
         .click();
     await expect(binding.getByLabel('Show', { exact: true })).toHaveValue('record');
+    await binding.getByLabel('Data field for Label').selectOption('nickname');
+    await openPrototype(page);
+    await page.getByLabel('Preview page').selectOption('home');
+    await preview.getByRole('button', { name: 'Ada', exact: true }).click();
+    await expect(preview.getByRole('textbox', { name: 'Countess', exact: true })).toHaveValue(
+        'Countess'
+    );
 });
 
 test('shared prototype sessions keep record selection and inputs private to each player', async ({

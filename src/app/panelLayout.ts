@@ -3,7 +3,6 @@ import type { PanelPlacement } from './types';
 export const PANEL_LAYOUT_KEY = 'reactor:panel-layout';
 
 export const DEFAULT_PANEL_LAYOUT: Record<string, PanelPlacement> = {
-    preview: { dock: null, position: { x: 380, y: 80 }, size: { width: 440, height: 560 } },
     aiEdit: { dock: null, position: { x: 960, y: 80 }, size: { width: 300, height: 600 } },
     explorer: { dock: 'left', position: { x: 12, y: 12 } },
     components: { dock: 'left', position: { x: 12, y: 12 } },
@@ -15,7 +14,6 @@ export const DEFAULT_PANEL_LAYOUT: Record<string, PanelPlacement> = {
     documentInfo: { dock: null, position: { x: 1050, y: 80 } },
     dataView: { dock: null, position: { x: 200, y: 64 }, size: { width: 820, height: 620 } },
     stats: { dock: 'bottom-right', position: { x: 900, y: 550 } },
-    // Offset from Preview's default so both title bars stay reachable when both are open.
     variables: { dock: null, position: { x: 420, y: 120 }, size: { width: 680, height: 560 } }
 };
 

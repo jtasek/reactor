@@ -6,14 +6,12 @@ import {
     SlidersHorizontal,
     Ellipsis,
     Sparkles,
-    Play,
     Share2,
     Braces,
     Workflow,
     MonitorPlay
 } from 'lucide-react';
 
-import { usePreviewOpen } from 'src/app/previewHooks';
 import { useAiAvailable } from 'src/app/aiHooks';
 import { useAccount, useActions, useControls } from 'src/app/hooks';
 import { RULER_SIZE_PX } from 'src/app/rulers';
@@ -24,8 +22,7 @@ import styles from './styles.css';
 
 export const ApplicationBar: FC = () => {
     const { explorer, components, inspector, controlPanel, rulers } = useControls();
-    const previewOpen = usePreviewOpen();
-    const { ui, requestAiEdit, togglePreview } = useActions();
+    const { ui, requestAiEdit } = useActions();
     const aiAvailable = useAiAvailable();
     const account = useAccount();
 
@@ -103,16 +100,6 @@ export const ApplicationBar: FC = () => {
                 onClick={() => ui.toggleControlVisibility('controlPanel')}
             >
                 <Icon icon={{ component: Ellipsis, size: 20 }} />
-            </button>
-            <button
-                className={styles.button}
-                type="button"
-                aria-label="Preview"
-                title="Preview"
-                aria-pressed={previewOpen}
-                onClick={() => togglePreview()}
-            >
-                <Icon icon={{ component: Play, size: 20 }} />
             </button>
             {aiAvailable && (
                 <>

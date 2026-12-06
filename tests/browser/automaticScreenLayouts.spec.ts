@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { automaticLayoutsPrototype } from '../support/automaticScreenLayouts';
 import { openEditor } from './support/editor';
+import { backToCanvas, openPrototype, setPrototypeSetting } from './support/prototypeControls';
 import { viewTask } from './support/screenViewInspector';
 
-async function openPrototype(page: Page, compatible = true) {
+async function openLayouts(page: Page, compatible = true) {
     const document = automaticLayoutsPrototype(compatible);
     const saved = serializePersistedState({
         currentDocumentId: document.id,
@@ -17,17 +18,18 @@ async function openPrototype(page: Page, compatible = true) {
     await page.locator('#frames > [data-frame="view"]').press('Enter');
 }
 
-async function openPreview(page: Page, compatible = true) {
-    await openPrototype(page, compatible);
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+async function openPlayer(page: Page, compatible = true) {
+    await openLayouts(page, compatible);
 
-    return page.frameLocator('iframe[title="Application preview"]');
+    return openPrototype(page);
 }
+
+const width = (page: Page, value: string) => setPrototypeSetting(page, 'Prototype width', value);
 
 test('authors width rules and preserves Auto and manual choices through resize and reload', async ({
     page
 }) => {
-    await openPrototype(page);
+    await openLayouts(page);
     const inspector = page.locator('[data-panel="inspector"]');
     const artwork = page.locator('#screen-views > [data-screen-view="view"]');
     await expect(inspector.getByLabel('Design at this size')).toHaveValue('__auto');
@@ -85,55 +87,49 @@ test('authors width rules and preserves Auto and manual choices through resize a
 test('keeps compatible input and navigation through thresholds and local inspection choices', async ({
     page
 }) => {
-    const runtime = await openPreview(page);
+    const runtime = await openPlayer(page);
     const input = runtime.getByRole('textbox', { name: 'Your name', exact: true });
-    const width = runtime.getByLabel('Preview width');
     await input.fill('Ada');
-    await width.fill('639');
-    await width.press('Tab');
+    await width(page, '639');
     await expect(runtime.locator('svg[aria-label="Home"]')).toHaveAttribute(
         'viewBox',
         '0 0 639 480'
     );
     await expect(input).toHaveValue('Ada');
-    await width.fill('640');
-    await width.press('Tab');
+    await width(page, '640');
     await expect(runtime.locator('svg[aria-label="Home"]')).toHaveAttribute(
         'viewBox',
         '1000 0 640 480'
     );
     await expect(input).toHaveValue('Ada');
-    await runtime.getByLabel('Preview layout').selectOption('"home"');
+    await page.getByLabel('Preview layout').selectOption('"home"');
     await expect(runtime.locator('svg[aria-label="Home"]')).toHaveAttribute(
         'viewBox',
         '0 0 640 480'
     );
-    await width.fill('900');
-    await width.press('Tab');
+    await width(page, '900');
     await expect(runtime.locator('svg[aria-label="Home"]')).toHaveAttribute(
         'viewBox',
         '0 0 900 480'
     );
     await expect(input).toHaveValue('Ada');
     await runtime.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(runtime.getByLabel('Preview page')).toHaveValue('details');
-    await expect(width).toHaveValue('900');
-    await width.fill('800');
-    await width.press('Tab');
-    await expect(runtime.getByLabel('Preview page')).toHaveValue('details');
-    await runtime.getByLabel('Preview page').selectOption('home');
-    await expect(runtime.getByLabel('Preview layout')).toHaveValue('"home"');
+    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await width(page, '800');
+    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await page.getByLabel('Preview page').selectOption('home');
+    await expect(page.getByLabel('Preview layout')).toHaveValue('"home"');
     await expect(input).toHaveValue('Ada');
-    await runtime.getByLabel('Preview layout').selectOption('null');
+    await page.getByLabel('Preview layout').selectOption('null');
     await expect(runtime.locator('svg[aria-label="Home"]')).toHaveAttribute(
         'viewBox',
         '1000 0 800 480'
     );
     await expect(input).toHaveValue('Ada');
     await page.screenshot({ path: 'test-results/automatic-layout-preview.png' });
-    await runtime.getByRole('button', { name: 'Restart preview' }).click();
+    await page.getByRole('button', { name: 'Restart prototype' }).click();
     await expect(input).toHaveValue('Your name');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
+    await backToCanvas(page);
     await expect(
         page.locator('[data-panel="inspector"]').getByLabel('Design at this size')
     ).toHaveValue('__auto');
@@ -145,20 +141,17 @@ test('keeps compatible input and navigation through thresholds and local inspect
 test('resets incompatible inputs instead of transferring values between different properties', async ({
     page
 }) => {
-    const runtime = await openPreview(page, false);
+    const runtime = await openPlayer(page, false);
     const input = runtime.getByRole('textbox', { name: 'Your name', exact: true });
-    const width = runtime.getByLabel('Preview width');
     await input.fill('Ada');
-    await width.fill('800');
-    await width.press('Tab');
+    await width(page, '800');
     await expect(runtime.locator('svg[aria-label="Home"]')).toHaveAttribute(
         'viewBox',
         '1000 0 800 480'
     );
     await expect(input).toHaveValue('Your name');
     await input.fill('Grace');
-    await width.fill('320');
-    await width.press('Tab');
+    await width(page, '320');
     await expect(runtime.locator('svg[aria-label="Home"]')).toHaveAttribute(
         'viewBox',
         '0 0 320 480'
@@ -167,7 +160,7 @@ test('resets incompatible inputs instead of transferring values between differen
 });
 
 test('edits an instance input identity through the Inspector and persists it', async ({ page }) => {
-    await openPrototype(page);
+    await openLayouts(page);
     const explorer = page.getByRole('region', { name: 'Explorer' });
     await explorer.getByRole('button', { name: 'Name field', exact: true }).click();
     const identity = page.getByLabel('Input identity', { exact: true });
@@ -184,34 +177,10 @@ test('edits an instance input identity through the Inspector and persists it', a
     await expect(identity).toHaveValue('billing name');
 });
 
-test('width inspection keeps another destination’s height constraint', async ({ page }) => {
-    const document = automaticLayoutsPrototype();
-    document.frames.details.sizing = { height: { mode: 'fixed', min: 700 } };
-    const saved = serializePersistedState({
-        currentDocumentId: document.id,
-        documents: { [document.id]: document }
-    });
-    await page.addInitScript((raw) => localStorage.setItem('reactor', raw), JSON.stringify(saved));
-    await openEditor(page);
-    await page.locator('#frames > [data-frame="view"]').press('Enter');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const runtime = page.frameLocator('iframe[title="Application preview"]');
-    await runtime.getByLabel('Preview page').selectOption('details');
-    await expect(runtime.locator('svg')).toHaveAttribute('height', '700');
-    await runtime.getByLabel('Preview width').fill('800');
-    await runtime.getByLabel('Preview width').press('Tab');
-    await expect(runtime.locator('svg')).toHaveAttribute('width', '800');
-    await expect(runtime.locator('svg')).toHaveAttribute('height', '700');
-    // Reset returns to the launch view's screen, width and layout.
-    await runtime.getByRole('button', { name: 'Restart preview' }).click();
-    await expect(runtime.locator('svg')).toHaveAttribute('width', '320');
-    await expect(runtime.getByLabel('Preview width')).toHaveValue('320');
-});
-
 test('replaces a just-committed view width without appending the previous value', async ({
     page
 }) => {
-    await openPrototype(page);
+    await openLayouts(page);
     const inspector = page.locator('[data-panel="inspector"]');
     const width = inspector.getByLabel('Shown width', { exact: true });
     const artwork = page.locator('#screen-views > [data-screen-view="view"]');

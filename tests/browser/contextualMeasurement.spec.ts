@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createDocument, createShape, createComponent } from 'src/app/factories';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { openEditor } from './support/editor';
+import { openPrototype } from './support/prototypeControls';
 import type { Frame } from 'src/app/types';
 
 async function openMeasurement(page: Page) {
@@ -133,8 +134,7 @@ test('draws different measured text per view and selects the full wrapped instan
     await expect(small.locator('text[data-cy="Greeting"]')).toHaveText('Hello');
     const lines = await large.locator('text[data-cy="Greeting"] tspan').allTextContents();
     await page.locator('#frames > [data-frame="large"]').press('Enter');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const runtime = page.frameLocator('iframe[title="Application preview"]');
+    const runtime = await openPrototype(page);
     await expect(runtime.locator('text[font-size="32"]')).toHaveCount(lines.length);
     expect(await runtime.locator('text[font-size="32"]').allTextContents()).toEqual(lines);
 });

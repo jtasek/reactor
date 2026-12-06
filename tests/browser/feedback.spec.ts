@@ -54,6 +54,6 @@ test('signed out, the editor offers no feedback button', async ({ page }) => {
 
     const bar = page.getByRole('navigation', { name: 'Application' });
 
-    await expect(bar.getByRole('button', { name: 'Preview' })).toBeVisible();
+    await expect(bar.getByRole('link', { name: 'Open prototype' })).toBeVisible();
     await expect(bar.getByRole('button', { name: 'Send feedback' })).toHaveCount(0);
 });

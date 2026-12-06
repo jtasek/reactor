@@ -384,8 +384,6 @@ export function createApplication(options: Partial<Application> = {}): Applicati
         aiEditDocumentId: null,
         aiEditView: 'panel',
         guideDragActive: false,
-        previewDocumentId: null,
-        previewModeContext: null,
         devices: {},
         notifications: [],
         providers: {},

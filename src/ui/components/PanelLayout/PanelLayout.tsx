@@ -311,32 +311,6 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
         }
     }, [floatingIds, raisePanel]);
 
-    useEffect(() => {
-        // Presses and focus inside an iframe (Preview's content) never reach this page,
-        // so a panel holding a focused iframe is raised when the window loses focus to it.
-        const raiseFocusedFrame = () => {
-            const frame = document.activeElement;
-            if (!(frame instanceof HTMLIFrameElement)) return;
-            const panel = frame.closest<HTMLElement>('[data-floating-panel]')?.dataset.panel;
-            if (panel) raisePanel(panel);
-        };
-        // Pressing a part of this page that takes no focus leaves focus in the iframe, so
-        // the next press inside it would not blur the window again. Release it first.
-        const releaseFrame = (event: globalThis.PointerEvent) => {
-            const frame = document.activeElement;
-            if (frame instanceof HTMLIFrameElement && event.target !== frame) {
-                frame.blur();
-            }
-        };
-
-        window.addEventListener('blur', raiseFocusedFrame);
-        window.addEventListener('pointerdown', releaseFrame, true);
-        return () => {
-            window.removeEventListener('blur', raiseFocusedFrame);
-            window.removeEventListener('pointerdown', releaseFrame, true);
-        };
-    }, [raisePanel]);
-
     useLayoutEffect(() => {
         if (!pendingFocus.current) return;
         panelLayer.current

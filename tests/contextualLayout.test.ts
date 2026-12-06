@@ -1,3 +1,4 @@
+import { previewModes } from 'src/app/modeEdits';
 import { json } from 'overmind';
 import { createTestStore } from './support/store';
 import { projectScreenViews } from 'src/app/screenProjection';
@@ -7,7 +8,7 @@ import {
     projectContextualLayout as projectFrameLayout
 } from 'src/app/contextualLayout';
 import { frameHandleBlocked } from 'src/app/frameLayout';
-import { projectPreview } from 'src/preview/project';
+import { projectPreview, type PreviewSession } from 'src/preview/project';
 import { resolveVariable } from 'src/app/variableResolver';
 import { pointerDocument } from 'src/app/screenViewEditing';
 import {
@@ -403,7 +404,7 @@ it('uses contextual layout in Preview and preserves descendant overrides after a
     ).not.toContain('"width":80');
 });
 
-it('keeps another Screen’s numeric mode when Preview launches from a view', () => {
+it('keeps another Screen’s numeric mode when Prototype launches from a view', () => {
     const { store, document, screen, comfortable, width } = setup();
     const other = store.actions.editFrame({
         kind: 'add',
@@ -433,8 +434,8 @@ it('keeps another Screen’s numeric mode when Preview launches from a view', ()
         variableId: width
     });
     store.actions.editFrame({ kind: 'select', id: comfortable });
-    store.actions.togglePreview();
-    const drawing = projectPreview(document, {}, [], json(store.state.previewModeContext));
+    const session: PreviewSession = json(previewModes(store.state));
+    const drawing = projectPreview(document, {}, [], session);
     expect(JSON.stringify(drawing.screens.find((item) => item.id === screen))).toContain(
         '"width":80'
     );
@@ -503,8 +504,7 @@ it('captures the launched viewport and keeps later view resizing out of the Prev
     });
     store.actions.editFrame({ kind: 'select', id: comfortable });
     const before = serializePersistedState(store.state);
-    store.actions.togglePreview();
-    const session = json(store.state.previewModeContext)!;
+    const session: PreviewSession = json(previewModes(store.state));
     expect(session.viewport).toEqual({ width: 600, height: 300 });
     expect(projectPreview(document, {}, [], session).screens[0].width).toBe(600);
     expect(serializePersistedState(store.state)).toEqual(before);

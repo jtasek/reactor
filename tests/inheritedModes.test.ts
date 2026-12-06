@@ -1,3 +1,4 @@
+import { previewModes } from 'src/app/modeEdits';
 import { json } from 'overmind';
 import { createTestStore } from './support/store';
 import { resolveModes, instanceModes } from 'src/app/inheritedModes';
@@ -5,7 +6,7 @@ import { artworkModes } from 'src/app/modeHooks';
 import { pasteOperations } from 'src/app/clipboard';
 import { themeColors } from 'src/app/themeColors';
 import { resolveVariable } from 'src/app/variableResolver';
-import { projectPreview } from 'src/preview/project';
+import { projectPreview, type PreviewSession } from 'src/preview/project';
 import { applyInstanceOverrides } from 'src/app/componentProps';
 import {
     exportDesignSystemPackage,
@@ -392,17 +393,15 @@ it('applies exposed color-variable overrides in the nested instance context and 
     );
 });
 
-it('snapshots screen-root modes on Preview launch, then applies descendant and nested instance overrides', () => {
+it('snapshots screen-root modes on Prototype launch, then applies descendant and nested instance overrides', () => {
     const { store, document, viewId, frameId, nested, setFrame, setInstance } = setup();
     setFrame(viewId, 'palette', 'night');
     store.actions.editFrame({ kind: 'select', id: viewId });
     const durable = serializePersistedState(store.state);
-    store.actions.togglePreview();
+    const session: PreviewSession = json(previewModes(store.state));
     expect(serializePersistedState(store.state)).toEqual(durable);
-    const session = json(store.state.previewModeContext)!;
     expect(session.modes.palette).toBe('night');
     setFrame(viewId, 'palette', 'day');
-    expect(store.state.previewModeContext).toEqual(session);
     const colors = (value: unknown): string[] => {
         if (!value || typeof value !== 'object') {
             return [];
@@ -416,23 +415,19 @@ it('snapshots screen-root modes on Preview launch, then applies descendant and n
     expect(colors(projectPreview(document, {}, [], session))).not.toContain('#ddeeff');
     setInstance(nested.id, 'palette', 'night');
     expect(colors(projectPreview(document, {}, [], session))).toContain('#ddeeff');
-    store.actions.closePreview();
-    expect(store.state.previewModeContext).toBeNull();
 });
 
-it('manual Preview launch inherits each screen instead of copying the canvas simulation into the session', () => {
+it('manual Prototype launch inherits each screen instead of copying the canvas simulation into the session', () => {
     const { store, document, screenId, viewId, setFrame } = setup();
     setFrame(screenId, 'palette', 'night');
     setFrame(viewId, 'palette', 'day');
     store.actions.setPreviewMode({ dimensionId: 'palette', modeId: 'day' });
     store.actions.events.setScreenView(viewId);
     store.actions.editFrame({ kind: 'select', id: screenId });
-    store.actions.togglePreview();
-    expect(store.state.previewModeContext?.modes).toEqual({});
-    expect(store.state.previewModeContext?.screenId).toBe(screenId);
-    expect(
-        JSON.stringify(projectPreview(document, {}, [], store.state.previewModeContext))
-    ).toContain('#ddeeff');
+    const session = previewModes(store.state);
+    expect(session.modes).toEqual({});
+    expect(session.screenId).toBe(screenId);
+    expect(JSON.stringify(projectPreview(document, {}, [], session))).toContain('#ddeeff');
 });
 
 it('merges different dimension overrides and undoes only this author’s mode change', async () => {
@@ -552,7 +547,7 @@ it('pastes into a document that has a same-named dimension, matching its modes b
     expect(Object.keys(frameDocument.dimensions)).toEqual(['other']);
 });
 
-it('keeps another Screen’s own choices when Preview launches from a view', () => {
+it('keeps another Screen’s own choices when Prototype launches from a view', () => {
     const { store, document, viewId, aliasId, setFrame } = setup();
     const otherId = store.actions.editFrame({
         kind: 'add',
@@ -573,8 +568,8 @@ it('keeps another Screen’s own choices when Preview launches from a view', () 
     });
     setFrame(otherId, 'palette', 'night');
     store.actions.editFrame({ kind: 'select', id: viewId });
-    store.actions.togglePreview();
-    const drawing = projectPreview(document, {}, [], json(store.state.previewModeContext));
+    const session: PreviewSession = json(previewModes(store.state));
+    const drawing = projectPreview(document, {}, [], session);
     const other = drawing.screens.find((screen) => screen.id === otherId);
     expect(JSON.stringify(other)).toContain('#ddeeff');
     const launched = drawing.screens.find((screen) => screen.id !== otherId);

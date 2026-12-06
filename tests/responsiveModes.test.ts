@@ -1,3 +1,4 @@
+import { previewModes } from 'src/app/modeEdits';
 import { json } from 'overmind';
 import { responsiveDocument } from './support/responsiveModes';
 import { createTestStore } from './support/store';
@@ -5,7 +6,7 @@ import { createCopies, DOCUMENT_ID, edit, settle, shownDocument } from './suppor
 import { resolveModes } from 'src/app/inheritedModes';
 import { minWidthProblem, readDimension } from 'src/app/variableModes';
 import { projectScreen } from 'src/app/screenProjection';
-import { projectPreview } from 'src/preview/project';
+import { projectPreview, type PreviewSession } from 'src/preview/project';
 import {
     readEntity,
     serializePersistedState,
@@ -283,15 +284,17 @@ it('keeps a dimension when concurrent edits give two modes the same minimum widt
     copies.forEach(({ collaboration }) => collaboration.dispose());
 });
 
-it('recomputes width-selected modes in Preview without changing the launch Theme or authored data', () => {
+it('recomputes width-selected modes in Prototype without changing the launch Theme or authored data', () => {
     const { store } = createTestStore();
     store.actions.addDocument(responsiveDocument(store.state.currentDocumentId));
     store.actions.editFrame({ kind: 'select', id: 'mobile' });
-    store.actions.togglePreview();
+    const session: PreviewSession = json(previewModes(store.state));
     const document = store.state.currentDocument;
-    const session = json(store.state.previewModeContext)!;
     const before = serializePersistedState(store.state);
-    const drawing = projectPreview(document, {}, [], session, { width: 800 });
+    const drawing = projectPreview(document, {}, [], {
+        ...session,
+        viewport: { width: 800, height: 480 }
+    });
     const nodes = drawing.screens.find((screen) => screen.id === 'screen')!.nodes;
     expect(nodes.find((node) => node.key === 'screen/button')!.children![0].attrs).toMatchObject({
         width: 240,
@@ -301,11 +304,10 @@ it('recomputes width-selected modes in Preview without changing the launch Theme
         20
     );
     expect(serializePersistedState(store.state)).toEqual(before);
-    expect(store.state.previewModeContext).toEqual(session);
 });
 
 it.each(['screen', 'mobile'])(
-    'keeps an explicit %s mode fixed through Preview width changes',
+    'keeps an explicit %s mode fixed through Prototype width changes',
     (frameId) => {
         const { store } = createTestStore();
         const source = responsiveDocument(store.state.currentDocumentId);
@@ -315,10 +317,10 @@ it.each(['screen', 'mobile'])(
         };
         store.actions.addDocument(source);
         store.actions.editFrame({ kind: 'select', id: 'mobile' });
-        store.actions.togglePreview();
-        const session = json(store.state.previewModeContext)!;
-        const drawing = projectPreview(store.state.currentDocument, {}, [], session, {
-            width: 800
+        const session: PreviewSession = json(previewModes(store.state));
+        const drawing = projectPreview(store.state.currentDocument, {}, [], {
+            ...session,
+            viewport: { width: 800, height: 480 }
         });
         const nodes = drawing.screens.find((screen) => screen.id === 'screen')!.nodes;
         expect(

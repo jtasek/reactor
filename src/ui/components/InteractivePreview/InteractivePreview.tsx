@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
-import { useEffects, useCurrentDocument, useAppState } from 'src/app/hooks';
+import { useEffects, useCurrentDocument } from 'src/app/hooks';
 import { dataFields } from 'src/app/data';
 import { projectPreview } from 'src/preview/project';
 import {
@@ -12,7 +12,7 @@ import {
     type RecordSession
 } from 'src/preview/recordForms';
 import { RecordForm } from './RecordForm';
-import { usePreviewProjection, type PreviewProjection } from 'src/preview/hooks';
+import { usePreviewProjection } from 'src/preview/hooks';
 import {
     PREVIEW_PROTOCOL_VERSION,
     type PreviewApplication,
@@ -25,8 +25,6 @@ import styles from './styles.css';
 
 export default function InteractivePreview({
     session,
-    onWidth,
-    onReset,
     onInspection,
     onLocate,
     toolbar,
@@ -35,11 +33,9 @@ export default function InteractivePreview({
     deviceFrame,
     onScreen
 }: {
-    session?: PreviewSession;
+    session: PreviewSession;
     toolbar?: ReactNode;
     toolbarTarget?: HTMLElement | null;
-    onWidth?: (width: number) => void;
-    onReset?: () => void;
     onInspection?: (inspection: PreviewInspection) => void;
     onLocate?: (diagnostic: PreviewDiagnostic) => void;
     /** Controls drawn dashed, by shape ID; the player turns to the page that has them. */
@@ -47,10 +43,9 @@ export default function InteractivePreview({
     /** Draws the screen in this device's frame. */
     deviceFrame?: 'phone' | 'tablet';
     onScreen?: (screenId: string | undefined) => void;
-} = {}) {
+}) {
     const { assets } = useEffects();
     const document = useCurrentDocument();
-    const previewContext = useAppState((state) => state.previewModeContext);
     const documentRef = useRef(document);
     documentRef.current = document;
     const [records, setRecords] = useState<RecordSession>(() => ({
@@ -68,20 +63,10 @@ export default function InteractivePreview({
     const prepare = useMemo(() => createPreviewResources(assets), [assets]);
     const [currentScreen, setCurrentScreen] = useState<string>();
     useEffect(() => onScreen?.(currentScreen), [currentScreen, onScreen]);
-    const [outlines, setOutlines] = useState(false);
-    const [deviceFrames, setDeviceFrames] = useState(false);
-    const [hostControls, setHostControls] = useState(false);
+    const [connected, setConnected] = useState(false);
     const [inspection, setInspection] = useState<PreviewInspection>({});
     useEffect(() => onInspection?.(inspection), [inspection, onInspection]);
-    const live = usePreviewProjection(inspection, session, records);
-    // Keep showing the last result while a drag pauses updates.
-    const settled = useRef<PreviewProjection>(live);
-    if (!live.paused) {
-        settled.current = live;
-    }
-    const projection = settled.current;
-    const callbacks = useRef({ onWidth, onReset });
-    callbacks.current = { onWidth, onReset };
+    const projection = usePreviewProjection(inspection, session, records);
     const frame = useRef<HTMLIFrameElement>(null);
     const connection = useRef<MessagePort | null>(null);
     const channelPort = useRef<MessagePort | null>(null);
@@ -175,7 +160,7 @@ export default function InteractivePreview({
 
     const outlineKey = JSON.stringify(outline ?? []);
     useEffect(() => {
-        if (!outlines || !connection.current) {
+        if (!connected || !connection.current) {
             return;
         }
         const shapeIds: string[] = JSON.parse(outlineKey);
@@ -199,13 +184,13 @@ export default function InteractivePreview({
         }
         // The screen it shows is read when the outline changes, not each time it turns.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [outlineKey, outlines]);
+    }, [outlineKey, connected]);
 
     useEffect(() => {
-        if (deviceFrames) {
+        if (connected) {
             connection.current?.postMessage({ type: 'device-frame', kind: deviceFrame ?? null });
         }
-    }, [deviceFrame, deviceFrames]);
+    }, [deviceFrame, connected]);
 
     useEffect(() => () => channelPort.current?.close(), []);
     useEffect(() => {
@@ -215,7 +200,7 @@ export default function InteractivePreview({
         const timeout = window.setTimeout(
             () =>
                 setAvailability(
-                    'Preview server did not respond. Check its address and EDITOR_ORIGIN configuration, then reopen Preview.'
+                    'Preview server did not respond. Check its address and EDITOR_ORIGIN configuration, then reload Prototype.'
                 ),
             10000
         );
@@ -240,9 +225,7 @@ export default function InteractivePreview({
         const channel = new MessageChannel();
         channelPort.current = channel.port1;
         connection.current = null;
-        setHostControls(false);
-        setOutlines(false);
-        setDeviceFrames(false);
+        setConnected(false);
         setCurrentScreen(undefined);
         setActiveRecord(undefined);
         setEditing(false);
@@ -269,51 +252,13 @@ export default function InteractivePreview({
 
                 return;
             }
-            if (
-                event.data?.type === 'inspect-width' &&
-                typeof event.data.width === 'number' &&
-                Number.isFinite(event.data.width) &&
-                event.data.width >= 1 &&
-                event.data.width <= 10000
-            ) {
-                if (callbacks.current.onWidth) {
-                    callbacks.current.onWidth(event.data.width);
-                } else {
-                    setInspection((previous) => ({ ...previous, width: event.data.width }));
-                }
-
-                return;
-            }
-            if (event.data?.type === 'inspect-reset') {
-                setRecords({ documentId: documentRef.current.id, records: {} });
-                setEditing(false);
-                setInspection({});
-                callbacks.current.onReset?.();
-
-                return;
-            }
-            if (event.data?.type === 'inspect-layout') {
-                const { screenId, layoutId } = event.data;
-                const screen = latest.current?.screens.find((screen) => screen.id === screenId);
-                if (
-                    screen &&
-                    (layoutId === null || screen.layouts?.some((layout) => layout.id === layoutId))
-                ) {
-                    setInspection((previous) => ({
-                        ...previous,
-                        layouts: { ...previous.layouts, [screen.id]: layoutId }
-                    }));
-                }
-
-                return;
-            }
             if (event.data?.type !== 'ready') {
                 return;
             }
             setReady(true);
             if (event.data.version !== PREVIEW_PROTOCOL_VERSION) {
                 setAvailability(
-                    'The preview server is out of date. Update it to match the editor, then reopen Preview.'
+                    'The preview server is out of date. Update it to match the editor, then reload Prototype.'
                 );
                 channel.port1.close();
 
@@ -321,14 +266,8 @@ export default function InteractivePreview({
             }
             connection.current = channel.port1;
             setAvailability('');
-            const supportsHostControls = event.data.playerControls === true;
-            setHostControls(supportsHostControls);
-            setOutlines(supportsHostControls && event.data.outline === true);
-            setDeviceFrames(supportsHostControls && event.data.deviceFrame === true);
-            if (session && supportsHostControls) {
-                // Older runtimes own their navigation and must receive only drawing payloads.
-                channel.port1.postMessage({ type: 'player-controls' });
-            }
+            setConnected(true);
+            channel.port1.postMessage({ type: 'player-controls' });
             if (latest.current) {
                 send(channel.port1, latest.current);
             }
@@ -408,17 +347,12 @@ export default function InteractivePreview({
     );
 
     return (
-        <section
-            className={styles.preview}
-            data-player={Boolean(session)}
-            aria-label="Interactive preview"
-        >
-            {session &&
-                toolbarTarget &&
+        <section className={styles.preview} aria-label="Interactive preview">
+            {toolbarTarget &&
                 createPortal(
                     <div className={styles.toolbar} role="group" aria-label="Prototype controls">
                         {/* Kept (disabled) until the runtime answers so the toolbar doesn't shift on load. */}
-                        {(hostControls || !ready) && (
+                        {(connected || !ready) && (
                             <label>
                                 <span>Page</span>
                                 <span className={styles.select}>
@@ -443,15 +377,13 @@ export default function InteractivePreview({
                                 </span>
                             </label>
                         )}
-                        {hostControls && currentScreen && layout}
+                        {connected && currentScreen && layout}
                         {editRecord}
                         {toolbar}
                     </div>,
                     toolbarTarget
                 )}
-            {(!session || !toolbarTarget) && editRecord && (
-                <div className={styles.toolbar}>{editRecord}</div>
-            )}
+            {!toolbarTarget && editRecord && <div className={styles.toolbar}>{editRecord}</div>}
             {editing && record && entity && (
                 <RecordForm
                     key={`${document.id}:${record.id}`}
@@ -473,7 +405,7 @@ export default function InteractivePreview({
                             sessionDocument(document, result.session),
                             {},
                             [],
-                            session ?? previewContext,
+                            session,
                             inspection
                         );
                         const application = await prepare(candidate, signal);
@@ -508,7 +440,6 @@ export default function InteractivePreview({
             {preparing && <p role="status">Preparing preview images…</p>}
             {problem && (
                 <div role="status">
-                    {!session && <strong>Preview needs attention</strong>}
                     <p>{problem}</p>
                     {latest.current && <p>Showing the last valid preview.</p>}
                     {runtimeProblem && !projection.problem && (
@@ -554,7 +485,7 @@ export default function InteractivePreview({
                 <iframe
                     ref={frame}
                     title="Application preview"
-                    src={`${origin}/${session ? '?player=prototype' : ''}`}
+                    src={`${origin}/`}
                     sandbox="allow-scripts"
                     referrerPolicy="no-referrer"
                     onLoad={connect}

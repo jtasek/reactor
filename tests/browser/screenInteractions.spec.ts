@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { automaticLayoutsPrototype } from '../support/automaticScreenLayouts';
 import { openEditor } from './support/editor';
+import { backToCanvas, openPrototype, setPrototypeSetting } from './support/prototypeControls';
 
 async function openInteractions(page: Page) {
     const document = automaticLayoutsPrototype();
@@ -37,23 +38,26 @@ test('edits source and instance actions independently, preserves them on reload,
     await expect(role).toHaveValue('inherit');
     await expect(action).toHaveValue('inherit');
     await expect(page.locator('iframe[title="Application preview"]')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const preview = page.frameLocator('iframe[title="Application preview"]');
-    await expect(preview.getByLabel('Preview page')).toHaveValue('home');
     await action.selectOption('none');
+    let preview = await openPrototype(page);
+    await expect(page.getByLabel('Preview page')).toHaveValue('home');
     await expect(preview.getByRole('button', { name: 'Continue button', exact: true })).toHaveCount(
         0
     );
+    await backToCanvas(page);
+    await hit.click();
     await action.selectOption({ label: 'Navigate to Details' });
+    preview = await openPrototype(page);
     await preview.getByRole('button', { name: 'Continue button', exact: true }).press('Enter');
-    await expect(preview.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await backToCanvas(page);
+    await hit.click();
     await action.selectOption('inherit');
     await expect(
         page.getByLabel(/^On (activation|Enter): action$/).locator('option:checked')
     ).toHaveText('Source: Details');
     await action.selectOption({ label: 'Navigate to Home' });
     await expect(page.locator('#status-save')).toHaveText('Saved');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
     await page.reload();
     await hit.click();
     await expect(action).toHaveValue('"home"');
@@ -84,21 +88,19 @@ test('activates an input on Enter without navigating on focus and retains typed 
     );
     await inputHit.click();
     await page.getByLabel(/^On (activation|Enter): action$/).selectOption('inherit');
-    await page.getByRole('button', { name: 'Preview', exact: true }).click();
-    const preview = page.frameLocator('iframe[title="Application preview"]');
+    const preview = await openPrototype(page);
     const input = preview.getByRole('textbox', { name: 'Your name', exact: true });
     await input.fill('Ada');
-    await expect(preview.getByLabel('Preview page')).toHaveValue('home');
+    await expect(page.getByLabel('Preview page')).toHaveValue('home');
     await input.press('Enter');
-    await expect(preview.getByLabel('Preview page')).toHaveValue('details');
-    await preview.getByLabel('Preview page').selectOption('home');
+    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await page.getByLabel('Preview page').selectOption('home');
     await expect(input).toHaveValue('Ada');
-    await preview.getByLabel('Preview width').fill('800');
-    await preview.getByLabel('Preview width').press('Tab');
+    await setPrototypeSetting(page, 'Prototype width', '800');
     // Wait for the asynchronous layout projection, not the unchanged input value.
     await expect(preview.locator('svg[aria-label="Home"]')).toHaveAttribute('width', '800');
     await expect(input).toHaveValue('Ada');
     // The alternate's legacy role override remains independent of the source action.
     await input.press('Enter');
-    await expect(preview.getByLabel('Preview page')).toHaveValue('home');
+    await expect(page.getByLabel('Preview page')).toHaveValue('home');
 });
