@@ -267,7 +267,6 @@ export default function InteractivePreview({
             connection.current = channel.port1;
             setAvailability('');
             setConnected(true);
-            channel.port1.postMessage({ type: 'player-controls' });
             if (latest.current) {
                 send(channel.port1, latest.current);
             }

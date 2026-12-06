@@ -59,8 +59,8 @@ let application: PreviewApplication | undefined;
 /** Images received so far. The editor sends each image once and later updates only refer to it. */
 let images: Record<string, string> = {};
 let currentScreen: string | undefined;
-/** The editor draws the screen picker and Layout itself. */
-let hostControls = false;
+/** In the editor, Prototype draws the page picker, Layout and Restart itself. */
+const hostControls = !standalone;
 /** The modes and sizes a package can be viewed in; the first is the session it was tested in. */
 let views: { name: string; application: PreviewApplication }[] = [];
 let currentView = 0;
@@ -600,12 +600,6 @@ window.addEventListener('message', (event) => {
     }
     port = event.ports[0];
     port.onmessage = (event) => {
-        if (event.data?.type === 'player-controls') {
-            hostControls = true;
-            render();
-
-            return;
-        }
         if (event.data?.type === 'outline') {
             outlined = new Set(
                 Array.isArray(event.data.shapeIds)
