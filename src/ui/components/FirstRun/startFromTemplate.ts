@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { useActions, useEffects } from 'src/app/hooks';
-import { startFirstRunGuide } from 'src/app/firstRun';
+import { markStarted } from 'src/app/firstRun';
 import { buildStarterTemplate } from 'src/templates/build';
 import type { StarterTemplateId } from 'src/templates/catalog';
 
-/** Creates a document from a starter template, opens it and has the first-run guide follow it. */
+/** Creates a document from a starter template and opens it. */
 export function useStartFromTemplate(onCreated?: () => void) {
     const { newDocumentFromTemplate } = useActions();
     const { newId } = useEffects();
@@ -23,7 +23,7 @@ export function useStartFromTemplate(onCreated?: () => void) {
             const id = newId();
 
             newDocumentFromTemplate({ ...buildStarterTemplate(templateId, newId), id });
-            startFirstRunGuide(id);
+            markStarted();
             onCreated?.();
         } catch {
             creating.current = false;

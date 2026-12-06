@@ -19,7 +19,7 @@ import {
     revokePrototypeLink,
     type PrototypeLink
 } from 'src/preview/shareRequests';
-import { markFirstRunStep, openAfterSignIn } from 'src/app/firstRun';
+import { openAfterSignIn } from 'src/app/firstRun';
 import { loginFrom } from 'src/app/services/accounts';
 import styles from './Prototype.css';
 
@@ -170,7 +170,6 @@ export function SharePrototype({
                 controller.signal
             );
             if (!controller.signal.aborted) {
-                markFirstRunStep(document.id, 'shared');
                 setCreated(link);
                 setLinks((items) => [link, ...items]);
             }

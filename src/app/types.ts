@@ -716,6 +716,8 @@ export type Configuration = {
     documentSize: DocumentSizeConfiguration;
     errorReport: ErrorReportConfiguration;
     panelLayout: Record<string, PanelPlacement>;
+    /** Below this window width, in pixels, the editor offers the prototype and Documents instead. */
+    phoneWidth: number;
     /** Sizes offered for Screen views and the Prototype viewport. */
     viewportPresets: ViewportPreset[];
     version: string;

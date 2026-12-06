@@ -1,6 +1,6 @@
 import { isReadOnly } from 'src/app/documentAccess';
 import { useAppState, useDebugMode } from 'src/app/hooks';
-import React, { FC } from 'react';
+import React, { FC, useState } from 'react';
 
 import {
     ApplicationBar,
@@ -38,6 +38,7 @@ import { FirstRun } from 'src/ui/components/FirstRun';
 import { registerEditor } from './registerEditor';
 import { CommandAvailability } from './CommandAvailability';
 import { Viewer } from './Viewer';
+import { opensOnPhone, PhoneNotice } from './PhoneNotice';
 
 registerEditor();
 
@@ -53,8 +54,19 @@ export const Designer: FC = () => {
             !state.documentAccess[state.currentDocumentId] ||
             state.documentAccess[state.currentDocumentId].role === 'unknown'
     );
+    const phoneWidth = useAppState((state) => state.config.phoneWidth);
+    const [phone, setPhone] = useState(() => opensOnPhone(phoneWidth));
     if (readOnly) {
         return <Viewer checking={checking} />;
+    }
+    if (phone) {
+        return (
+            <>
+                <PhoneNotice onEdit={() => setPhone(false)} />
+                <MoveDocuments />
+                <IncompatibleDocuments />
+            </>
+        );
     }
 
     return (
