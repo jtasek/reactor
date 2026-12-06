@@ -193,8 +193,8 @@ test('opacity is set by its field or its slider and draws the shape see-through'
     await drawRect(page, { x: 100, y: 100 }, { x: 150, y: 150 });
 
     const drawn = shapes(page).first().locator('> g').first();
-    const number = page.getByRole('spinbutton', { name: 'Opacity (%)' });
-    const slider = page.getByRole('slider', { name: 'Opacity (%)' });
+    const number = page.getByRole('spinbutton', { name: 'Opacity' });
+    const slider = page.getByRole('slider', { name: 'Opacity' });
 
     await expect(number).toHaveValue('100');
     await expect(slider).toHaveValue('100');
@@ -216,8 +216,8 @@ test('the opacity slider is hidden for mixed values and disabled on a locked sha
     await openEditor(page, ['Inspector']);
     await drawRect(page, { x: 100, y: 100 }, { x: 150, y: 150 });
 
-    const number = page.getByRole('spinbutton', { name: 'Opacity (%)' });
-    const slider = page.getByRole('slider', { name: 'Opacity (%)' });
+    const number = page.getByRole('spinbutton', { name: 'Opacity' });
+    const slider = page.getByRole('slider', { name: 'Opacity' });
 
     await number.fill('40');
     await number.press('Enter');
@@ -330,4 +330,55 @@ test('a color field is disabled on a locked shape and marks no color and mixed c
         .click();
     await expect(field(page, 'Fill')).toBeDisabled();
     await expect(page.getByRole('button', { name: 'No fill', exact: true })).toBeDisabled();
+});
+
+test('position and size share a row each, show whole numbers, and take a press at a field’s end', async ({
+    page
+}) => {
+    await openEditor(page, ['Inspector']);
+    await selectTool(page, 'Type a text');
+    await pointer(page, 'pointerdown', { x: 100, y: 300 });
+    await pointer(page, 'pointerup', { x: 100, y: 300 });
+    await page.keyboard.type('hello there');
+    await page.keyboard.press('Enter');
+    await click(page, 600, 500);
+    await click(page, 110, 295);
+
+    const x = field(page, 'X');
+    const y = field(page, 'Y');
+    const width = field(page, 'Width');
+    const [xBox, yBox, widthBox] = await Promise.all(
+        [x, y, width].map(async (item) => (await item.boundingBox())!)
+    );
+    expect(yBox.y).toBe(xBox.y);
+    expect(widthBox.y).toBeGreaterThan(xBox.y);
+    await expect(width).toHaveValue(/^\d+$/);
+
+    // No number variable exists, so the variable mark leaves the field's end to the field.
+    await page.mouse.click(xBox.x + xBox.width - 4, xBox.y + xBox.height / 2);
+    await expect(x).toBeFocused();
+});
+
+test('wrap width shows Auto for none, and emptying it goes back to Auto', async ({ page }) => {
+    await openEditor(page, ['Inspector']);
+    await selectTool(page, 'Type a text');
+    await pointer(page, 'pointerdown', { x: 100, y: 300 });
+    await pointer(page, 'pointerup', { x: 100, y: 300 });
+    await page.keyboard.type('hello there');
+    await page.keyboard.press('Enter');
+    await click(page, 600, 500);
+    await click(page, 110, 295);
+
+    const wrap = field(page, 'Wrap width');
+    await expect(wrap).toHaveValue('');
+    await expect(wrap).toHaveAttribute('placeholder', 'Auto');
+
+    await wrap.fill('40');
+    await wrap.press('Enter');
+    await expect(wrap).toHaveValue('40');
+
+    await wrap.fill('');
+    await wrap.press('Enter');
+    await expect(wrap).toHaveValue('');
+    await expect(wrap).toHaveAttribute('placeholder', 'Auto');
 });

@@ -5,6 +5,8 @@ import { serializePersistedState } from 'src/app/services/documentStorage';
 import { drawRect, openEditor, pointer, selectTool, shapes } from './support/editor';
 
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
+const linked = (page: Page, letter: string) =>
+    page.getByRole('combobox', { name: new RegExp(`^${letter}, .*, linked to `) });
 const panel = (page: Page) => page.getByRole('region', { name: 'Variables' });
 
 async function rectangleWithPanels(page: Page) {
@@ -56,7 +58,7 @@ test('an opacity follows a number variable as typed into its field', async ({ pa
     await addVariable(page, 'faded', 'Number');
     await field(page, 'Value of faded').fill('40');
     await field(page, 'Value of faded').press('Enter');
-    await field(page, 'Variable for Opacity (%)').selectOption({ label: 'faded' });
+    await field(page, 'Variable for Opacity').selectOption({ label: 'faded' });
 
     await expect(drawn).toHaveAttribute('opacity', '0.4');
 
@@ -236,13 +238,13 @@ test('moving back to the original position detaches X, while cancel restores it 
     await pointer(page, 'pointerdown', { x: 125, y: 125 });
     await pointer(page, 'pointermove', { x: 165, y: 125 });
     await pointer(page, 'pointercancel', { x: 165, y: 125 });
-    await expect(field(page, 'X')).toHaveText('◆ Left');
-    await expect(field(page, 'Y')).toHaveText('◆ Top');
+    await expect(linked(page, 'X')).toHaveAccessibleName('X, 100, linked to Left');
+    await expect(linked(page, 'Y')).toHaveAccessibleName('Y, 100, linked to Top');
     await pointer(page, 'pointerdown', { x: 125, y: 125 });
     await pointer(page, 'pointermove', { x: 165, y: 125 });
     await pointer(page, 'pointerup', { x: 125, y: 125 });
     await expect(field(page, 'X')).toHaveValue('100');
-    await expect(field(page, 'Y')).toHaveText('◆ Top');
+    await expect(linked(page, 'Y')).toHaveAccessibleName('Y, 100, linked to Top');
     await selectVariable(page, 'Left');
     await field(page, 'Value of Left').fill('200');
     await field(page, 'Value of Left').press('Enter');
@@ -252,5 +254,35 @@ test('moving back to the original position detaches X, while cancel restores it 
     await pointer(page, 'pointerdown', { x: 125, y: 125 });
     await pointer(page, 'pointerup', { x: 125, y: 125 });
     await expect(field(page, 'X')).toHaveValue('100');
-    await expect(field(page, 'Y')).toHaveText('◆ Top');
+    await expect(linked(page, 'Y')).toHaveAccessibleName('Y, 100, linked to Top');
+});
+
+test('a linked position field follows another variable or unlinks and keeps its value from its menu', async ({
+    page
+}) => {
+    await rectangleWithPanels(page);
+    for (const [name, value] of [
+        ['Left', '120'],
+        ['Gutter', '140']
+    ]) {
+        await addVariable(page, name, 'Number');
+        await field(page, `Value of ${name}`).fill(value);
+        await field(page, `Value of ${name}`).press('Enter');
+    }
+    await field(page, 'Variable for X').selectOption({ label: 'Left' });
+    await expect(linked(page, 'X')).toHaveAccessibleName('X, 120, linked to Left');
+
+    await linked(page, 'X').selectOption({ label: 'Gutter' });
+    await expect(linked(page, 'X')).toHaveAccessibleName('X, 140, linked to Gutter');
+
+    // An arrow key opens the menu rather than picking the next entry, such as Unlink.
+    await linked(page, 'X').focus();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(linked(page, 'X')).toHaveAccessibleName('X, 140, linked to Gutter');
+
+    await linked(page, 'X').selectOption({ label: 'Unlink, keep 140' });
+    await expect(linked(page, 'X')).toHaveCount(0);
+    await expect(field(page, 'X')).toHaveValue('140');
+    await expect(field(page, 'X')).toBeFocused();
 });

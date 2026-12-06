@@ -48,6 +48,10 @@ export type ShapeProperty = {
            * so a list of shapes measures each once for all four.
            */
           fromBox?: (box: Box) => number;
+          /** The unit the field shows after its number. */
+          unit?: string;
+          /** The word an empty field shows for 0; leaving the field empty sets 0. */
+          zero?: string;
       }
     | {
           kind: 'boolean';
@@ -216,9 +220,10 @@ export const SHAPE_PROPERTIES: ShapeProperty[] = [
     },
     {
         key: 'opacity',
-        label: 'Opacity (%)',
+        label: 'Opacity',
         group: 'Appearance',
         kind: 'number',
+        unit: '%',
         range: { min: 0, max: OPAQUE_PERCENT, step: 1 },
         read: (shape) => Math.round((shape.opacity ?? 1) * OPAQUE_PERCENT),
         write: (shape, value) => {
@@ -365,9 +370,10 @@ export const SHAPE_PROPERTIES: ShapeProperty[] = [
     },
     {
         key: 'wrapWidth',
-        label: 'Wrap width (0 = auto)',
+        label: 'Wrap width',
         group: 'Text',
         kind: 'number',
+        zero: 'Auto',
         read: (shape) => (shape.type === 'text' ? (shape.wrapWidth ?? 0) : undefined),
         accepts: (value) => value >= 0,
         write: (shape, value) => {
@@ -408,8 +414,14 @@ export type PropertyRow = {
 };
 
 // Numbers are compared as the panel shows them, so float noise does not read as mixed.
-const shown = (value: PropertyValue | undefined) =>
-    typeof value === 'number' ? Math.round(value * 100) / 100 : value;
+// A shape's box shows whole numbers.
+const shown = (value: PropertyValue | undefined, whole: boolean) => {
+    if (typeof value !== 'number') {
+        return value;
+    }
+
+    return whole ? Math.round(value) : Math.round(value * 100) / 100;
+};
 
 /** The properties that apply to every one of `shapes`, with their shared value. */
 export function sharedProperties(shapes: Shape[], document: Document): PropertyRow[] {
@@ -432,7 +444,8 @@ export function sharedProperties(shapes: Shape[], document: Document): PropertyR
     };
 
     return SHAPE_PROPERTIES.flatMap((property) => {
-        const values = read(property).map(shown);
+        const whole = property.kind === 'number' && Boolean(property.fromBox);
+        const values = read(property).map((value) => shown(value, whole));
 
         if (values.some((value) => value === undefined)) {
             return [];

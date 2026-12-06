@@ -4,7 +4,7 @@ import { ComponentRole } from './ComponentRole';
 import { SizingFields } from './SizingFields';
 import { ShapeSpacing } from './ShapeSpacing';
 import { FrameParent } from './FrameParent';
-import { PropertyField } from './PropertyField';
+import { PropertyField, PropertyPair } from './PropertyField';
 import { InspectorTable, PropertyGroup } from './PropertyGroup';
 import { AlignSection } from './AlignSection';
 import { PencilSettings } from './PencilSettings';
@@ -18,6 +18,12 @@ import { canBind } from 'src/app/variables';
 import type { SelectionIdentity } from '../selectionIdentity';
 import { groupRows, type PropertyRow, type PropertyValue } from 'src/app/properties';
 import type { Variable } from 'src/app/types';
+
+/** Properties read together, shown as one row of two fields named by their letters. */
+const PAIRS = [
+    { label: 'Position', keys: ['x', 'y'], letters: ['X', 'Y'] },
+    { label: 'Size', keys: ['width', 'height'], letters: ['W', 'H'] }
+];
 
 export interface Props {
     rows: PropertyRow[];
@@ -56,31 +62,56 @@ export const Inspector: FC<Props> = ({
         componentContext?.kind === 'child' ? componentContext.shapeId : null
     );
     const { exposeComponentProp, removeComponentProp } = useActions();
+    const fieldProps = (row: PropertyRow) => ({
+        row,
+        shapeIds,
+        onChange,
+        variables: variables.filter((variable) => variable.type === row.property.kind),
+        unavailableVariables: variables
+            .filter(
+                (variable) =>
+                    variable.type === row.property.kind &&
+                    !shapeIds.every(
+                        (id) =>
+                            document.shapes[id] &&
+                            canBind(row.property, document.shapes[id], document, variable)
+                    )
+            )
+            .map((variable) => variable.id),
+        variable: bound[row.property.key],
+        note: notes[row.property.key],
+        onBind,
+        onUnbind
+    });
     const propertyField = (row: PropertyRow) => (
         <PropertyField
             key={row.property.key}
-            row={row}
-            shapeIds={shapeIds}
-            onChange={onChange}
-            variables={variables.filter((variable) => variable.type === row.property.kind)}
-            unavailableVariables={variables
-                .filter(
-                    (variable) =>
-                        variable.type === row.property.kind &&
-                        !shapeIds.every(
-                            (id) =>
-                                document.shapes[id] &&
-                                canBind(row.property, document.shapes[id], document, variable)
-                        )
-                )
-                .map((variable) => variable.id)}
-            variable={bound[row.property.key]}
-            note={notes[row.property.key]}
-            onBind={onBind}
-            onUnbind={onUnbind}
+            {...fieldProps(row)}
             exposure={exposureFor(row.property.key)}
         />
     );
+    const propertyFields = (grouped: PropertyRow[]) =>
+        grouped.flatMap((row) => {
+            const pair = PAIRS.find((item) => item.keys.includes(row.property.key));
+            const rows = pair?.keys.map((key) => grouped.find((item) => item.property.key === key));
+
+            if (!pair || !rows?.every(Boolean)) {
+                return [propertyField(row)];
+            }
+
+            return row === rows[0]
+                ? [
+                      <PropertyPair
+                          key={pair.label}
+                          label={pair.label}
+                          fields={rows.map((item, index) => ({
+                              ...fieldProps(item!),
+                              letter: pair.letters[index]
+                          }))}
+                      />
+                  ]
+                : [];
+        });
     const exposureFor = (key: string) => {
         if (!exposure || componentContext?.kind !== 'child') {
             return undefined;
@@ -206,7 +237,7 @@ export const Inspector: FC<Props> = ({
                 {shapeIds.length === 1 && <SizingFields shapeId={shapeIds[0]} />}
                 {groupRows(shownRows).map(({ group, rows: grouped }) => (
                     <React.Fragment key={group}>
-                        <PropertyGroup name={group}>{grouped.map(propertyField)}</PropertyGroup>
+                        <PropertyGroup name={group}>{propertyFields(grouped)}</PropertyGroup>
                         {group === 'Layout' && <ShapeSpacing shapeIds={shapeIds} />}
                     </React.Fragment>
                 ))}
