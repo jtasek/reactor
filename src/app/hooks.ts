@@ -17,9 +17,14 @@ import { takesEditorInput } from '../events/input';
 import { editorLoaded, subscribeToEditorHelpers } from './editorHelpers';
 import { componentSource } from './componentSource';
 import { groupFrame, selectionScope } from './membership';
-import { useCommandEnabled, useCommandsEnabled } from './commandAvailability';
+import {
+    useCommandEnabled,
+    useCommandOn,
+    useCommandsEnabled,
+    useCommandsOn
+} from './commandAvailability';
 
-export { useCommandEnabled, useCommandsEnabled };
+export { useCommandEnabled, useCommandOn, useCommandsEnabled, useCommandsOn };
 
 export const useActions = createActionsHook<Context>();
 export const useEffects = createEffectsHook<Context>();

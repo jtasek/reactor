@@ -70,5 +70,10 @@ export const HighlightLayerCommand: Command = {
             (shown !== undefined && currentDocument.layers[shown] !== undefined)
         );
     },
+    isOn: ({ state }) => {
+        const { shownLayerId, layers } = state.currentDocument;
+
+        return shownLayerId !== undefined && layers[shownLayerId] !== undefined;
+    },
     execute: ({ actions }) => actions.highlightSelectionLayer()
 };

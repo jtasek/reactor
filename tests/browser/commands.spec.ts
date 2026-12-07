@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { commandMenuItem, drawRect, openEditor, pointer, shapes } from './support/editor';
+import {
+    clickCommand,
+    commandMenuItem,
+    drawRect,
+    openEditor,
+    pointer,
+    shapes
+} from './support/editor';
 
 test('command bar buttons act on the current selection', async ({ page }) => {
     await openEditor(page);
@@ -591,4 +598,24 @@ test('palette results show action icons and distinguish tool shortcuts from crea
     await page.setViewportSize({ width: 390, height: 800 });
     await expect(result.locator('kbd')).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath('palette-shortcuts-narrow.png') });
+});
+
+test('a command that is on shows as pressed, on the bar and in More commands', async ({ page }) => {
+    await page.setViewportSize({ width: 2000, height: 900 });
+    await openEditor(page);
+    await drawRect(page, { x: 400, y: 300 }, { x: 450, y: 350 });
+    await clickCommand(page, 'Layer');
+
+    const button = page
+        .getByRole('list', { name: 'Commands', exact: true })
+        .getByRole('button', { name: 'Highlight layer', exact: true });
+
+    await expect(button).toHaveAttribute('aria-pressed', 'false');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect(button).toBeHidden();
+    await page.getByRole('button', { name: 'More commands', exact: true }).click();
+    await expect(commandMenuItem(page, 'Highlight layer')).toHaveAttribute('aria-checked', 'true');
 });

@@ -1,7 +1,13 @@
 import React, { CSSProperties, FC, Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 
-import { useActions, useCommandsEnabled, useControls, usePlacedCommands } from 'src/app/hooks';
+import {
+    useActions,
+    useCommandsEnabled,
+    useCommandsOn,
+    useControls,
+    usePlacedCommands
+} from 'src/app/hooks';
 import { RULER_SIZE_PX } from 'src/app/rulers';
 import type { Command } from 'src/app/types';
 import { shortcutLabel, usesCommandKey } from './shortcutLabel';
@@ -69,6 +75,7 @@ function measureCommands(list: HTMLUListElement) {
 const OverflowMenu: FC<{ commands: Command[] }> = ({ commands }) => {
     const { runCommand } = useActions();
     const enabled = useCommandsEnabled(commands);
+    const on = useCommandsOn(commands);
     const button = useRef<HTMLButtonElement>(null);
     const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
     const mac = usesCommandKey();
@@ -81,6 +88,7 @@ const OverflowMenu: FC<{ commands: Command[] }> = ({ commands }) => {
             label: command.name,
             icon: command.icon,
             disabled: !enabled[index],
+            ...(command.isOn && { checked: on[index], toggle: true }),
             detail: command.shortcut && shortcutLabel(command.shortcut, mac),
             onRun: () => runCommand(command)
         }

@@ -133,6 +133,9 @@ body,
   --panel-content-background: #fff;
   --control-background-active: rgba(255, 255, 255, 1);
   --control-background-disabled: rgba(255, 255, 255, .3);
+  --control-hover-background: rgba(0, 0, 0, .05);
+  --control-selected-background: color-mix(in srgb, var(--selection-color) 14%, transparent);
+  --control-selected-color: var(--selection-color);
   --control-width: 260px;
   --control-delimiter: rgba(0, 0, 0, .25);
   --hairline-color: rgba(0, 0, 0, .08);
