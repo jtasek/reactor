@@ -37,7 +37,7 @@ test('renders templates in native input values, placeholders and accessible labe
     await expect(input).toHaveValue('Hello Ada');
     await expect(input).toHaveAttribute('placeholder', 'Hello Ada');
     await iframe.getByRole('button', { name: 'Continue Ada', exact: true }).click();
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
 });
 
 test('plays native inputs and navigation in an opaque sandbox and resets local state', async ({
@@ -82,8 +82,8 @@ test('plays native inputs and navigation in an opaque sandbox and resets local s
         })
     ).toBe('blocked');
     await iframe.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
-    await page.getByLabel('Preview page').selectOption('home');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
+    await page.getByLabel('Page', { exact: true }).selectOption('home');
     await expect(iframe.getByLabel('Your name')).toHaveValue('Ada');
     await page.getByRole('button', { name: 'Restart prototype' }).click();
     await expect(iframe.getByLabel('Your name')).toHaveValue('');
@@ -156,7 +156,7 @@ test('clips screens to their frame and keeps previewing a button whose screen is
     ).toBeVisible();
     await iframe.getByLabel('Your name').fill('Ada');
     await iframe.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByLabel('Preview page')).toHaveValue('home');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('home');
     await page.getByRole('button', { name: 'Restart prototype' }).click({ timeout: 5000 });
     await expect(iframe.getByLabel('Your name')).toHaveValue('');
 });

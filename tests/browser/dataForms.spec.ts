@@ -252,7 +252,7 @@ test('the downloaded package plays list and details offline, as the preview does
         JSON.stringify(saved)
     );
     await page.goto('/prototype');
-    const player = page.frameLocator('iframe[title="Application preview"]');
+    const player = page.frameLocator('iframe[title="Prototype"]');
     await expect(player.getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
     const downloading = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Download prototype' }).click();
@@ -275,19 +275,19 @@ test('the downloaded package plays list and details offline, as the preview does
     await played.goto(`file://${file}`);
     await expect(played).toHaveTitle('Customers </script> app');
     await played.getByRole('button', { name: 'Ada', exact: true }).click();
-    await expect(played.getByLabel('Preview page')).toHaveValue('details');
+    await expect(played.getByLabel('Page', { exact: true })).toHaveValue('details');
     await played.getByRole('textbox', { name: 'Ada', exact: true }).fill('Edited Ada');
-    await played.getByLabel('Preview page').selectOption('home');
+    await played.getByLabel('Page', { exact: true }).selectOption('home');
     await played.getByRole('button', { name: 'Grace', exact: true }).click();
     await expect(played.getByRole('textbox', { name: 'Grace', exact: true })).toHaveValue('Grace');
-    await played.getByLabel('Preview page').selectOption('home');
+    await played.getByLabel('Page', { exact: true }).selectOption('home');
     await played.getByRole('button', { name: 'Ada', exact: true }).click();
     await expect(played.getByRole('textbox', { name: 'Ada', exact: true })).toHaveValue(
         'Edited Ada'
     );
     await played.getByRole('button', { name: 'Restart prototype' }).click();
-    await expect(played.getByLabel('Preview page')).toHaveValue('home');
-    await played.getByLabel('Preview page').selectOption('details');
+    await expect(played.getByLabel('Page', { exact: true })).toHaveValue('home');
+    await played.getByLabel('Page', { exact: true }).selectOption('details');
     await expect(played.getByRole('textbox', { name: 'Your name', exact: true })).toHaveValue(
         'Your name'
     );

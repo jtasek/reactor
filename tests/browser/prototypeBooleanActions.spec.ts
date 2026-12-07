@@ -55,7 +55,7 @@ test('authors explicit Open/Close actions and complementary visibility, preservi
         page.getByLabel(/^On (activation|Enter): action$/).locator('option:checked')
     ).toHaveText('Set showHelp to false');
     await page.getByRole('link', { name: 'Open prototype' }).click();
-    const player = page.frameLocator('iframe[title="Application preview"]');
+    const player = page.frameLocator('iframe[title="Prototype"]');
     const open = player.getByRole('button', { name: 'About these styles', exact: true });
     const close = player.getByRole('button', { name: 'Sentence · Regular', exact: true });
     const comparison = player.getByText('Properties', { exact: true });

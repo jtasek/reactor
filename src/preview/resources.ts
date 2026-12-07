@@ -26,9 +26,9 @@ export function createPreviewResources(
     purpose: 'preview' | 'export' = 'preview'
 ) {
     // Messages name the feature in use; both share the same limits.
-    const subject = purpose === 'preview' ? 'Preview' : 'SVG export';
-    const retry = purpose === 'preview' ? 'retry the preview' : 'export again';
-    const verb = purpose === 'preview' ? 'previewing' : 'exporting';
+    const subject = purpose === 'preview' ? 'Prototype' : 'SVG export';
+    const retry = purpose === 'preview' ? 'reload Prototype' : 'export again';
+    const verb = purpose === 'preview' ? 'playing' : 'exporting';
     const cache = new Map<string, Promise<{ url: string; bytes: number }>>();
     const load = (hash: string, documentId: string) => {
         const known = cache.get(hash);
@@ -81,11 +81,11 @@ export function createPreviewResources(
             nodes += 1;
             if (nodes > MAX_PREVIEW_NODES) {
                 throw new Error(
-                    `Invalid or excessively complex ${purpose === 'preview' ? 'preview' : 'SVG'} content.`
+                    `Invalid or excessively complex ${purpose === 'preview' ? 'prototype' : 'SVG'} content.`
                 );
             }
             if (node.image && !/^[a-f0-9]{64}$/.test(node.image)) {
-                throw new Error('Invalid preview image reference.');
+                throw new Error('Invalid image reference.');
             }
             if (node.image) {
                 hashes.add(node.image);

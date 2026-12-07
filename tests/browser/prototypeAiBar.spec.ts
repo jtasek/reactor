@@ -19,7 +19,7 @@ async function seed(page: Page) {
 
 const bar = (page: Page) => page.getByRole('region', { name: 'AI bar' });
 const prompt = (page: Page) => bar(page).getByRole('textbox', { name: 'Change to make' });
-const player = (page: Page) => page.frameLocator('iframe[title="Application preview"]');
+const player = (page: Page) => page.frameLocator('iframe[title="Prototype"]');
 
 async function ask(page: Page, words: string) {
     await prompt(page).fill(words);
@@ -91,7 +91,7 @@ test('applying a start page restarts a player launched on that same page', async
     await seed(page);
     await page.goto('/prototype?ai=local&screen=details');
     await expect(player(page).getByRole('img', { name: 'Details' })).toBeVisible();
-    await page.getByLabel('Preview page', { exact: true }).selectOption('home');
+    await page.getByLabel('Page', { exact: true }).selectOption('home');
     await expect(player(page).getByRole('img', { name: 'Home' })).toBeVisible();
     await page.getByRole('button', { name: 'AI bar', exact: true }).click();
     await ask(page, 'start on Details');

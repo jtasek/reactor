@@ -287,7 +287,7 @@ function PrototypeWorkspace() {
                         >
                             <option value="">
                                 {isSizesDimension(document.dimensions, dimension.id)
-                                    ? 'Auto · Viewport width'
+                                    ? 'Auto · From size'
                                     : 'Inherit from page'}
                             </option>
                             {session.modes[dimension.id] &&

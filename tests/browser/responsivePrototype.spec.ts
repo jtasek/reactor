@@ -22,7 +22,7 @@ async function width(page: Page, value: string) {
     await setPrototypeSetting(page, 'Prototype width', value);
 }
 
-const player = (page: Page) => page.frameLocator('iframe[title="Application preview"]');
+const player = (page: Page) => page.frameLocator('iframe[title="Prototype"]');
 
 test('launches from a view, carries viewport and modes across navigation and preserves compatible input through layout changes', async ({
     page
@@ -48,7 +48,7 @@ test('launches from a view, carries viewport and modes across navigation and pre
     await width(page, '800');
     await expect(runtime.locator('svg')).toHaveAttribute('viewBox', '1000 0 800 480');
     await expect(input).toHaveValue('Ada');
-    await expect(runtime.getByLabel('Preview page')).toHaveCount(0);
+    await expect(runtime.getByLabel('Page', { exact: true })).toHaveCount(0);
     const bounds = await runtime.locator('svg').boundingBox();
     const stage = await page.locator('iframe').boundingBox();
     expect(Math.abs(bounds!.x + bounds!.width / 2 - stage!.x - stage!.width / 2)).toBeLessThan(2);
@@ -57,7 +57,7 @@ test('launches from a view, carries viewport and modes across navigation and pre
     await expectPrototypeSetting(page, 'Prototype width', '800');
     await setPrototypeSetting(page, 'Prototype height', '900');
     await runtime.getByRole('button', { name: 'Continue', exact: true }).press('Enter');
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
     await expect(runtime.locator('svg')).toHaveAttribute('height', '900');
     await expect(runtime.locator('text')).toHaveAttribute('fill', '#ddeeff');
     await expect(runtime.locator('text')).toHaveAttribute('font-size', '20');
@@ -70,9 +70,9 @@ test('launches from a view, carries viewport and modes across navigation and pre
     await width(page, '800');
     await setPrototypeSetting(page, 'Prototype Theme', 'light');
     await expect(runtime.locator('text')).toHaveAttribute('fill', '#112233');
-    await page.getByLabel('Preview page').selectOption('home');
+    await page.getByLabel('Page', { exact: true }).selectOption('home');
     await expect(input).toHaveValue('Ada');
-    await page.getByLabel('Preview layout').selectOption('"home"');
+    await page.getByLabel('Design', { exact: true }).selectOption('"home"');
     await expect(runtime.locator('svg')).toHaveAttribute('viewBox', '0 0 800 900');
     await width(page, '700');
     await expect(runtime.locator('svg')).toHaveAttribute('viewBox', '0 0 700 900');
@@ -85,12 +85,12 @@ test('launches from a view, carries viewport and modes across navigation and pre
     await page.screenshot({ path: 'test-results/prototype-narrow.png' });
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Restart prototype', exact: true }).click();
-    await expect(page.getByLabel('Preview page')).toHaveValue('home');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('home');
     await expect(input).toHaveValue('Your name');
     await expect(runtime.locator('svg')).toHaveAttribute('viewBox', '1000 0 800 900');
     await input.fill('Grace');
     await setPrototypeSetting(page, 'Start page', 'details');
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
     await page.getByRole('link', { name: 'Back to canvas', exact: true }).click();
     await expect(page.locator('iframe')).toHaveCount(0);
     await expect(
@@ -126,7 +126,7 @@ test('keeps simultaneous sessions independent and retains valid output through l
         .getByRole('button', { name: 'Button', exact: true })
         .click();
     await editor.getByLabel('Role label', { exact: true }).selectOption('');
-    await expect(page.getByText('Showing the last valid preview.')).toBeVisible();
+    await expect(page.getByText('Showing the last working version.')).toBeVisible();
     await expect(player(page).getByRole('textbox', { name: 'Your name', exact: true })).toHaveValue(
         'Ada'
     );
@@ -137,12 +137,12 @@ test('keeps simultaneous sessions independent and retains valid output through l
         page.getByRole('button', { name: 'Inspect Wide continue', exact: true })
     ).toHaveAccessibleDescription(/^Wide continue: /);
     await editor.getByLabel('Role label', { exact: true }).selectOption('label');
-    await expect(page.getByText('Showing the last valid preview.')).toHaveCount(0);
+    await expect(page.getByText('Showing the last working version.')).toHaveCount(0);
     await expect(player(page).getByRole('textbox', { name: 'Your name', exact: true })).toHaveValue(
         'Ada'
     );
     await editor.getByLabel('Role label', { exact: true }).selectOption('');
-    await expect(page.getByText('Showing the last valid preview.')).toBeVisible();
+    await expect(page.getByText('Showing the last working version.')).toBeVisible();
     await page.getByRole('button', { name: 'Inspect Wide continue', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(
@@ -190,9 +190,9 @@ test('opens the screen chosen in Flow only after an explicit player launch', asy
     await page.getByRole('menuitemradio', { name: 'Start here', exact: true }).click();
     await page.getByRole('link', { name: 'Play prototype', exact: true }).click();
     await expectPrototypeSetting(page, 'Start page', 'details');
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
     await page.getByRole('button', { name: 'Restart prototype', exact: true }).click();
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
 });
 
 test('keeps setup out of the player, restores focus and preserves input when changing devices', async ({
@@ -202,12 +202,12 @@ test('keeps setup out of the player, restores focus and preserves input when cha
     await page.goto('/prototype');
     const runtime = player(page);
     await expect(page.getByRole('dialog', { name: 'Prototype settings' })).not.toBeVisible();
-    await expect(runtime.getByRole('navigation', { name: 'Preview controls' })).toHaveCount(0);
-    await expect(page.getByLabel('Preview page')).toHaveValue('home');
+    await expect(runtime.getByRole('navigation', { name: 'Prototype controls' })).toHaveCount(0);
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('home');
     const bar = page.locator('main > header');
     const controls = page.getByRole('group', { name: 'Prototype controls' });
-    await expect(controls.getByLabel('Preview page')).toBeVisible();
-    await expect(controls.getByLabel('Preview layout')).toBeVisible();
+    await expect(controls.getByLabel('Page', { exact: true })).toBeVisible();
+    await expect(controls.getByLabel('Design', { exact: true })).toBeVisible();
     await expect(controls.getByRole('button', { name: 'Device', exact: true })).toBeVisible();
     await expect(controls.getByRole('button', { name: 'Restart prototype' })).toBeVisible();
     // The bar holds the page's own actions as buttons, with Flow as the main one.
@@ -256,12 +256,12 @@ test('keeps setup out of the player, restores focus and preserves input when cha
     await expect(frame).toHaveAttribute('data-frame', 'phone');
     await expect(page.getByRole('region', { name: 'Prototype settings' })).toHaveCount(0);
     await page.setViewportSize({ width: 320, height: 740 });
-    await expect(page.getByLabel('Preview page')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByLabel('Page', { exact: true })).toBeInViewport({ ratio: 1 });
     await expect(device).toBeInViewport({ ratio: 1 });
     await expect(restart).toBeInViewport({ ratio: 1 });
     await expect(settings).toBeInViewport({ ratio: 1 });
     await expect(bar.getByRole('link', { name: 'Flow', exact: true })).toBeInViewport({ ratio: 1 });
-    await expect(controls.getByLabel('Preview layout')).toBeInViewport({ ratio: 1 });
+    await expect(controls.getByLabel('Design', { exact: true })).toBeInViewport({ ratio: 1 });
     for (const element of [bar, controls]) {
         expect(await element.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
     }

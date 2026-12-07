@@ -7,7 +7,7 @@ import { DEFAULT_TEXT_FONT_SIZE } from '../app/utils';
 import { drawnBox } from '../app/membership';
 
 export const TOO_MANY_RECORDS =
-    'Too many records to preview for Selected record bindings; later records show the component values.';
+    'Too many records to show for Selected record bindings; later records show the component values.';
 
 /** Only rendered values cross the sandbox boundary; records stay in the editor. */
 export function projectDataList(

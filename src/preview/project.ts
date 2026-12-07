@@ -236,7 +236,7 @@ export function projectPreview(
             y: root(frame.id).position.y,
             ...frame.size,
             layouts: [
-                { id: frame.id, name: 'Default layout' },
+                { id: frame.id, name: 'Main design' },
                 ...screenLayouts(document, frame.id)
             ].map(({ id, name }) => ({ id, name })),
             layoutChoice: choices.get(frame.id)!.choice,
@@ -376,8 +376,8 @@ export function createArtworkProjector(
         requestedVariants.set(action.instanceId, variants);
     }
     // Errors name the feature the person used; export has no screen set.
-    const subject = screenIds ? 'Preview' : 'SVG export';
-    const verb = screenIds ? 'previewing' : 'exporting';
+    const subject = screenIds ? 'Prototype' : 'SVG export';
+    const verb = screenIds ? 'playing' : 'exporting';
     /** Member text shape ID → the state key its bound property shows. */
     const boundTexts = (instance: InstanceShape, drawn: Component) => {
         const shown = new Map<string, string>();
@@ -595,7 +595,7 @@ export function createArtworkProjector(
             case 'image': {
                 const hash = /^asset:([a-f0-9]{64})$/.exec(shape.source)?.[1];
                 if (!hash) {
-                    const message = `${shape.name}: ${screenIds ? 'preview' : 'exported'} images must be stored Reactor assets. Import this image before ${verb}.`;
+                    const message = `${shape.name}: ${screenIds ? 'prototype' : 'exported'} images must be stored Reactor assets. Import this image before ${verb}.`;
                     diagnostics.push({ kind: 'shape', id: shape.id, message });
                     throw new Error(message);
                 }

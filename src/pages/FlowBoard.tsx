@@ -92,7 +92,7 @@ export function rowKeys(
 
 export const inactiveNote = (transition: Transition) =>
     transition.inactive === 'hidden'
-        ? 'Hidden, so never drawn in Preview'
+        ? 'Hidden, so never shown in the prototype'
         : transition.inactive === 'unusedVariant'
           ? 'In a variant this instance never draws'
           : undefined;

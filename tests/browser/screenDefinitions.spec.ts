@@ -71,16 +71,16 @@ test('keeps multiple screens and ordinary frames visible, persists conversion, a
         hasText: 'Continue button links to an unavailable page'
     });
     await expect(unavailable).toBeVisible();
-    await expect(page.getByLabel('Preview page').locator('option')).toHaveCount(1);
+    await expect(page.getByLabel('Page', { exact: true }).locator('option')).toHaveCount(1);
     await backToCanvas(page);
     await row(page, 'Checkout').click();
     await page.getByLabel('Frame type', { exact: true }).selectOption('screen');
     await openPrototype(page);
-    await expect(page.getByLabel('Preview page').locator('option')).toHaveCount(2);
+    await expect(page.getByLabel('Page', { exact: true }).locator('option')).toHaveCount(2);
     await expect(unavailable).toHaveCount(0);
-    await page.getByLabel('Preview page').selectOption({ label: 'Home' });
+    await page.getByLabel('Page', { exact: true }).selectOption({ label: 'Home' });
     await preview.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
     await backToCanvas(page);
     await expect(page.locator('svg#surface #frames > [data-frame]')).toHaveCount(3);
     await page.screenshot({ path: '/tmp/reactor-screen-identity.png' });

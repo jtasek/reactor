@@ -75,7 +75,7 @@ export default function InteractivePreview({
     const sentImages = useRef(new Set<string>());
     const [ready, setReady] = useState(false);
     const [origin, setOrigin] = useState<string | null>(null);
-    const [availability, setAvailability] = useState('Loading preview…');
+    const [availability, setAvailability] = useState('Loading prototype…');
     const [runtimeProblem, setProblem] = useState<string | null>(null);
     const [preparing, setPreparing] = useState(false);
     /** Edit record shows only for drawings with a selected-record binding. */
@@ -147,9 +147,7 @@ export default function InteractivePreview({
             .catch((error: unknown) => {
                 if (!controller.signal.aborted) {
                     setProblem(
-                        error instanceof Error
-                            ? error.message
-                            : 'Preview images could not be prepared.'
+                        error instanceof Error ? error.message : 'Images could not be prepared.'
                     );
                     setPreparing(false);
                 }
@@ -247,7 +245,9 @@ export default function InteractivePreview({
                 // The runtime may not have kept this update's images; send them all next time.
                 sentImages.current = new Set();
                 setProblem(
-                    typeof event.data.message === 'string' ? event.data.message : 'Preview failed.'
+                    typeof event.data.message === 'string'
+                        ? event.data.message
+                        : 'Prototype failed.'
                 );
 
                 return;
@@ -292,9 +292,9 @@ export default function InteractivePreview({
         : !entity
           ? 'This record is no longer available'
           : preparing
-            ? 'Wait for the preview to finish preparing'
+            ? 'Wait for the prototype to finish preparing'
             : problem
-              ? 'Fix the preview problem first'
+              ? 'Fix the prototype problem first'
               : undefined;
     const editRecord = recordDetails && (
         <button
@@ -313,11 +313,11 @@ export default function InteractivePreview({
         latest.current?.screens[0];
     const layout = shown?.layouts && (
         <label>
-            <span>Layout</span>
+            <span>Design</span>
             <span className={styles.select}>
                 <select
-                    aria-label="Preview layout"
-                    title="Automatic layout follows viewport width"
+                    aria-label="Design"
+                    title="Auto shows the design for this size"
                     value={JSON.stringify(shown.layoutChoice ?? null)}
                     onChange={(event) => {
                         const layoutId = JSON.parse(event.target.value) as string | null;
@@ -331,7 +331,7 @@ export default function InteractivePreview({
                     {shown.layoutChoice &&
                         !shown.layouts.some((item) => item.id === shown.layoutChoice) && (
                             <option value={JSON.stringify(shown.layoutChoice)}>
-                                Missing layout — showing default
+                                Missing design — showing the main design
                             </option>
                         )}
                     {shown.layouts.map((item) => (
@@ -346,7 +346,7 @@ export default function InteractivePreview({
     );
 
     return (
-        <section className={styles.preview} aria-label="Interactive preview">
+        <section className={styles.preview} aria-label="Prototype player">
             {toolbarTarget &&
                 createPortal(
                     <div className={styles.toolbar} role="group" aria-label="Prototype controls">
@@ -356,7 +356,7 @@ export default function InteractivePreview({
                                 <span>Page</span>
                                 <span className={styles.select}>
                                     <select
-                                        aria-label="Preview page"
+                                        aria-label="Page"
                                         disabled={!ready || !currentScreen}
                                         value={shown?.id ?? ''}
                                         onChange={(event) => {
@@ -436,11 +436,11 @@ export default function InteractivePreview({
                 />
             )}
             {availability && <p role="status">{availability}</p>}
-            {preparing && <p role="status">Preparing preview images…</p>}
+            {preparing && <p role="status">Preparing images…</p>}
             {problem && (
                 <div role="status">
                     <p>{problem}</p>
-                    {latest.current && <p>Showing the last valid preview.</p>}
+                    {latest.current && <p>Showing the last working version.</p>}
                     {runtimeProblem && !projection.problem && (
                         <button
                             className={styles.retry}
@@ -455,7 +455,7 @@ export default function InteractivePreview({
             )}
             {!problem && projection.warnings.length > 0 && (
                 <div role="status">
-                    <strong>Preview needs attention</strong>
+                    <strong>Prototype needs attention</strong>
                     {projection.warnings.map((warning) => (
                         <p key={warning}>{warning}</p>
                     ))}
@@ -483,7 +483,7 @@ export default function InteractivePreview({
             {origin && (
                 <iframe
                     ref={frame}
-                    title="Application preview"
+                    title="Prototype"
                     src={`${origin}/`}
                     sandbox="allow-scripts"
                     referrerPolicy="no-referrer"

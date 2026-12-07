@@ -37,10 +37,10 @@ test('edits source and instance actions independently, preserves them on reload,
     await hit.click();
     await expect(role).toHaveValue('inherit');
     await expect(action).toHaveValue('inherit');
-    await expect(page.locator('iframe[title="Application preview"]')).toHaveCount(0);
+    await expect(page.locator('iframe[title="Prototype"]')).toHaveCount(0);
     await action.selectOption('none');
     let preview = await openPrototype(page);
-    await expect(page.getByLabel('Preview page')).toHaveValue('home');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('home');
     await expect(preview.getByRole('button', { name: 'Continue button', exact: true })).toHaveCount(
         0
     );
@@ -49,7 +49,7 @@ test('edits source and instance actions independently, preserves them on reload,
     await action.selectOption({ label: 'Navigate to Details' });
     preview = await openPrototype(page);
     await preview.getByRole('button', { name: 'Continue button', exact: true }).press('Enter');
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
     await backToCanvas(page);
     await hit.click();
     await action.selectOption('inherit');
@@ -91,10 +91,10 @@ test('activates an input on Enter without navigating on focus and retains typed 
     const preview = await openPrototype(page);
     const input = preview.getByRole('textbox', { name: 'Your name', exact: true });
     await input.fill('Ada');
-    await expect(page.getByLabel('Preview page')).toHaveValue('home');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('home');
     await input.press('Enter');
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
-    await page.getByLabel('Preview page').selectOption('home');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
+    await page.getByLabel('Page', { exact: true }).selectOption('home');
     await expect(input).toHaveValue('Ada');
     await setPrototypeSetting(page, 'Prototype width', '800');
     // Wait for the asynchronous layout projection, not the unchanged input value.
@@ -102,5 +102,5 @@ test('activates an input on Enter without navigating on focus and retains typed 
     await expect(input).toHaveValue('Ada');
     // The alternate's legacy role override remains independent of the source action.
     await input.press('Enter');
-    await expect(page.getByLabel('Preview page')).toHaveValue('home');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('home');
 });
