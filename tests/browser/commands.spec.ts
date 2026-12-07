@@ -130,12 +130,23 @@ for (const width of [360, 700, 1280]) {
             );
         }
 
+        // More follows the last command shown, with no gap for the hidden ones.
+        const shown = (await commandBar.getByRole('button').last().locator('..').boundingBox())!;
+        const moreSlot = (await more.locator('..').boundingBox())!;
+        expect(moreSlot.x - (shown.x + shown.width)).toBeLessThanOrEqual(4);
+
         for (const button of await commandBar.getByRole('button').all()) {
             const box = (await button.boundingBox())!;
 
             expect(box.y).toBeCloseTo(bounds.y + (bounds.height - box.height) / 2, 0);
             expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
         }
+
+        // A wider window shows more of them, and one wide enough shows all.
+        await page.setViewportSize({ width: 1920, height: 720 });
+        await expect(more).toHaveCount(0);
+        await page.setViewportSize({ width, height: 720 });
+        await expect(more).toBeVisible();
 
         await more.click();
         await commandMenuItem(page, 'Zoom out').click();

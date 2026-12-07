@@ -28,14 +28,41 @@ function groupCommands(commands: Command[]): Record<string, Command[]> {
     );
 }
 
-/** The ids of the commands in `list` that wrapped below its first row. */
-function wrappedCommands(list: HTMLUListElement) {
-    const buttons = [...list.querySelectorAll<HTMLElement>('[data-command]')];
-    const top = buttons[0]?.offsetTop ?? 0;
+const marginRight = (item: HTMLElement) => parseFloat(getComputedStyle(item).marginRight);
 
-    return buttons
-        .filter((button) => button.offsetTop > top)
-        .map((button) => button.dataset.command!);
+/**
+ * The ids of the commands in `list` that don't fit on one row beside the More button,
+ * which takes a command's room. The list is narrowed to the commands that fit, so
+ * More follows the last of them.
+ */
+function measureCommands(list: HTMLUListElement) {
+    const more = list.nextElementSibling instanceof HTMLElement ? list.nextElementSibling : null;
+    const buttons = [...list.querySelectorAll<HTMLElement>('[data-command]')];
+
+    list.style.maxWidth = '';
+    if (more) {
+        more.style.display = 'none';
+    }
+
+    /** Where `button` ends in the list, with its margin. */
+    const ends = (button: HTMLElement) =>
+        button.offsetLeft - list.offsetLeft + button.offsetWidth + marginRight(button);
+    const top = buttons[0]?.offsetTop ?? 0;
+    const room = buttons.every((button) => button.offsetTop === top)
+        ? Infinity
+        : list.clientWidth - ends(buttons[0]);
+    const fits = buttons.filter(
+        (button) => button.offsetTop === top && ends(button) <= room
+    ).length;
+
+    if (more) {
+        more.style.display = '';
+    }
+    if (fits < buttons.length) {
+        list.style.maxWidth = `${fits > 0 ? ends(buttons[fits - 1]) : 0}px`;
+    }
+
+    return buttons.slice(fits).map((button) => button.dataset.command!);
 }
 
 /** The commands that don't fit on the bar, by category, for its More menu. */
@@ -108,15 +135,16 @@ export const CommandBar: FC = () => {
             return;
         }
 
-        const observer = new ResizeObserver(() => {
-            const next = wrappedCommands(node);
+        const measure = () => {
+            const next = measureCommands(node);
 
             setWrapped((current) => (current.join() === next.join() ? current : next));
-        });
+        };
 
-        observer.observe(node);
+        measure();
+        window.addEventListener('resize', measure);
 
-        return () => observer.disconnect();
+        return () => window.removeEventListener('resize', measure);
         // The list is there once there are commands; a render brings a new array of the same.
     }, [commands.length]);
 
