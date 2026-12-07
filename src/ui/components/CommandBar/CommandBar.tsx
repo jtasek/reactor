@@ -117,7 +117,8 @@ export const CommandBar: FC = () => {
         observer.observe(node);
 
         return () => observer.disconnect();
-    }, [commands]);
+        // The list is there once there are commands; a render brings a new array of the same.
+    }, [commands.length]);
 
     if (commands.length === 0) {
         return null;
