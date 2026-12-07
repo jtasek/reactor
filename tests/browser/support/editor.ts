@@ -157,4 +157,5 @@ export const commandMenuItem = (page: Page, name: string) =>
     page
         .getByRole('menu', { name: 'More commands' })
         .getByRole('menuitem')
+        .or(page.getByRole('menu', { name: 'More commands' }).getByRole('menuitemcheckbox'))
         .filter({ has: page.getByText(name, { exact: true }) });
