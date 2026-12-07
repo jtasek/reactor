@@ -145,7 +145,7 @@ export async function openPackage(page: string) {
     /** Each shape's marks on this screen as the page draws it, keyed by shape id. */
     function show(screenId: string): ShapeMarks {
         // Each drawing replaces the controls, so the picker is found again each time.
-        const picker = select<HTMLSelectElement>('select[aria-label="Preview page"]');
+        const picker = select<HTMLSelectElement>('select[aria-label="Page"]');
         if (picker && picker.value !== screenId) {
             picker.value = screenId;
             picker.dispatchEvent(new window.Event('change'));

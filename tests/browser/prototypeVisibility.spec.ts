@@ -10,7 +10,7 @@ test('toggles help by keyboard, retains the variant choice and restores defaults
         .getByRole('button', { name: 'Use Inspector typography template', exact: true })
         .click();
     await page.getByRole('link', { name: 'Open prototype' }).click();
-    const player = page.frameLocator('iframe[title="Application preview"]');
+    const player = page.frameLocator('iframe[title="Prototype"]');
     const toggle = player.getByRole('button', { name: 'About these styles', exact: true });
     const help = player.getByText('Sentence case is easier to scan.', { exact: true });
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -114,7 +114,7 @@ test('authors and persists initial visibility in Inspector', async ({ page }) =>
     await shown.scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'test-results/prototype-visibility-inspector.png' });
     await page.getByRole('link', { name: 'Open prototype' }).click();
-    const player = page.frameLocator('iframe[title="Application preview"]');
+    const player = page.frameLocator('iframe[title="Prototype"]');
     await expect(
         player.getByText('Sentence case is easier to scan.', { exact: true })
     ).toBeVisible();

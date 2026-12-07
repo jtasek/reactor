@@ -164,7 +164,7 @@ export function flowMachine(document: Document): Machine {
                 notes.push({
                     screenId: screen.id,
                     key: control.key,
-                    text: `“${control.name}” on ${screen.name} is never drawn in Preview.`
+                    text: `“${control.name}” on ${screen.name} is never shown in the prototype.`
                 });
             }
         }

@@ -164,7 +164,7 @@ test('authors a text state, a Set action and a condition in Inspector', async ({
         page.getByRole('textbox', { name: 'Value to set Panel to', exact: true })
     ).toHaveValue('Help');
     await page.getByRole('link', { name: 'Open prototype' }).click();
-    const player = page.frameLocator('iframe[title="Application preview"]');
+    const player = page.frameLocator('iframe[title="Prototype"]');
     const help = player.getByText('Sentence case is easier to scan.', { exact: true });
     await expect(help).toHaveCount(0);
     await player.getByRole('button', { name: 'About these styles', exact: true }).click();

@@ -12,7 +12,7 @@ test('creates, reopens and plays a form starter with editable input and an empty
     await page.reload();
     await expect(page.locator('#screen-views > g')).toHaveCount(3);
     await page.getByRole('link', { name: 'Open prototype' }).click();
-    const player = page.frameLocator('iframe[title="Application preview"]');
+    const player = page.frameLocator('iframe[title="Prototype"]');
     await player.getByRole('button', { name: 'New request', exact: true }).click();
     await expect(player.getByRole('textbox', { name: 'Your name', exact: true })).toHaveAttribute(
         'placeholder',
@@ -87,7 +87,7 @@ for (const journey of [
             .click();
         await expect(page.locator('#screen-views > g')).toHaveCount(3);
         await page.getByRole('link', { name: 'Open prototype' }).click();
-        const player = page.frameLocator('iframe[title="Application preview"]');
+        const player = page.frameLocator('iframe[title="Prototype"]');
 
         for (const step of journey.steps) {
             await player.getByRole('button', { name: step, exact: true }).click();

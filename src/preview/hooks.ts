@@ -60,7 +60,7 @@ export const usePreviewProjection = (
         } catch (error) {
             return {
                 serialized: null,
-                problem: error instanceof Error ? error.message : 'Preview could not be updated.',
+                problem: error instanceof Error ? error.message : 'Prototype could not be updated.',
                 warnings: [],
                 diagnostics: namedDiagnostics()
             };

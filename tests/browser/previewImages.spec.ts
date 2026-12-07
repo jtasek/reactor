@@ -123,7 +123,7 @@ test('shows real stored images with canvas geometry and no editor requests from 
     });
     await iframe.getByLabel('Your name').fill('Ada');
     await iframe.getByRole('button', { name: 'Continue', exact: true }).click();
-    await page.getByLabel('Preview page').selectOption('home');
+    await page.getByLabel('Page', { exact: true }).selectOption('home');
     await expect(iframe.getByLabel('Your name')).toHaveValue('Ada');
     await page.screenshot({ path: '/tmp/reactor-preview-images-normal.png' });
     await page.setViewportSize({ width: 600, height: 850 });
@@ -142,7 +142,7 @@ test('retries an image that arrives after the preview opens', async ({ page }) =
     await page.getByRole('button', { name: 'Retry preview', exact: true }).click();
     await expect(iframe.locator('svg image')).toHaveCount(2);
     await expect(page.getByText('An image is not available yet.', { exact: false })).toHaveCount(0);
-    await expect(page.getByText('Preparing preview images…')).toHaveCount(0);
+    await expect(page.getByText('Preparing images…')).toHaveCount(0);
 });
 
 test('rejects a raster with a valid signature and hash that cannot be decoded', async ({
@@ -220,5 +220,5 @@ test('sends each image to the preview once, not with every update', async ({ pag
     await setPrototypeSetting(page, 'Prototype width', '400');
     await expect.poll(counts).toEqual([1, 0, 0]);
     await expect(iframe.locator('svg image')).toHaveCount(2);
-    await expect(page.getByText('Preview needs attention')).toHaveCount(0);
+    await expect(page.getByText('Prototype needs attention')).toHaveCount(0);
 });

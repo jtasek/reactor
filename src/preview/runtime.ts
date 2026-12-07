@@ -366,11 +366,11 @@ function render() {
             : undefined;
     const key = focused?.dataset.key;
     const navigation = document.createElement('nav');
-    navigation.setAttribute('aria-label', 'Preview controls');
+    navigation.setAttribute('aria-label', 'Prototype controls');
     const label = document.createElement('label');
     label.textContent = 'Page ';
     const select = document.createElement('select');
-    select.setAttribute('aria-label', 'Preview page');
+    select.setAttribute('aria-label', 'Page');
     application.screens.forEach((item) => {
         const option = document.createElement('option');
         option.value = item.id;

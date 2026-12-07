@@ -50,7 +50,7 @@ export async function expectPrototypeSetting(page: Page, name: string, value: st
 export async function openPrototype(page: Page) {
     await page.getByRole('link', { name: 'Open prototype' }).click();
 
-    return page.frameLocator('iframe[title="Application preview"]');
+    return page.frameLocator('iframe[title="Prototype"]');
 }
 
 export async function backToCanvas(page: Page) {

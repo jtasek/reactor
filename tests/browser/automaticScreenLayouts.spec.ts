@@ -102,7 +102,7 @@ test('keeps compatible input and navigation through thresholds and local inspect
         '1000 0 640 480'
     );
     await expect(input).toHaveValue('Ada');
-    await page.getByLabel('Preview layout').selectOption('"home"');
+    await page.getByLabel('Design', { exact: true }).selectOption('"home"');
     await expect(runtime.locator('svg[aria-label="Home"]')).toHaveAttribute(
         'viewBox',
         '0 0 640 480'
@@ -114,13 +114,13 @@ test('keeps compatible input and navigation through thresholds and local inspect
     );
     await expect(input).toHaveValue('Ada');
     await runtime.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
     await width(page, '800');
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
-    await page.getByLabel('Preview page').selectOption('home');
-    await expect(page.getByLabel('Preview layout')).toHaveValue('"home"');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
+    await page.getByLabel('Page', { exact: true }).selectOption('home');
+    await expect(page.getByLabel('Design', { exact: true })).toHaveValue('"home"');
     await expect(input).toHaveValue('Ada');
-    await page.getByLabel('Preview layout').selectOption('null');
+    await page.getByLabel('Design', { exact: true }).selectOption('null');
     await expect(runtime.locator('svg[aria-label="Home"]')).toHaveAttribute(
         'viewBox',
         '1000 0 800 480'

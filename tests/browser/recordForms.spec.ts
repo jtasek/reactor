@@ -37,10 +37,10 @@ async function openFormPlayer(
     );
     await openEditor(page);
     const preview = await openPrototype(page);
-    await expect(page.locator('iframe[title="Application preview"]')).toBeVisible();
+    await expect(page.locator('iframe[title="Prototype"]')).toBeVisible();
     // The host's loading message moves the iframe when the runtime acknowledges its drawing.
-    await expect(page.getByText('Loading preview…', { exact: true })).toHaveCount(0);
-    await expect(page.getByText('Preparing preview images…', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Loading prototype…', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Preparing images…', { exact: true })).toHaveCount(0);
 
     return preview;
 }
@@ -86,7 +86,7 @@ test('validates a record form, saves into list and detail, cancels drafts and re
     await expect(preview.getByRole('textbox', { name: 'Countess', exact: true })).toHaveValue(
         'Countess'
     );
-    await page.getByLabel('Preview page').selectOption('home');
+    await page.getByLabel('Page', { exact: true }).selectOption('home');
     await expect(preview.getByRole('button', { name: 'Countess', exact: true })).toBeVisible();
     await preview.getByRole('button', { name: 'Grace', exact: true }).click();
     await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toHaveValue('Grace');

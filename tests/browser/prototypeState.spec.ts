@@ -47,7 +47,7 @@ test('authors shared boolean state, binds two instances, renames it and reloads'
         page.getByLabel(/^On (activation|Enter): action$/).locator('option:checked')
     ).toHaveText('Toggle state: showDetails');
     await page.getByRole('link', { name: 'Open prototype' }).click();
-    const player = page.frameLocator('iframe[title="Application preview"]');
+    const player = page.frameLocator('iframe[title="Prototype"]');
     const toggle = player.getByRole('button', { name: 'About these styles', exact: true });
     await expect(player.getByText('Properties', { exact: true })).toHaveCount(0);
     await expect(player.getByText('Sentence case is easier to scan.', { exact: true })).toHaveCount(
@@ -116,10 +116,10 @@ test('shared sessions isolate named state and preserve hidden input values until
     await expect(notes).toHaveCount(0);
     await toggle.press('Space');
     await expect(notes).toHaveValue('Retain my note');
-    await page.getByRole('combobox', { name: 'Preview page', exact: true }).selectOption('second');
+    await page.getByRole('combobox', { name: 'Page', exact: true }).selectOption('second');
     await expect(notes).toBeVisible();
     await page
-        .getByRole('combobox', { name: 'Preview page', exact: true })
+        .getByRole('combobox', { name: 'Page', exact: true })
         .selectOption(drawing.screens[0].id);
     await expect(notes).toHaveValue('Retain my note');
     await expect(other.getByRole('textbox', { name: 'Notes', exact: true })).toHaveCount(0);

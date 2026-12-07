@@ -210,7 +210,7 @@ test('marks hidden controls and leaves them out of reachability', async ({ page 
     await page.goto('/flow');
     await expect(page.locator('[data-flow-control][data-inactive="true"]')).toHaveCount(2);
     await expect(row(page, 'next')).toHaveAccessibleDescription(
-        'Continue button goes to Details. Hidden, so never drawn in Preview'
+        'Continue button goes to Details. Hidden, so never shown in the prototype'
     );
     await expect(page.locator('[data-flow-link="next"]')).toHaveAttribute('data-inactive', 'true');
     await expect(screen(page, 'details')).toHaveAttribute('data-dim', 'true');
@@ -404,7 +404,7 @@ test('keeps the start screen with the document, for Flow and the player alike', 
     await page.goto('/flow');
     await expect(screen(page, 'details').getByText('Start', { exact: true })).toBeVisible();
     await page.goto('/prototype');
-    await expect(page.getByLabel('Preview page')).toHaveValue('details');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
 });
 
 test('draws a picture of every screen and outlines the selected control on it', async ({

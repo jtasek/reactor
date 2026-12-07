@@ -273,7 +273,7 @@ it('names SVG export, not Preview, in export errors', async () => {
     const drawing = projectPreview(previewImageFixture(asset.hash), {});
     await expect(
         createPreviewResources({ read: vi.fn().mockResolvedValue(undefined) })(drawing, signal())
-    ).rejects.toThrow('retry the preview');
+    ).rejects.toThrow('reload Prototype');
     await expect(
         createPreviewResources({ read: vi.fn().mockResolvedValue(undefined) }, 'export')(
             drawing,

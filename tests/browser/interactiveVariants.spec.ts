@@ -10,7 +10,7 @@ test('typography switches locally, supports keyboard activation and resets witho
         .click();
     await expect(page.locator('#screen-views > g')).toHaveCount(1);
     await page.getByRole('link', { name: 'Open prototype' }).click();
-    const player = page.frameLocator('iframe[title="Application preview"]');
+    const player = page.frameLocator('iframe[title="Prototype"]');
     await expect(
         player.getByRole('button', { name: 'Sentence · Medium', exact: true })
     ).toHaveAttribute('aria-pressed', 'true');
@@ -109,7 +109,7 @@ test('authors a variant action in Inspector and preserves it after reload', asyn
         'Inspector comparison → Uppercase · Semibold'
     );
     await page.getByRole('link', { name: 'Open prototype' }).click();
-    const player = page.frameLocator('iframe[title="Application preview"]');
+    const player = page.frameLocator('iframe[title="Prototype"]');
     await player.getByRole('button', { name: 'Sentence · Regular', exact: true }).click();
     await expect(player.getByText('PROPERTIES', { exact: true })).toHaveAttribute(
         'font-weight',

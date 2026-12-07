@@ -192,7 +192,7 @@ export function readPreview(
         new TextEncoder().encode(JSON.stringify({ ...app, images: undefined })).byteLength >
         MAX_PREVIEW_BYTES
     ) {
-        throw new Error('Preview exceeds the 8 MiB limit.');
+        throw new Error('Prototype exceeds the 8 MiB limit.');
     }
     if (!string(app.documentId) || !Array.isArray(app.screens) || !app.screens.length) {
         throw new Error(
@@ -467,7 +467,7 @@ export function readPreview(
 
     const imageTotal = Object.values(images).reduce((total, url) => total + imageBytes(url)!, 0);
     if (imageTotal > MAX_PREVIEW_IMAGE_BYTES) {
-        throw new Error('Preview images exceed the 8 MiB limit. Remove or reduce some images.');
+        throw new Error('Prototype images exceed the 8 MiB limit. Remove or reduce some images.');
     }
 
     const states = object(app.states ?? app.booleans ?? {});

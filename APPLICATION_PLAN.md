@@ -45,6 +45,7 @@ documents, shared links (preview protocol v3) and AI operations keep working.
 | Page at a size | A Page shown on the canvas at a size and modes, named like "Home · Mobile". The UI has no noun for it: "Show on canvas", "Show at size…", "Remove from canvas". | `Frame.kind === 'view'` |
 | Main design | A Page's own artwork, shared by every size that shows it. | the Page's frame tree |
 | Separate design | A Page's own tree for some sizes; edits there don't reach the others. Starts as a copy of the design shown. | `screenLayout` frame, rules in `responsiveLayouts` |
+| Design | What the Prototype's Design picker chooses for a Page: Auto (by size), the Main design or a Separate design. | `layoutChoice` in a player session |
 | Layout | Only a frame's stack: Free, Row or Column. | `stack` |
 | Sizes | The one variable dimension selected by page width. A later width-selected dimension counts as manual. | dimension with `selection: 'width'` |
 | Data | Where entities and records are edited (was "Data View"). | `dataEntities`, `dataRecords` |

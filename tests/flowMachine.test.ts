@@ -148,8 +148,8 @@ describe('flowMachine', () => {
         expect(machine.states[1].reachable).toBe(false);
         expect(machine.problems).toEqual([]);
         expect(machine.notes.map((note) => note.text)).toEqual([
-            '“Continue button” on Home is never drawn in Preview.',
-            '“Wide continue” on Home is never drawn in Preview.',
+            '“Continue button” on Home is never shown in the prototype.',
+            '“Wide continue” on Home is never shown in the prototype.',
             'Home ends the flow.',
             'Nothing leads to Details.'
         ]);

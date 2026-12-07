@@ -30,7 +30,7 @@ test('the editor offers the prototype and Documents on a phone', async ({ page }
     await page.getByRole('button', { name: 'Play prototype', exact: true }).click();
     await expect(page).toHaveURL(/\/prototype$/);
     const controls = page.getByRole('group', { name: 'Prototype controls' });
-    await expect(controls.getByRole('combobox', { name: 'Preview page' })).toBeEnabled();
+    await expect(controls.getByRole('combobox', { name: 'Page', exact: true })).toBeEnabled();
     const tops = await controls
         .locator(':scope > *')
         .evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
