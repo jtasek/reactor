@@ -1,14 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openTypography } from './support/typography';
 
 test('authors shared boolean state, binds two instances, renames it and reloads', async ({
     page
 }) => {
     const { openEditor } = await import('./support/editor');
-    await page.goto('/documents');
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
-    await page
-        .getByRole('button', { name: 'Use Inspector typography template', exact: true })
-        .click();
+    await openTypography(page);
     await expect(page.locator('#status-save')).toHaveText('Saved');
     await openEditor(page, ['Inspector', 'Explorer']);
     const select = (name: string) =>
@@ -70,7 +67,7 @@ test('shared sessions isolate named state and preserve hidden input values until
     context
 }) => {
     const { createDocument } = await import('src/app/factories');
-    const { buildInspectorTypography } = await import('src/templates/inspectorTypography');
+    const { buildInspectorTypography } = await import('../support/inspectorTypography');
     const { projectPreview } = await import('src/preview/project');
     const { PREVIEW_PROTOCOL_VERSION } = await import('src/shared/previewProtocol');
     let id = 0;

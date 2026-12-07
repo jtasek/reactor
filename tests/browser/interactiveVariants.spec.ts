@@ -1,13 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { openTypography } from './support/typography';
 
 test('typography switches locally, supports keyboard activation and resets without editing the document', async ({
     page
 }) => {
-    await page.goto('/documents');
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
-    await page
-        .getByRole('button', { name: 'Use Inspector typography template', exact: true })
-        .click();
+    await openTypography(page);
     await expect(page.locator('#screen-views > g')).toHaveCount(1);
     await page.getByRole('link', { name: 'Open prototype' }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
@@ -46,7 +43,7 @@ test('shared typography snapshots switch variants independently and reset at nar
     page,
     context
 }) => {
-    const { buildInspectorTypography } = await import('src/templates/inspectorTypography');
+    const { buildInspectorTypography } = await import('../support/inspectorTypography');
     const { createDocument } = await import('src/app/factories');
     const { projectPreview } = await import('src/preview/project');
     const { PREVIEW_PROTOCOL_VERSION } = await import('src/shared/previewProtocol');
@@ -86,11 +83,7 @@ test('shared typography snapshots switch variants independently and reset at nar
 
 test('authors a variant action in Inspector and preserves it after reload', async ({ page }) => {
     const { openEditor } = await import('./support/editor');
-    await page.goto('/documents');
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
-    await page
-        .getByRole('button', { name: 'Use Inspector typography template', exact: true })
-        .click();
+    await openTypography(page);
     await expect(page.locator('#status-save')).toHaveText('Saved');
     await openEditor(page, ['Inspector', 'Explorer']);
     const selectButton = () =>

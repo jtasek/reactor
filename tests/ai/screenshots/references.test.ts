@@ -25,7 +25,7 @@ it('builds 30 repeatable cases without leaking target screens into model context
     );
     cases.forEach(({ seed, target, viewId }) => {
         expect(seed.frames).toEqual({});
-        expect(Object.keys(seed.components)).toHaveLength(2);
+        expect(Object.keys(seed.components)).toEqual(Object.keys(target.components));
         expect(Object.values(seed.shapes).every((shape) => !shape.parentFrameId)).toBe(true);
         expect(target.frames[viewId].kind).toBe('view');
         expect(JSON.stringify(documentContext({ ...seed, selectedShapesIds: [] }))).not.toContain(

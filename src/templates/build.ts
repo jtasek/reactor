@@ -1,12 +1,22 @@
-import { buildInspectorTypography } from './inspectorTypography';
 import { createComponent, createShape } from 'src/app/factories';
 import { orderAbove } from 'src/app/drawOrder';
+import { DEFAULT_LIST_GAP } from 'src/app/dataLists';
 import type { Document, Shape, ShapeInput, Component, Frame } from 'src/app/types';
+import type { DataEntity, DataField, DataRecord, DataRule, DataValue } from 'src/app/dataTypes';
 import { STARTER_TEMPLATES, type StarterTemplateId } from './catalog';
 
 export type StarterDocument = Pick<
     Document,
-    'name' | 'frames' | 'shapes' | 'shapesIds' | 'components' | 'camera'
+    | 'name'
+    | 'frames'
+    | 'shapes'
+    | 'shapesIds'
+    | 'components'
+    | 'camera'
+    | 'dataEntities'
+    | 'dataFields'
+    | 'dataRecords'
+    | 'dataRules'
 >;
 const WIDTH = 480;
 const HEIGHT = 640;
@@ -18,6 +28,7 @@ const MUTED = '#626b78';
 const ACCENT = '#275de5';
 const WHITE = '#ffffff';
 const LINE = '#dce1e9';
+const CARD_HEIGHT = 72;
 /** Opens the three views to the right of the Explorer, with all three in a laptop-wide window. */
 const CAMERA = { position: { x: 360, y: 80 }, scale: 0.75 };
 
@@ -26,9 +37,6 @@ export function buildStarterTemplate(
     templateId: StarterTemplateId,
     newId: () => string
 ): StarterDocument {
-    if (templateId === 'inspector-typography') {
-        return buildInspectorTypography(newId);
-    }
     const template = STARTER_TEMPLATES.find(({ id }) => id === templateId);
 
     if (!template) {
@@ -38,6 +46,10 @@ export function buildStarterTemplate(
     const shapes: Record<string, Shape> = {};
     const components: Record<string, Component> = {};
     const frames: Record<string, Frame> = {};
+    const dataEntities: Record<string, DataEntity> = {};
+    const dataFields: Record<string, DataField> = {};
+    const dataRecords: Record<string, DataRecord> = {};
+    const dataRules: Record<string, DataRule> = {};
     const add = (input: ShapeInput & Pick<Shape, 'name'> & Partial<Pick<Shape, 'visible'>>) => {
         const previous = Object.values(shapes).at(-1);
         const id = newId();
@@ -120,6 +132,117 @@ export function buildStarterTemplate(
 
         return id;
     };
+    /** A tappable row that shows a record's title and one more field. */
+    const card = () => {
+        const background = add({
+            type: 'rectangle',
+            name: 'Card background',
+            position: { x: 0, y: 0 },
+            size: { width: CONTENT_WIDTH, height: CARD_HEIGHT },
+            cornerRadius: 8,
+            fill: WHITE,
+            stroke: LINE
+        });
+        const title = add({
+            type: 'text',
+            name: 'Card title',
+            value: 'Title',
+            position: { x: 16, y: 30 },
+            fontSize: 16,
+            fontWeight: 600,
+            fontColor: INK
+        });
+        const detail = add({
+            type: 'text',
+            name: 'Card detail',
+            value: 'Detail',
+            position: { x: 16, y: 54 },
+            fontSize: 14,
+            fontColor: MUTED
+        });
+        const id = newId();
+        components[id] = createComponent({
+            id,
+            name: 'Card',
+            sourceOnly: true,
+            shapesIds: [background, title, detail],
+            props: [
+                { id: 'title', label: 'Title', shapeId: title, key: 'text' },
+                { id: 'detail', label: 'Detail', shapeId: detail, key: 'text' }
+            ],
+            interaction: { role: 'button', props: { label: 'title' } }
+        });
+
+        return id;
+    };
+    const entity = (
+        name: string,
+        fields: Omit<DataField, 'id' | 'entityId'>[],
+        records: DataValue[][]
+    ) => {
+        const entityId = newId();
+        const fieldIds = fields.map((field) => {
+            const id = newId();
+            dataFields[id] = { ...field, id, entityId };
+
+            return id;
+        });
+        dataEntities[entityId] = { id: entityId, name, labelFieldId: fieldIds[0] };
+        records.forEach((values, order) => {
+            const id = newId();
+            dataRecords[id] = {
+                id,
+                entityId,
+                order,
+                values: Object.fromEntries(
+                    fieldIds.map((fieldId, index) => [fieldId, values[index]])
+                )
+            };
+        });
+
+        return { entityId, fieldIds };
+    };
+    /** Repeats the card for every record and opens the tapped one on `destination`. */
+    const recordList = (
+        name: string,
+        screenId: string,
+        cardId: string,
+        y: number,
+        entityId: string,
+        fields: { title: string; detail: string },
+        sample: { title: string; detail: string },
+        destination: number
+    ) =>
+        add({
+            type: 'instance',
+            name,
+            componentId: cardId,
+            position: { x: INSET, y },
+            parentFrameId: screenId,
+            overrides: sample,
+            dataList: { entityId, fields, gap: DEFAULT_LIST_GAP },
+            interactions: { activate: { type: 'navigate', screenId: screenIds[destination] } }
+        });
+    /** Shows the record opened from a list; Prototype offers Edit record for it. */
+    const selectedRecord = (
+        name: string,
+        screenId: string,
+        cardId: string,
+        y: number,
+        entityId: string,
+        fields: { title: string; detail: string },
+        sample: { title: string; detail: string }
+    ) =>
+        add({
+            type: 'instance',
+            name,
+            componentId: cardId,
+            position: { x: INSET, y },
+            parentFrameId: screenId,
+            overrides: sample,
+            dataList: { entityId, fields, gap: DEFAULT_LIST_GAP, mode: 'record' },
+            interaction: { role: 'none', props: {} }
+        });
     const button = control('Button', 'button');
     const input = control('Text field', 'input');
     const screenIds = [newId(), newId(), newId()];
@@ -185,17 +308,48 @@ export function buildStarterTemplate(
     };
 
     if (templateId === 'list-detail') {
-        const list = screen(0, 'Projects', 'Your projects', 'Choose a project to see its details.');
-        action(list, 'Website redesign →', 208, 1);
-        action(list, 'See empty state', 420, 2);
-        const detail = screen(
-            1,
-            'Project details',
-            'Project overview',
-            'Sample project · In progress'
+        const projects = entity(
+            'Projects',
+            [
+                { name: 'Name', type: 'text', required: true },
+                {
+                    name: 'Status',
+                    type: 'choice',
+                    required: true,
+                    options: ['Planned', 'In progress', 'Done']
+                },
+                { name: 'Summary', type: 'text', required: false }
+            ],
+            [
+                ['Website redesign', 'In progress', 'A shared place to plan your next release.'],
+                ['Mobile app launch', 'Planned', 'First version for phones, owned by Sam Lee.'],
+                ['Help centre', 'Done', 'Answers to the twenty most asked questions.']
+            ]
         );
-        text('A shared place to plan your next release.', 224, detail);
-        text('Owner: Alex Morgan', 272, detail, 16, MUTED);
+        const [name, status, summary] = projects.fieldIds;
+        const projectCard = card();
+        const list = screen(0, 'Projects', 'Your projects', 'Choose a project to see its details.');
+        recordList(
+            'Open project',
+            list,
+            projectCard,
+            184,
+            projects.entityId,
+            { title: name, detail: status },
+            { title: 'Website redesign', detail: 'In progress' },
+            1
+        );
+        action(list, 'See empty state', 480, 2);
+        const detail = screen(1, 'Project details', 'Project overview', 'The project you opened.');
+        selectedRecord(
+            'Selected project',
+            detail,
+            projectCard,
+            184,
+            projects.entityId,
+            { title: name, detail: summary },
+            { title: 'Website redesign', detail: 'A shared place to plan your next release.' }
+        );
         action(detail, 'Back to projects', 420, 0);
         const empty = screen(
             2,
@@ -207,15 +361,72 @@ export function buildStarterTemplate(
     }
 
     if (templateId === 'forms') {
-        const empty = screen(
-            0,
+        const requests = entity(
             'Requests',
-            'No requests yet',
-            'Start a request to tell us what you need.'
+            [
+                { name: 'Summary', type: 'text', required: true },
+                { name: 'Email', type: 'text', required: true },
+                {
+                    name: 'Priority',
+                    type: 'choice',
+                    required: true,
+                    options: ['Low', 'Normal', 'Urgent']
+                },
+                { name: 'Details', type: 'text', required: false }
+            ],
+            [
+                ['Replace a laptop charger', 'alex@example.com', 'Normal', null],
+                [
+                    'Projector in room 4 is broken',
+                    'sam@example.com',
+                    'Urgent',
+                    'It shows no picture since this morning.'
+                ],
+                ['Access to the design files', 'ada@example.com', 'Low', null]
+            ]
         );
-        action(empty, 'New request', 240, 1);
+        const [summary, , priority, details] = requests.fieldIds;
+        const ruleId = newId();
+        dataRules[ruleId] = {
+            id: ruleId,
+            entityId: requests.entityId,
+            when: {
+                kind: 'equals',
+                left: { kind: 'field', fieldId: priority },
+                right: { kind: 'value', value: 'Urgent' }
+            },
+            check: { kind: 'isSet', operand: { kind: 'field', fieldId: details } },
+            message: 'Urgent requests need details.',
+            fieldId: details,
+            order: 0
+        };
+        const requestCard = card();
+        const list = screen(0, 'Requests', 'Your requests', 'Choose a request to see its details.');
+        recordList(
+            'Open request',
+            list,
+            requestCard,
+            184,
+            requests.entityId,
+            { title: summary, detail: priority },
+            { title: 'Replace a laptop charger', detail: 'Normal' },
+            1
+        );
+        action(list, 'New request', 480, 2);
+        const detail = screen(1, 'Request details', 'Request', 'The request you opened.');
+        selectedRecord(
+            'Selected request',
+            detail,
+            requestCard,
+            184,
+            requests.entityId,
+            { title: summary, detail: priority },
+            { title: 'Replace a laptop charger', detail: 'Normal' }
+        );
+        text('Urgent requests need details before they save.', 296, detail, 14, MUTED);
+        action(detail, 'Back to requests', 420, 0);
         const form = screen(
-            1,
+            2,
             'New request',
             'New request',
             'Try the fields below. Nothing will be submitted.'
@@ -223,14 +434,7 @@ export function buildStarterTemplate(
         field(form, 'Your name', 204, 'Ada Lovelace');
         field(form, 'Email', 300, 'name@example.com');
         field(form, 'Request summary', 396, 'What do you need?');
-        action(form, 'Preview confirmation', 496, 2);
-        const done = screen(
-            2,
-            'Confirmation',
-            'Request previewed',
-            'This is a demo. Your request has not been sent.'
-        );
-        action(done, 'Back to requests', 240, 0);
+        action(form, 'Back to requests', 496, 0);
     }
 
     if (templateId === 'sign-in') {
@@ -293,6 +497,10 @@ export function buildStarterTemplate(
         shapesIds: Object.keys(shapes),
         frames,
         components,
+        dataEntities,
+        dataFields,
+        dataRecords,
+        dataRules,
         camera: { position: { ...CAMERA.position }, scale: CAMERA.scale }
     };
 }

@@ -1,28 +1,27 @@
 export const STARTER_TEMPLATES = [
     {
-        id: 'inspector-typography',
-        name: 'Inspector typography',
-        description: 'Compare heading styles with interactive component variants.'
-    },
-    {
         id: 'list-detail',
         name: 'List / detail',
-        description: 'Browse projects, open a detail and recover from an empty list.'
+        description: 'Browse projects from sample data, open one and recover from an empty list.',
+        contents: '3 pages · Sample data and an empty state'
     },
     {
         id: 'forms',
         name: 'Forms',
-        description: 'Start a request, fill in a form and review a confirmation.'
+        description: 'Edit a request in a record form with a rule, or start a new one.',
+        contents: '3 pages · Record form with a rule'
     },
     {
         id: 'sign-in',
         name: 'Sign-in',
-        description: 'Try an email sign-in journey, check-email step and empty account.'
+        description: 'Try an email sign-in journey, check-email step and empty account.',
+        contents: '3 pages · Includes an empty state'
     },
     {
         id: 'settings',
         name: 'Settings',
-        description: 'Edit a profile, review a saved state and manage connections.'
+        description: 'Edit a profile, review a saved state and manage connections.',
+        contents: '3 pages · Includes an empty state'
     }
 ] as const;
 

@@ -1,6 +1,7 @@
+import { json } from 'overmind';
 import { v4 as newId } from 'uuid';
 import { buildStarterTemplate } from 'src/templates/build';
-import { STARTER_TEMPLATES } from 'src/templates/catalog';
+import { STARTER_TEMPLATES, type StarterTemplateId } from 'src/templates/catalog';
 import { createDocument } from 'src/app/factories';
 import {
     serializePersistedState,
@@ -8,67 +9,64 @@ import {
     migratePersistedState
 } from 'src/app/services/documentStorage';
 import { projectPreview } from 'src/preview/project';
+import { breaksRule, dataProblems, dataRecords, runnableRules } from 'src/app/data';
 import { createTestStore } from './support/store';
 
-const EMPTY_STATES = {
+const EMPTY_STATES: Partial<Record<StarterTemplateId, string>> = {
     'list-detail': 'No projects yet',
-    forms: 'No requests yet',
     'sign-in': 'No projects yet',
     settings: 'No connected accounts'
-} as const;
+};
 
-it.each(STARTER_TEMPLATES.filter((template) => template.id !== 'inspector-typography'))(
-    'keeps $name screens and native controls after saving',
-    ({ id }) => {
-        const document = createDocument(buildStarterTemplate(id, newId));
-        const saved = serializePersistedState({
-            currentDocumentId: document.id,
-            documents: { [document.id]: document }
-        });
-        const restored = restoreDocuments(migratePersistedState(saved)!)[document.id];
-        expect(Object.keys(restored.shapes)).toHaveLength(Object.keys(document.shapes).length);
-        expect(
-            Object.values(restored.frames).filter((frame) => frame.kind === 'view')
-        ).toHaveLength(3);
-        expect(Object.values(restored.frames).filter((frame) => frame.definitionOnly)).toHaveLength(
-            3
-        );
-        const warnings: string[] = [];
-        const preview = projectPreview(restored, {}, warnings);
-        expect(preview.screens).toHaveLength(3);
-        expect(warnings).toEqual([]);
-        const destinations = Object.values(restored.shapes).flatMap((shape) =>
-            shape.type === 'instance' && shape.interactions?.activate?.type === 'navigate'
-                ? [shape.interactions.activate.screenId]
-                : []
-        );
-        expect(destinations.length).toBeGreaterThan(2);
-        expect(
-            destinations.every((destination) => restored.frames[destination]?.kind === 'screen')
-        ).toBe(true);
-        expect(JSON.stringify(preview)).toContain('button');
+it.each(STARTER_TEMPLATES)('keeps $name screens and native controls after saving', ({ id }) => {
+    const document = createDocument(buildStarterTemplate(id, newId));
+    const saved = serializePersistedState({
+        currentDocumentId: document.id,
+        documents: { [document.id]: document }
+    });
+    const restored = restoreDocuments(migratePersistedState(saved)!)[document.id];
+    expect(Object.keys(restored.shapes)).toHaveLength(Object.keys(document.shapes).length);
+    expect(json(restored.dataRecords)).toEqual(json(document.dataRecords));
+    expect(json(restored.dataRules)).toEqual(json(document.dataRules));
+    expect(Object.values(restored.frames).filter((frame) => frame.kind === 'view')).toHaveLength(3);
+    expect(Object.values(restored.frames).filter((frame) => frame.definitionOnly)).toHaveLength(3);
+    const warnings: string[] = [];
+    const preview = projectPreview(restored, {}, warnings);
+    expect(preview.screens).toHaveLength(3);
+    expect(warnings).toEqual([]);
+    const destinations = Object.values(restored.shapes).flatMap((shape) =>
+        shape.type === 'instance' && shape.interactions?.activate?.type === 'navigate'
+            ? [shape.interactions.activate.screenId]
+            : []
+    );
+    expect(destinations.length).toBeGreaterThan(2);
+    expect(
+        destinations.every((destination) => restored.frames[destination]?.kind === 'screen')
+    ).toBe(true);
+    expect(JSON.stringify(preview)).toContain('button');
+    if (EMPTY_STATES[id]) {
         expect(
             Object.values(restored.shapes).some(
                 (shape) => shape.type === 'text' && shape.value === EMPTY_STATES[id]
             )
         ).toBe(true);
-        const controls = JSON.stringify(preview);
-        const fields = Object.values(restored.shapes).filter(
-            (shape) =>
-                shape.type === 'instance' &&
-                restored.components[shape.componentId]?.name === 'Text field'
-        );
-        // Fields show a hint, not their label a second time.
-        fields.forEach((field) => {
-            const { label, placeholder } = field.type === 'instance' ? field.overrides : {};
-            expect(placeholder).toBeTruthy();
-            expect(placeholder).not.toBe(label);
-            expect(controls).toContain(`"placeholder":"${placeholder}"`);
-        });
-        expect(restored.camera.scale).toBeLessThan(1);
-        expect(restored.dimensions).toEqual({});
     }
-);
+    const controls = JSON.stringify(preview);
+    const fields = Object.values(restored.shapes).filter(
+        (shape) =>
+            shape.type === 'instance' &&
+            restored.components[shape.componentId]?.name === 'Text field'
+    );
+    // Fields show a hint, not their label a second time.
+    fields.forEach((field) => {
+        const { label, placeholder } = field.type === 'instance' ? field.overrides : {};
+        expect(placeholder).toBeTruthy();
+        expect(placeholder).not.toBe(label);
+        expect(controls).toContain(`"placeholder":"${placeholder}"`);
+    });
+    expect(restored.camera.scale).toBeLessThan(1);
+    expect(restored.dimensions).toEqual({});
+});
 
 it('creates independent documents with access and leaves existing artwork alone', async () => {
     const { store } = createTestStore();
@@ -96,4 +94,28 @@ it('numbers repeated starters like new documents', async () => {
     expect(names).toEqual(
         expect.arrayContaining(['Forms starter', 'Forms starter 2', 'Forms starter 3'])
     );
+});
+
+it('shows sample data: a repeated list, a selected record and a form rule', () => {
+    const projects = createDocument(buildStarterTemplate('list-detail', newId));
+    const requests = createDocument(buildStarterTemplate('forms', newId));
+    for (const document of [projects, requests]) {
+        const lists = Object.values(document.shapes).flatMap((shape) =>
+            shape.type === 'instance' && shape.dataList ? [shape.dataList] : []
+        );
+        expect(lists.map((list) => list.mode ?? 'list')).toEqual(['list', 'record']);
+        expect(dataProblems(document)).toEqual([]);
+        expect(Object.keys(document.dataRecords).length).toBeGreaterThan(2);
+        expect(JSON.stringify(projectPreview(document, {}, []))).toContain('recordEntity');
+    }
+    const [entityId] = Object.keys(requests.dataEntities);
+    const [rule] = runnableRules(requests, entityId);
+    expect(rule.message).toBe('Urgent requests need details.');
+    expect(
+        dataRecords(requests, entityId).filter((record) => breaksRule(rule, record.values))
+    ).toEqual([]);
+    const urgent = dataRecords(requests, entityId).find((record) =>
+        Object.values(record.values).includes('Urgent')
+    )!;
+    expect(breaksRule(rule, { ...urgent.values, [rule.fieldId!]: null })).toBe(true);
 });

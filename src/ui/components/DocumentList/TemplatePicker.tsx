@@ -210,11 +210,7 @@ export default function TemplatePicker({ trashed, onTrashed, onUndo, onClose }: 
                                         id={`template-${template.id}`}
                                         name={template.name}
                                         description={template.description}
-                                        tag={
-                                            template.id === 'inspector-typography'
-                                                ? '1 page · Four interactive styles'
-                                                : '3 pages · Includes an empty state'
-                                        }
+                                        tag={template.contents}
                                     />
                                 </button>
                             </li>

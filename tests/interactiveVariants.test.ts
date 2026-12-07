@@ -1,6 +1,6 @@
 import { createCopies, edit, settle, shownDocument, DOCUMENT_ID } from './support/collaboration';
 import { v4 as newId } from 'uuid';
-import { buildInspectorTypography } from 'src/templates/inspectorTypography';
+import { buildInspectorTypography } from './support/inspectorTypography';
 import { createDocument } from 'src/app/factories';
 import {
     readInteractions,

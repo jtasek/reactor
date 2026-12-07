@@ -100,28 +100,21 @@ export function screenshotReferences() {
             shapes,
             variables
         });
-        const controls = Object.values(shapes).filter(
-            (shape) => shape.parentFrameId === view.screenId && shape.type === 'instance'
-        );
-        const labels = controls.map((shape) =>
-            shape.type === 'instance' ? String(shape.overrides.label) : ''
-        );
-        const expectedControls: ExpectedControl[] = controls.flatMap((shape) => {
-            if (shape.type !== 'instance') {
+        const controls = Object.values(shapes).flatMap((shape) => {
+            if (shape.parentFrameId !== view.screenId || shape.type !== 'instance') {
                 return [];
             }
-            const role = template.components[shape.componentId].interaction!.role;
+            const { role, props } =
+                shape.interaction ?? template.components[shape.componentId].interaction!;
 
-            return [
-                {
-                    label: String(shape.overrides.label),
-                    role,
-                    ...(role === 'input'
-                        ? { placeholder: String(shape.overrides.placeholder) }
-                        : {})
-                }
-            ];
+            return role === 'none' ? [] : [{ shape, role, label: shape.overrides[props.label] }];
         });
+        const labels = controls.map(({ label }) => String(label));
+        const expectedControls: ExpectedControl[] = controls.map(({ shape, role, label }) => ({
+            label: String(label),
+            role,
+            ...(role === 'input' ? { placeholder: String(shape.overrides.placeholder) } : {})
+        }));
 
         return {
             name: `${name}-${variant}`,
@@ -142,17 +135,24 @@ export function reusedControls(
     expected: ExpectedControl[],
     componentIds = Object.keys(document.components)
 ) {
-    const actual = Object.values(document.shapes).flatMap((shape) =>
-        shape.type === 'instance' && shape.parentFrameId && componentIds.includes(shape.componentId)
-            ? [
-                  {
-                      label: String(shape.overrides.label),
-                      role: document.components[shape.componentId]?.interaction?.role,
-                      placeholder: String(shape.overrides.placeholder)
-                  }
-              ]
-            : []
-    );
+    const actual = Object.values(document.shapes).flatMap((shape) => {
+        if (
+            shape.type !== 'instance' ||
+            !shape.parentFrameId ||
+            !componentIds.includes(shape.componentId)
+        ) {
+            return [];
+        }
+        const settings = shape.interaction ?? document.components[shape.componentId]?.interaction;
+
+        return [
+            {
+                label: String(shape.overrides[settings?.props.label ?? 'label']),
+                role: settings?.role,
+                placeholder: String(shape.overrides.placeholder)
+            }
+        ];
+    });
     const remaining = [...actual];
 
     return expected.filter((control) => {

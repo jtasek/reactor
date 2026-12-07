@@ -1,6 +1,6 @@
 import { v4 as newId } from 'uuid';
 import { createDocument } from 'src/app/factories';
-import { buildInspectorTypography } from 'src/templates/inspectorTypography';
+import { buildInspectorTypography } from './support/inspectorTypography';
 import {
     readEntity,
     readInteractions,
