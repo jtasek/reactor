@@ -23,10 +23,14 @@ test('long component labels do not overlap values and help stays out of the edit
         currentDocumentId: document.id,
         documents: { [document.id]: document }
     });
-    await page.addInitScript(
-        (value) => localStorage.setItem('reactor', value),
-        JSON.stringify(saved)
-    );
+    await page.addInitScript((value) => {
+        localStorage.setItem('reactor', value);
+        // Floating, so its width can be dragged narrower than the docked column.
+        localStorage.setItem(
+            'reactor:panel-layout',
+            JSON.stringify({ inspector: { dock: null, position: { x: 700, y: 80 } } })
+        );
+    }, JSON.stringify(saved));
     await openEditor(page, ['Inspector', 'Explorer']);
     await page
         .getByRole('region', { name: 'Explorer' })
@@ -108,10 +112,14 @@ test('every exposed child keeps a heading once any heading is needed', async ({ 
         currentDocumentId: document.id,
         documents: { [document.id]: document }
     });
-    await page.addInitScript(
-        (value) => localStorage.setItem('reactor', value),
-        JSON.stringify(saved)
-    );
+    await page.addInitScript((value) => {
+        localStorage.setItem('reactor', value);
+        // Floating, so its width can be dragged narrower than the docked column.
+        localStorage.setItem(
+            'reactor:panel-layout',
+            JSON.stringify({ inspector: { dock: null, position: { x: 700, y: 80 } } })
+        );
+    }, JSON.stringify(saved));
     await openEditor(page, ['Inspector', 'Explorer']);
     await page
         .getByRole('region', { name: 'Explorer' })

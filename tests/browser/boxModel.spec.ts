@@ -76,7 +76,7 @@ async function seed(page: Page) {
                 kind: 'frame',
                 visible: true,
                 locked: false,
-                position: { x: 1010, y: 150 },
+                position: { x: 400, y: 150 },
                 size: { width: 360, height: 420 },
                 stack: {
                     direction: 'column',

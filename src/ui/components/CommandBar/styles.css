@@ -3,7 +3,7 @@
     --command-bar-left: 350px;
     --command-bar-right: calc(var(--control-width) + 2 * var(--command-bar-edge));
     --command-bar-top: 10px;
-    --command-bar-max-height: 5rem;
+    --command-bar-row-height: calc(var(--command-icon-size) + 4 * var(--command-button-spacing));
     --command-icon-size: 1.125rem;
     --command-button-size: 2rem;
     --command-button-spacing: 0.125rem;
@@ -22,7 +22,7 @@
     position: fixed;
     width: max-content;
     top: calc(var(--command-bar-top) + var(--ruler-size, 0px));
-    transition: all 0.2s ease-in-out;
+    transition: top 0.2s ease-in-out;
     user-select: none;
     z-index: 100;
 }
@@ -40,15 +40,27 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
     display: flex;
-    flex-direction: row;
-    list-style: none;
-    margin: 0;
-    max-height: var(--command-bar-max-height);
     max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
     padding: 0.125rem;
     width: max-content;
+}
+
+/* One row: commands that don't fit wrap out of sight and go in the More menu. */
+.commands {
+    display: flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    height: var(--command-bar-row-height);
+    list-style: none;
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0;
+}
+
+.commandBarButton[data-wrapped],
+.delimiter:has(+ [data-wrapped]) {
+    visibility: hidden;
 }
 
 .componentNavigation {
@@ -188,7 +200,7 @@
 
 .delimiter {
     border: 1px solid var(--control-delimiter);
-    margin: 10px 5px 10px 5px;
+    margin: 4px 5px;
 }
 
 .commandBarButton[aria-current='true'] {

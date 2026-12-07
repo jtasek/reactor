@@ -3,6 +3,7 @@
  * Named under #app so its size wins over the page size site.css gives `#app > div`.
  */
 :global(#app) > .notifications {
+    --notifications-above-tools: 96px;
     align-items: stretch;
     bottom: 36px;
     display: flex;
@@ -15,6 +16,11 @@
     position: fixed;
     width: auto;
     z-index: 10000;
+}
+
+/* In the editor, above the tool bar along the bottom, so they cover no tool. */
+:global(#app:has(#surface)) > .notifications {
+    bottom: var(--notifications-above-tools);
 }
 
 /* One notification: a soft tint of its color, with text and icons in a darker shade. */

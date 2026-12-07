@@ -1127,6 +1127,10 @@ and disappear on release/cancel. Tests: `guideInspector` and `guideIntersections
   Panels docked together keep the order they were dropped in (`PanelPlacement.order`): a drop
   goes above the first panel whose middle is below the pointer, a line shows where while
   dragging, and Alt with an up or down arrow on a docked panel's header moves it among them.
+  By default the Explorer docks left and the Inspector, AI chat, Layers and Groups dock right,
+  the Minimap bottom right (`DEFAULT_PANEL_LAYOUT`); Data and Variables float. The command bar
+  keeps one row: commands that wrap out of it are hidden and listed under its More commands
+  menu (tests reach them with `clickCommand`).
 - **Shortcuts**: a tool or command declares `shortcut` (`r`, `mod+d`, `delete,backspace`;
   `mod` is Ctrl or Cmd, see `src/events/shortcuts.ts`). `events.pressShortcut` activates the
   tool or runs the command; the keyboard adapter skips it while a text field has focus. Keep

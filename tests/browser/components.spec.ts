@@ -153,7 +153,14 @@ test('instance fields stay usable at default and minimum panel widths', async ({
         currentDocumentId: document.id,
         documents: { [document.id]: document }
     });
-    await page.addInitScript((raw) => localStorage.setItem('reactor', raw), JSON.stringify(saved));
+    await page.addInitScript((raw) => {
+        localStorage.setItem('reactor', raw);
+        // Floating, so its width can be dragged narrower than the docked column.
+        localStorage.setItem(
+            'reactor:panel-layout',
+            JSON.stringify({ inspector: { dock: null, position: { x: 700, y: 80 } } })
+        );
+    }, JSON.stringify(saved));
     await openEditor(page, ['Inspector']);
     await pointer(page, 'pointerdown', { x: 325, y: 325 });
     await pointer(page, 'pointerup', { x: 325, y: 325 });

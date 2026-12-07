@@ -3,6 +3,7 @@ import { Collaboration } from 'src/app/services/collaboration';
 import { createDocument } from 'src/app/factories';
 import type { Document } from 'src/app/types';
 import { prototypeDocument } from '../support/prototype';
+import { clickCommand } from './support/editor';
 
 const user = { id: 'history-author', name: 'Ada', email: 'ada@example.com' };
 
@@ -123,10 +124,7 @@ test('Document history shows earlier versions and restores the one chosen', asyn
     });
     await page.goto('/');
 
-    const command = page
-        .getByRole('list', { name: 'Commands', exact: true })
-        .getByRole('button', { name: 'Document history', exact: true });
-    await command.click();
+    await clickCommand(page, 'Document history');
 
     const dialog = page.getByRole('dialog', { name: 'Document history' });
     await expect(dialog).toBeVisible();
@@ -164,10 +162,7 @@ test('Document history says when there is nothing to restore yet', async ({ page
         route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } })
     );
     await page.goto('/');
-    await page
-        .getByRole('list', { name: 'Commands', exact: true })
-        .getByRole('button', { name: 'Document history', exact: true })
-        .click();
+    await clickCommand(page, 'Document history');
 
     const dialog = page.getByRole('dialog', { name: 'Document history' });
     await expect(dialog).toContainText('No earlier versions yet');

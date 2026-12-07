@@ -24,6 +24,10 @@ test('tells a signed-out user once that documents are kept only in this browser'
     await expect(notice.getByRole('button', { name: 'Dismiss' }).locator('svg')).toBeVisible();
     // This server has no accounts, so there is no sign-in to offer.
     await expect(notice.getByRole('link')).toHaveCount(0);
+    // It sits above the tool bar, covering no tool.
+    const tools = (await page.getByRole('list', { name: 'Tools' }).boundingBox())!;
+    const box = (await notice.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(tools.y);
 
     await notice.getByRole('button', { name: 'Dismiss' }).click();
     await expect(notice).toHaveCount(0);

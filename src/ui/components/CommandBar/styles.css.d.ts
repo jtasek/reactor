@@ -2,6 +2,7 @@ declare namespace StylesCssNamespace {
   export interface IStylesCss {
     commandBar: string;
     commandBarButton: string;
+    commands: string;
     componentName: string;
     componentNavigation: string;
     container: string;

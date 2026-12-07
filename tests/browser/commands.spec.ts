@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drawRect, openEditor, pointer, shapes } from './support/editor';
+import { commandMenuItem, drawRect, openEditor, pointer, shapes } from './support/editor';
 
 test('command bar buttons act on the current selection', async ({ page }) => {
     await openEditor(page);
@@ -28,7 +28,8 @@ test('command bar buttons act on the current selection', async ({ page }) => {
 test('the command bar offers no commands that do nothing', async ({ page }) => {
     await openEditor(page);
 
-    await expect(page.getByRole('button', { name: 'Zoom in', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'More commands', exact: true }).click();
+    await expect(commandMenuItem(page, 'Zoom in')).toBeVisible();
     await expect(page.getByText('Move', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Pan', { exact: true })).toHaveCount(0);
 });
@@ -36,10 +37,11 @@ test('the command bar offers no commands that do nothing', async ({ page }) => {
 test('icon commands show their name in a tooltip and their description below the bar', async ({
     page
 }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await openEditor(page);
     const bar = page.getByRole('list', { name: 'Commands' });
     const clone = bar.getByRole('button', { name: 'Clone', exact: true });
-    const info = bar.locator('..').locator('[data-cy="command-info"]');
+    const info = page.locator('[data-cy="command-info"]');
     await expect(clone).toHaveAttribute('title', 'Clone');
     await expect(clone).toHaveAttribute('aria-keyshortcuts', /^(Control|Meta)\+D$/);
     await expect(clone).toHaveText('');
@@ -80,10 +82,7 @@ test('each command button carries its own description, and a disabled one looks 
     await clone.locator('..').hover();
     await remove.focus();
     await expect(remove).toHaveAccessibleDescription('Delete selected shapes or guides');
-    await expect(bar.locator('..').locator('[data-cy="command-info"]')).toHaveAttribute(
-        'aria-hidden',
-        'true'
-    );
+    await expect(page.locator('[data-cy="command-info"]')).toHaveAttribute('aria-hidden', 'true');
 
     // Nothing is selected, so Clone cannot run and does not look clickable.
     await expect(clone).toBeDisabled();
@@ -99,48 +98,65 @@ test('the command bar fits its buttons and the description is a separate panel',
     const bounds = (await bar.boundingBox())!;
     const last = (await bar.locator('li').last().boundingBox())!;
     expect(bounds.x + bounds.width - last.x - last.width).toBeLessThanOrEqual(8);
-    await expect(bar.locator('..')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const container = bar.locator('../..');
+    await expect(container).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     // A blur on the container would keep the description panel's own from reaching the canvas.
-    await expect(bar.locator('..')).toHaveCSS('backdrop-filter', 'none');
+    await expect(container).toHaveCSS('backdrop-filter', 'none');
+    await expect(page.getByRole('button', { name: 'More commands' })).toHaveCount(0);
     await bar.getByRole('button', { name: 'Clone', exact: true }).locator('..').hover();
-    const info = bar.locator('..').locator('[data-cy="command-info"]');
+    const info = page.locator('[data-cy="command-info"]');
     expect((await info.boundingBox())!.y).toBeGreaterThan(bounds.y + bounds.height);
 });
 
-for (const width of [360, 700]) {
-    test(`the command bar keeps every command reachable at ${width}px`, async ({ page }) => {
+for (const width of [360, 700, 1280]) {
+    test(`the command bar fits one row at ${width}px and offers the rest under More`, async ({
+        page
+    }) => {
         await page.setViewportSize({ width, height: 720 });
         await openEditor(page);
-        const commandLine = page.getByRole('checkbox', { name: 'Command Line', exact: true });
-        await commandLine.check();
-        await expect(page.getByRole('combobox', { name: 'Command' })).toBeVisible();
-        await commandLine.uncheck();
         await drawRect(page, { x: 150, y: 300 }, { x: 190, y: 340 });
 
-        const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
         const commandBar = page.getByRole('list', { name: 'Commands' });
+        const more = page.getByRole('button', { name: 'More commands', exact: true });
         const bounds = (await commandBar.boundingBox())!;
+        const moreBounds = (await more.boundingBox())!;
 
         expect(bounds.x).toBeGreaterThanOrEqual(0);
-        expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-        expect(await commandBar.evaluate((element) => element.scrollWidth)).toBeGreaterThan(
-            await commandBar.evaluate((element) => element.clientWidth)
-        );
-
-        for (const button of await commandBar.getByRole('button').all()) {
-            if (await button.isEnabled()) {
-                await button.click({ trial: true });
-            }
+        expect(moreBounds.x + moreBounds.width).toBeLessThanOrEqual(width);
+        // The panels docked at the right are not covered.
+        if (width >= 1280) {
+            expect(moreBounds.x + moreBounds.width).toBeLessThanOrEqual(
+                (await page.locator('[data-panel="controlPanel"]').boundingBox())!.x
+            );
         }
 
-        await zoomOut.scrollIntoViewIfNeeded();
-        await expect(zoomOut).toBeVisible();
-        await zoomOut.click();
+        // More follows the last command shown, with no gap for the hidden ones.
+        const shown = (await commandBar.getByRole('button').last().locator('..').boundingBox())!;
+        const moreSlot = (await more.locator('..').boundingBox())!;
+        expect(moreSlot.x - (shown.x + shown.width)).toBeLessThanOrEqual(4);
+
+        for (const button of await commandBar.getByRole('button').all()) {
+            const box = (await button.boundingBox())!;
+
+            expect(box.y).toBeCloseTo(bounds.y + (bounds.height - box.height) / 2, 0);
+            expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
+        }
+
+        // A wider window shows more of them, and one wide enough shows all.
+        await page.setViewportSize({ width: 1920, height: 720 });
+        await expect(more).toHaveCount(0);
+        await page.setViewportSize({ width, height: 720 });
+        await expect(more).toBeVisible();
+
+        await more.click();
+        await commandMenuItem(page, 'Zoom out').click();
         await expect(page.locator('svg#surface #camera')).toHaveAttribute(
             'transform',
             'translate(0,0) scale(0.9)'
         );
-        await commandBar.getByRole('button', { name: 'Reset document', exact: true }).click();
+        await expect(more).toBeFocused();
+        await more.click();
+        await commandMenuItem(page, 'Reset document').click();
         await expect(page.getByRole('dialog', { name: 'Reset document?' })).toBeVisible();
     });
 }

@@ -146,7 +146,7 @@ test('keyboard docking and undocking retain focus for subsequent moves', async (
     await expect(header).toBeFocused();
 });
 
-async function setLayout(page: Page, layout: Record<string, string>) {
+async function setLayout(page: Page, layout: Record<string, string | null>) {
     await page.addInitScript((layout) => {
         localStorage.setItem(
             'reactor:panel-layout',
@@ -154,7 +154,7 @@ async function setLayout(page: Page, layout: Record<string, string>) {
                 Object.fromEntries(
                     Object.entries(layout).map(([id, dock]) => [
                         id,
-                        { dock, position: { x: 0, y: 0 } }
+                        { dock, position: { x: 700, y: 80 } }
                     ])
                 )
             )
@@ -198,7 +198,7 @@ for (const dock of [
         for (const panel of await panels.all()) {
             const bounds = (await panel.boundingBox())!;
             if (dock.includes('left')) expect(bounds.x).toBeCloseTo(64, 0);
-            if (dock.includes('right')) expect(bounds.x + bounds.width).toBeCloseTo(1280, 0);
+            if (dock.includes('right')) expect(bounds.x + bounds.width).toBeCloseTo(1280 - 8, 0);
         }
         await expectReachableHeaders(page);
 
@@ -390,6 +390,7 @@ test('Stats is off until chosen and docks only to the sides', async ({ page }) =
 test('panels share a default width, keep a size dragged by a corner and restore it', async ({
     page
 }) => {
+    await saveLayout(page, { inspector: null });
     await openEditor(page, ['Inspector']);
     expect((await panelBox(page, 'inspector')).width).toBe(
         (await panelBox(page, 'controlPanel')).width
@@ -445,6 +446,7 @@ test('panels share a default width, keep a size dragged by a corner and restore 
 test('a panel docked to a side fills its column, and keeps its width for when it floats', async ({
     page
 }) => {
+    await setLayout(page, { inspector: null });
     await openEditor(page, ['Inspector']);
     const before = await panelBox(page, 'inspector');
     const corner = page.getByRole('button', { name: /^Resize Inspector/ }).last();
@@ -551,7 +553,7 @@ const dockOrder = (page: Page, dock: string) =>
 test('a panel goes where it is dropped among the panels docked with it, also after reloading', async ({
     page
 }) => {
-    await saveLayout(page, { explorer: 'right', controlPanel: 'right' });
+    await saveLayout(page, { explorer: 'right', controlPanel: 'right', inspector: null });
     await openEditor(page, ['Explorer']);
     const [upper, lower] = (await dockOrder(page, 'right')) as [string, string];
     const header = page.locator(`[data-panel="${upper}"] > button`);
@@ -583,7 +585,7 @@ test('a panel goes where it is dropped among the panels docked with it, also aft
 test('the keyboard reorders a docked panel, docks one at the end and keeps its place', async ({
     page
 }) => {
-    await saveLayout(page, { explorer: 'right', controlPanel: 'right' });
+    await saveLayout(page, { explorer: 'right', controlPanel: 'right', inspector: null });
     await openEditor(page, ['Explorer', 'Inspector']);
     const [upper, lower] = (await dockOrder(page, 'right')) as [string, string];
 

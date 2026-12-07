@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openEditor, shapes } from './support/editor';
+import { clickCommand, openEditor, shapes } from './support/editor';
 
 const command = (page: Page) => page.getByRole('combobox', { name: 'Command' });
 const repeat = (page: Page) =>
@@ -73,7 +73,7 @@ test('repeat uses current selection, remains one undo step and rechecks locks', 
     await bar.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(shapes(page).locator('rect[data-cy="Second"]')).toHaveAttribute('x', '100');
     await expect(shapes(page).locator('rect[data-cy="First"]')).toHaveAttribute('x', '20');
-    await bar.getByRole('button', { name: 'Lock', exact: true }).click();
+    await clickCommand(page, 'Lock');
     await repeat(page).click();
     await expect(page.getByRole('status', { name: 'Command result' })).toContainText('editable');
     await expect(shapes(page).locator('rect[data-cy="Second"]')).toHaveAttribute('x', '100');
