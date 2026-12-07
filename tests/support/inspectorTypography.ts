@@ -1,10 +1,12 @@
 import { createComponent, createShape } from 'src/app/factories';
 import { orderAbove } from 'src/app/drawOrder';
 import type { Component, Shape, ShapeInput } from 'src/app/types';
-import type { StarterDocument } from './build';
+import type { StarterDocument } from 'src/templates/build';
 
 /** Editable graph artwork, played by the ordinary prototype runtime. */
-export function buildInspectorTypography(newId: () => string): StarterDocument {
+export function buildInspectorTypography(
+    newId: () => string
+): Omit<StarterDocument, 'dataEntities' | 'dataFields' | 'dataRecords' | 'dataRules'> {
     const screenId = newId();
     const viewId = newId();
     const shapes: Record<string, Shape> = {};

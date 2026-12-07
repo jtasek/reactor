@@ -23,6 +23,7 @@ import { responsiveVariantsDocument } from './support/responsiveVariants';
 import { screenLayoutsDocument } from './support/screenLayouts';
 import { dataListFixture, recordDetailFixture } from './support/dataList';
 import { openPackage, packagePage } from './support/packageProjection';
+import { buildInspectorTypography } from './support/inspectorTypography';
 
 /**
  * One fixture set drawn by the canvas, Prototype, the downloaded package and SVG export and
@@ -38,6 +39,17 @@ const FIXTURES: [string, () => Document][] = [
     ['responsive component variants', () => responsiveVariantsDocument()],
     ['records repeated in a list', () => dataListFixture().document],
     ['a selected record', () => recordDetailFixture().document],
+    [
+        'interactive styles and help',
+        () => {
+            let next = 0;
+
+            return createDocument({
+                id: 'typography',
+                ...buildInspectorTypography(() => `typography-${next++}`)
+            });
+        }
+    ],
     ...STARTER_TEMPLATES.map(({ id, name }): [string, () => Document] => [
         `${name} starter`,
         () => {
@@ -51,10 +63,15 @@ const fixture = (name: string) => FIXTURES.find(([label]) => label === name)![1]
 /** Fixtures whose controls change variants or show hidden instances. */
 const CONTROLS = [
     'primitives, nested instances, frame themes and state',
-    'Inspector typography starter'
+    'interactive styles and help'
 ];
 /** Fixtures with instances bound to records. */
-const RECORDS = ['records repeated in a list', 'a selected record'];
+const RECORDS = [
+    'records repeated in a list',
+    'a selected record',
+    'List / detail starter',
+    'Forms starter'
+];
 
 const instanceOf = (document: Document, id: string) => document.shapes[id] as InstanceShape;
 /** A plain copy of an opened document, to open again with changes. */

@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-test('creates, reopens and plays a form starter with editable input and an empty-state action', async ({
+test('creates, reopens and plays the form starter: a record form with a rule and a new request', async ({
     page
 }) => {
     await page.goto('/documents');
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Start with a template' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Use .* template$/ })).toHaveCount(4);
     await page.screenshot({ path: 'test-results/starter-picker.png' });
     await page.getByRole('button', { name: 'Use Forms template', exact: true }).click();
     await expect(page.locator('#screen-views > g')).toHaveCount(3);
@@ -13,6 +14,22 @@ test('creates, reopens and plays a form starter with editable input and an empty
     await expect(page.locator('#screen-views > g')).toHaveCount(3);
     await page.getByRole('link', { name: 'Open prototype' }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
+    await expect(
+        player.getByRole('button', { name: 'Access to the design files', exact: true })
+    ).toBeVisible();
+    await player.getByRole('button', { name: 'Replace a laptop charger', exact: true }).click();
+    await expect(player.getByText('Normal', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit record', exact: true }).click();
+    const form = page.getByRole('dialog', { name: 'Edit Requests record' });
+    await form.getByLabel('Priority', { exact: false }).selectOption('Urgent');
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(form.getByText('Urgent requests need details.', { exact: true })).toBeVisible();
+    await page.screenshot({ path: 'test-results/starter-record-form.png' });
+    await form.getByLabel('Details', { exact: false }).fill('The charger stopped working.');
+    await form.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(form).toHaveCount(0);
+    await expect(player.getByText('Urgent', { exact: true })).toBeVisible();
+    await player.getByRole('button', { name: 'Back to requests', exact: true }).click();
     await player.getByRole('button', { name: 'New request', exact: true }).click();
     await expect(player.getByRole('textbox', { name: 'Your name', exact: true })).toHaveAttribute(
         'placeholder',
@@ -23,8 +40,6 @@ test('creates, reopens and plays a form starter with editable input and an empty
         'Ada'
     );
     await page.screenshot({ path: 'test-results/starter-form.png' });
-    await player.getByRole('button', { name: 'Preview confirmation', exact: true }).click();
-    await expect(player.getByText('This is a demo. Your request has not been sent.')).toBeVisible();
     await player.getByRole('button', { name: 'Back to requests', exact: true }).click();
     await expect(player.getByRole('button', { name: 'New request', exact: true })).toBeVisible();
 });
@@ -54,7 +69,7 @@ for (const journey of [
     {
         name: 'List / detail',
         steps: ['See empty state', 'Explore an example project', 'Back to projects'],
-        end: 'Website redesign →'
+        end: 'Website redesign'
     },
     {
         name: 'Sign-in',

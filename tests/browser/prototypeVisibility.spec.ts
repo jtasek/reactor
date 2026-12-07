@@ -1,14 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openTypography } from './support/typography';
 
 test('toggles help by keyboard, retains the variant choice and restores defaults on Reset', async ({
     page
 }) => {
     await page.setViewportSize({ width: 1280, height: 1280 });
-    await page.goto('/documents');
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
-    await page
-        .getByRole('button', { name: 'Use Inspector typography template', exact: true })
-        .click();
+    await openTypography(page);
     await page.getByRole('link', { name: 'Open prototype' }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
     const toggle = player.getByRole('button', { name: 'About these styles', exact: true });
@@ -42,7 +39,7 @@ test('shared sessions isolate visibility and retain hidden input values until Re
     page,
     context
 }) => {
-    const { buildInspectorTypography } = await import('src/templates/inspectorTypography');
+    const { buildInspectorTypography } = await import('../support/inspectorTypography');
     const { createDocument } = await import('src/app/factories');
     const { projectPreview } = await import('src/preview/project');
     const { PREVIEW_PROTOCOL_VERSION } = await import('src/shared/previewProtocol');
@@ -88,11 +85,7 @@ test('shared sessions isolate visibility and retain hidden input values until Re
 
 test('authors and persists initial visibility in Inspector', async ({ page }) => {
     const { openEditor } = await import('./support/editor');
-    await page.goto('/documents');
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
-    await page
-        .getByRole('button', { name: 'Use Inspector typography template', exact: true })
-        .click();
+    await openTypography(page);
     await expect(page.locator('#status-save')).toHaveText('Saved');
     await openEditor(page, ['Inspector', 'Explorer']);
     const selectHelp = () =>
@@ -124,7 +117,7 @@ test('closing a card from inside returns focus to the control that opened it', a
     page,
     context
 }) => {
-    const { buildInspectorTypography } = await import('src/templates/inspectorTypography');
+    const { buildInspectorTypography } = await import('../support/inspectorTypography');
     const { createDocument } = await import('src/app/factories');
     const { projectPreview } = await import('src/preview/project');
     const { PREVIEW_PROTOCOL_VERSION } = await import('src/shared/previewProtocol');

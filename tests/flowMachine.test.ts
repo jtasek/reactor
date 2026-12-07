@@ -1,6 +1,7 @@
 import { v4 as newId } from 'uuid';
 import { buildStarterTemplate } from 'src/templates/build';
 import { STARTER_TEMPLATES } from 'src/templates/catalog';
+import { buildInspectorTypography } from './support/inspectorTypography';
 import { createDocument } from 'src/app/factories';
 import { effectText, flowMachine, guardText, sentence } from 'src/app/flowMachine';
 import {
@@ -60,12 +61,12 @@ describe('flowMachine', () => {
 
     it('says in plain words what each control does', () => {
         expect(sentences(template('list-detail'))).toEqual([
-            'Website redesign → goes to Project details',
+            'Open project goes to Project details',
             'See empty state goes to Empty projects',
             'Back to projects goes to Projects',
             'Explore an example project goes to Project details'
         ]);
-        expect(sentences(template('inspector-typography'))).toEqual([
+        expect(sentences(live(createDocument(buildInspectorTypography(newId))))).toEqual([
             'Sentence · Medium changes Inspector comparison to Sentence · Medium',
             'Sentence · Regular changes Inspector comparison to Sentence · Regular',
             'Title · Semibold changes Inspector comparison to Title · Semibold',
@@ -75,9 +76,9 @@ describe('flowMachine', () => {
     });
 
     it('keeps controls without an action apart, to offer when adding a link', () => {
-        const [, form] = flowMachine(template('forms')).states;
+        const [, , form] = flowMachine(template('forms')).states;
         expect(form.transitions.map((transition) => transition.control)).toEqual([
-            'Preview confirmation'
+            'Back to requests'
         ]);
         expect(form.idle.every((control) => control.event === 'enter')).toBe(true);
         expect(form.idle.map((control) => control.control)).toEqual([
@@ -177,7 +178,7 @@ describe('flowMachine', () => {
 
 describe('layoutFlow', () => {
     it('puts screens in columns by how far they are from the start', () => {
-        const machine = flowMachine(template('forms'));
+        const machine = flowMachine(template('sign-in'));
         expect(layoutFlow(machine).cards.map((card) => card.column)).toEqual([0, 1, 2]);
         const branching = layoutFlow(flowMachine(template('list-detail')));
         expect(branching.cards.map((card) => card.column)).toEqual([0, 1, 1]);

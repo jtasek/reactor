@@ -3,9 +3,6 @@ import { STARTER_TEMPLATES } from 'src/templates/catalog';
 import { useStartFromTemplate } from './startFromTemplate';
 import styles from './styles.css';
 
-/** The journeys a first prototype starts from; Inspector typography shows component variants. */
-const FIRST_TEMPLATES = STARTER_TEMPLATES.filter(({ id }) => id !== 'inspector-typography');
-
 /** Offered on an empty canvas: start from a starter template, or keep the blank canvas. */
 export default function StartPanel({ onBlank }: { onBlank: () => void }) {
     const { create, error } = useStartFromTemplate();
@@ -18,7 +15,7 @@ export default function StartPanel({ onBlank }: { onBlank: () => void }) {
                 yours to edit.
             </p>
             <div className={styles.templates}>
-                {FIRST_TEMPLATES.map((template) => (
+                {STARTER_TEMPLATES.map((template) => (
                     <button
                         key={template.id}
                         type="button"

@@ -1484,8 +1484,8 @@ for preview diagnostics. Preview preprojects targeted alternatives using context
 instance overrides, and validates their resources and references through the sandbox protocol.
 The runtime keeps choices per session, clears them on reset/document change, and never mutates
 the graph. Switching does not reflow surrounding stacks. Nested and repeated targets are excluded.
-Optional protocol fields preserve existing v3 shared snapshots. The Inspector typography starter
-is editable graph data and exercises the same player, not a custom HTML runtime. Text fontWeight
+Optional protocol fields preserve existing v3 shared snapshots. The typography test document
+(`tests/support/inspectorTypography.ts`, not a starter) exercises the same player. Text fontWeight
 is optional (100–900, regular by default), participates in geometry/cache keys and renders in
 canvas, thumbnails, text editing, preview and SVG export. Tests: interactiveVariants unit/browser.
 
@@ -1497,7 +1497,7 @@ The player keeps boolean visibility independently per session, resets to authore
 omits hidden controls from the DOM and retains their input values until Reset. Visibility does
 not change canvas/export visibility or reflow stacks. Snapshot visibility keys include screen,
 instance and component identity; optional protocol fields preserve v3 compatibility.
-Tests: prototypeVisibility unit/browser; the typography starter includes toggled help.
+Tests: prototypeVisibility unit/browser; the typography test document includes toggled help.
 
 
 Schema v28 adds `prototypeBooleans` records (stable id, name, boolean initial), instance

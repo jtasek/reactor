@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openTypography } from './support/typography';
 
 test('a shared prototype sets, shows, types into and resets text state', async ({
     page,
@@ -110,11 +111,7 @@ test('a shared prototype sets, shows, types into and resets text state', async (
 
 test('authors a text state, a Set action and a condition in Inspector', async ({ page }) => {
     const { openEditor } = await import('./support/editor');
-    await page.goto('/documents');
-    await page.getByRole('button', { name: 'Templates', exact: true }).click();
-    await page
-        .getByRole('button', { name: 'Use Inspector typography template', exact: true })
-        .click();
+    await openTypography(page);
     await expect(page.locator('#status-save')).toHaveText('Saved');
     await openEditor(page, ['Inspector', 'Explorer']);
     const select = (name: string) =>

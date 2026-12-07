@@ -501,7 +501,7 @@ test('adds a named state from the Inspector and makes the control switch it', as
     );
 });
 
-for (const name of ['List / detail', 'Forms', 'Sign-in', 'Settings', 'Inspector typography']) {
+for (const name of ['List / detail', 'Forms', 'Sign-in', 'Settings']) {
     test(`draws ${name} with a picture per screen and no link across a card`, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto('/documents');
@@ -510,15 +510,13 @@ for (const name of ['List / detail', 'Forms', 'Sign-in', 'Settings', 'Inspector 
         await page.locator('#screen-views > g').first().waitFor();
         await page.goto('/flow');
         const cards = page.locator('[data-flow-screen]');
-        await expect(cards).toHaveCount(name === 'Inspector typography' ? 1 : 3);
+        await expect(cards).toHaveCount(3);
         await expect(page.locator('[data-flow-screen] svg[role="img"]')).toHaveCount(
             await cards.count()
         );
         await expect(page.locator('[data-flow-start]')).toHaveCount(1);
         const goes = await page.locator('[data-flow-control][data-effect="go"]').count();
-        await expect(page.locator('[data-flow-link]')).toHaveCount(
-            name === 'Inspector typography' ? 0 : goes
-        );
+        await expect(page.locator('[data-flow-link]')).toHaveCount(goes);
         // Walk each line in small steps: no point of it may lie inside a card.
         const crossings = await page.evaluate(() => {
             const boxes = [...document.querySelectorAll('[data-flow-screen]')].map((card) =>
