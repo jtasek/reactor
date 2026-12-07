@@ -83,7 +83,7 @@
     color: var(--selection-color);
 }
 /* Sharing and Flow stand apart from the tools. */
-.prototype button[aria-label='Share prototype'] {
+.prototype [data-share] {
     margin-left: 8px;
 }
 .popoverRoot {
@@ -285,6 +285,9 @@
 @media (max-width: 600px) {
     .player {
         padding: 8px;
+    }
+    .prototype [data-share] > span {
+        display: none;
     }
     .controlsRow {
         position: relative;

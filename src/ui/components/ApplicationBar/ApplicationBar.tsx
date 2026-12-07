@@ -6,6 +6,7 @@ import {
     SlidersHorizontal,
     Ellipsis,
     Sparkles,
+    Share,
     Share2,
     Braces,
     Workflow,
@@ -13,7 +14,9 @@ import {
 } from 'lucide-react';
 
 import { useAiAvailable } from 'src/app/aiHooks';
-import { useAccount, useActions, useControls } from 'src/app/hooks';
+import { useAccount, useActions, useAppState, useControls } from 'src/app/hooks';
+import { openAfterSignIn } from 'src/app/firstRun';
+import { loginFrom } from 'src/app/services/accounts';
 import { RULER_SIZE_PX } from 'src/app/rulers';
 import { Icon } from '../Icon';
 import { SendFeedback } from '../Feedback';
@@ -25,6 +28,7 @@ export const ApplicationBar: FC = () => {
     const { ui, requestAiEdit } = useActions();
     const aiAvailable = useAiAvailable();
     const account = useAccount();
+    const documentId = useAppState((state) => state.currentDocumentId);
 
     return (
         <nav
@@ -54,6 +58,17 @@ export const ApplicationBar: FC = () => {
             {account.kind === 'signedIn' && (
                 <a className={styles.button} href="/sharing" aria-label="Sharing" title="Sharing">
                     <Icon icon={{ component: Share2, size: 20 }} />
+                </a>
+            )}
+            {account.kind === 'signedOut' && (
+                <a
+                    className={styles.button}
+                    href={loginFrom('designer')}
+                    aria-label="Sign in to share"
+                    title="Sign in to share"
+                    onClick={() => openAfterSignIn(documentId)}
+                >
+                    <Icon icon={{ component: Share, size: 20 }} />
                 </a>
             )}
             <span className={styles.divider} aria-hidden="true" />
