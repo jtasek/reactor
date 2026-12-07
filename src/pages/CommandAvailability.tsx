@@ -3,12 +3,24 @@ import { getCommands } from 'src/app/actions/startup';
 import { publishCommandAvailability } from 'src/app/commandAvailability';
 import { useReaction } from 'src/app/hooks';
 import type { Context } from 'src/app';
+import type { Command } from 'src/app/types';
 import { storeOf } from 'src/app/storeOf';
 import { readingDerivedOnce } from 'src/app/derivedMemo';
 
 type State = Context['state'];
 
-/** Whether each command can run, or null while a gesture is changing shapes or is a press. */
+const guarded = (guard: Command['canExecute'], state: State) => {
+    try {
+        return guard({ state });
+    } catch (error) {
+        // A guard that cannot read a document mid-switch offers nothing.
+        console.error(error);
+
+        return false;
+    }
+};
+
+/** Whether each command can run and which are on, or null while a gesture is changing shapes or is a press. */
 function readAvailability(state: State) {
     const { gesture } = state.events.pointer;
     const { kind } = gesture;
@@ -20,18 +32,18 @@ function readAvailability(state: State) {
         return null;
     }
 
-    return Object.fromEntries(
-        getCommands().map((command) => {
-            try {
-                return [command.id, command.canExecute({ state })];
-            } catch (error) {
-                // A guard that cannot read a document mid-switch offers nothing.
-                console.error(error);
+    const commands = getCommands();
 
-                return [command.id, false];
-            }
-        })
-    );
+    return {
+        available: Object.fromEntries(
+            commands.map((command) => [command.id, guarded(command.canExecute, state)])
+        ),
+        on: Object.fromEntries(
+            commands.flatMap((command) =>
+                command.isOn ? [[command.id, guarded(command.isOn, state)]] : []
+            )
+        )
+    };
 }
 
 /**
@@ -59,18 +71,18 @@ export function watchCommandAvailability(reaction: Context['reaction']) {
         stopListening?.();
 
         const tree = store.getTrackStateTree();
-        let available: ReturnType<typeof readAvailability> = null;
+        let answers = null as ReturnType<typeof readAvailability>;
 
         // A throw here would leave the tree tracking every later read and end
         // the watching, so a failed answer offers nothing and waits for a change.
         tree.trackScope(() => {
             try {
-                available = readingDerivedOnce(store, tree, () =>
+                answers = readingDerivedOnce(store, tree, () =>
                     readAvailability(tree.state as State)
                 );
             } catch (error) {
                 console.error(error);
-                available = {};
+                answers = { available: {}, on: {} };
             }
         });
         stopListening = tree.subscribe(() => {
@@ -79,8 +91,8 @@ export function watchCommandAvailability(reaction: Context['reaction']) {
             }
         });
 
-        if (available) {
-            publishCommandAvailability(available);
+        if (answers) {
+            publishCommandAvailability(answers.available, answers.on);
         }
     };
 

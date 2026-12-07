@@ -633,6 +633,8 @@ export interface Command {
     /** Its place in those menus, lowest first. */
     menuOrder?: number;
     canExecute: CommandGuard;
+    /** Whether a command that switches something on and off has it on now. */
+    isOn?: CommandGuard;
     execute: Action;
     shouldDeactivate?: ActionGuard;
 }

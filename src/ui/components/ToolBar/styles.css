@@ -42,10 +42,14 @@
     width: 40px;
 }
 
-.toolBarButton button:hover,
-.toolBarButton[data-active='true'] button:not(.more) {
-    background: var(--control-background-active);
+.toolBarButton button:hover {
+    background: var(--control-hover-background);
     color: var(--text-color-hover);
+}
+
+.toolBarButton[data-active='true'] button:not(.more) {
+    background: var(--control-selected-background);
+    color: var(--control-selected-color);
 }
 
 .toolBarButton .more {
@@ -56,7 +60,7 @@
 
 .toolBarButton .more:hover,
 .toolBarButton .more[aria-expanded='true'] {
-    background: var(--control-background-active);
+    background: var(--control-hover-background);
     color: var(--text-color-hover);
 }
 

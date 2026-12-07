@@ -1,11 +1,17 @@
 import { registerCommand } from 'src/app/actions/startup';
-import { commandAvailable, publishCommandAvailability } from 'src/app/commandAvailability';
+import {
+    commandAvailable,
+    commandOn,
+    publishCommandAvailability
+} from 'src/app/commandAvailability';
 import { DeleteCommand } from 'src/commands';
+import { HighlightLayerCommand } from 'src/commands/layer';
 import { watchCommandAvailability } from 'src/pages/CommandAvailability';
 import { createTestStore } from './support/store';
 
 // Commands are registered by application startup, which the test store skips.
 registerCommand(DeleteCommand);
+registerCommand(HighlightLayerCommand);
 
 describe('command availability', () => {
     it('answers false for a command nothing was published for', () => {
@@ -132,6 +138,23 @@ describe('watching the store for command availability', () => {
         store.actions.selectShape(id);
         expect(commandAvailable(DeleteCommand.id)).toBe(true);
         error.mockRestore();
+        stop();
+    });
+
+    it('answers whether a switching command is on', () => {
+        const { store, stop } = watchedStore();
+        const [id] = store.state.currentDocument.shapesIds;
+
+        store.actions.selectShape(id);
+        store.actions.layerSelection();
+        expect(commandOn(HighlightLayerCommand.id)).toBe(false);
+
+        store.actions.highlightSelectionLayer();
+        expect(commandOn(HighlightLayerCommand.id)).toBe(true);
+
+        store.actions.highlightSelectionLayer();
+        expect(commandOn(HighlightLayerCommand.id)).toBe(false);
+        expect(commandOn(DeleteCommand.id)).toBe(false);
         stop();
     });
 

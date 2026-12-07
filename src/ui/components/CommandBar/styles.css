@@ -183,7 +183,7 @@
 }
 
 .commandBarButton:hover {
-    background-color: var(--control-background-active);
+    background-color: var(--control-hover-background);
 }
 
 .commandBarButton button {
@@ -203,8 +203,9 @@
     margin: 4px 5px;
 }
 
-.commandBarButton[aria-current='true'] {
-    background-color: var(--control-background-active);
+.commandBarButton[data-on] {
+    background-color: var(--control-selected-background);
+    color: var(--control-selected-color);
 }
 
 .commandBarButton button:disabled {

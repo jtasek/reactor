@@ -134,6 +134,11 @@
     flex: 0 0 16px;
 }
 
+.row[aria-checked='true'] svg,
+.row[aria-checked='true'] .trailing {
+    color: var(--control-selected-color);
+}
+
 .rowLabel {
     flex: 1;
     overflow: hidden;

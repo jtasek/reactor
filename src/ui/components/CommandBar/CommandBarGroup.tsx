@@ -1,4 +1,4 @@
-import React, { FC, useState } from 'react';
+import React, { FC } from 'react';
 
 import { Command } from 'src/app/types';
 
@@ -12,22 +12,16 @@ export interface Props {
     wrapped: string[];
 }
 
-export const CommandBarGroup: FC<Props> = ({ commands, onHover, onFocus, wrapped }) => {
-    const [activeCommand, setActiveCommand] = useState<string>();
-
-    return (
-        <>
-            {commands.map((command) => (
-                <CommandBarButton
-                    active={command.id === activeCommand}
-                    command={command}
-                    key={command.id}
-                    wrapped={wrapped.includes(command.id)}
-                    onHover={onHover}
-                    onFocus={onFocus}
-                    onClick={() => setActiveCommand(command.id)}
-                />
-            ))}
-        </>
-    );
-};
+export const CommandBarGroup: FC<Props> = ({ commands, onHover, onFocus, wrapped }) => (
+    <>
+        {commands.map((command) => (
+            <CommandBarButton
+                command={command}
+                key={command.id}
+                wrapped={wrapped.includes(command.id)}
+                onHover={onHover}
+                onFocus={onFocus}
+            />
+        ))}
+    </>
+);

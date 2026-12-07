@@ -10,6 +10,7 @@ import type { Command } from './types';
  * shape; one reader for all guards subscribes once.
  */
 let available: Record<string, boolean> = {};
+let on: Record<string, boolean> = {};
 const listeners = new Set<() => void>();
 
 const subscribe = (listener: () => void) => {
@@ -19,17 +20,37 @@ const subscribe = (listener: () => void) => {
 };
 
 /** Replaces what is known. A reader renders again only if its own answer changed. */
-export function publishCommandAvailability(next: Record<string, boolean>) {
+export function publishCommandAvailability(
+    next: Record<string, boolean>,
+    nextOn: Record<string, boolean> = {}
+) {
     available = next;
+    on = nextOn;
     listeners.forEach((listener) => listener());
 }
 
 /** Whether a command can run, as last published; false for one not registered. */
 export const commandAvailable = (commandId: string) => !!available[commandId];
 
+/** Whether a command that switches something has it on, as last published. */
+export const commandOn = (commandId: string) => !!on[commandId];
+
 /** Whether `command` can run now; re-renders only when that answer changes. */
 export const useCommandEnabled = (command: Command) =>
     useSyncExternalStore(subscribe, () => !!available[command.id]);
+
+/** Whether `command`, one that switches something, has it on now. */
+export const useCommandOn = (command: Command) =>
+    useSyncExternalStore(subscribe, () => !!on[command.id]);
+
+/** Whether each of `commands` is on now, in their order. */
+export const useCommandsOn = (commands: Command[]) => {
+    const key = useSyncExternalStore(subscribe, () =>
+        commands.map(({ id }) => (on[id] ? 1 : 0)).join('')
+    );
+
+    return [...key].map((flag) => flag === '1');
+};
 
 /** Whether each of `commands` can run now, in their order. */
 export const useCommandsEnabled = (commands: Command[]) => {

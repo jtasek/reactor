@@ -12,6 +12,8 @@ export type ExplorerMenuItem =
           icon?: IconType;
           /** A choice in a list: shown with a check while chosen. */
           checked?: boolean;
+          /** `checked` says whether it is on, rather than which of a list is chosen. */
+          toggle?: boolean;
           disabled?: boolean;
           danger?: boolean;
           /** Quiet text at the trailing edge, such as the current choice. */
@@ -142,7 +144,13 @@ export const ExplorerMenu: FC<Props> = ({
                     <button
                         key={item.id}
                         type="button"
-                        role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                        role={
+                            item.checked === undefined
+                                ? 'menuitem'
+                                : item.toggle
+                                  ? 'menuitemcheckbox'
+                                  : 'menuitemradio'
+                        }
                         aria-checked={item.checked}
                         className={`${styles.row}${item.danger ? ` ${styles.danger}` : ''}`}
                         disabled={item.disabled}
