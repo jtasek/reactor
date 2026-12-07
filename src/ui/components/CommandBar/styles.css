@@ -200,7 +200,7 @@
 
 .delimiter {
     border: 1px solid var(--control-delimiter);
-    margin: 10px 5px 10px 5px;
+    margin: 4px 5px;
 }
 
 .commandBarButton[aria-current='true'] {
