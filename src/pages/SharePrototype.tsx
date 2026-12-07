@@ -2,6 +2,7 @@ import { Check, Copy, Link2, Share } from 'lucide-react';
 import { Icon } from 'src/ui/components/Icon';
 import { Button, Problem } from 'src/ui/components/Controls';
 import { Dialog } from 'src/ui/components/Dialog';
+import { pageBarStyles } from 'src/ui/components/PageBar';
 import {
     drawingDocument,
     drawScreen,
@@ -195,7 +196,23 @@ export function SharePrototype({
             .then(() => setCopied(true))
             .catch(() => setProblem('Select the link and copy it manually.'));
 
-    const signIn = account === 'signedOut' && !member;
+    if (account === 'signedOut') {
+        return (
+            <button
+                type="button"
+                className={pageBarStyles.action}
+                data-share=""
+                onClick={() => {
+                    openAfterSignIn(document.id);
+                    navigate(loginFrom('designer'));
+                }}
+            >
+                <Icon icon={{ component: Share, size: 18 }} />
+                <span>Sign in to share</span>
+            </button>
+        );
+    }
+
     const create = (
         <Button
             kind="primary"
@@ -205,17 +222,7 @@ export function SharePrototype({
             {pending ? 'Please wait…' : created ? 'Create new link' : 'Create snapshot link'}
         </Button>
     );
-    const actions = signIn ? (
-        <Button
-            kind="primary"
-            onClick={() => {
-                openAfterSignIn(document.id);
-                navigate(loginFrom('designer'));
-            }}
-        >
-            Sign in to share
-        </Button>
-    ) : created ? (
+    const actions = created ? (
         <>
             <Button onClick={close}>Done</Button>
             {create}
@@ -235,6 +242,7 @@ export function SharePrototype({
         <>
             <button
                 className={styles.roundButton}
+                data-share=""
                 aria-label="Share prototype"
                 title="Share prototype"
                 onClick={() => setOpened(true)}
@@ -257,11 +265,9 @@ export function SharePrototype({
                         <p className={styles.shareState}>
                             {member
                                 ? 'Only workspace admins can create and revoke public links for this document.'
-                                : account === 'signedOut'
-                                  ? 'Sign in to create a link. Reactor then offers to move this document into your account.'
-                                  : account === 'signedIn'
-                                    ? 'Save this document to your account. A workspace admin can then create and revoke public links.'
-                                    : 'Sharing links needs a Reactor server with accounts.'}
+                                : account === 'signedIn'
+                                  ? 'Save this document to your account. A workspace admin can then create and revoke public links.'
+                                  : 'Sharing links needs a Reactor server with accounts.'}
                         </p>
                     ) : (
                         <>

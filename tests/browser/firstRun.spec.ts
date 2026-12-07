@@ -25,8 +25,13 @@ test('starts from a template, plays it and is asked to sign in to share', async 
     await expect(page.getByText('Forms starter', { exact: true })).toBeVisible();
     await expect(page.locator('#status-save')).toHaveText('Saved');
 
+    await expect(
+        page
+            .getByRole('navigation', { name: 'Application' })
+            .getByRole('link', { name: 'Sign in to share' })
+    ).toHaveAttribute('href', '/login?returnTo=/');
+
     await page.goto('/prototype');
-    await page.getByRole('button', { name: 'Share prototype' }).click();
     await page.getByRole('button', { name: 'Sign in to share' }).click();
     await expect(page).toHaveURL(/\/login\?returnTo=%2F$|\/login\?returnTo=\/$/);
     const documentId = await page.evaluate(
