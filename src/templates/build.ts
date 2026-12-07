@@ -177,7 +177,7 @@ export function buildStarterTemplate(
     };
     const entity = (
         name: string,
-        fields: (Pick<DataField, 'name' | 'type' | 'required'> & Pick<DataField, 'options'>)[],
+        fields: Omit<DataField, 'id' | 'entityId'>[],
         records: DataValue[][]
     ) => {
         const entityId = newId();
@@ -225,6 +225,7 @@ export function buildStarterTemplate(
         });
     /** Shows the record opened from a list; Prototype offers Edit record for it. */
     const selectedRecord = (
+        name: string,
         screenId: string,
         cardId: string,
         y: number,
@@ -234,7 +235,7 @@ export function buildStarterTemplate(
     ) =>
         add({
             type: 'instance',
-            name: `Selected ${dataEntities[entityId].name.toLowerCase()}`,
+            name,
             componentId: cardId,
             position: { x: INSET, y },
             parentFrameId: screenId,
@@ -341,6 +342,7 @@ export function buildStarterTemplate(
         action(list, 'See empty state', 480, 2);
         const detail = screen(1, 'Project details', 'Project overview', 'The project you opened.');
         selectedRecord(
+            'Selected project',
             detail,
             projectCard,
             184,
@@ -399,7 +401,7 @@ export function buildStarterTemplate(
             order: 0
         };
         const requestCard = card();
-        const list = screen(0, 'Requests', 'Your requests', 'Open a request to edit it.');
+        const list = screen(0, 'Requests', 'Your requests', 'Choose a request to see its details.');
         recordList(
             'Open request',
             list,
@@ -411,8 +413,9 @@ export function buildStarterTemplate(
             1
         );
         action(list, 'New request', 480, 2);
-        const detail = screen(1, 'Request details', 'Request', 'Edit record opens a form for it.');
+        const detail = screen(1, 'Request details', 'Request', 'The request you opened.');
         selectedRecord(
+            'Selected request',
             detail,
             requestCard,
             184,

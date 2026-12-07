@@ -1,3 +1,4 @@
+import { json } from 'overmind';
 import { v4 as newId } from 'uuid';
 import { buildStarterTemplate } from 'src/templates/build';
 import { STARTER_TEMPLATES, type StarterTemplateId } from 'src/templates/catalog';
@@ -25,6 +26,8 @@ it.each(STARTER_TEMPLATES)('keeps $name screens and native controls after saving
     });
     const restored = restoreDocuments(migratePersistedState(saved)!)[document.id];
     expect(Object.keys(restored.shapes)).toHaveLength(Object.keys(document.shapes).length);
+    expect(json(restored.dataRecords)).toEqual(json(document.dataRecords));
+    expect(json(restored.dataRules)).toEqual(json(document.dataRules));
     expect(Object.values(restored.frames).filter((frame) => frame.kind === 'view')).toHaveLength(3);
     expect(Object.values(restored.frames).filter((frame) => frame.definitionOnly)).toHaveLength(3);
     const warnings: string[] = [];
