@@ -6,6 +6,7 @@ import {
     SlidersHorizontal,
     Ellipsis,
     Sparkles,
+    Share,
     Share2,
     Braces,
     Workflow,
@@ -67,7 +68,7 @@ export const ApplicationBar: FC = () => {
                     title="Sign in to share"
                     onClick={() => openAfterSignIn(documentId)}
                 >
-                    <Icon icon={{ component: Share2, size: 20 }} />
+                    <Icon icon={{ component: Share, size: 20 }} />
                 </a>
             )}
             <span className={styles.divider} aria-hidden="true" />

@@ -286,6 +286,9 @@
     .player {
         padding: 8px;
     }
+    .prototype [data-share] > span {
+        display: none;
+    }
     .controlsRow {
         position: relative;
     }

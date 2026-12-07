@@ -202,6 +202,8 @@ export function SharePrototype({
                 type="button"
                 className={pageBarStyles.action}
                 data-share=""
+                aria-label="Sign in to share"
+                title="Sign in to share"
                 onClick={() => {
                     openAfterSignIn(document.id);
                     navigate(loginFrom('designer'));
