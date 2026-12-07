@@ -582,7 +582,7 @@ function receive(value: unknown) {
     } catch (error) {
         port?.postMessage({
             type: 'error',
-            message: error instanceof Error ? error.message : 'Invalid preview.'
+            message: error instanceof Error ? error.message : 'Invalid prototype.'
         });
     }
 }

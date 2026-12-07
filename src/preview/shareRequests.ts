@@ -14,7 +14,7 @@ const messages: Record<string, string> = {
     FORBIDDEN: 'Only workspace admins can manage public prototype links.',
     NOT_FOUND: 'This document or link is no longer available.',
     UNAUTHORIZED: 'Sign in again to manage prototype links.',
-    INVALID_SNAPSHOT: 'The prototype could not be shared. Fix its preview problems and try again.',
+    INVALID_SNAPSHOT: 'The prototype could not be shared. Fix its problems and try again.',
     SHARE_LIMIT: 'The sharing limit has been reached. Revoke unused links and try again.',
     PREVIEW_UNAVAILABLE: 'The separate prototype server is not configured.'
 };

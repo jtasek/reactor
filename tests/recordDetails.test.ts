@@ -180,6 +180,6 @@ it('keeps Preview running when detail bindings cover more records than the budge
     expect(Math.max(...drawn)).toBeLessThan(1002);
     expect(bindings.every((node) => node.records!.ada && node.records!.grace)).toBe(true);
     expect(bindings.every((node) => node.children![0].control?.value === 'Your name')).toBe(true);
-    expect(warnings.some((warning) => warning.includes('Too many records to preview'))).toBe(true);
+    expect(warnings.some((warning) => warning.includes('Too many records to show'))).toBe(true);
     expect(() => readPreview({ ...drawing, images: {} })).not.toThrow();
 });
