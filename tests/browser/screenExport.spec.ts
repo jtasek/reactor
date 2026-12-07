@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { prototypeDocument } from '../support/prototype';
-import { openEditor } from './support/editor';
+import { clickCommand, openEditor } from './support/editor';
 
 test('downloads a standalone SVG of the selected Screen view with its modes and no editor overlays', async ({
     page
@@ -22,10 +22,7 @@ test('downloads a standalone SVG of the selected Screen view with its modes and 
     await openEditor(page);
     await page.locator('#frames > [data-frame="view"]').press('Enter');
     const exported = page.waitForEvent('download');
-    await page
-        .getByRole('list', { name: 'Commands' })
-        .getByRole('button', { name: 'Export SVG', exact: true })
-        .click();
+    await clickCommand(page, 'Export SVG');
     const download = await exported;
     expect(download.suggestedFilename()).toBe('Home · Mobile.svg');
     const svg = await readFile((await download.path())!, 'utf8');
@@ -84,10 +81,7 @@ test('embeds a selected raster image', async ({ page }) => {
     await expect(page.locator('#shapes image')).toHaveAttribute('href', /^blob:/);
     await page.locator('#shapes image').click();
     const exported = page.waitForEvent('download');
-    await page
-        .getByRole('list', { name: 'Commands' })
-        .getByRole('button', { name: 'Export SVG', exact: true })
-        .click();
+    await clickCommand(page, 'Export SVG');
     const svg = await readFile((await (await exported).path())!, 'utf8');
     expect(svg).toContain('href="data:image/png;base64,');
     expect(svg).not.toMatch(/blob:|asset:/);
@@ -95,6 +89,7 @@ test('embeds a selected raster image', async ({ page }) => {
 });
 
 test('keeps the command bar order, with Export SVG beside Reset document', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await openEditor(page);
     const names = await page
         .getByRole('list', { name: 'Commands' })

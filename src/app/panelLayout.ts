@@ -3,14 +3,14 @@ import type { PanelPlacement } from './types';
 export const PANEL_LAYOUT_KEY = 'reactor:panel-layout';
 
 export const DEFAULT_PANEL_LAYOUT: Record<string, PanelPlacement> = {
-    aiEdit: { dock: null, position: { x: 960, y: 80 }, size: { width: 300, height: 600 } },
+    aiEdit: { dock: 'right', position: { x: 960, y: 80 }, size: { width: 300, height: 600 } },
     explorer: { dock: 'left', position: { x: 12, y: 12 } },
     components: { dock: 'left', position: { x: 12, y: 12 } },
     controlPanel: { dock: 'top-right', position: { x: 1012, y: 8 } },
-    inspector: { dock: null, position: { x: 700, y: 80 } },
-    layerPanel: { dock: null, position: { x: 700, y: 60 } },
-    groupPanel: { dock: null, position: { x: 900, y: 60 } },
-    miniMap: { dock: null, position: { x: 1030, y: 550 } },
+    inspector: { dock: 'right', position: { x: 700, y: 80 } },
+    layerPanel: { dock: 'right', position: { x: 700, y: 60 } },
+    groupPanel: { dock: 'right', position: { x: 900, y: 60 } },
+    miniMap: { dock: 'bottom-right', position: { x: 1030, y: 550 } },
     documentInfo: { dock: null, position: { x: 1050, y: 80 } },
     dataView: { dock: null, position: { x: 200, y: 64 }, size: { width: 820, height: 620 } },
     stats: { dock: 'bottom-right', position: { x: 900, y: 550 } },

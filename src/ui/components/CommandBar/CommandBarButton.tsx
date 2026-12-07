@@ -8,12 +8,20 @@ import { shortcutKeys, usesCommandKey } from './shortcutLabel';
 export interface Props {
     active: boolean;
     command: Command;
+    wrapped: boolean;
     onClick: () => void;
     onHover: (command: Command | undefined) => void;
     onFocus: (command: Command | undefined) => void;
 }
 
-export const CommandBarButton: FC<Props> = ({ active, command, onClick, onHover, onFocus }) => {
+export const CommandBarButton: FC<Props> = ({
+    active,
+    command,
+    wrapped,
+    onClick,
+    onHover,
+    onFocus
+}) => {
     const { runCommand } = useActions();
     const enabled = useCommandEnabled(command);
     const descriptionId = useId();
@@ -21,6 +29,8 @@ export const CommandBarButton: FC<Props> = ({ active, command, onClick, onHover,
     return (
         <li
             className={styles.commandBarButton}
+            data-command={command.id}
+            data-wrapped={wrapped || undefined}
             data-disabled={!enabled}
             aria-current={active}
             onMouseEnter={() => onHover(command)}

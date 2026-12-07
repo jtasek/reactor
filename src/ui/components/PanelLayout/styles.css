@@ -31,7 +31,7 @@
 }
 
 .rightColumn {
-    right: 0;
+    right: var(--panel-gap);
 }
 
 .dock {

@@ -134,3 +134,27 @@ export async function expectPlacedCoordinate(
         )
         .toBe(Number(expected));
 }
+
+/**
+ * Runs a command bar command: its button while the bar has room for it, else its
+ * row in the bar's More commands menu.
+ */
+export async function clickCommand(page: Page, name: string) {
+    const button = page
+        .getByRole('list', { name: 'Commands', exact: true })
+        .getByRole('button', { name, exact: true });
+
+    if (await button.isVisible()) {
+        await button.click();
+        return;
+    }
+    await page.getByRole('button', { name: 'More commands', exact: true }).click();
+    await commandMenuItem(page, name).click();
+}
+
+/** `name`'s row in the command bar's More commands menu, once it is open. */
+export const commandMenuItem = (page: Page, name: string) =>
+    page
+        .getByRole('menu', { name: 'More commands' })
+        .getByRole('menuitem')
+        .filter({ has: page.getByText(name, { exact: true }) });
