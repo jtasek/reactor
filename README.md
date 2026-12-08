@@ -31,6 +31,7 @@ Stats) in that tab until `?debug=off`.
 To try Prototype, sharing and Download locally, run `pnpm start:local` instead: it builds the
 preview runtime and starts the editor on http://localhost:4000 and the runtime on port 4001
 (`PORT` and `PREVIEW_PORT` change them). Open `localhost`, not `127.0.0.1`.
+The runtime rebuilds when its source changes; reload Prototype after the rebuild finishes.
 
 ## Commands
 
