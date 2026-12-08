@@ -37,7 +37,7 @@ import {
     getShapeBounds,
     boxCenter
 } from 'src/app/utils';
-import { useActions, useAppState } from 'src/app/hooks';
+import { useActions } from 'src/app/hooks';
 import { useShapeState } from 'src/app/shapeState';
 import { untracked } from 'src/app/untracked';
 
@@ -109,9 +109,10 @@ export const Shape = memo((props: Props) => {
     const theme = artworkModes(state, shape).modes;
     const painted = themeColors(shape, document, theme);
     const visible = isShapeVisible(document, shapeId, states);
-    const locked = isShapeLocked(document, shapeId, states);
+    const locked = !minimap && isShapeLocked(document, shapeId, states);
     const { setShapesBounds, activateShape, deactivateShape } = useActions();
-    const measuring = isMeasuringShape(state, shapeId, visible) && !boundsHeld(state, shapeId);
+    const measuring =
+        !minimap && isMeasuringShape(state, shapeId, visible) && !boundsHeld(state, shapeId);
     const [, redraw] = useReducer((count: number) => count + 1, 0);
     const draws = useRef(0);
     const measuredGeometry = useRef<string | null>(null);
@@ -143,10 +144,11 @@ export const Shape = memo((props: Props) => {
             : (getComponentByType(shape.type) as FC<Omit<ShapeType, 'key'>>);
     const authored = document.shapes[shapeId];
     const editingText =
+        !minimap &&
         state.editingText?.documentId === state.currentDocumentId &&
         state.editingText.shapeId === shapeId &&
         !state.editingText.viewId;
-    const inLayout = hasLayoutOffset(document, [shapeId]);
+    const inLayout = !minimap && hasLayoutOffset(document, [shapeId]);
     // Measured in context; the DOM box would mix contexts and must not be stored.
     const contextual =
         shape.type === 'text'
@@ -208,7 +210,12 @@ export const Shape = memo((props: Props) => {
         return (
             <g ref={groupRef} visibility="hidden" pointerEvents="none" aria-hidden="true">
                 {shape.type === 'instance' ? (
-                    <Instance instance={shape} source={source} context={theme} />
+                    <Instance
+                        document={document}
+                        instance={shape}
+                        source={source}
+                        context={theme}
+                    />
                 ) : (
                     Component && createElement(Component, { ...painted, selected: false })
                 )}
@@ -216,16 +223,40 @@ export const Shape = memo((props: Props) => {
         );
     }
 
-    if (minimap && shape.type === 'instance') {
+    if (minimap) {
+        if (shape.type === 'instance') {
+            return (
+                <rect
+                    x={shape.position.x}
+                    y={shape.position.y}
+                    width={source?.box.width ?? 24}
+                    height={source?.box.height ?? 24}
+                    fill="none"
+                    stroke="currentColor"
+                />
+            );
+        }
+
+        const center = boxCenter(getShapeBounds(shape));
+        const transform = shape.rotation
+            ? `rotate(${shape.rotation} ${center.x} ${center.y})`
+            : undefined;
+        const { key, ...paintedProps } = painted;
+
         return (
-            <rect
-                x={shape.position.x}
-                y={shape.position.y}
-                width={source?.box.width ?? 24}
-                height={source?.box.height ?? 24}
-                fill="none"
-                stroke="currentColor"
-            />
+            <g
+                transform={transform}
+                opacity={shape.opacity}
+                style={
+                    {
+                        '--shape-fill': painted.fill,
+                        '--shape-stroke': painted.stroke,
+                        ...borderStyleVariables(shape)
+                    } as CSSProperties
+                }
+            >
+                {Component && createElement(Component, { ...paintedProps, key, selected: false })}
+            </g>
         );
     }
 
@@ -257,7 +288,12 @@ export const Shape = memo((props: Props) => {
                 onPointerLeave={() => deactivateShape(shapeId)}
             >
                 {shape.type === 'instance' ? (
-                    <Instance instance={shape} source={source} context={theme} />
+                    <Instance
+                        document={document}
+                        instance={shape}
+                        source={source}
+                        context={theme}
+                    />
                 ) : (
                     Component && createElement(Component, { ...paintedProps, key, selected: false })
                 )}
@@ -300,20 +336,15 @@ interface OutlineProps {
  * drawing, whose edge then takes the selection colour (see src/tools/styles.css).
  */
 const ShapeOutline = memo(({ shape, locked, inLayout, redraw, drawing }: OutlineProps) => {
-    const flags = useAppState((state) => {
-        const stored = state.currentDocument.shapes[shape.id];
-        const selected = Boolean(stored?.selected);
-
-        return {
-            selected,
-            active: Boolean(stored?.active),
-            held: selected && state.events.pointer.keepsShapeBounds
-        };
-    });
+    const state = useShapeState();
+    const stored = state.currentDocument.shapes[shape.id];
+    const selected = Boolean(stored?.selected);
+    const active = Boolean(stored?.active);
+    const held = selected && state.events.pointer.keepsShapeBounds;
     const groups = useContext(ShapeGroupsContext);
     const ofShape = () => groups.of(shape.id);
     const grouped = useSyncExternalStore(groups.subscribe, ofShape, ofShape);
-    const drawn = useRef(flags);
+    const drawn = useRef({ selected, held });
     const instance = shape.type === 'instance';
 
     // Once a gesture no longer keeps its bounds, the shape is measured again. An
@@ -321,21 +352,21 @@ const ShapeOutline = memo(({ shape, locked, inLayout, redraw, drawing }: Outline
     useLayoutEffect(() => {
         const previous = drawn.current;
 
-        drawn.current = flags;
-        if ((previous.held && !flags.held) || (instance && previous.selected !== flags.selected)) {
+        drawn.current = { selected, held };
+        if ((previous.held && !held) || (instance && previous.selected !== selected)) {
             redraw();
         }
-    }, [flags, instance, redraw]);
+    }, [held, selected, instance, redraw]);
 
     useLayoutEffect(() => {
-        drawing.current?.toggleAttribute('data-selected', flags.selected);
-    }, [drawing, flags.selected]);
+        drawing.current?.toggleAttribute('data-selected', selected);
+    }, [drawing, selected]);
 
-    if (flags.active && !flags.selected && !(grouped & IN_CLOSED_GROUP)) {
+    if (active && !selected && !(grouped & IN_CLOSED_GROUP)) {
         return <Active shape={shape} />;
     }
     // A group selected as one draws the selection instead.
-    if (!flags.selected || grouped & IN_SELECTED_GROUP) {
+    if (!selected || grouped & IN_SELECTED_GROUP) {
         return null;
     }
 

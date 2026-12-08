@@ -6,6 +6,7 @@ import { hoveredGroupsIds } from './membership';
 import type { GroupFrame } from './membership';
 import { editorHelpers, editorLoaded } from './editorHelpers';
 import { sharedProperties, type PropertyRow } from './properties';
+import { useShapeState } from './shapeState';
 import { useStoreAnswer } from './storeAnswer';
 import { untracked } from './untracked';
 import {
@@ -18,7 +19,7 @@ import {
 
 /** Selection changes need not repaint the selected shape's artwork. */
 export const useShapeSelected = (shapeId: string) =>
-    useAppState((state) => state.currentDocument.shapes[shapeId]?.selected ?? false);
+    useShapeState().currentDocument.shapes[shapeId]?.selected ?? false;
 
 /**
  * Resolve geometry outside components that subscribe to every pointer move. A

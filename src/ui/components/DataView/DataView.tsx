@@ -296,27 +296,8 @@ export default function DataView() {
 }
 
 function DataEditor() {
-    const actions = useActions();
     const [selectedId, setSelectedId] = useState('');
-    const [name, setName] = useState('');
-    const [fieldName, setFieldName] = useState('');
-    const [type, setType] = useState<DataType>('text');
-    const [required, setRequired] = useState(false);
-    const [options, setOptions] = useState('');
-    const [target, setTarget] = useState('');
-    const [message, setMessage] = useState('');
     const [deletion, setDeletion] = useState<DataEdit>();
-    const [tab, setTab] = useState<Tab>('records');
-    const tabsId = useId();
-    const tabList = useRef<HTMLDivElement>(null);
-    const newEntity = useRef<HTMLInputElement>(null);
-    const newField = useRef<HTMLInputElement>(null);
-    const panel = useRef<HTMLElement>(null);
-    const [selectedField, setSelectedField] = useState<string>();
-    const [filter, setFilter] = useState('');
-    const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-    const [scale, setScale] = useState(1);
-    const map = useRef<HTMLDivElement>(null);
     const data = useAppState((state) => {
         const document = state.currentDocument;
         const entities = Object.values(document.dataEntities)
@@ -445,6 +426,85 @@ function DataEditor() {
                 Boolean(state.resetDocumentId)
         };
     });
+
+    return (
+        <DataEditorContent
+            data={data}
+            selectedId={selectedId}
+            setSelectedId={setSelectedId}
+            deletion={deletion}
+            setDeletion={setDeletion}
+        />
+    );
+}
+
+type DataEditorSnapshot = {
+    documentId: string;
+    entities: Array<{
+        id: string;
+        name: string;
+        labelFieldId?: string;
+        mapPosition?: { x: number; y: number };
+    }>;
+    model: MapEntity[];
+    fieldProblems: Record<string, number>;
+    recordCounts: Record<string, number>;
+    fieldCounts: Record<string, number>;
+    entity:
+        | {
+              id: string;
+              name: string;
+              labelFieldId?: string;
+              mapPosition?: { x: number; y: number };
+          }
+        | undefined;
+    fields: ReturnType<typeof dataFields>;
+    records: ReturnType<typeof dataRecords>;
+    rules: DataRule[];
+    brokenRules: Record<string, string[]>;
+    problems: ReturnType<typeof dataProblems>;
+    choices: Record<string, Choice[]>;
+    cellProblems: Record<string, Record<string, string>>;
+    label: string | undefined;
+    listsUsingDeletion: number;
+    rulesUsingDeletion: number;
+    referencesToDeletion: number;
+    hasLeftovers: boolean;
+    disabled: boolean;
+};
+
+function DataEditorContent({
+    data,
+    selectedId,
+    setSelectedId,
+    deletion,
+    setDeletion
+}: {
+    data: DataEditorSnapshot;
+    selectedId: string;
+    setSelectedId: (id: string) => void;
+    deletion: DataEdit | undefined;
+    setDeletion: (deletion: DataEdit | undefined) => void;
+}) {
+    const actions = useActions();
+    const [name, setName] = useState('');
+    const [fieldName, setFieldName] = useState('');
+    const [type, setType] = useState<DataType>('text');
+    const [required, setRequired] = useState(false);
+    const [options, setOptions] = useState('');
+    const [target, setTarget] = useState('');
+    const [message, setMessage] = useState('');
+    const [tab, setTab] = useState<Tab>('records');
+    const tabsId = useId();
+    const tabList = useRef<HTMLDivElement>(null);
+    const newEntity = useRef<HTMLInputElement>(null);
+    const newField = useRef<HTMLInputElement>(null);
+    const panel = useRef<HTMLElement>(null);
+    const [selectedField, setSelectedField] = useState<string>();
+    const [filter, setFilter] = useState('');
+    const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+    const [scale, setScale] = useState(1);
+    const map = useRef<HTMLDivElement>(null);
     const entityId = data.entity?.id ?? '';
     // The entity chosen for a new reference field may have been deleted since.
     const addTarget = data.entities.some((entity) => entity.id === target)
@@ -454,7 +514,7 @@ function DataEditor() {
         if (selectedId !== entityId) {
             setSelectedId(entityId);
         }
-    }, [entityId, selectedId]);
+    }, [entityId, selectedId, setSelectedId]);
 
     const edit = (input: DataChange): DataEditResult => {
         const result = actions.editData({ ...input, documentId: data.documentId });

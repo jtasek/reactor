@@ -7,7 +7,26 @@ import { Shape, ShapeGroups, ShapeGroupsContext } from '../Shape/Shape';
 import { ComponentOutlines } from '../Shape/ComponentOutlines';
 import { GroupSelections } from '../GroupSelection';
 
-export const Shapes = memo(({ minimap = false }: { minimap?: boolean }) => {
+const MinimapShapes = memo(() => {
+    const shapesIds = useShapesIds();
+    const source = useScreenSourceShapes();
+    const states = useSettled(useContainerStates());
+
+    return (
+        <g>
+            {shapesIds.map(
+                (shapeId: string) =>
+                    !source.has(shapeId) && (
+                        <Shape key={shapeId} shapeId={shapeId} minimap states={states} />
+                    )
+            )}
+        </g>
+    );
+});
+
+MinimapShapes.displayName = 'MinimapShapes';
+
+const CanvasShapes = memo(() => {
     const shapesIds = useShapesIds();
     const source = useScreenSourceShapes();
     const selected = useSettled(useShapesInSelectedGroupsIds());
@@ -27,7 +46,6 @@ export const Shapes = memo(({ minimap = false }: { minimap?: boolean }) => {
                         <Shape
                             key={shapeId}
                             shapeId={shapeId}
-                            minimap={minimap}
                             measurementOnly={source.has(shapeId)}
                             states={states}
                         />
@@ -35,9 +53,15 @@ export const Shapes = memo(({ minimap = false }: { minimap?: boolean }) => {
                 </g>
             </ShapeGroupsContext.Provider>
             <GroupSelections />
-            {!minimap && <ComponentOutlines />}
+            <ComponentOutlines />
         </>
     );
 });
+
+CanvasShapes.displayName = 'CanvasShapes';
+
+export const Shapes = memo(({ minimap = false }: { minimap?: boolean }) =>
+    minimap ? <MinimapShapes /> : <CanvasShapes />
+);
 
 Shapes.displayName = 'Shapes';

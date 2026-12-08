@@ -183,6 +183,10 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
     const previousFloats = useRef<string[]>([]);
     const [drag, setDrag] = useState<Drag>();
     const [resize, setResize] = useState<Resize>();
+    const dragRef = useRef(drag);
+    dragRef.current = drag;
+    const isDraggingPanel = Boolean(drag);
+    const isResizingPanel = Boolean(resize);
     const [viewport, setViewport] = useState({
         width: window.innerWidth,
         height: window.innerHeight
@@ -193,15 +197,25 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
     const pendingFocus = useRef<string | null>(null);
     /** The docked panels' middles as a drag began; only the drop marker moves them meanwhile. */
     const dockedMiddles = useRef<Array<{ dock?: string; id?: string; middle: number }>>([]);
-    const dockAtPointer = (x: number, y: number, docking: Docking) => {
-        // Read the rendered column so hit testing follows the panel-width token and viewport cap.
+    const sideDockMetrics = useRef<{ width: number; gap: number } | null>(null);
+    const readSideDockMetrics = () => {
         const sideDock = panelLayer.current?.querySelector('[data-dock="left"]');
         if (!sideDock) {
             return null;
         }
-        const width = sideDock.getBoundingClientRect().width;
-        const gap = Number.parseFloat(getComputedStyle(sideDock).rowGap);
-        const dock = zoneAt(x, y, width, gap);
+
+        return {
+            width: sideDock.getBoundingClientRect().width,
+            gap: Number.parseFloat(getComputedStyle(sideDock).rowGap)
+        };
+    };
+    const dockAtPointer = (x: number, y: number, docking: Docking) => {
+        // Read the rendered column so hit testing follows the panel-width token and viewport cap.
+        const metrics = sideDockMetrics.current ?? readSideDockMetrics();
+        if (!metrics) {
+            return null;
+        }
+        const dock = zoneAt(x, y, metrics.width, metrics.gap);
 
         return allowsDock(dock, docking) ? dock : null;
     };
@@ -234,13 +248,16 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
     }, []);
 
     useEffect(() => {
-        if (!drag) return;
+        if (!isDraggingPanel) return;
 
         const cancel = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
             event.preventDefault();
             event.stopImmediatePropagation();
-            handle.current?.releasePointerCapture(drag.pointerId);
+            const current = dragRef.current;
+            if (current) {
+                handle.current?.releasePointerCapture(current.pointerId);
+            }
             setDrag(undefined);
         };
 
@@ -250,14 +267,15 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
         window.addEventListener('contextmenu', reset, true);
 
         return () => {
+            sideDockMetrics.current = null;
             window.removeEventListener('keydown', cancel, true);
             window.removeEventListener('blur', reset);
             window.removeEventListener('contextmenu', reset, true);
         };
-    }, [drag]);
+    }, [isDraggingPanel]);
 
     useEffect(() => {
-        if (!resize) return;
+        if (!isResizingPanel) return;
 
         const cancel = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
@@ -274,7 +292,7 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
             window.removeEventListener('keydown', cancel, true);
             window.removeEventListener('blur', reset);
         };
-    }, [resize]);
+    }, [isResizingPanel]);
 
     const panels = Children.toArray(children) as Array<ReactElement<DockablePanelProps>>;
     const visiblePanels = panels.filter(
@@ -603,6 +621,7 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
             event.stopPropagation();
             event.currentTarget.setPointerCapture(event.pointerId);
             handle.current = event.currentTarget;
+            sideDockMetrics.current = readSideDockMetrics();
             dockedMiddles.current = [
                 ...(panelLayer.current?.querySelectorAll<HTMLElement>(
                     '[data-dock] > [data-panel]'

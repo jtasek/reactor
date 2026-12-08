@@ -9,10 +9,10 @@ import {
 } from 'overmind-react';
 import { commandsFor, commandsIn, getCommands } from './actions';
 import { Context } from '.';
-import { useCallback, useLayoutEffect, useReducer, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
 import { isShapeLocked } from './utils';
 import { type ContainerStates, containerStatesOf } from './containerState';
-import type { CommandPlace, CommandScope } from './types';
+import type { CommandPlace, CommandScope, VariableContext } from './types';
 import { takesEditorInput } from '../events/input';
 import { editorLoaded, subscribeToEditorHelpers } from './editorHelpers';
 import { componentSource } from './componentSource';
@@ -350,8 +350,19 @@ export const useLog = () => {
 };
 
 /** This copy's color preview context; it is not document content. A document not open here, such as a template preview, has none. */
-export const useVariableContext = (documentId?: string) =>
-    useAppState((state) => {
+export const useVariableContext = (documentId?: string): VariableContext => {
+    const next = useAppState((state) => {
         const document = state.documents[documentId ?? state.currentDocumentId];
+
         return document ? variableContext(document, state.previewModes[document.id]) : {};
     });
+    const kept = useRef(next);
+    const prev = kept.current;
+    const keys = Object.keys(next);
+
+    if (keys.length !== Object.keys(prev).length || keys.some((key) => prev[key] !== next[key])) {
+        kept.current = next;
+    }
+
+    return kept.current;
+};

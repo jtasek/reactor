@@ -130,7 +130,7 @@ const compared = new WeakMap<object, WeakMap<object, boolean>>();
  * value out again when an action reads it, so an unchanged answer can be a new
  * list or object. Shapes ask the same derived values, so each pair is compared once.
  */
-function sameValue(next: unknown, previous: unknown): boolean {
+export function sameValue(next: unknown, previous: unknown): boolean {
     if (Object.is(next, previous)) {
         return true;
     }
@@ -307,7 +307,7 @@ const stores = new WeakMap<Context['reaction'], Store>();
  * except that it does not render again when other shapes are added or removed, or
  * when the shape is selected, unselected or hovered.
  */
-export function useShapeState(shapeId: string): State {
+export function useShapeState(shapeId?: string): State {
     const reaction = useReaction();
     const [, rerender] = useReducer((count: number) => count + 1, 0);
 

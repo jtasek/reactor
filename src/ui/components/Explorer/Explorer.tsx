@@ -70,14 +70,12 @@ import {
 } from 'src/app/hooks';
 import { useSourceSelected, useEditingComponentForShape } from 'src/app/componentHooks';
 
+type ExplorerLayer = { id: string; name: string };
+const ExplorerLayers = createContext<readonly ExplorerLayer[]>([]);
+
 /** "Move to layer" choices for a row's context menu, while the document has layers. */
 const useMoveToLayerItems = (shapeIds: string[], disabled: boolean): ExplorerMenuItem[] => {
-    const layers = useAppState((state) =>
-        state.currentDocument.layersIds.map((id) => ({
-            id,
-            name: state.currentDocument.layers[id]?.name ?? id
-        }))
-    );
+    const layers = useContext(ExplorerLayers);
     const { moveShapesToLayer } = useActions();
 
     if (layers.length === 0) {
@@ -120,7 +118,25 @@ const ShapeItem = memo<{
     const inherited = useShapesFrameState([shapeId]);
     const sourceSelected = useSourceSelected(sourceId ?? null);
     const focusedId = useEditingComponentForShape(shapeId);
-    const documentLocked = useAppState((state) => state.currentDocument.locked);
+    // Double-clicking an instance edits its component; the variant it shows, if it has one.
+    const { documentLocked, editedId } = useAppState((state) => {
+        const instance = state.currentDocument.shapes[shapeId];
+        let target: string | null = null;
+
+        if (instance?.type === 'instance') {
+            const { components } = state.currentDocument;
+            const id =
+                instance.variantId && components[instance.variantId]
+                    ? instance.variantId
+                    : instance.componentId;
+            target = components[id] && !components[id].library ? id : null;
+        }
+
+        return {
+            documentLocked: state.currentDocument.locked,
+            editedId: target
+        };
+    });
     const {
         selectShape,
         unselectShapes,
@@ -136,21 +152,6 @@ const ShapeItem = memo<{
     const locked = shape.locked || documentLocked || inherited.locked || lockedByContainer;
     const commands = useItemCommandActions([shapeId], locked || !shape.visible || inherited.hidden);
     const layerItems = useMoveToLayerItems([shapeId], locked);
-    // Double-clicking an instance edits its component; the variant it shows, if it has one.
-    const editedId = useAppState((state) => {
-        const instance = state.currentDocument.shapes[shapeId];
-
-        if (instance?.type !== 'instance') {
-            return null;
-        }
-        const { components } = state.currentDocument;
-        const id =
-            instance.variantId && components[instance.variantId]
-                ? instance.variantId
-                : instance.componentId;
-
-        return components[id] && !components[id].library ? id : null;
-    });
 
     const handleSelect = ({ shiftKey }: MouseEvent<HTMLButtonElement>) => {
         // A child of the component being edited keeps the view it is being edited in.
@@ -591,10 +592,13 @@ const noShapes: ReadonlySet<string> = new Set();
 const OutlineState: FC<{
     openRows: ReturnType<typeof useOpenRows>;
     lockedShapes: ReadonlySet<string>;
+    layers: readonly ExplorerLayer[];
     children: ReactNode;
-}> = ({ openRows, lockedShapes, children }) => (
+}> = ({ openRows, lockedShapes, layers, children }) => (
     <OpenItems.Provider value={openRows}>
-        <LockedShapes.Provider value={lockedShapes}>{children}</LockedShapes.Provider>
+        <ExplorerLayers.Provider value={layers}>
+            <LockedShapes.Provider value={lockedShapes}>{children}</LockedShapes.Provider>
+        </ExplorerLayers.Provider>
     </OpenItems.Provider>
 );
 
@@ -635,10 +639,23 @@ export const Explorer = memo(function Explorer() {
     const lockedShapes = useAppState(
         (state) => containerStatesOf(state.currentDocument)?.locked ?? noShapes
     );
+    const layersSignature = document.layersIds
+        .map((id) => `${id}:${document.layers[id]?.name ?? id}`)
+        .join('\0');
+    const explorerLayers = useMemo<readonly ExplorerLayer[]>(
+        () =>
+            document.layersIds.map((id) => ({
+                id,
+                name: document.layers[id]?.name ?? id
+            })),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the rendered id/name list.
+        [layersSignature]
+    );
     const filterButton = useRef<HTMLButtonElement>(null);
     const openRows = useOpenRows(document.id);
     const { explorer } = useControls();
-    const drawOrder = new Map(useShapesIds().map((id, index) => [id, index]));
+    const shapesIds = useShapesIds();
+    const drawOrder = new Map(shapesIds.map((id, index) => [id, index]));
     const focusedId = useAppState((state) =>
         state.enteredComponentId && state.currentDocument.components[state.enteredComponentId]
             ? state.enteredComponentId
@@ -711,7 +728,10 @@ export const Explorer = memo(function Explorer() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [componentIds, document.id]);
 
-    useLayoutEffect(() => placeTabStop(outline.current));
+    useLayoutEffect(
+        () => placeTabStop(outline.current),
+        [explorer.visible, focusedId, filter, status, tree, openRows, shapesIds, document.id]
+    );
 
     if (!explorer.visible) {
         return null;
@@ -724,7 +744,7 @@ export const Explorer = memo(function Explorer() {
             .sort((a, b) => (drawOrder.get(b) ?? -1) - (drawOrder.get(a) ?? -1));
 
         return (
-            <OutlineState openRows={openRows} lockedShapes={lockedShapes}>
+            <OutlineState openRows={openRows} lockedShapes={lockedShapes} layers={explorerLayers}>
                 <RevealSelection openRows={openRows} outline={outline} focused />
                 <section
                     ref={panel}
@@ -1058,7 +1078,7 @@ export const Explorer = memo(function Explorer() {
     const empty = screenRows.length === 0 && !hasCanvasRows && sources.length === 0;
 
     return (
-        <OutlineState openRows={openRows} lockedShapes={lockedShapes}>
+        <OutlineState openRows={openRows} lockedShapes={lockedShapes} layers={explorerLayers}>
             <RevealSelection openRows={openRows} outline={outline} focused={false} />
             <EditedView onChange={setEditedViewId} />
             <section
