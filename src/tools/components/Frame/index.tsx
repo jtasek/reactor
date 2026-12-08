@@ -1,6 +1,7 @@
 import { Frame } from 'lucide-react';
 import type { Tool } from 'src/tools/types';
 import { MIN_FRAME_SIZE } from 'src/app/services/documentStorage';
+import { drawnDrag } from '../../equalSides';
 import { DesignRect } from '../Rect';
 
 export const FrameTool: Tool = {
@@ -11,16 +12,23 @@ export const FrameTool: Tool = {
     shortcut: 'f',
     icon: { component: Frame, size: 24 },
     designComponent: DesignRect,
-    canExecute: ({ state }) =>
-        state.events.pointer.size.width >= MIN_FRAME_SIZE &&
-        state.events.pointer.size.height >= MIN_FRAME_SIZE &&
-        !state.currentDocument.locked &&
-        !state.currentDocument.editingComponentId,
+    canExecute: ({ state }) => {
+        const { size } = drawnDrag(state.events.pointer, state.events.keyboard.shiftKey);
+
+        return (
+            size.width >= MIN_FRAME_SIZE &&
+            size.height >= MIN_FRAME_SIZE &&
+            !state.currentDocument.locked &&
+            !state.currentDocument.editingComponentId
+        );
+    },
     execute: ({ state, actions }) => {
+        const { topLeft, size } = drawnDrag(state.events.pointer, state.events.keyboard.shiftKey);
+
         actions.editFrame({
             kind: 'add',
-            position: { ...state.events.pointer.topLeft },
-            size: { ...state.events.pointer.size }
+            position: { ...topLeft },
+            size: { ...size }
         });
     },
     shouldDeactivate: () => true

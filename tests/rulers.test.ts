@@ -52,6 +52,17 @@ describe('rulerMarks', () => {
             '2'
         ]);
     });
+
+    it('returns no marks for invalid or non-positive scale, offset, or length', () => {
+        expect(rulerMarks(0, 0, 400)).toEqual([]);
+        expect(rulerMarks(0, -1, 400)).toEqual([]);
+        expect(rulerMarks(0, Number.NaN, 400)).toEqual([]);
+        expect(rulerMarks(0, Number.POSITIVE_INFINITY, 400)).toEqual([]);
+        expect(rulerMarks(0, 1e-320, 400)).toEqual([]);
+        expect(rulerMarks(Number.NaN, 1, 400)).toEqual([]);
+        expect(rulerMarks(0, 1, 0)).toEqual([]);
+        expect(rulerMarks(0, 1, -100)).toEqual([]);
+    });
 });
 
 describe('guidePlace', () => {

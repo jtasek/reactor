@@ -1,7 +1,42 @@
 import { createShape } from '../factories';
-import { hitTestShape, hitTolerance, shapeIntersectsBox } from '../geometry';
+import {
+    aspectRatio,
+    hitTestShape,
+    hitTolerance,
+    resizeAspectBox,
+    shapeIntersectsBox
+} from '../geometry';
 
 describe('geometry', () => {
+    describe('aspectRatio()', () => {
+        it('treats flat boxes with zero width or zero height as square', () => {
+            const vertical = {
+                topLeft: { x: 10, y: 10 },
+                bottomRight: { x: 10, y: 50 },
+                width: 0,
+                height: 40
+            };
+            const horizontal = {
+                topLeft: { x: 10, y: 10 },
+                bottomRight: { x: 50, y: 10 },
+                width: 40,
+                height: 0
+            };
+
+            expect(aspectRatio(vertical)).toBe(1);
+            expect(aspectRatio(horizontal)).toBe(1);
+
+            const resized = resizeAspectBox(
+                vertical,
+                'bottomRight',
+                { x: 40, y: 60 },
+                aspectRatio(vertical)
+            );
+            expect(Number.isFinite(resized.width)).toBe(true);
+            expect(Number.isFinite(resized.height)).toBe(true);
+        });
+    });
+
     describe('hitTolerance()', () => {
         it('adds half the stroke to a slop that stays constant on screen', () => {
             expect(hitTolerance(1)).toBe(5);
@@ -32,9 +67,17 @@ describe('geometry', () => {
                 name: 'shape'
             });
             const empty = createShape({ type: 'path', points: [], order: 'a0', name: 'shape' });
+            const emptyClosed = createShape({
+                type: 'path',
+                points: [],
+                closed: true,
+                order: 'a0',
+                name: 'shape'
+            });
 
             expect(hitTestShape(single, { x: 10, y: 14 }, 5)).toBe(true);
             expect(hitTestShape(empty, { x: 0, y: 0 }, 5)).toBe(false);
+            expect(hitTestShape(emptyClosed, { x: 0, y: 0 }, 5)).toBe(false);
         });
 
         it('hits a flat ellipse along its stroke', () => {

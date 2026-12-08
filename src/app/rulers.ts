@@ -30,11 +30,25 @@ function labelStep(scale: number) {
  * `offset`: a step is split in quarters when it is 2 × 10ⁿ and in fifths otherwise.
  */
 export function rulerMarks(offset: number, scale: number, length: number): RulerMark[] {
+    if (
+        !Number.isFinite(offset) ||
+        !Number.isFinite(scale) ||
+        scale <= 0 ||
+        !Number.isFinite(length) ||
+        length <= 0 ||
+        !Number.isFinite(LABEL_SPACING_PX / scale)
+    ) {
+        return [];
+    }
+
     const { mantissa, power } = labelStep(scale);
     const step = mantissa * power;
     const divisions = mantissa === 2 ? 4 : 5;
     const decimals = Math.max(0, -Math.floor(Math.log10(step / divisions)));
     const spacing = (step / divisions) * scale;
+    if (!Number.isFinite(spacing) || spacing <= 0) {
+        return [];
+    }
     const first = Math.ceil(-offset / spacing);
     const last = Math.floor((length - offset) / spacing);
     const marks: RulerMark[] = [];

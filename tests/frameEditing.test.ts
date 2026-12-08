@@ -65,6 +65,21 @@ it('commits a frame tool gesture synchronously and leaves no frame after cancel 
     store.actions.events.endGesture({ pointerId: 1, position: { x: 400, y: 280 } });
     expect(Object.values(store.state.currentDocument.frames)).toMatchObject([geometry]);
     expect(store.state.events.pointer.gesture.kind).toBe('idle');
+
+    // Holding Shift snaps the committed frame to a square matching the preview.
+    store.actions.events.keyDown({ key: 'Shift', shiftKey: true } as KeyboardEvent);
+    store.actions.tools.activateTool('frame');
+    store.actions.events.beginGesture({ pointerId: 2, position: { x: 100, y: 80 } });
+    store.actions.events.movePointer({ pointerId: 2, position: { x: 300, y: 120 } });
+    store.actions.events.endGesture({ pointerId: 2, position: { x: 300, y: 120 } });
+    store.actions.events.keyUp({ key: 'Shift', shiftKey: false } as KeyboardEvent);
+    const square = Object.values(store.state.currentDocument.frames).find(
+        (frame) => frame.size.width === 200
+    );
+    expect(square).toMatchObject({
+        position: { x: 100, y: 80 },
+        size: { width: 200, height: 200 }
+    });
 });
 
 it('round trips frame boxes without saving selection and rejects invalid durable geometry', () => {
