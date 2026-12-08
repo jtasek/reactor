@@ -85,8 +85,6 @@ export const assetApi: AssetServer = {
 
 const NO_ROOM = 'An image could not be shared: the workspace has no room for more images.';
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** How long to wait, in turn, before asking again for an image not uploaded yet. */
 const DOWNLOAD_RETRIES_MS = [1000, 3000, 10000];
 
@@ -135,9 +133,25 @@ export function createAssetSync(editor: AssetSyncSource, server = assetApi): Ass
     /** When the server last refused an image, by `documentId/hash`. */
     const refused = new Map<string, number>();
     const changed = new Map<string, ReturnType<typeof setTimeout>>();
+    const downloadTimers = new Map<ReturnType<typeof setTimeout>, () => void>();
     const waiting: Array<() => void> = [];
     let running = 0;
     let toldNoRoom = false;
+    let disposed = false;
+
+    const pause = (ms: number) =>
+        new Promise<void>((resolve) => {
+            if (disposed || ms <= 0) {
+                resolve();
+
+                return;
+            }
+            const timer = setTimeout(() => {
+                downloadTimers.delete(timer);
+                resolve();
+            }, ms);
+            downloadTimers.set(timer, resolve);
+        });
 
     /** Runs `task` once fewer than `MAX_TRANSFERS` others run; an ending task hands its turn on. */
     const queued = async <T>(task: () => Promise<T>) => {
@@ -160,12 +174,18 @@ export function createAssetSync(editor: AssetSyncSource, server = assetApi): Ass
         }
     };
     const kept = (documentId: string) => {
-        const known =
-            onServer.get(documentId) ??
-            server.assetHashes(documentId).then((hashes) => new Set(hashes));
+        const existing = onServer.get(documentId);
+        if (existing) {
+            return existing;
+        }
+        const known = server.assetHashes(documentId).then((hashes) => new Set(hashes));
 
         onServer.set(documentId, known);
-        known.catch(() => onServer.delete(documentId));
+        known.catch(() => {
+            if (onServer.get(documentId) === known) {
+                onServer.delete(documentId);
+            }
+        });
 
         return known;
     };
@@ -178,17 +198,32 @@ export function createAssetSync(editor: AssetSyncSource, server = assetApi): Ass
     const share = async (documentId: string, hash: string, known: Set<string>) => {
         const key = `${documentId}/${hash}`;
 
-        if (known.has(hash) || (refused.get(key) ?? 0) > Date.now() - REFUSAL_RETRY_MS) {
+        if (
+            disposed ||
+            known.has(hash) ||
+            (refused.get(key) ?? 0) > Date.now() - REFUSAL_RETRY_MS
+        ) {
             return;
         }
 
         known.add(hash);
         await queued(async () => {
+            if (disposed) {
+                known.delete(hash);
+
+                return;
+            }
             try {
                 const asset = await editor.database()?.asset(hash);
-                const uploaded = asset && (await server.uploadAsset(documentId, hash, asset));
+                if (!asset) {
+                    // Locally absent for now; allow retry once this copy has the bytes.
+                    known.delete(hash);
 
-                if (uploaded && uploaded !== 'kept') {
+                    return;
+                }
+                const uploaded = await server.uploadAsset(documentId, hash, asset);
+
+                if (uploaded !== 'kept') {
                     known.delete(hash);
                     refused.set(key, Date.now());
                 }
@@ -207,7 +242,7 @@ export function createAssetSync(editor: AssetSyncSource, server = assetApi): Ass
     return {
         /** Shares a document's images once its changes have gathered for a moment. */
         changed(documentId: string) {
-            if (changed.has(documentId)) {
+            if (disposed || changed.has(documentId)) {
                 return;
             }
 
@@ -215,6 +250,9 @@ export function createAssetSync(editor: AssetSyncSource, server = assetApi): Ass
                 documentId,
                 setTimeout(() => {
                     changed.delete(documentId);
+                    if (disposed) {
+                        return;
+                    }
                     void kept(documentId).then(
                         (known) =>
                             imageHashes(editor.document(documentId)).forEach(
@@ -236,12 +274,15 @@ export function createAssetSync(editor: AssetSyncSource, server = assetApi): Ass
             database: DocumentDatabase | undefined
         ) {
             // Without a document, the server has no image to give.
-            if (!documentId) {
+            if (!documentId || disposed) {
                 return undefined;
             }
 
             for (const delay of [0, ...DOWNLOAD_RETRIES_MS]) {
-                await wait(delay);
+                await pause(delay);
+                if (disposed) {
+                    return undefined;
+                }
 
                 const found = await queued(() =>
                     server.asset(documentId, hash).catch(() => undefined)
@@ -255,6 +296,17 @@ export function createAssetSync(editor: AssetSyncSource, server = assetApi): Ass
             }
 
             return undefined;
+        },
+
+        dispose() {
+            disposed = true;
+            changed.forEach((timer) => clearTimeout(timer));
+            changed.clear();
+            downloadTimers.forEach((resolve, timer) => {
+                clearTimeout(timer);
+                resolve();
+            });
+            downloadTimers.clear();
         }
     };
 }
@@ -266,4 +318,5 @@ export interface AssetSync {
         hash: string,
         database: DocumentDatabase | undefined
     ): Promise<AssetBytes | undefined>;
+    dispose?(): void;
 }

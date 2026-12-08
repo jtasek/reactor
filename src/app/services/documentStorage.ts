@@ -155,7 +155,7 @@ export function record(value: unknown): Record<string, unknown> {
         throw new Error('Expected an object');
     }
 
-    return Object.fromEntries(Object.entries(value));
+    return value as Record<string, unknown>;
 }
 
 export function text(value: unknown): string {
@@ -1342,11 +1342,12 @@ function readDocument(value: unknown, onRepair = () => {}, legacyScreens = false
     const d = record(value);
     const shapes = readShapes(d.shapes, onRepair);
     const frames = d.frames === undefined ? {} : table(d.frames, readFrame);
-    if (legacyScreens) {
+    if (legacyScreens && d.frames !== undefined) {
         const parents = frameParents(frames);
+        const rawFrames = record(d.frames);
 
         Object.values(frames).forEach((frame) => {
-            if (record(record(d.frames)[frame.id]).kind === undefined) {
+            if (record(rawFrames[frame.id]).kind === undefined) {
                 frame.kind = parents.get(frame.id) ? 'frame' : 'screen';
             }
         });

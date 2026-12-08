@@ -109,6 +109,41 @@ describe('keeping images', () => {
         );
         expect(await assets.url('asset:missing')).toBeUndefined();
     });
+
+    it('revokes object URLs when switching databases and retries after read errors', async () => {
+        const revoke = vi.spyOn(URL, 'revokeObjectURL');
+        const assets = createAssets({ measure: async () => ({ width: 200, height: 100 }) });
+
+        assets.use(DocumentDatabase.open(new IDBFactory()));
+        const added = await assets.add(new Blob([PNG]));
+        const firstUrl = await assets.url(added.source);
+        expect(firstUrl).toMatch(/^blob:/);
+
+        // Switching database revokes previously created object URLs.
+        assets.use(undefined);
+        expect(revoke).toHaveBeenCalledWith(firstUrl);
+
+        // A failing database read resolves to undefined and is not permanently cached.
+        let fail = true;
+        const flakyDb = {
+            asset: vi.fn(async (hash: string) => {
+                if (fail) {
+                    throw new Error('IDB busy');
+                }
+
+                return { hash, type: 'image/png', bytes: PNG };
+            })
+        } as unknown as DocumentDatabase;
+        assets.use(flakyDb);
+        expect(await assets.url(added.source)).toBeUndefined();
+
+        fail = false;
+        const recovered = await assets.url(added.source);
+        expect(recovered).toMatch(/^blob:/);
+        assets.use(undefined);
+        expect(revoke).toHaveBeenCalledWith(recovered);
+        revoke.mockRestore();
+    });
 });
 
 describe('the image tool', () => {

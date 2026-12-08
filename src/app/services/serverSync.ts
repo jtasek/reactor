@@ -307,10 +307,25 @@ export class ServerSync {
         }
     }
 
+    private cleanups: Array<() => void> = [];
+
+    onDispose(cleanup: () => void): void {
+        if (this.stopped) {
+            cleanup();
+
+            return;
+        }
+        this.cleanups.push(cleanup);
+    }
+
     dispose(): void {
+        this.stopped = true;
         clearTimeout(this.retryTimer);
+        this.retryTimer = undefined;
         this.remeasure.forEach((timer) => clearTimeout(timer));
         this.remeasure.clear();
+        this.images?.dispose?.();
+        this.cleanups.splice(0).forEach((cleanup) => cleanup());
         [...this.links.keys()].forEach((documentId) => this.unlink(documentId));
         this.socket?.destroy();
     }
@@ -321,7 +336,7 @@ export class ServerSync {
      * close before its socket does, so nothing else would reconnect them.
      */
     private retryLater() {
-        if (this.retryTimer || this.refreshing) {
+        if (this.stopped || this.retryTimer || this.refreshing) {
             return;
         }
 
@@ -424,7 +439,7 @@ export class ServerSync {
         }
 
         // Before the first refresh, which creates what this copy holds.
-        if (!workspaceId || this.tooLarge(documentId)) {
+        if (this.stopped || !workspaceId || this.tooLarge(documentId)) {
             return Promise.resolve();
         }
 
@@ -435,6 +450,9 @@ export class ServerSync {
             })
             .then(
                 (created) => {
+                    if (this.stopped) {
+                        return;
+                    }
                     this.reachable = true;
 
                     if (!created) {
@@ -455,6 +473,9 @@ export class ServerSync {
                     }
                 },
                 () => {
+                    if (this.stopped) {
+                        return;
+                    }
                     this.reachable = false;
                     this.retryLater();
                 }
@@ -473,9 +494,15 @@ export class ServerSync {
     private async sendDeletion(documentId: string) {
         // A creation still on its way would bring the document back.
         await this.creations.get(documentId);
+        if (this.stopped) {
+            return;
+        }
 
         try {
             await this.options.api.deleteDocument(documentId);
+            if (this.stopped) {
+                return;
+            }
             this.reachable = true;
             this.deletions.delete(documentId);
             this.change(({ unsent, deleting }) => ({
@@ -483,6 +510,9 @@ export class ServerSync {
                 deleting: deleting.filter((id) => id !== documentId)
             }));
         } catch {
+            if (this.stopped) {
+                return;
+            }
             this.reachable = false;
             this.retryLater();
         }
@@ -495,7 +525,11 @@ export class ServerSync {
      * once the server has sent it. Resolves once it syncs or is refused.
      */
     private link(documentId: string, held: boolean): Promise<void> {
-        if (this.links.has(documentId) || (this.refused.get(documentId) ?? 0) > Date.now()) {
+        if (
+            this.stopped ||
+            this.links.has(documentId) ||
+            (this.refused.get(documentId) ?? 0) > Date.now()
+        ) {
             return Promise.resolve();
         }
 
@@ -509,11 +543,16 @@ export class ServerSync {
         }
 
         return new Promise((settle) => {
+            const current: { link?: Link } = {};
             const provider = new Hocuspocus.HocuspocusProvider({
                 websocketProvider: this.connect(),
                 name: documentId,
                 document: doc,
                 onSynced: () => {
+                    const link = current.link;
+                    if (!link) {
+                        return;
+                    }
                     link.synced = true;
                     this.uploading.delete(documentId);
                     this.refused.delete(documentId);
@@ -529,7 +568,8 @@ export class ServerSync {
                 onClose: () => {
                     // The server closed this document alone, as when it was deleted.
                     if (
-                        this.links.get(documentId) === link &&
+                        current.link &&
+                        this.links.get(documentId) === current.link &&
                         this.socket?.status === Hocuspocus.WebSocketStatus.Connected
                     ) {
                         this.leave(documentId);
@@ -539,6 +579,7 @@ export class ServerSync {
                 onAuthenticationFailed: () => this.leave(documentId)
             });
             const link: Link = { doc, provider, held, replace, settle, synced: false };
+            current.link = link;
             const { awareness } = provider;
 
             if (awareness) {

@@ -94,4 +94,59 @@ describe('image sharing', () => {
         await vi.advanceTimersByTimeAsync(1100);
         expect(server.uploadAsset).toHaveBeenCalledTimes(2);
     });
+
+    it('retries uploading an asset once its bytes arrive locally and cancels timers on dispose', async () => {
+        let localReady = false;
+        const dynamicDb = {
+            asset: vi.fn(async (hash: string) =>
+                localReady ? { hash, type: 'image/png', bytes: new Uint8Array([1]) } : undefined
+            )
+        } as unknown as DocumentDatabase;
+        const server: AssetServer = {
+            assetHashes: vi.fn(async () => []),
+            uploadAsset: vi.fn(async () => 'kept' as const),
+            asset: async () => undefined
+        };
+        const sync = createAssetSync(
+            {
+                document: () => documentWith(['a']),
+                database: () => dynamicDb,
+                displayError: () => {},
+                use: () => {}
+            },
+            server
+        );
+
+        // First attempt sees no local bytes yet; must not mark 'a' as uploaded.
+        sync.changed('doc');
+        await vi.advanceTimersByTimeAsync(1100);
+        expect(server.uploadAsset).not.toHaveBeenCalled();
+
+        // Once local bytes arrive, the next change uploads 'a'.
+        localReady = true;
+        sync.changed('doc');
+        await vi.advanceTimersByTimeAsync(1100);
+        expect(server.uploadAsset).toHaveBeenCalledTimes(1);
+
+        // Pending timers scheduled before dispose do not fire afterward.
+        const secondServer: AssetServer = {
+            assetHashes: vi.fn(async () => []),
+            uploadAsset: vi.fn(async () => 'kept' as const),
+            asset: async () => undefined
+        };
+        const disposable = createAssetSync(
+            {
+                document: () => documentWith(['b']),
+                database: () => database,
+                displayError: () => {},
+                use: () => {}
+            },
+            secondServer
+        );
+        disposable.changed('doc');
+        disposable.dispose?.();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(secondServer.assetHashes).not.toHaveBeenCalled();
+        expect(secondServer.uploadAsset).not.toHaveBeenCalled();
+    });
 });

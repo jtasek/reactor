@@ -110,6 +110,13 @@ export function createAssets({ pick = pickFile, measure = measureImage } = {}) {
     let actions: AssetActions | undefined;
     let sync: AssetSync | undefined;
     const urls = new Map<string, Promise<string | undefined>>();
+    const objectUrls = new Set<string>();
+    let generation = 0;
+
+    const revokeAll = () => {
+        objectUrls.forEach((createdUrl) => URL.revokeObjectURL(createdUrl));
+        objectUrls.clear();
+    };
 
     /** Bytes from this browser or the document's authorized asset sync, never an external URL. */
     const read = async (hash: string, documentId?: string) => {
@@ -148,6 +155,8 @@ export function createAssets({ pick = pickFile, measure = measureImage } = {}) {
         use(opened: Promise<DocumentDatabase | undefined> | DocumentDatabase | undefined) {
             // A database that cannot be opened keeps no images.
             database = Promise.resolve(opened).catch(() => undefined);
+            generation++;
+            revokeAll();
             urls.clear();
         },
 
@@ -203,15 +212,33 @@ export function createAssets({ pick = pickFile, measure = measureImage } = {}) {
                 return known;
             }
 
-            const created = read(hash, documentId).then((asset) =>
-                asset
-                    ? URL.createObjectURL(new Blob([asset.bytes], { type: asset.type }))
-                    : undefined
-            );
+            const currentGeneration = generation;
+            const created = read(hash, documentId)
+                .then((asset) => {
+                    if (!asset) {
+                        return undefined;
+                    }
+                    const createdUrl = URL.createObjectURL(
+                        new Blob([asset.bytes], { type: asset.type })
+                    );
+                    if (currentGeneration !== generation) {
+                        URL.revokeObjectURL(createdUrl);
+
+                        return undefined;
+                    }
+                    objectUrls.add(createdUrl);
+
+                    return createdUrl;
+                })
+                .catch(() => undefined);
 
             urls.set(hash, created);
             // An image not kept yet may arrive later, so only what was found is remembered.
-            void created.then((url) => url ?? urls.delete(hash));
+            void created.then((resolved) => {
+                if (!resolved && urls.get(hash) === created) {
+                    urls.delete(hash);
+                }
+            });
 
             return created;
         }
