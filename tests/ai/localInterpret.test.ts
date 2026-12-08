@@ -321,6 +321,37 @@ describe('the help', () => {
             )
         ).toEqual([]);
     });
+    it('rotates relatively even when another clause uses "to", allows negative moves, and avoids keyword target hijacking', () => {
+        const result = interpret('rotate 45 and change fill to red', {
+            selection: ['card'],
+            shapes: {
+                card: {
+                    ...shapes.card,
+                    rotation: 10
+                },
+                redShape: {
+                    ...shapes.plain,
+                    name: 'Red'
+                }
+            }
+        });
+        expect(result.operations).toEqual([
+            { op: 'updateShape', shape: 'card', changes: { fill: '#e5484d', rotation: 55 } }
+        ]);
+
+        const movedNegative = interpret('move left 50', {
+            selection: ['card'],
+            shapes: {
+                card: {
+                    ...shapes.card,
+                    position: { x: 20, y: 10 }
+                }
+            }
+        });
+        expect(movedNegative.operations).toEqual([
+            { op: 'updateShape', shape: 'card', changes: { position: { x: -30, y: 10 } } }
+        ]);
+    });
 });
 
 describe('finishing a sentence', () => {

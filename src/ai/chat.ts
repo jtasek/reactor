@@ -147,7 +147,9 @@ export class Chat {
             }));
         } else if (result.kind === 'failed') {
             this.update(id, (turn) => ({ ...turn, status: 'failed', problem: result.problem }));
-            this.setDraft(prompt);
+            if (!this.state.draft.trim()) {
+                this.setDraft(prompt);
+            }
         }
     }
 
@@ -158,7 +160,9 @@ export class Chat {
 
         if (last?.status === 'proposing') {
             this.update(last.id, (turn) => ({ ...turn, status: 'cancelled' }));
-            this.setDraft(last.prompt);
+            if (!this.state.draft.trim()) {
+                this.setDraft(last.prompt);
+            }
         }
     };
 
@@ -167,7 +171,9 @@ export class Chat {
 
         if (last?.status === 'proposed') {
             this.update(last.id, (turn) => ({ ...turn, status: 'discarded', proposal: undefined }));
-            this.setDraft(last.prompt);
+            if (!this.state.draft.trim()) {
+                this.setDraft(last.prompt);
+            }
         }
     };
 
@@ -185,7 +191,7 @@ export class Chat {
                 ? { ...turn, status: 'accepted', proposal: undefined }
                 : { ...turn, status: 'failed', problem: result.problem, proposal: undefined }
         );
-        if (!result.applied) {
+        if (!result.applied && !this.state.draft.trim()) {
             this.setDraft(last.prompt);
         }
 

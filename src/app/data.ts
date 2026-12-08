@@ -49,7 +49,9 @@ export function ruleProblems(document: Pick<Document, 'dataFields'>, rule: DataR
 /** Whether record values break a rule that can run: its `when` holds and its `check` doesn't. */
 export function breaksRule(rule: DataRule, values: Record<string, DataValue>): boolean {
     const read = (operand: Exclude<Operand, { kind: 'value' }>) =>
-        operand.kind === 'field' ? values[operand.fieldId] : undefined;
+        operand.kind === 'field' && Object.hasOwn(values, operand.fieldId)
+            ? values[operand.fieldId]
+            : undefined;
 
     return (
         (!rule.when || evaluateCondition(rule.when, read)) && !evaluateCondition(rule.check, read)

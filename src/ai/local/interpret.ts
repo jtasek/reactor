@@ -592,6 +592,23 @@ function assignments(request: Request, relative: 1 | -1 | undefined): Assignment
 }
 
 /** Applies `wanted` to one shape: the fields that change, and the properties that do not apply. */
+const ALLOWS_NEGATIVE = new Set<PropertyId>(['x', 'y', 'rotation']);
+
+const RESERVED_TARGET_NAMES = new Set<string>([
+    ...Object.keys(COLORS),
+    ...Object.keys(COUNTS),
+    ...INTENTS.flatMap((term) => term.phrases),
+    ...SHAPES.flatMap((term) => term.phrases),
+    ...DIRECTIONS.flatMap((term) => term.phrases),
+    ...EDGES.flatMap((term) => term.phrases),
+    ...AXES.flatMap((term) => term.phrases),
+    ...SCOPES.flatMap((term) => term.phrases),
+    ...RELATIVE.flatMap((term) => term.phrases),
+    ...PRESETS.flatMap((term) => term.phrases),
+    ...PROPERTIES.flatMap((item) => item.phrases),
+    ...FILLER
+]);
+
 function change(shape: ShapeFields, wanted: Assignment[]) {
     const draft = { ...shape };
     const changes: Changes = {};
@@ -608,7 +625,9 @@ function change(shape: ShapeFields, wanted: Assignment[]) {
             next = by.scale
                 ? current * (by.sign > 0 ? LIMITS.scale : 1 / LIMITS.scale)
                 : current + by.sign * amountFor(item, by.amount);
-            next = Math.round(Math.max(0, next) * 100) / 100;
+            next = ALLOWS_NEGATIVE.has(item.id)
+                ? Math.round(next * 100) / 100
+                : Math.round(Math.max(0, next) * 100) / 100;
         }
 
         const written = item && next !== undefined ? item.write(draft, next) : undefined;
@@ -671,7 +690,9 @@ function targets(request: Request, context: Context): string[] {
     const named = Object.keys(shapes).filter((id) => {
         const name = String(shapes[id].name ?? '').toLowerCase();
         const at =
-            name.length >= LIMITS.nameLength ? request.prompt.toLowerCase().indexOf(name) : -1;
+            name.length >= LIMITS.nameLength && !RESERVED_TARGET_NAMES.has(name)
+                ? request.prompt.toLowerCase().indexOf(name)
+                : -1;
 
         if (at < 0) {
             return false;
@@ -1166,8 +1187,10 @@ export function interpret(prompt: string, context: Context): Reading {
     if (turned) {
         turned.used = true;
         // "rotate 45" turns further; "rotate to 45" sets the angle.
+        const beforeTurned = request.tokens[request.tokens.indexOf(turned) - 1];
+        const absolute = beforeTurned?.kind === 'word' && beforeTurned.word === 'to';
         wanted.push(
-            request.words.includes('to')
+            absolute
                 ? { candidates: ['rotation'], value: turned.value }
                 : { candidates: ['rotation'], by: { sign: 1, amount: turned.value } }
         );

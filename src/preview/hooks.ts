@@ -1,5 +1,6 @@
 import { useAppState } from '../app/hooks';
 import { sessionDocument, type RecordSession } from './recordForms';
+import type { PreviewDrawing } from '../shared/previewProtocol';
 import {
     projectPreview,
     type PreviewSession,
@@ -8,6 +9,7 @@ import {
 } from './project';
 
 export interface PreviewProjection {
+    drawing: PreviewDrawing | null;
     serialized: string | null;
     problem: string | null;
     warnings: string[];
@@ -52,6 +54,7 @@ export const usePreviewProjection = (
             );
 
             return {
+                drawing,
                 serialized: JSON.stringify(drawing),
                 problem: null,
                 warnings: [...new Set(warnings)],
@@ -59,6 +62,7 @@ export const usePreviewProjection = (
             };
         } catch (error) {
             return {
+                drawing: null,
                 serialized: null,
                 problem: error instanceof Error ? error.message : 'Prototype could not be updated.',
                 warnings: [],

@@ -198,7 +198,8 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
             field.inputMode = 'decimal';
         }
         field.placeholder = control.placeholder ?? label;
-        field.addEventListener('input', () => {
+        let composing = false;
+        const commitInput = () => {
             if (bound === undefined) {
                 values.set(inputKey, field.value);
 
@@ -216,6 +217,19 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
                 states.set(bound, number);
             }
             render();
+        };
+        field.addEventListener('compositionstart', () => {
+            composing = true;
+        });
+        field.addEventListener('compositionend', () => {
+            composing = false;
+            commitInput();
+        });
+        field.addEventListener('input', (event) => {
+            if (composing || (event instanceof InputEvent && event.isComposing)) {
+                return;
+            }
+            commitInput();
         });
         field.addEventListener('keydown', (event) => {
             if (
@@ -393,6 +407,7 @@ function render() {
         visibility.clear();
         states.clear();
         drafts.clear();
+        toggled = undefined;
         currentScreen = undefined;
         render();
     });
@@ -411,7 +426,7 @@ function render() {
         viewSelect.value = String(currentView);
         viewSelect.addEventListener('change', () => {
             currentView = Number(viewSelect.value);
-            receive(views[currentView].application);
+            apply(views[currentView].application);
             root.querySelector<HTMLSelectElement>('select[aria-label="Modes and size"]')?.focus();
         });
         viewLabel.append(viewSelect);
@@ -467,6 +482,112 @@ function render() {
             input.setSelectionRange(selection[0], selection[1]);
         }
     }
+    toggled = undefined;
+}
+
+function apply(next: PreviewApplication, savedRecord?: { id?: unknown; entityId?: unknown }) {
+    if (application?.documentId !== next.documentId) {
+        values.clear();
+        selectedRecord = undefined;
+        variants.clear();
+        visibility.clear();
+        states.clear();
+        drafts.clear();
+        toggled = undefined;
+        currentScreen = undefined;
+    }
+    const keys = new Set<string>();
+    const records = new Set<string>();
+    let collecting = '';
+    recordScreens.clear();
+    initialVariants.clear();
+    initialVisibility.clear();
+    visibilityConditions.clear();
+    initialStates.clear();
+    Object.entries(next.states ?? {}).forEach(([key, initial]) => initialStates.set(key, initial));
+    const collect = (node: PreviewNode) => {
+        if (node.control?.record) {
+            records.add(JSON.stringify([node.control.record.entityId, node.control.record.id]));
+        }
+        if (node.recordEntity) {
+            if (!recordScreens.has(collecting)) {
+                recordScreens.set(collecting, new Set());
+            }
+            recordScreens.get(collecting)!.add(node.recordEntity);
+            Object.keys(node.records ?? {}).forEach((id) =>
+                records.add(JSON.stringify([node.recordEntity, id]))
+            );
+        }
+        if (node.visibility) {
+            initialVisibility.set(node.visibility.key, node.visibility.initial);
+            if (node.visibility.condition) {
+                visibilityConditions.set(node.visibility.key, node.visibility.condition);
+            }
+        }
+        if (node.control?.role === 'input') {
+            keys.add(node.control.stateKey ?? node.key);
+            if (
+                node.control.inputRecord &&
+                node.control.inputRecord.id === savedRecord?.id &&
+                node.control.inputRecord.entityId === savedRecord?.entityId
+            ) {
+                values.delete(node.control.stateKey ?? node.key);
+            }
+        }
+        node.children?.forEach(collect);
+        Object.values(node.variants ?? {}).forEach(collect);
+        Object.values(node.records ?? {}).forEach(collect);
+        if (node.variantKey && node.initialVariant) {
+            initialVariants.set(node.variantKey, node.initialVariant);
+        }
+        if (
+            node.variantKey &&
+            !Object.hasOwn(node.variants ?? {}, variants.get(node.variantKey) ?? '')
+        ) {
+            variants.delete(node.variantKey);
+        }
+    };
+    next.screens.forEach((screen) => {
+        collecting = screen.id;
+        screen.nodes.forEach(collect);
+    });
+    if (
+        selectedRecord &&
+        !records.has(JSON.stringify([selectedRecord.entityId, selectedRecord.id]))
+    ) {
+        selectedRecord = undefined;
+    }
+    values.forEach((_value, key) => {
+        if (!keys.has(key)) {
+            values.delete(key);
+        }
+    });
+    drafts.forEach((_value, key) => {
+        if (!keys.has(key)) {
+            drafts.delete(key);
+        }
+    });
+    variants.forEach((_value, key) => {
+        if (!initialVariants.has(key)) {
+            variants.delete(key);
+        }
+    });
+    visibility.forEach((_value, key) => {
+        if (!initialVisibility.has(key)) {
+            visibility.delete(key);
+        }
+    });
+    // A value keeps only while its state is there with the same type.
+    states.forEach((value, key) => {
+        if (typeof initialStates.get(key) !== typeof value) {
+            states.delete(key);
+        }
+    });
+    application = next;
+    // Only what the accepted drawing uses stays, matching what the editor remembers sending.
+    images = next.images;
+    render();
+    port?.postMessage({ type: 'rendered' });
 }
 
 function receive(value: unknown) {
@@ -481,104 +602,7 @@ function receive(value: unknown) {
         // Keep new images even if this drawing is refused: the editor counts them as sent.
         images = { ...images, ...readPreviewImages(update.images) };
         const next = readPreview({ ...update, images: undefined }, images);
-        if (application?.documentId !== next.documentId) {
-            values.clear();
-            selectedRecord = undefined;
-            variants.clear();
-            visibility.clear();
-            states.clear();
-            drafts.clear();
-            currentScreen = undefined;
-        }
-        const keys = new Set<string>();
-        const records = new Set<string>();
-        let collecting = '';
-        recordScreens.clear();
-        initialVariants.clear();
-        initialVisibility.clear();
-        visibilityConditions.clear();
-        initialStates.clear();
-        Object.entries(next.states ?? {}).forEach(([key, initial]) =>
-            initialStates.set(key, initial)
-        );
-        const collect = (node: PreviewNode) => {
-            if (node.control?.record) {
-                records.add(JSON.stringify([node.control.record.entityId, node.control.record.id]));
-            }
-            if (node.recordEntity) {
-                if (!recordScreens.has(collecting)) {
-                    recordScreens.set(collecting, new Set());
-                }
-                recordScreens.get(collecting)!.add(node.recordEntity);
-                Object.keys(node.records ?? {}).forEach((id) =>
-                    records.add(JSON.stringify([node.recordEntity, id]))
-                );
-            }
-            if (node.visibility) {
-                initialVisibility.set(node.visibility.key, node.visibility.initial);
-                if (node.visibility.condition) {
-                    visibilityConditions.set(node.visibility.key, node.visibility.condition);
-                }
-            }
-            if (node.control?.role === 'input') {
-                keys.add(node.control.stateKey ?? node.key);
-                if (
-                    node.control.inputRecord &&
-                    node.control.inputRecord.id === update.savedRecord?.id &&
-                    node.control.inputRecord.entityId === update.savedRecord?.entityId
-                ) {
-                    values.delete(node.control.stateKey ?? node.key);
-                }
-            }
-            node.children?.forEach(collect);
-            Object.values(node.variants ?? {}).forEach(collect);
-            Object.values(node.records ?? {}).forEach(collect);
-            if (node.variantKey && node.initialVariant) {
-                initialVariants.set(node.variantKey, node.initialVariant);
-            }
-            if (
-                node.variantKey &&
-                !Object.hasOwn(node.variants ?? {}, variants.get(node.variantKey) ?? '')
-            ) {
-                variants.delete(node.variantKey);
-            }
-        };
-        next.screens.forEach((screen) => {
-            collecting = screen.id;
-            screen.nodes.forEach(collect);
-        });
-        if (
-            selectedRecord &&
-            !records.has(JSON.stringify([selectedRecord.entityId, selectedRecord.id]))
-        ) {
-            selectedRecord = undefined;
-        }
-        values.forEach((_value, key) => {
-            if (!keys.has(key)) {
-                values.delete(key);
-            }
-        });
-        variants.forEach((_value, key) => {
-            if (!initialVariants.has(key)) {
-                variants.delete(key);
-            }
-        });
-        visibility.forEach((_value, key) => {
-            if (!initialVisibility.has(key)) {
-                visibility.delete(key);
-            }
-        });
-        // A value keeps only while its state is there with the same type.
-        states.forEach((value, key) => {
-            if (typeof initialStates.get(key) !== typeof value) {
-                states.delete(key);
-            }
-        });
-        application = next;
-        // Only what the accepted drawing uses stays, matching what the editor remembers sending.
-        images = next.images;
-        render();
-        port?.postMessage({ type: 'rendered' });
+        apply(next, update.savedRecord);
     } catch (error) {
         port?.postMessage({
             type: 'error',
@@ -689,7 +713,7 @@ async function openSharedPrototype() {
             throw new Error('This shared prototype uses an unsupported version.');
         }
         const snapshot = readPreview(data.application);
-        receive(snapshot);
+        apply(snapshot);
     } catch (error) {
         if (controller.signal.aborted) {
             return;
@@ -724,8 +748,16 @@ function openPackage(element: HTMLElement) {
         if (typeof data.name === 'string' && data.name) {
             document.title = data.name;
         }
-        const tested = readPreview(data.application);
         const known = readPreviewImages(data.application?.images);
+        const tested = readPreview(
+            {
+                ...(data.application && typeof data.application === 'object'
+                    ? data.application
+                    : {}),
+                images: undefined
+            },
+            known
+        );
         views = [
             { name: 'As tested', application: tested },
             ...(Array.isArray(data.views) ? data.views : []).map((view: unknown) => {
@@ -744,7 +776,7 @@ function openPackage(element: HTMLElement) {
             })
         ];
         accessibilityRules = readRules(data.accessibility);
-        receive(tested);
+        apply(tested);
     } catch (error) {
         root.textContent =
             error instanceof Error ? error.message : 'This prototype could not be opened.';

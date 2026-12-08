@@ -177,6 +177,9 @@ describe('conditions', () => {
             'State values are not available here.'
         ]);
         expect(
+            conditionProblems({ kind: 'equals', left: field('name'), right: value('   ') }, scope)
+        ).toEqual(['Use "is set" to check for a missing value.']);
+        expect(
             conditionProblems(
                 {
                     kind: 'or',

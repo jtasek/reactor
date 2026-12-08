@@ -132,3 +132,22 @@ it('New chat clears pending proposals and rejects their late replies', async () 
     await pending;
     expect(chat.getSnapshot()).toEqual({ draft: '', turns: [] });
 });
+
+it('preserves a non-empty draft typed by the user on stop or discard', async () => {
+    const chat = new Chat('document');
+    const gate = Promise.withResolvers<Response>();
+
+    chat.setDraft('First request');
+    const pending = chat.send(request(async () => gate.promise));
+    chat.setDraft('Work in progress');
+    chat.stop();
+    gate.resolve(response());
+    await pending;
+    expect(chat.getSnapshot().draft).toBe('Work in progress');
+
+    chat.setDraft('Second request');
+    await chat.send(request());
+    chat.setDraft('Next edit');
+    chat.discard();
+    expect(chat.getSnapshot().draft).toBe('Next edit');
+});
