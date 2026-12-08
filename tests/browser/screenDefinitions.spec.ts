@@ -90,7 +90,7 @@ test('keeps multiple screens and ordinary frames visible, persists conversion, a
     await page.screenshot({ path: '/tmp/reactor-screen-identity-narrow.png' });
 });
 
-test('lists pages from the start page, in the order they were made', async ({ page }) => {
+test('lists pages from the start page, then by where they sit on the canvas', async ({ page }) => {
     const document = previewFixture();
     document.frames.about = { ...document.frames.details, id: 'about', name: 'About', start: true };
     const saved = serializePersistedState({

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
     screenViewTransformTarget,
     screenViewContainerTarget,
@@ -95,7 +96,20 @@ export const useFrameRows = () =>
             .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     });
 
-export const usePageOrder = () => useAppState((state) => pageOrder(state.currentDocument));
+/** Kept while a gesture moves things, so dragging a page's design doesn't redraw the Explorer. */
+export const usePageOrder = () => {
+    const last = useRef<string[]>([]);
+
+    return useAppState((state) => {
+        const { gesture } = state.events.pointer;
+
+        if (!('moved' in gesture && gesture.moved)) {
+            last.current = pageOrder(state.currentDocument);
+        }
+
+        return last.current;
+    });
+};
 
 /** How many items are selected: the shapes, or the frame. */
 export const useSelectionCount = () =>

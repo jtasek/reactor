@@ -33,12 +33,37 @@ it('starts on the first Screen until one is chosen, and saves the choice', () =>
     ).toBe('home');
 });
 
-it('lists pages from the start page, then in the order they were made', () => {
+it('lists pages from the start page, then by where they sit on the canvas', () => {
     const document = previewFixture();
-    document.frames.about = { ...document.frames.details, id: 'about', name: 'About' };
-    expect(pageOrder(document)).toEqual(['home', 'details', 'about']);
-    document.frames.about.start = true;
-    expect(pageOrder(document)).toEqual(['about', 'home', 'details']);
+    document.frames.about = {
+        ...document.frames.details,
+        id: 'about',
+        name: 'About',
+        position: { x: 200, y: 0 }
+    };
+    expect(pageOrder(document)).toEqual(['home', 'about', 'details']);
+    document.frames.details.start = true;
+    expect(pageOrder(document)).toEqual(['details', 'home', 'about']);
+    document.frames.home.position = { x: 600, y: 0 };
+    expect(pageOrder(document)).toEqual(['details', 'about', 'home']);
+});
+
+it('places a page by its leftmost design, and lists pages with none last', () => {
+    const document = previewFixture();
+    const view = { ...document.frames.details, kind: 'view' as const, screenId: 'details' };
+    document.frames.details.definitionOnly = true;
+    document.frames.mid = {
+        ...document.frames.home,
+        id: 'mid',
+        name: 'Mid',
+        position: { x: 500, y: 0 }
+    };
+    document.frames.near = { ...view, id: 'near', position: { x: 300, y: 0 } };
+    document.frames.far = { ...view, id: 'far', position: { x: 900, y: 0 } };
+    expect(pageOrder(document)).toEqual(['home', 'details', 'mid']);
+    delete document.frames.near;
+    delete document.frames.far;
+    expect(pageOrder(document)).toEqual(['home', 'mid', 'details']);
 });
 
 it('shares the start screen, moves it in one undo step and gives it up with its Screen', async () => {
