@@ -109,11 +109,7 @@ export const usePointerAdapter = (svgRef: RefObject<SVGSVGElement | null> | unde
     );
 
     const cancelPan = useCallback(() => {
-        if (panFrame.current !== null) {
-            cancelAnimationFrame(panFrame.current);
-            panFrame.current = null;
-        }
-        pendingPan.current = { dx: 0, dy: 0 };
+        flushPan();
 
         const pan = panPointer.current;
 
@@ -122,7 +118,7 @@ export const usePointerAdapter = (svgRef: RefObject<SVGSVGElement | null> | unde
             setPanning(false);
             tryReleasePointerCapture(svgRef?.current, pan.id);
         }
-    }, [svgRef]);
+    }, [flushPan, svgRef]);
 
     // Abandons the active gesture (if any) and releases its pointer capture.
     const cancelGesture = useCallback(() => {
