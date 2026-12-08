@@ -225,7 +225,6 @@ it('does not start a gesture outside the placed focus and safely exits after its
             groups: {},
             components: {},
             layers: {},
-            links: {},
             guides: {},
             variables: {},
             dimensions: {},

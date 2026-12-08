@@ -77,8 +77,8 @@ Guidance for Claude when working in this repository.
 
 ## What this is
 
-**reactor** is a browser-based design / diagramming / prototyping tool (shapes, links,
-layers, groups, guides on a canvas). It is a **React 19 + TypeScript** SPA whose entire
+**reactor** is a browser-based design and prototyping tool (shapes, frames, components,
+layers, groups and guides on a canvas, played as interactive prototypes). It is a **React 19 + TypeScript** SPA whose entire
 application state lives in a single [Overmind](https://overmindjs.org) store. Bundling is
 done with **webpack + SWC**; it is served by **Express** in dev and a hardened static
 server in production.
@@ -241,7 +241,7 @@ re-renders.** Components never mutate state directly.
   tracked, so a Shape must not decide what to draw by them.
   The pointer drag model lives in `src/events/computed/pointer.ts` (`topLeft`, `size`,
   `bottomRight`, `center`, `radius`, `offset`).
-- **Actions** (`src/app/actions/`): one file per domain (`shape.ts`, `link.ts`, …),
+- **Actions** (`src/app/actions/`): one file per domain (`shape.ts`, `group.ts`, …),
   re-exported from `actions/index.ts`. Actions receive the Overmind `Context` and mutate
   state in place. `src/app/shapeEdits.ts` is the canonical editor action pattern (private
   `getShape`/`putOnTop`/`deleteShape` helpers + exported actions).

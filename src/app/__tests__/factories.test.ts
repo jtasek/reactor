@@ -3,7 +3,6 @@ import {
     createDocument,
     createGroup,
     createLayer,
-    createLink,
     createGuide,
     createShape,
     getAnonymousUser,
@@ -12,7 +11,6 @@ import {
     newDocumentName,
     newGroupName,
     newLayerName,
-    newLinkName,
     newGuideName
 } from '../factories';
 
@@ -46,14 +44,6 @@ describe('factories', () => {
             const actual = newLayerName();
 
             expect(actual).toBe('layer-1');
-        });
-    });
-
-    describe('newLinkName()', () => {
-        it('returns new link name', () => {
-            const actual = newLinkName();
-
-            expect(actual).toBe('link-1');
         });
     });
 
@@ -98,14 +88,6 @@ describe('factories', () => {
             });
 
             expect(actual).toHaveProperty('name', 'SHAPE_NAME');
-        });
-    });
-
-    describe('createLink()', () => {
-        it('creates new link object with default values', () => {
-            const actual = createLink({ name: 'LINK_NAME' });
-
-            expect(actual).toHaveProperty('name', 'LINK_NAME');
         });
     });
 

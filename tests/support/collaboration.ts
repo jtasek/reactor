@@ -137,11 +137,6 @@ export function expectConsistent(copy: Copy) {
     expect(document.shapesIds).toEqual(inDrawingOrder(document.shapes));
     expect(lists.every((list) => new Set(list).size === list.length)).toBe(true);
     expect(lists.flat().every(exists)).toBe(true);
-    expect(
-        Object.values(document.links).every(
-            ({ source, target }) => exists(source) && exists(target)
-        )
-    ).toBe(true);
     expect(Object.values(document.shapes).every(({ parentShapeId }) => exists(parentShapeId))).toBe(
         true
     );

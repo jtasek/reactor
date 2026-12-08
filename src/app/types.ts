@@ -373,17 +373,6 @@ export type ShapeInput = Shape extends infer S
         : never
     : never;
 
-export interface Link {
-    id: string;
-    locked: boolean;
-    name: string;
-    selected: boolean;
-    source?: string;
-    target?: string;
-    type: string;
-    visible: boolean;
-}
-
 export interface Group {
     id: string;
     locked: boolean;
@@ -541,8 +530,6 @@ export interface Document {
     selectedLayersIds: string[];
     layers: HashTable<Layer>;
     layersIds: string[];
-    links: HashTable<Link>;
-    linksIds: string[];
     locked: boolean;
     modified: Date;
     modifiedBy: string;

@@ -95,7 +95,6 @@ describe('document ownership', () => {
 
         store.actions.addGroup({ id: 'group', shapesIds: [shapeId] });
         store.actions.addLayer({ id: 'layer', shapesIds: [shapeId] });
-        store.actions.addLink({ id: 'link', source: shapeId, target: shapeId });
         store.actions.addGuide({ id: 'guide' });
         store.actions.updateDocument({
             id: originalId,
@@ -113,10 +112,8 @@ describe('document ownership', () => {
 
         expect(store.state.currentDocument.shapesIds).toEqual([shapeId]);
         expect(store.state.currentDocument.groups.group.shapesIds).toEqual([shapeId]);
-        expect(store.state.currentDocument.links.link.source).toBe(shapeId);
 
         store.actions.tools.panCamera({ dx: 100, dy: 50 });
-        store.actions.updateLink({ id: 'link', name: 'Changed link' });
         store.actions.updateGuide({ id: 'guide', position: { x: 5, y: 10 } });
         store.actions.removeShape(shapeId);
 
@@ -125,11 +122,10 @@ describe('document ownership', () => {
         expect(copy.groups.group.shapesIds).toEqual([]);
         expect(copy.layers.layer.shapesIds).toEqual([]);
         expect(copy.components.component.shapesIds).toEqual([]);
-        expect(copy.linksIds).toEqual([]);
         expect(serializePersistedState(store.state).documents[originalId]).toEqual(before);
     });
 
-    it('cleans memberships, links, and parents through the delete command', () => {
+    it('cleans memberships and parents through the delete command', () => {
         const { store } = createTestStore();
 
         store.actions.addShape({
@@ -149,8 +145,6 @@ describe('document ownership', () => {
         store.actions.updateShape({ id: remainingId, parentShapeId: deletedId });
         store.actions.addGroup({ id: 'group', shapesIds: [deletedId, remainingId] });
         store.actions.addLayer({ id: 'layer', shapesIds: [deletedId, remainingId] });
-        store.actions.addLink({ id: 'dangling', source: deletedId, target: remainingId });
-        store.actions.addLink({ id: 'retained', source: remainingId, target: remainingId });
         store.actions.unselectShapes();
         store.actions.selectShape(deletedId);
         store.actions.runCommand(DeleteCommand);
@@ -159,7 +153,6 @@ describe('document ownership', () => {
         expect(document.selectedShapesIds).toEqual([]);
         expect(document.groups.group.shapesIds).toEqual([remainingId]);
         expect(document.layers.layer.shapesIds).toEqual([remainingId]);
-        expect(document.linksIds).toEqual(['retained']);
         expect(document.shapes[remainingId].parentShapeId).toBeUndefined();
         expect(() => serializePersistedState(store.state)).not.toThrow();
     });
@@ -178,11 +171,9 @@ describe('document ownership', () => {
         const [shapeId] = document.shapesIds;
 
         store.actions.addGroup({ id: 'group', shapesIds: [shapeId] });
-        store.actions.addLink({ id: 'link', source: shapeId });
         store.actions.runCommand(DeleteCommand);
 
         expect(document.shapesIds).toEqual([shapeId]);
         expect(document.groups.group.shapesIds).toEqual([shapeId]);
-        expect(document.linksIds).toEqual(['link']);
     });
 });

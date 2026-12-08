@@ -23,18 +23,11 @@ describe('reset document', () => {
             name: 'Design',
             shapes: {},
             layers: {},
-            links: {},
             groups: {},
             guides: {}
         });
         const reset = store.state.currentDocument;
-        for (const content of [
-            reset.shapes,
-            reset.layers,
-            reset.groups,
-            reset.links,
-            reset.guides
-        ]) {
+        for (const content of [reset.shapes, reset.layers, reset.groups, reset.guides]) {
             expect(content).toEqual({});
         }
         expect(reset.shapesIds).toEqual([]);

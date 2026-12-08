@@ -64,7 +64,6 @@ function layeredDocument(): PersistedState {
                     }
                 },
                 components: {},
-                links: {},
                 guides: {}
             }
         }

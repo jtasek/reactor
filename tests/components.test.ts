@@ -628,7 +628,6 @@ it.each([false, true])('detaches at the original stacking position (tied order: 
                 groups: {},
                 layers: {},
                 components: {},
-                links: {},
                 guides: {},
                 variables: {},
                 dimensions: {},

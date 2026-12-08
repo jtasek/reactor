@@ -156,7 +156,6 @@ export const resetDocument: Action = ({ state }) => {
     document.shapeSelection = [];
     document.layers = {};
     document.groups = {};
-    document.links = {};
     document.guides = {};
     document.components = {};
     document.camera = createCamera();

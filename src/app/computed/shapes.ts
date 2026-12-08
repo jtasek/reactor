@@ -146,10 +146,6 @@ export const selectedLayersIds = derived((currentDocument: Document) => {
         .map((layer) => layer.id);
 });
 
-export const linksIds = derived((currentDocument: Document) => {
-    return Object.keys(currentDocument.links);
-});
-
 export const guidesIds = derived((currentDocument: Document) => {
     return Object.keys(currentDocument.guides);
 });

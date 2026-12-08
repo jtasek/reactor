@@ -26,7 +26,6 @@ import type {
     Size,
     Group,
     Component,
-    Link,
     Guide,
     Variable,
     VariableDimension,
@@ -71,7 +70,6 @@ export const COLLECTIONS = [
     'groups',
     'layers',
     'components',
-    'links',
     'guides',
     'variables',
     'dimensions',
@@ -99,7 +97,6 @@ type MemberData = Omit<Group, 'selected'> & { parentId?: string };
 type ComponentData = Omit<Component, 'selected' | 'sourceShapes'> & {
     sourceShapes?: Record<string, ShapeData | Shape>;
 };
-type LinkData = Omit<Link, 'selected'>;
 type GuideData = Omit<Guide, 'selected'>;
 
 /** A document's durable fields, without its entities and its per-device camera. */
@@ -134,7 +131,6 @@ export interface SavedEntities {
     groups: MemberData;
     layers: MemberData;
     components: ComponentData;
-    links: LinkData;
     guides: GuideData;
     variables: Variable;
     dimensions: VariableDimension;
@@ -538,17 +534,6 @@ export function readShapeGeometry(value: unknown) {
  * Reads a copied group: its name, rotation and the positions of its shapes among
  * `shapeCount` copied shapes, two or more, each in no other group of `taken`.
  */
-function readLink(value: unknown): LinkData {
-    const l = record(value);
-
-    return {
-        ...entity(value),
-        type: text(l.type),
-        ...(l.source === undefined ? {} : { source: id(l.source) }),
-        ...(l.target === undefined ? {} : { target: id(l.target) })
-    };
-}
-
 function readVariable(value: unknown): Variable {
     const v = record(value);
     const type = text(v.type);
@@ -1098,7 +1083,6 @@ const entityReaders: { [C in Collection]: (value: unknown) => SavedEntities[C] }
     groups: readMember,
     layers: readMember,
     components: readComponent,
-    links: readLink,
     guides: readGuide,
     prototypeBooleans: readPrototypeValue,
     dataEntities: readDataEntity,
@@ -1132,7 +1116,7 @@ const withoutMissingFrame = <T extends { parentFrameId?: string }>(item: T, exis
 };
 
 const referenceRepairs: {
-    [C in Collection]: (entity: SavedEntities[C], exists: Exists) => SavedEntities[C] | null;
+    [C in Collection]: (entity: SavedEntities[C], exists: Exists) => SavedEntities[C];
 } = {
     prototypeBooleans: (state) => state,
     dataEntities: (entity) => entity,
@@ -1169,10 +1153,6 @@ const referenceRepairs: {
 
         return parentKept ? { ...members, props } : { ...members, props, parentId: undefined };
     },
-    links: (link, exists) =>
-        [link.source, link.target].every((end) => end === undefined || exists('shapes', end))
-            ? link
-            : null,
     guides: (guide) => guide,
     dimensions: (dimension) => dimension,
     variables: (variable, exists) => {
@@ -1187,15 +1167,14 @@ const referenceRepairs: {
 
 /**
  * Drops an entity's references to shapes, components and variables that do not exist, as
- * deleting them would: memberships and parents go, and a link to a missing shape
- * goes entirely (null). A member listed twice, as two copies adding it at once
- * leave it, is kept once. Returns the same entity when nothing was dropped.
+ * deleting them would: memberships and parents go. A member listed twice, as two copies
+ * adding it at once leave it, is kept once. Returns the same entity when nothing was dropped.
  */
 export function withoutDanglingReferences<C extends Collection>(
     collection: C,
     entity: SavedEntities[C],
     exists: Exists
-): SavedEntities[C] | null {
+): SavedEntities[C] {
     return referenceRepairs[collection](entity, exists);
 }
 
@@ -1215,9 +1194,7 @@ function repairReferences<C extends Collection>(
 
     onRepair();
 
-    return Object.fromEntries(
-        repaired.flatMap(([key, , result]) => (result === null ? [] : [[key, result]]))
-    );
+    return Object.fromEntries(repaired.map(([key, , result]) => [key, result]));
 }
 
 function readFields(d: Record<string, unknown>): DocumentFields {
@@ -1402,7 +1379,6 @@ function readDocument(value: unknown, onRepair = () => {}, legacyScreens = false
         groups: repair('groups', table(d.groups, readMember)),
         layers: repair('layers', table(d.layers, readMember)),
         components: repair('components', components),
-        links: repair('links', table(d.links, readLink)),
         guides: table(d.guides, readGuide),
         prototypeBooleans:
             d.prototypeBooleans === undefined ? {} : table(d.prototypeBooleans, readPrototypeValue),
@@ -1555,8 +1531,6 @@ export const hydrateComponent = (component: ComponentData): Component => ({
         : undefined
 });
 
-export const hydrateLink = (link: LinkData): Link => ({ ...link, selected: false });
-
 export const hydrateGuide = (guide: GuideData): Guide => ({ ...guide, selected: false });
 
 const hydrateVariable = (variable: Variable): Variable => structuredClone(variable);
@@ -1574,7 +1548,6 @@ const entityHydrators: {
     groups: hydrateMember,
     layers: hydrateMember,
     components: hydrateComponent,
-    links: hydrateLink,
     guides: hydrateGuide,
     dimensions: (dimension) => structuredClone(dimension),
     variables: hydrateVariable
@@ -1610,7 +1583,6 @@ export function hydrateDocument(data: DocumentData): Document {
         groups: hydrateTable(data.groups, hydrateMember),
         layers: hydrateTable(data.layers, hydrateMember),
         components: hydrateTable(data.components, hydrateComponent),
-        links: hydrateTable(data.links, hydrateLink),
         guides: hydrateTable(data.guides, hydrateGuide),
         variables: hydrateTable(data.variables, hydrateVariable)
     });
