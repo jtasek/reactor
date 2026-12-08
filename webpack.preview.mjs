@@ -23,55 +23,69 @@ const rules = (fonts) => [
 class PackagePlugin {
     apply(compiler) {
         compiler.hooks.thisCompilation.tap('PackagePlugin', (compilation) => {
+            compilation.fileDependencies.add(path.join(root, 'src/preview/package.html'));
             compilation.hooks.processAssets.tap(
                 {
                     name: 'PackagePlugin',
                     stage: webpack.Compilation.PROCESS_ASSETS_STAGE_SUMMARIZE
                 },
                 (assets) => {
-                    const names = Object.keys(assets);
-                    const take = (extension) => {
-                        const found = names.filter((name) => name.endsWith(extension));
-                        if (found.length !== 1) {
-                            throw new Error(`The package needs exactly one ${extension} file.`);
-                        }
-                        const text = assets[found[0]].source().toString();
-                        compilation.deleteAsset(found[0]);
-
-                        return text;
-                    };
-                    const script = take('.js');
-                    const style = take('.css');
-                    if (/<\/script|<!--/i.test(script) || /<\/style/i.test(style)) {
-                        throw new Error('The runtime cannot be written inline into the package.');
+                    // A failed module leaves no complete runtime to write into the package.
+                    if (compilation.errors.length > 0) {
+                        return;
                     }
-                    const hash = createHash('sha256').update(script).digest('base64');
-                    const csp = [
-                        "default-src 'none'",
-                        `script-src 'sha256-${hash}'`,
-                        "style-src 'unsafe-inline'",
-                        'img-src data:',
-                        'font-src data:',
-                        "base-uri 'none'",
-                        "form-action 'none'"
-                    ].join('; ');
-                    // The editor refuses a package page from a runtime with another protocol.
-                    const version = /PREVIEW_PROTOCOL_VERSION = (\d+);/.exec(
-                        readFileSync(path.join(root, 'src/shared/previewProtocol.ts'), 'utf8')
-                    )?.[1];
-                    if (!version) {
-                        throw new Error('The preview protocol version was not found.');
+                    try {
+                        writePackage(compilation, assets);
+                    } catch (error) {
+                        // Reported as a build error so `--watch` keeps running.
+                        compilation.errors.push(new webpack.WebpackError(error.message));
                     }
-                    const page = readFileSync(path.join(root, 'src/preview/package.html'), 'utf8')
-                        .replace('<!-- reactor:version -->', version)
-                        .replace('<!-- reactor:csp -->', () => csp)
-                        .replace('<!-- reactor:style -->', () => style)
-                        .replace('<!-- reactor:script -->', () => script);
-                    compilation.emitAsset('package.html', new webpack.sources.RawSource(page));
                 }
             );
         });
     }
+}
+
+function writePackage(compilation, assets) {
+    const names = Object.keys(assets);
+    const take = (extension) => {
+        const found = names.filter((name) => name.endsWith(extension));
+        if (found.length !== 1) {
+            throw new Error(`The package needs exactly one ${extension} file.`);
+        }
+        const text = assets[found[0]].source().toString();
+        compilation.deleteAsset(found[0]);
+
+        return text;
+    };
+    const script = take('.js');
+    const style = take('.css');
+    if (/<\/script|<!--/i.test(script) || /<\/style/i.test(style)) {
+        throw new Error('The runtime cannot be written inline into the package.');
+    }
+    const hash = createHash('sha256').update(script).digest('base64');
+    const csp = [
+        "default-src 'none'",
+        `script-src 'sha256-${hash}'`,
+        "style-src 'unsafe-inline'",
+        'img-src data:',
+        'font-src data:',
+        "base-uri 'none'",
+        "form-action 'none'"
+    ].join('; ');
+    // The editor refuses a package page from a runtime with another protocol.
+    const version = /PREVIEW_PROTOCOL_VERSION = (\d+);/.exec(
+        readFileSync(path.join(root, 'src/shared/previewProtocol.ts'), 'utf8')
+    )?.[1];
+    if (!version) {
+        throw new Error('The preview protocol version was not found.');
+    }
+    const page = readFileSync(path.join(root, 'src/preview/package.html'), 'utf8')
+        .replace('<!-- reactor:version -->', version)
+        .replace('<!-- reactor:csp -->', () => csp)
+        .replace('<!-- reactor:style -->', () => style)
+        .replace('<!-- reactor:script -->', () => script);
+    compilation.emitAsset('package.html', new webpack.sources.RawSource(page));
 }
 
 const runtime = {
