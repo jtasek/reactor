@@ -202,7 +202,8 @@ test('keeps setup out of the player, restores focus and preserves input when cha
     await page.goto('/prototype');
     const runtime = player(page);
     await expect(page.getByRole('dialog', { name: 'Prototype settings' })).not.toBeVisible();
-    await expect(runtime.getByRole('navigation', { name: 'Prototype controls' })).toHaveCount(0);
+    await expect(runtime.locator('svg')).toBeVisible();
+    await expect(runtime.locator('#preview > nav')).toHaveCount(0);
     await expect(page.getByLabel('Page', { exact: true })).toHaveValue('home');
     const bar = page.locator('main > header');
     const controls = page.getByRole('group', { name: 'Prototype controls' });
@@ -226,6 +227,8 @@ test('keeps setup out of the player, restores focus and preserves input when cha
     await restart.focus();
     await page.keyboard.press('Enter');
     await expect(restart).toBeFocused();
+    await expect(runtime.locator('svg')).toBeVisible();
+    await expect(runtime.locator('#preview > nav')).toHaveCount(0);
     const input = runtime.getByRole('textbox', { name: 'Your name', exact: true });
     await input.fill('Ada');
     await page.screenshot({ path: 'test-results/prototype-header-wide.png' });

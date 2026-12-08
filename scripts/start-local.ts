@@ -102,9 +102,14 @@ if (!stopping && buildCode !== 0) {
 
 if (!stopping) {
     console.info(`Editor: ${env.EDITOR_ORIGIN} · Prototype runtime: ${env.PREVIEW_ORIGIN}`);
-    console.info('Press Ctrl+C to stop both servers.');
-    // Any server exit stops its sibling, including startup failures such as an occupied port.
+    console.info('Watching the prototype runtime. Reload Prototype after a rebuild.');
+    console.info('Press Ctrl+C to stop both servers and the runtime watcher.');
+    // Any child exit stops the others, including startup failures such as an occupied port.
     await Promise.race([
+        run(['node_modules/webpack/bin/webpack.js', '--config', 'webpack.preview.mjs', '--watch'], {
+            ...env,
+            NODE_ENV: 'production'
+        }),
         run(['server.ts'], { ...env, PORT: String(editorPort) }),
         run(['server.preview.ts'], { ...env, PORT: String(previewPort) })
     ]).then((code) => stop(code || 1));
