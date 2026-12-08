@@ -189,6 +189,17 @@ const changedFieldPaths = (previous: object, next: object): string[][] =>
 const valueAtPath = (value: unknown, path: string[]) =>
     path.reduce<unknown>((current, key) => (isRecord(current) ? current[key] : undefined), value);
 
+/** Whether a table holds an entity, as reading a document sees it: a Screen view is no frame. */
+function existsIn(yjs: typeof Yjs, table: Yjs.Map<unknown>, collection: Collection, id: string) {
+    const entity = table.get(id);
+
+    if (entity === undefined) {
+        return false;
+    }
+
+    return collection !== 'frames' || !(entity instanceof yjs.Map && entity.get('kind') === 'view');
+}
+
 /** Removes the members `previous` has and `next` lacks, wherever they are, and appends new ones. */
 function writeMembers(members: Yjs.Array<unknown>, next: string[], previous: unknown[]) {
     const items = members.toArray();
@@ -1019,18 +1030,9 @@ export class Collaboration {
         remote.entities.forEach((ids, collection) => ids.forEach((id) => read(collection, id)));
         this.referrers(binding, referenced).forEach(([collection, id]) => read(collection, id));
 
-        const exists: Exists = (collection, id) => {
-            if (!binding.tables[collection].has(id) || binding.invalid[collection].has(id)) {
-                return false;
-            }
-            if (collection === 'frames') {
-                const frame = binding.tables.frames.get(id);
-
-                return !(frame instanceof yjs.Map && frame.get('kind') === 'view');
-            }
-
-            return true;
-        };
+        const exists: Exists = (collection, id) =>
+            !binding.invalid[collection].has(id) &&
+            existsIn(yjs, binding.tables[collection], collection, id);
 
         return perCollection((collection) =>
             this.changesOf(binding, document, collection, reads[collection], exists)
@@ -1052,19 +1054,8 @@ export class Collaboration {
         yjs.applyUpdate(doc, yjs.encodeStateAsUpdate(binding.doc));
         yjs.applyUpdate(doc, update);
 
-        const exists: Exists = (collection, id) => {
-            const table = doc.getMap(collection);
-            if (!table.has(id)) {
-                return false;
-            }
-            if (collection === 'frames') {
-                const frame = table.get(id);
-
-                return !(frame instanceof yjs.Map && frame.get('kind') === 'view');
-            }
-
-            return true;
-        };
+        const exists: Exists = (collection, id) =>
+            existsIn(yjs, doc.getMap(collection), collection, id);
         const changes: Partial<EntityChanges> = {};
         const collect = <C extends Collection>(collection: C, ids: Set<string>) => {
             const table = doc.getMap(collection);
