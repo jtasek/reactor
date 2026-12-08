@@ -15,21 +15,21 @@ export const SelectionBadge: FC<{ overlay: SelectionOverlay | null }> = ({ overl
         }
         const identity = selectionIdentity(state.currentDocument);
 
+        if (!identity || (identity.type !== 'component' && identity.type !== 'instance')) {
+            return null;
+        }
+
         return {
-            identity: identity ? { ...identity, extent: overlay.extent } : null,
+            identity: { ...identity, extent: overlay.extent },
             camera: state.currentDocument.camera
         };
     });
 
-    if (!selection?.identity) {
+    if (!selection) {
         return null;
     }
 
     const { identity, camera } = selection;
-
-    if (identity.type !== 'component' && identity.type !== 'instance') {
-        return null;
-    }
 
     const top = identity.extent ? identity.extent.topLeft.y * camera.scale + camera.position.y : 0;
     const bottom = identity.extent

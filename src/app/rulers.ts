@@ -44,13 +44,16 @@ export function rulerMarks(offset: number, scale: number, length: number): Ruler
     const { mantissa, power } = labelStep(scale);
     const step = mantissa * power;
     const divisions = mantissa === 2 ? 4 : 5;
-    const decimals = Math.max(0, -Math.floor(Math.log10(step / divisions)));
+    const decimals = Math.min(100, Math.max(0, -Math.floor(Math.log10(step / divisions))));
     const spacing = (step / divisions) * scale;
     if (!Number.isFinite(spacing) || spacing <= 0) {
         return [];
     }
     const first = Math.ceil(-offset / spacing);
     const last = Math.floor((length - offset) / spacing);
+    if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last)) {
+        return [];
+    }
     const marks: RulerMark[] = [];
 
     for (let index = first; index <= last; index++) {
