@@ -895,6 +895,30 @@ describe('collaboration', () => {
         expect(shownDocument(b).shapes[shapeId].bounds).toBeUndefined();
     });
 
+    it('keeps an instance on its component box when another copy moves it', async () => {
+        const copies = await createCopies(2, (store) => {
+            store.actions.addShape(rectangle(10, 20));
+            store.actions.createComponentFromSelection();
+        });
+        const [a, b] = copies;
+        const instanceId = shownDocument(a).shapesIds.find(
+            (id) => shownDocument(a).shapes[id].type === 'instance'
+        )!;
+        const box = JSON.parse(JSON.stringify(shownDocument(a).shapes[instanceId].bounds));
+
+        b.store.actions.openDocument(DOCUMENT_ID);
+        b.store.actions.setShapeBounds({ id: instanceId, bounds: box });
+
+        edit(a, (actions) => actions.updateShape({ id: instanceId, position: { x: 110, y: 20 } }));
+        settle(copies);
+
+        expect(shownDocument(b).shapes[instanceId].bounds).toEqual({
+            ...box,
+            topLeft: { x: 110, y: 20 },
+            bottomRight: { x: 110 + box.width, y: 20 + box.height }
+        });
+    });
+
     it('does not leak batch provenance when startBatch has no mutations', async () => {
         const [copy] = await createCopies(1, (store) => {
             store.actions.addShape(rectangle(0));

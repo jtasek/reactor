@@ -11,6 +11,7 @@ import {
     type ViewChange
 } from '../services/collaboration';
 import { inDrawingOrder } from '../drawOrder';
+import { instanceBox, instanceSource } from '../componentSource';
 import {
     COLLECTIONS,
     hydrateDocumentFields,
@@ -141,11 +142,15 @@ function unwrittenOrMerged<C extends Collection>(
     return held && Object.hasOwn(held, id) ? held[id] : entities[collection][id];
 }
 
-/** Applies one collection's changes; returns whether an entity came, went or was reordered. */
+/**
+ * Applies one collection's changes; returns whether an entity came, went or was reordered.
+ * Shapes whose geometry changed under measured bounds are added to `reshaped`.
+ */
 function applyChanges<C extends Collection>(
     document: Document,
     collection: C,
-    changes: EntityChanges[C]
+    changes: EntityChanges[C],
+    reshaped: Set<string>
 ): boolean {
     const table: Record<string, object> = document[collection];
     let reordered = false;
@@ -177,7 +182,7 @@ function applyChanges<C extends Collection>(
 
         assignChangedFields(current, next, change.changed);
         if (beforeGeometry !== undefined && shapeGeometryKey(current as Shape) !== beforeGeometry) {
-            delete (current as Shape).bounds;
+            reshaped.add(id);
         }
         reordered ||= change.changed.includes('order');
     }
@@ -227,14 +232,28 @@ export const applyRemoteChanges: ActionWithParam<RemoteChanges> = ({ state }, ch
         assignChangedFields(document, hydrateDocumentFields(fields.view), fields.changed);
     }
 
+    const reshaped = new Set<string>();
+
     for (const collection of COLLECTIONS) {
-        const reordered = applyChanges(document, collection, entities[collection]);
+        const reordered = applyChanges(document, collection, entities[collection], reshaped);
 
         if (reordered && collection === 'shapes') {
             document.shapesIds = inDrawingOrder(document.shapes);
             forgetMissingShapes(document);
         }
     }
+
+    // As updateShape does: an instance takes its component's box, other shapes are measured again.
+    reshaped.forEach((id) => {
+        const shape = document.shapes[id];
+        const source = shape?.type === 'instance' ? instanceSource(document, shape) : undefined;
+
+        if (shape?.type === 'instance' && source) {
+            shape.bounds = instanceBox(shape, source);
+        } else if (shape) {
+            delete shape.bounds;
+        }
+    });
 
     if (document.selectedFrameId && !isFrameVisible(document, document.selectedFrameId)) {
         delete document.selectedFrameId;

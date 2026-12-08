@@ -547,16 +547,11 @@ export class ServerSync {
         }
 
         return new Promise((settle) => {
-            const current: { link?: Link } = {};
             const provider = new Hocuspocus.HocuspocusProvider({
                 websocketProvider: this.connect(),
                 name: documentId,
                 document: doc,
                 onSynced: () => {
-                    const link = current.link;
-                    if (!link) {
-                        return;
-                    }
                     link.synced = true;
                     this.uploading.delete(documentId);
                     this.refused.delete(documentId);
@@ -572,8 +567,7 @@ export class ServerSync {
                 onClose: () => {
                     // The server closed this document alone, as when it was deleted.
                     if (
-                        current.link &&
-                        this.links.get(documentId) === current.link &&
+                        this.links.get(documentId) === link &&
                         this.socket?.status === Hocuspocus.WebSocketStatus.Connected
                     ) {
                         this.leave(documentId);
@@ -583,7 +577,6 @@ export class ServerSync {
                 onAuthenticationFailed: () => this.leave(documentId)
             });
             const link: Link = { doc, provider, held, replace, settle, synced: false };
-            current.link = link;
             const { awareness } = provider;
 
             if (awareness) {
