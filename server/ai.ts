@@ -24,13 +24,19 @@ export interface AiLimits {
     personTokens: number;
     workspaceRequests: number;
     workspaceTokens: number;
+    /** Repair conversations held in memory at once. */
+    keptRequests: number;
+    /** Combined size of the repair conversations held in memory. */
+    keptBytes: number;
 }
 
 export const AI_LIMITS: AiLimits = {
     personRequests: 100,
     personTokens: 2_000_000,
     workspaceRequests: 500,
-    workspaceTokens: 10_000_000
+    workspaceTokens: 10_000_000,
+    keptRequests: 100,
+    keptBytes: 50 * 1024 * 1024
 };
 
 const LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -51,12 +57,6 @@ const MAX_REQUEST_BODY = '6mb';
 
 /** How long a request's conversation is kept for its repair. */
 const REPAIR_WINDOW_MS = 5 * 60 * 1000;
-
-/** Maximum repair conversations held in memory at once. */
-const MAX_KEPT_ENTRIES = 100;
-
-/** Maximum combined payload bytes kept in memory for repairs. */
-const MAX_KEPT_BYTES = 50 * 1024 * 1024;
 
 const TURN_TIMEOUT_MS = 60_000;
 
@@ -233,16 +233,12 @@ export function createAi({
     db,
     provider,
     limits = AI_LIMITS,
-    metrics = noMetrics,
-    maxKeptEntries = MAX_KEPT_ENTRIES,
-    maxKeptBytes = MAX_KEPT_BYTES
+    metrics = noMetrics
 }: {
     db: Db;
     provider: AiProvider;
     limits?: AiLimits;
     metrics?: Metrics;
-    maxKeptEntries?: number;
-    maxKeptBytes?: number;
 }) {
     const router = express.Router();
     /** People with a request running: each may run one at a time. */
@@ -261,21 +257,14 @@ export function createAi({
     };
 
     const keep = (requestId: string, entry: Omit<Kept, 'bytes' | 'timer'>) => {
-        const now = Date.now();
-        for (const [id, item] of kept) {
-            if (item.until < now) {
-                dropKept(id);
-            }
-        }
-
         const bytes = estimateKeptBytes(entry.conversation, entry.answer);
-        if (bytes > maxKeptBytes || maxKeptEntries <= 0) {
+        if (bytes > limits.keptBytes || limits.keptRequests <= 0) {
             return;
         }
 
         dropKept(requestId);
         for (const id of kept.keys()) {
-            if (kept.size < maxKeptEntries && keptBytes + bytes <= maxKeptBytes) {
+            if (kept.size < limits.keptRequests && keptBytes + bytes <= limits.keptBytes) {
                 break;
             }
             dropKept(id);
@@ -287,7 +276,7 @@ export function createAi({
                     dropKept(requestId);
                 }
             },
-            Math.max(0, entry.until - now)
+            Math.max(0, entry.until - Date.now())
         );
         timer.unref();
 
@@ -525,9 +514,6 @@ export function createAi({
             const entry = kept.get(requestId);
 
             if (!entry || entry.userId !== req.userId || entry.until < Date.now()) {
-                if (entry && entry.until < Date.now()) {
-                    dropKept(requestId);
-                }
                 throw new Refusal(404, 'NOT_FOUND');
             }
 
@@ -536,9 +522,6 @@ export function createAi({
             const workspaceId = await editableDocument(db, req.userId, entry.documentId);
             await oneAtATime(req.userId, async () => {
                 if (kept.get(requestId) !== entry || entry.until < Date.now()) {
-                    if (kept.get(requestId) === entry && entry.until < Date.now()) {
-                        dropKept(requestId);
-                    }
                     throw new Refusal(404, 'NOT_FOUND');
                 }
 

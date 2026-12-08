@@ -1,5 +1,5 @@
 import type { KyselyPlugin } from 'kysely';
-import type { AiLimits } from '../../server/ai';
+import { AI_LIMITS, type AiLimits } from '../../server/ai';
 import { answer, replay, type StreamEvent } from '../ai/replay';
 import { serve, type DocumentSummary, type ServeOptions } from './support';
 
@@ -31,21 +31,12 @@ const readEvents = async (response: Response) =>
 /** A server answering AI requests with `rounds`, Ada signed in with a document of hers. */
 async function setup(
     rounds: StreamEvent[][],
-    {
-        aiLimits,
-        maxKeptEntries,
-        maxKeptBytes,
-        ...options
-    }: Omit<ServeOptions, 'ai'> & {
-        aiLimits?: AiLimits;
-        maxKeptEntries?: number;
-        maxKeptBytes?: number;
-    } = {}
+    { aiLimits, ...options }: Omit<ServeOptions, 'ai'> & { aiLimits?: AiLimits } = {}
 ) {
     const replayed = replay(rounds);
     const server = await serve({
         ...options,
-        ai: { provider: replayed.provider, limits: aiLimits, maxKeptEntries, maxKeptBytes }
+        ai: { provider: replayed.provider, limits: aiLimits }
     });
     const ada = await server.user('ada@example.com');
     const document = await server.json<DocumentSummary>(
@@ -293,6 +284,7 @@ describe('the AI gateway', () => {
 
     it('limits what each person and each workspace use in a day', async () => {
         const limits = {
+            ...AI_LIMITS,
             personRequests: 2,
             personTokens: 1_000_000,
             workspaceRequests: 3,
@@ -339,6 +331,7 @@ describe('the AI gateway', () => {
             [answer({ calls: [rectangle], inputTokens: 900, outputTokens: 200 })],
             {
                 aiLimits: {
+                    ...AI_LIMITS,
                     personRequests: 100,
                     personTokens: 1000,
                     workspaceRequests: 100,
@@ -373,6 +366,7 @@ describe('the AI gateway', () => {
                     }
                 ],
                 aiLimits: {
+                    ...AI_LIMITS,
                     personRequests: 100,
                     personTokens: 1_000_000,
                     workspaceRequests: 1,
@@ -410,6 +404,7 @@ describe('the AI gateway', () => {
                 ],
                 {
                     aiLimits: {
+                        ...AI_LIMITS,
                         personRequests: 1,
                         personTokens: 1_000_000,
                         workspaceRequests: 1,
@@ -528,7 +523,7 @@ describe('the AI gateway', () => {
                 answer({ calls: [label] }),
                 answer({ calls: [rectangle] })
             ],
-            { maxKeptEntries: 1 }
+            { aiLimits: { ...AI_LIMITS, keptRequests: 1 } }
         );
 
         const first = await readEvents(await server.ask(EDIT));

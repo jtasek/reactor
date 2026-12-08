@@ -123,12 +123,7 @@ export function createApi({
     /** The bytes of images a workspace's documents may use together. */
     assetQuota?: number;
     /** The provider AI requests go to and the limits on them; without it, AI is off. */
-    ai?: {
-        provider: AiProvider;
-        limits?: AiLimits;
-        maxKeptEntries?: number;
-        maxKeptBytes?: number;
-    };
+    ai?: { provider: AiProvider; limits?: AiLimits };
 }) {
     const api = express.Router();
     api.use(publicPrototypeLinks(db, previewOrigin, { metrics, log, now }));

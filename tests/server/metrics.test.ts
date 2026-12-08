@@ -367,22 +367,26 @@ describe('browser error reports', () => {
         expect(value(text, 'reactor_browser_errors_dropped_total')).toBe(1);
     });
 
-    it('checks origin protocol and configured origin before reading oversized bodies', async () => {
+    it('checks the origin before reading oversized bodies', async () => {
         const warn = vi.fn();
         const server = await setup({ log: { warn } });
-        const httpsOrigin = server.address.replace(/^http:/, 'https:');
         const oversized = 'x'.repeat(10_000);
 
-        // Wrong protocol is rejected before parsing an oversized body.
-        const wrongProtocol = await fetch(`${server.address}/api/client-errors`, {
+        const otherHost = await fetch(`${server.address}/api/client-errors`, {
             method: 'POST',
-            headers: { origin: httpsOrigin, 'content-type': 'text/plain;charset=UTF-8' },
+            headers: {
+                origin: 'http://elsewhere.test',
+                'content-type': 'text/plain;charset=UTF-8'
+            },
             body: oversized
         });
-        expect(wrongProtocol.status).toBe(403);
-        expect(await wrongProtocol.json()).toEqual({ code: 'INVALID_ORIGIN' });
+        expect(otherHost.status).toBe(403);
+        expect(await otherHost.json()).toEqual({ code: 'INVALID_ORIGIN' });
 
-        // Valid origin with oversized body returns 413 JSON rather than 500 text/plain.
+        // Behind a TLS proxy without `trust proxy` the browser's origin is https.
+        const behindProxy = server.address.replace(/^http:/, 'https:');
+        expect((await report(server.address, { message: 'a' }, behindProxy)).status).toBe(204);
+
         const tooLarge = await fetch(`${server.address}/api/client-errors`, {
             method: 'POST',
             headers: { origin: server.address, 'content-type': 'text/plain;charset=UTF-8' },

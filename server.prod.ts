@@ -79,12 +79,6 @@ const logger = pinoHttp({
                 headers,
                 remoteAddress: req.remoteAddress
             };
-        },
-        res(res: { statusCode?: number; headers?: Record<string, unknown> }) {
-            return {
-                statusCode: res.statusCode,
-                headers: res.headers
-            };
         }
     },
     // Health-check probes are high-volume and low-signal; do not log them.

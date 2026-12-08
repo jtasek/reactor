@@ -262,10 +262,8 @@ export function browserErrors({
             return header === allowedOrigin;
         }
         try {
-            const parsed = new URL(header);
-
-            // `req.protocol` and `req.host` reflect the trusted proxy when configured.
-            return parsed.protocol === `${req.protocol}:` && parsed.host === req.host;
+            // Host only: behind a TLS proxy without `trust proxy`, `req.protocol` is http.
+            return new URL(header).host === req.host;
         } catch {
             return false;
         }
