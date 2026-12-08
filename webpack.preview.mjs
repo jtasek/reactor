@@ -23,6 +23,7 @@ const rules = (fonts) => [
 class PackagePlugin {
     apply(compiler) {
         compiler.hooks.thisCompilation.tap('PackagePlugin', (compilation) => {
+            compilation.fileDependencies.add(path.join(root, 'src/preview/package.html'));
             compilation.hooks.processAssets.tap(
                 {
                     name: 'PackagePlugin',
