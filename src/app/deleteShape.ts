@@ -3,9 +3,9 @@ import { untracked } from './untracked';
 
 /**
  * Removes shapes from their document with what refers to them: their places in
- * groups, layers and components, the props they back, their links, and their
- * children's parents. One pass over the document however many shapes go, and
- * only what holds a removed shape is written, so each write is a real change.
+ * groups, layers and components, the props they back, and their children's
+ * parents. One pass over the document however many shapes go, and only what
+ * holds a removed shape is written, so each write is a real change.
  */
 export function deleteShapes(currentDocument: Document, shapeIds: readonly string[]) {
     if (shapeIds.length === 0) {

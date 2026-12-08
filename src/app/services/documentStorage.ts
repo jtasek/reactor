@@ -1116,7 +1116,7 @@ const withoutMissingFrame = <T extends { parentFrameId?: string }>(item: T, exis
 };
 
 const referenceRepairs: {
-    [C in Collection]: (entity: SavedEntities[C], exists: Exists) => SavedEntities[C] | null;
+    [C in Collection]: (entity: SavedEntities[C], exists: Exists) => SavedEntities[C];
 } = {
     prototypeBooleans: (state) => state,
     dataEntities: (entity) => entity,
@@ -1167,15 +1167,14 @@ const referenceRepairs: {
 
 /**
  * Drops an entity's references to shapes, components and variables that do not exist, as
- * deleting them would: memberships and parents go, and a link to a missing shape
- * goes entirely (null). A member listed twice, as two copies adding it at once
- * leave it, is kept once. Returns the same entity when nothing was dropped.
+ * deleting them would: memberships and parents go. A member listed twice, as two copies
+ * adding it at once leave it, is kept once. Returns the same entity when nothing was dropped.
  */
 export function withoutDanglingReferences<C extends Collection>(
     collection: C,
     entity: SavedEntities[C],
     exists: Exists
-): SavedEntities[C] | null {
+): SavedEntities[C] {
     return referenceRepairs[collection](entity, exists);
 }
 
@@ -1195,9 +1194,7 @@ function repairReferences<C extends Collection>(
 
     onRepair();
 
-    return Object.fromEntries(
-        repaired.flatMap(([key, , result]) => (result === null ? [] : [[key, result]]))
-    );
+    return Object.fromEntries(repaired.map(([key, , result]) => [key, result]));
 }
 
 function readFields(d: Record<string, unknown>): DocumentFields {

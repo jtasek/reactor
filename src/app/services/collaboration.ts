@@ -1056,7 +1056,7 @@ export class Collaboration {
         return changes;
     }
 
-    /** Entities whose members, parent or link ends include one of `ids`. */
+    /** Entities whose members or parent include one of `ids`. */
     private referrers(binding: Binding, ids: Set<string>): Array<[Collection, string]> {
         if (ids.size === 0) {
             return [];
