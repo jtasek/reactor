@@ -280,6 +280,46 @@ describe('applying operations', () => {
         ).toMatchObject({ applied: false });
     });
 
+    it('names the group that spans two frames, not the first group of the batch', () => {
+        const { apply } = setup();
+
+        expect(
+            apply([
+                {
+                    op: 'addFrame',
+                    key: 'screen',
+                    frame: {
+                        name: 'Home',
+                        kind: 'screen',
+                        visible: true,
+                        locked: false,
+                        position: { x: 0, y: 100 },
+                        size: { width: 320, height: 480 }
+                    }
+                },
+                rectangle(),
+                rectangle(40),
+                rectangle(120),
+                { ...rectangle(80), shape: { ...rectangle(80).shape, parentFrameId: 'screen' } },
+                {
+                    op: 'addGroup',
+                    name: 'Pair',
+                    rotation: 0,
+                    shapes: ['rectangle at 0', 'rectangle at 40']
+                },
+                {
+                    op: 'addGroup',
+                    name: 'Split',
+                    rotation: 0,
+                    shapes: ['rectangle at 120', 'rectangle at 80']
+                }
+            ])
+        ).toMatchObject({
+            applied: false,
+            problem: expect.stringMatching(/^Operation 7: A group must stay in one frame/)
+        });
+    });
+
     it('refuses to put a shape in a second group', () => {
         const { store, document, apply } = setup();
 

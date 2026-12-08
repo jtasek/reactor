@@ -71,7 +71,12 @@ import {
     shapeStyle
 } from './utils';
 import { hasComponentInstances, reachesComponent } from './actions/components';
-import { componentSource, instanceComponentId, instanceBox } from './componentSource';
+import {
+    componentSource,
+    instanceComponentId,
+    instanceBox,
+    instanceSource
+} from './componentSource';
 import { detachedMembers } from './componentDetach';
 
 const getShape = ({ currentDocument }: Application, shapeId: string) => {
@@ -1037,7 +1042,14 @@ export const updateShape = (
         setShapeSelected(state.currentDocument, shape.id, selected);
     }
     if (shapeGeometryKey(shape) !== beforeGeometry) {
-        delete shape.bounds;
+        const source =
+            shape.type === 'instance' ? instanceSource(state.currentDocument, shape) : undefined;
+
+        if (shape.type === 'instance' && source) {
+            shape.bounds = instanceBox(shape, source);
+        } else {
+            delete shape.bounds;
+        }
     }
 };
 

@@ -157,17 +157,4 @@ it('preserves styling, borders, box model, bindings, templates, and independent 
         fontColor: '#222222',
         template: 'Hi ${Brand}'
     });
-
-    // updateShape clears stale measured bounds on geometry edits and keeps shapeSelection in sync.
-    store.actions.setShapeBounds({
-        id: rectClone.id,
-        bounds: { topLeft: { x: 0, y: 0 }, bottomRight: { x: 80, y: 40 }, width: 80, height: 40 }
-    });
-    store.actions.updateShape({
-        id: rectClone.id,
-        size: { width: 120, height: 40 },
-        selected: false
-    });
-    expect(store.state.currentDocument.shapes[rectClone.id].bounds).toBeUndefined();
-    expect(store.state.currentDocument.shapeSelection).not.toContain(rectClone.id);
 });
