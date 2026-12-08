@@ -914,5 +914,19 @@ describe('collaboration', () => {
         );
 
         expect(copy.collaboration.undoAuthors(DOCUMENT_ID).at(-1)).toEqual({ kind: 'person' });
+
+        // Also clear batch provenance after a microtask turn without an explicit flush.
+        copy.collaboration.startBatch(DOCUMENT_ID, {
+            kind: 'ai',
+            model: 'test-model',
+            requestId: 'req-empty-microtask'
+        });
+        await Promise.resolve();
+
+        edit(copy, (actions) =>
+            actions.updateShape({ id: shapeId, size: { width: 60, height: 30 } })
+        );
+
+        expect(copy.collaboration.undoAuthors(DOCUMENT_ID).at(-1)).toEqual({ kind: 'person' });
     });
 });

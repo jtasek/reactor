@@ -285,8 +285,14 @@ export function createAssetSync(editor: AssetSyncSource, server = assetApi): Ass
                 }
 
                 const found = await queued(() =>
-                    server.asset(documentId, hash).catch(() => undefined)
+                    disposed
+                        ? Promise.resolve(undefined)
+                        : server.asset(documentId, hash).catch(() => undefined)
                 );
+
+                if (disposed) {
+                    return undefined;
+                }
 
                 if (found) {
                     await database?.putAsset({ hash, ...found }).catch(() => {});

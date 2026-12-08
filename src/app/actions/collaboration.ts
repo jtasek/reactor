@@ -171,14 +171,12 @@ function applyChanges<C extends Collection>(
         }
 
         const beforeGeometry =
-            collection === 'shapes' ? shapeGeometryKey(current as Shape) : undefined;
+            collection === 'shapes' && (current as Shape).bounds !== undefined
+                ? shapeGeometryKey(current as Shape)
+                : undefined;
 
         assignChangedFields(current, next, change.changed);
-        if (
-            collection === 'shapes' &&
-            beforeGeometry !== undefined &&
-            shapeGeometryKey(current as Shape) !== beforeGeometry
-        ) {
+        if (beforeGeometry !== undefined && shapeGeometryKey(current as Shape) !== beforeGeometry) {
             delete (current as Shape).bounds;
         }
         reordered ||= change.changed.includes('order');

@@ -467,6 +467,7 @@ export class Collaboration {
         this.write(documentId, binding);
         binding.history.stopCapturing();
         binding.batch = by;
+        this.queueFlush();
     }
 
     /** Who made each change this copy can undo in a document, oldest first. */
@@ -478,6 +479,9 @@ export class Collaboration {
 
     /** Writes this copy's pending changes, one Yjs transaction per document, unless paused. */
     flush(): void {
+        if (this.writing) {
+            return;
+        }
         this.flushQueued = false;
 
         if (this.paused) {

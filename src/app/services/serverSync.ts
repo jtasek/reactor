@@ -254,6 +254,9 @@ export class ServerSync {
 
     /** Passes a change to the server: this copy's own, or another copy's on this device. */
     send(documentId: string, update: Uint8Array): void {
+        if (this.stopped) {
+            return;
+        }
         const link = this.links.get(documentId);
 
         // Images go only with a document the server has; one it lacks would refuse them.
@@ -324,6 +327,7 @@ export class ServerSync {
         this.retryTimer = undefined;
         this.remeasure.forEach((timer) => clearTimeout(timer));
         this.remeasure.clear();
+        this.oversized.clear();
         this.images?.dispose?.();
         this.cleanups.splice(0).forEach((cleanup) => cleanup());
         [...this.links.keys()].forEach((documentId) => this.unlink(documentId));
