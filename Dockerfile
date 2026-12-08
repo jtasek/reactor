@@ -1,7 +1,9 @@
 # syntax=docker/dockerfile:1
 
+ARG NODE_IMAGE=node:22.18-alpine
+
 # ---------- Build stage ----------
-FROM node:22-alpine AS builder
+FROM ${NODE_IMAGE} AS builder
 
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
@@ -19,7 +21,7 @@ COPY . .
 RUN pnpm build
 
 # ---------- Production dependencies stage ----------
-FROM node:22-alpine AS deps
+FROM ${NODE_IMAGE} AS deps
 
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
@@ -32,7 +34,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --prod --frozen-lockfile --ignore-scripts
 
 # ---------- Runtime stage ----------
-FROM node:22-alpine AS runner
+FROM ${NODE_IMAGE} AS runner
 
 ENV NODE_ENV=production \
     PORT=4000 \
