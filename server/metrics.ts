@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import express, { type Router } from 'express';
+import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import type { Log } from './schema.ts';
 
 type Labels = Record<string, string>;
@@ -119,7 +119,12 @@ export function createMetrics() {
 export type Metrics = ReturnType<typeof createMetrics>;
 
 /** Measurements nobody reads, for code run without a server's metrics, as in tests. */
-export const noMetrics: Metrics = createMetrics();
+export const noMetrics: Metrics = {
+    count() {},
+    gauge() {},
+    observe() {},
+    render: () => ''
+};
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
@@ -216,11 +221,14 @@ const pagePath = (value: unknown) => {
 export function browserErrors({
     metrics,
     log,
+    origin: allowedOrigin,
     limits = BROWSER_ERROR_LIMITS,
     now = Date.now
 }: {
     metrics: Metrics;
     log: Pick<Log, 'warn'>;
+    /** When configured, reports must come from this exact origin. */
+    origin?: string;
     limits?: BrowserErrorLimits;
     now?: () => number;
 }): Router {
@@ -245,59 +253,96 @@ export function browserErrors({
         return true;
     };
 
+    const allowed = (req: Request) => {
+        const header = req.headers.origin;
+        if (!header) {
+            return false;
+        }
+        if (allowedOrigin) {
+            return header === allowedOrigin;
+        }
+        try {
+            const parsed = new URL(header);
+
+            // `req.protocol` and `req.host` reflect the trusted proxy when configured.
+            return parsed.protocol === `${req.protocol}:` && parsed.host === req.host;
+        } catch {
+            return false;
+        }
+    };
+
     // Beacons send text, so the body is read as JSON whatever its type.
     const readBody = express.text({ type: () => true, limit: '8kb' });
-    router.post('/api/client-errors', readBody, (req, res) => {
-        res.set('Cache-Control', 'no-store');
-        let origin: string | undefined;
-        try {
-            origin = new URL(req.headers.origin ?? '').host;
-        } catch {
-            origin = undefined;
-        }
-        // `req.host` is the forwarded host behind a trusted proxy, which may rewrite `Host`.
-        if (!origin || origin !== req.host) {
-            res.status(403).json({ code: 'INVALID_ORIGIN' });
+    router.post(
+        '/api/client-errors',
+        (req, res, next) => {
+            res.set('Cache-Control', 'no-store');
+            if (!allowed(req)) {
+                res.status(403).json({ code: 'INVALID_ORIGIN' });
 
-            return;
-        }
-        if (!admitted(req.ip ?? '')) {
+                return;
+            }
+            if (!admitted(req.ip ?? '')) {
+                metrics.count(
+                    'reactor_browser_errors_dropped_total',
+                    'Browser error reports dropped over the rate limit.'
+                );
+                res.status(429).json({ code: 'TOO_MANY_REPORTS' });
+
+                return;
+            }
+
+            next();
+        },
+        readBody,
+        (req, res) => {
+            let body: unknown;
+            try {
+                body = JSON.parse(String(req.body));
+            } catch {
+                res.status(400).json({ code: 'INVALID_BODY' });
+
+                return;
+            }
+            const kind = Reflect.get(Object(body), 'kind') === 'rejection' ? 'rejection' : 'error';
             metrics.count(
-                'reactor_browser_errors_dropped_total',
-                'Browser error reports dropped over the rate limit.'
+                'reactor_browser_errors_total',
+                'Errors the editor did not handle, as browsers reported them.',
+                { kind }
             );
-            res.status(429).json({ code: 'TOO_MANY_REPORTS' });
-
-            return;
+            log.warn(
+                {
+                    browserError: {
+                        kind,
+                        message: text(Reflect.get(Object(body), 'message'), 500),
+                        stack: text(Reflect.get(Object(body), 'stack'), 4000),
+                        page: pagePath(Reflect.get(Object(body), 'page')),
+                        release: text(Reflect.get(Object(body), 'release'), 40)
+                    }
+                },
+                'Browser error'
+            );
+            res.status(204).end();
         }
-        let body: unknown;
-        try {
-            body = JSON.parse(String(req.body));
-        } catch {
-            res.status(400).json({ code: 'INVALID_BODY' });
+    );
 
-            return;
+    router.use(
+        '/api/client-errors',
+        (error: Error & { status?: number }, _req: Request, res: Response, next: NextFunction) => {
+            if (res.headersSent) {
+                next(error);
+
+                return;
+            }
+            const status = error.status ?? 500;
+            if (status >= 400 && status < 500) {
+                res.status(status).json({ code: 'INVALID_BODY' });
+
+                return;
+            }
+            next(error);
         }
-        const kind = Reflect.get(Object(body), 'kind') === 'rejection' ? 'rejection' : 'error';
-        metrics.count(
-            'reactor_browser_errors_total',
-            'Errors the editor did not handle, as browsers reported them.',
-            { kind }
-        );
-        log.warn(
-            {
-                browserError: {
-                    kind,
-                    message: text(Reflect.get(Object(body), 'message'), 500),
-                    stack: text(Reflect.get(Object(body), 'stack'), 4000),
-                    page: pagePath(Reflect.get(Object(body), 'page')),
-                    release: text(Reflect.get(Object(body), 'release'), 40)
-                }
-            },
-            'Browser error'
-        );
-        res.status(204).end();
-    });
+    );
 
     return router;
 }

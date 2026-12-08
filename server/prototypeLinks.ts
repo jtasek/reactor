@@ -14,7 +14,7 @@ const STATUS: Record<ShareProblem, number> = {
 };
 
 export const sendsPrototypeSnapshot = (req: Request) =>
-    req.method === 'POST' && /^\/documents\/[^/]+\/prototype-links$/.test(req.path);
+    req.method === 'POST' && /^\/documents\/[^/]+\/prototype-links\/?$/i.test(req.path);
 
 /** Mounted before cookie authentication: the random capability grants this snapshot only. */
 export function publicPrototypeLinks(db: Db, previewOrigin?: string, measured?: Measured) {

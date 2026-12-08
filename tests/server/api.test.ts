@@ -247,4 +247,47 @@ describe('API', () => {
             })
         ).toMatchObject({ document: { id, name: 'Plan' }, created: true });
     });
+
+    it('sets Cache-Control: no-store on authenticated API responses and handles trailing slashes', async () => {
+        const { call, json, user } = await serve();
+        const { cookie, personal } = await user('ada@example.com');
+        const plan = await json<DocumentSummary>(
+            call('POST', `/workspaces/${personal.id}/documents`, {
+                cookie,
+                body: { name: 'Plan' }
+            })
+        );
+
+        for (const path of [
+            '/workspaces',
+            `/workspaces/${personal.id}/documents`,
+            `/documents/${plan.id}/assets`
+        ]) {
+            const response = await call('GET', path, { cookie });
+            expect(response.status).toBe(200);
+            expect(response.headers.get('cache-control')).toBe('no-store');
+        }
+
+        // Trailing slash on binary asset upload route still bypasses JSON Content-Type check.
+        const png = Uint8Array.from(
+            Buffer.from(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+                'base64'
+            )
+        );
+        const { createHash } = await import('node:crypto');
+        const hash = createHash('sha256').update(png).digest('hex');
+        const uploaded = await call('PUT', `/documents/${plan.id}/assets/${hash}/`, {
+            cookie,
+            body: png
+        });
+        expect(uploaded.status).toBe(201);
+
+        // Immutable asset downloads keep their long-lived private cache header.
+        const downloaded = await call('GET', `/documents/${plan.id}/assets/${hash}`, { cookie });
+        expect(downloaded.status).toBe(200);
+        expect(downloaded.headers.get('cache-control')).toBe(
+            'private, max-age=31536000, immutable'
+        );
+    });
 });

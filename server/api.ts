@@ -85,7 +85,7 @@ export interface HistorySync {
 
 /** Whether the request uploads an asset, the one that sends bytes. */
 const uploadsAsset = (req: Request) =>
-    req.method === 'PUT' && /^\/documents\/[^/]+\/assets\/[^/]+$/.test(req.path);
+    req.method === 'PUT' && /^\/documents\/[^/]+\/assets\/[^/]+\/?$/i.test(req.path);
 
 /**
  * The app's API, for signed-in users only. A request that changes anything must
@@ -123,7 +123,12 @@ export function createApi({
     /** The bytes of images a workspace's documents may use together. */
     assetQuota?: number;
     /** The provider AI requests go to and the limits on them; without it, AI is off. */
-    ai?: { provider: AiProvider; limits?: AiLimits };
+    ai?: {
+        provider: AiProvider;
+        limits?: AiLimits;
+        maxKeptEntries?: number;
+        maxKeptBytes?: number;
+    };
 }) {
     const api = express.Router();
     api.use(publicPrototypeLinks(db, previewOrigin, { metrics, log, now }));
@@ -174,6 +179,7 @@ export function createApi({
         sendsAiRequest(req) || sendsPrototypeSnapshot(req) ? next() : readJson(req, res, next)
     );
     api.use(async (req, res, next) => {
+        res.set('Cache-Control', 'no-store');
         const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
 
         if (!session) {
@@ -496,8 +502,13 @@ export function createApi({
     }
 
     api.use(
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        (error: Error & { status?: number }, req: Request, res: Response, _next: NextFunction) => {
+        (error: Error & { status?: number }, req: Request, res: Response, next: NextFunction) => {
+            if (res.headersSent) {
+                (req.log ?? console).error(error);
+                next(error);
+
+                return;
+            }
             const status = error.status ?? 500;
 
             // The body parser marks a request at fault with its 4xx status.
