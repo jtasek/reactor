@@ -9,21 +9,27 @@ const BADGE_OFFSET = 24;
 
 /** The selected object's name stays visible even when its action menu is hidden. */
 export const SelectionBadge: FC<{ overlay: SelectionOverlay | null }> = ({ overlay }) => {
-    const selection = useAppState(() =>
-        overlay
-            ? { identity: selectionIdentity(overlay.document), camera: overlay.document.camera }
-            : null
-    );
+    const selection = useAppState((state) => {
+        if (!overlay) {
+            return null;
+        }
+        const identity = selectionIdentity(state.currentDocument);
 
-    if (!selection?.identity) {
+        if (!identity || (identity.type !== 'component' && identity.type !== 'instance')) {
+            return null;
+        }
+
+        return {
+            identity: { ...identity, extent: overlay.extent },
+            camera: state.currentDocument.camera
+        };
+    });
+
+    if (!selection) {
         return null;
     }
 
     const { identity, camera } = selection;
-
-    if (identity.type !== 'component' && identity.type !== 'instance') {
-        return null;
-    }
 
     const top = identity.extent ? identity.extent.topLeft.y * camera.scale + camera.position.y : 0;
     const bottom = identity.extent

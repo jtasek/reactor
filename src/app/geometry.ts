@@ -264,7 +264,8 @@ function keepFlatSides(box: Box, oldBox: Box): Box {
 export const keepsAspectRatio = (shape: Shape) => shape.type === 'image' || shape.type === 'text';
 
 /** A flat box counts as square. */
-export const aspectRatio = (box: Box) => (box.height > 0 ? box.width / box.height : 1);
+export const aspectRatio = (box: Box) =>
+    box.width > 0 && box.height > 0 ? box.width / box.height : 1;
 
 /**
  * Resizes a shape in place so the dragged handle follows `pointer`, from the shape
@@ -431,6 +432,10 @@ export function hitTestShape(shape: Shape, point: Point, tolerance: number): boo
             return distanceToSegment(local, shape.start, shape.end) <= tolerance;
         case 'path': {
             const outline = pathOutline(shape);
+
+            if (outline.length === 0) {
+                return false;
+            }
 
             return (
                 distanceToPolyline(local, shape.closed ? [...outline, outline[0]] : outline) <=

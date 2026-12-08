@@ -69,7 +69,7 @@ export function selectionMenuPlacement(
     return overlay
         ? placeSelectionMenu(
               overlay.extent,
-              overlay.document.camera,
+              state.currentDocument.camera,
               state.events.pointer,
               alreadyShown
           )
@@ -92,7 +92,7 @@ export function measuredBoxes(state: State, overlay = selectionOverlay(state)) {
     const plain = untracked(document);
     const layout = frameLayout(document);
     const owners = viewId ? null : screenOwners(document.frames);
-    const tolerance = hitTolerance(document.camera.scale);
+    const tolerance = hitTolerance(state.currentDocument.camera.scale);
     const target = [...document.shapesIds]
         .reverse()
         .filter((id) => !owners?.get(plain.shapes[id]?.parentFrameId ?? ''))

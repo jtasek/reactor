@@ -170,14 +170,19 @@ export const movableSelectedItems = derived((currentDocument: Document) =>
 export const alignmentItems = derived((state: Context['state']) => {
     const items = state.currentDocument.movableSelectedItems;
 
-    return editorLoaded() ? editorHelpers().alignment.placedItems(state, items) : [];
+    return state.editorReady && editorLoaded()
+        ? editorHelpers().alignment.placedItems(state, items)
+        : [];
 });
 
 /** The edited Screen view's placed geometry, kept while only the selection changes. */
 export const pointerViewGeometry = derived((state: Context['state']) => {
     const address = state.events.pointer.screenView;
 
-    return address && address.documentId === state.currentDocument.id && editorLoaded()
+    return address &&
+        address.documentId === state.currentDocument.id &&
+        state.editorReady &&
+        editorLoaded()
         ? editorHelpers().pointer.placedPointerDocument(state, address, false)
         : null;
 });

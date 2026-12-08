@@ -32,6 +32,8 @@ export const usePointerAdapter = (svgRef: RefObject<SVGSVGElement | null> | unde
     const actions = useActions();
     const { contextMenu } = useControls();
     const camera = useCamera();
+    const cameraRef = useRef(camera);
+    cameraRef.current = camera;
     const pendingPan = useRef({ dx: 0, dy: 0 });
     const panFrame = useRef<number | null>(null);
     const handlePointer = useRef<number | null>(null);
@@ -106,19 +108,25 @@ export const usePointerAdapter = (svgRef: RefObject<SVGSVGElement | null> | unde
         [flushPan]
     );
 
-    useEffect(() => {
-        return () => {
-            if (panFrame.current !== null) {
-                cancelAnimationFrame(panFrame.current);
-            }
-
+    const cancelPan = useCallback(() => {
+        if (panFrame.current !== null) {
+            cancelAnimationFrame(panFrame.current);
             panFrame.current = null;
-            pendingPan.current = { dx: 0, dy: 0 };
-        };
-    }, []);
+        }
+        pendingPan.current = { dx: 0, dy: 0 };
+
+        const pan = panPointer.current;
+
+        if (pan) {
+            panPointer.current = null;
+            setPanning(false);
+            tryReleasePointerCapture(svgRef?.current, pan.id);
+        }
+    }, [svgRef]);
 
     // Abandons the active gesture (if any) and releases its pointer capture.
     const cancelGesture = useCallback(() => {
+        cancelPan();
         clearMove();
         handlePointer.current = null;
         const owner = actions.events.cancelGesture();
@@ -126,7 +134,7 @@ export const usePointerAdapter = (svgRef: RefObject<SVGSVGElement | null> | unde
         if (owner !== null) {
             tryReleasePointerCapture(svgRef?.current, owner);
         }
-    }, [actions, svgRef, clearMove]);
+    }, [actions, svgRef, cancelPan, clearMove]);
 
     useEffect(() => {
         window.addEventListener('blur', cancelGesture);
@@ -228,7 +236,7 @@ export const usePointerAdapter = (svgRef: RefObject<SVGSVGElement | null> | unde
         const screenViewId = screenViewTarget(event.target);
         const free = event.ctrlKey || event.metaKey;
         const move = () => {
-            const position = screenToCanvas({ clientX, clientY }, svgEl, camera);
+            const position = screenToCanvas({ clientX, clientY }, svgEl, cameraRef.current);
 
             if (position) {
                 actions.events.movePointer({ pointerId, position, screenViewId, free });
@@ -335,6 +343,10 @@ export const usePointerAdapter = (svgRef: RefObject<SVGSVGElement | null> | unde
     };
 
     const handleTouchMove = (event: TouchEvent<SVGSVGElement>) => {
+        if (event.touches.length < 2) {
+            return;
+        }
+
         actions.events.updatePinch(toContacts(event));
     };
 

@@ -191,8 +191,9 @@ it('keeps resize snap overlays in placed coordinates and hides menus during a ge
 
 it('places the menu through the camera while keeping measurement geometry in canvas units', () => {
     const { store } = setup();
+    const overlay = selectionOverlay(store.state);
     store.actions.tools.zoomToAnchor({ scale: 2, anchor: { x: 0, y: 0 }, point: { x: 30, y: 40 } });
-    expect(selectionMenuPlacement(store.state, false)).toMatchObject({
+    expect(selectionMenuPlacement(store.state, false, overlay)).toMatchObject({
         left: 1070,
         bottom: 662,
         shown: true

@@ -34,7 +34,6 @@ export const AiSelectionButton: FC<{ overlay: SelectionOverlay | null }> = ({ ov
         let box = overlay
             ? { topLeft: overlay.extent.topLeft, bottomRight: overlay.extent.bottomRight }
             : null;
-        let camera = overlay?.document.camera ?? document.camera;
 
         if (!box && document.selectedFrameId && document.frames[document.selectedFrameId]) {
             const { position, size } = renderedFrame(document, document.selectedFrameId);
@@ -43,12 +42,11 @@ export const AiSelectionButton: FC<{ overlay: SelectionOverlay | null }> = ({ ov
                 topLeft: position,
                 bottomRight: { x: position.x + size.width, y: position.y + size.height }
             };
-            camera = document.camera;
         }
         if (!box) {
             return null;
         }
-        const { scale, position } = camera;
+        const { scale, position } = document.camera;
         const right = box.bottomRight.x * scale + position.x;
         const top = box.topLeft.y * scale + position.y;
         const bottom = box.bottomRight.y * scale + position.y;

@@ -38,7 +38,15 @@ describe('matchesShortcut()', () => {
         expect(matchesShortcut('+,=', press('='))).toBe(true);
         expect(matchesShortcut('-', press('-'))).toBe(true);
         expect(matchesShortcut('0', press('0'))).toBe(true);
+        expect(matchesShortcut('0', press('0', { shiftKey: true }))).toBe(true);
         expect(matchesShortcut('mod++', press('+', { metaKey: true, shiftKey: true }))).toBe(true);
+    });
+
+    it('requires Shift when a symbol or digit binding asks for it explicitly', () => {
+        expect(matchesShortcut('mod+shift+0', press('0', { ctrlKey: true, shiftKey: true }))).toBe(
+            true
+        );
+        expect(matchesShortcut('mod+shift+0', press('0', { ctrlKey: true }))).toBe(false);
     });
 
     it('matches named keys and any listed alternative', () => {

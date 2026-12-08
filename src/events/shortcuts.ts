@@ -37,10 +37,12 @@ function matchesBinding(binding: string, press: KeyPress): boolean {
     }
 
     // A symbol's character already reflects Shift (`+` is Shift+= on many
-    // layouts), so Shift only has to match for letters and named keys.
+    // layouts, and digits take Shift on layouts like AZERTY), so Shift is
+    // ignored unless the binding asks for Shift explicitly.
     const isSymbol = key.length === 1 && !/[a-z]/.test(key);
+    const expectsShift = modifiers.includes('shift');
 
-    return isSymbol || modifiers.includes('shift') === press.shiftKey;
+    return (isSymbol && !expectsShift) || expectsShift === press.shiftKey;
 }
 
 /**
