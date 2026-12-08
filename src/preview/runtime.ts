@@ -407,7 +407,6 @@ function render() {
         visibility.clear();
         states.clear();
         drafts.clear();
-        toggled = undefined;
         currentScreen = undefined;
         render();
     });
@@ -493,7 +492,6 @@ function apply(next: PreviewApplication, savedRecord?: { id?: unknown; entityId?
         visibility.clear();
         states.clear();
         drafts.clear();
-        toggled = undefined;
         currentScreen = undefined;
     }
     const keys = new Set<string>();

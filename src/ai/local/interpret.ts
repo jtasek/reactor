@@ -591,24 +591,20 @@ function assignments(request: Request, relative: 1 | -1 | undefined): Assignment
     return result;
 }
 
-/** Applies `wanted` to one shape: the fields that change, and the properties that do not apply. */
 const ALLOWS_NEGATIVE = new Set<PropertyId>(['x', 'y', 'rotation']);
 
 const RESERVED_TARGET_NAMES = new Set<string>([
     ...Object.keys(COLORS),
     ...Object.keys(COUNTS),
-    ...INTENTS.flatMap((term) => term.phrases),
-    ...SHAPES.flatMap((term) => term.phrases),
     ...DIRECTIONS.flatMap((term) => term.phrases),
     ...EDGES.flatMap((term) => term.phrases),
-    ...AXES.flatMap((term) => term.phrases),
     ...SCOPES.flatMap((term) => term.phrases),
     ...RELATIVE.flatMap((term) => term.phrases),
     ...PRESETS.flatMap((term) => term.phrases),
-    ...PROPERTIES.flatMap((item) => item.phrases),
     ...FILLER
 ]);
 
+/** Applies `wanted` to one shape: the fields that change, and the properties that do not apply. */
 function change(shape: ShapeFields, wanted: Assignment[]) {
     const draft = { ...shape };
     const changes: Changes = {};
