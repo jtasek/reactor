@@ -46,6 +46,7 @@ import {
 import { isShapeLocked } from 'src/app/utils';
 import { isFrameLocked } from 'src/app/frameState';
 import { containerStatesOf } from 'src/app/containerState';
+import { useSettled } from 'src/app/shapeState';
 import { NewLayerCommand } from 'src/commands';
 import {
     useExplorerTree,
@@ -639,23 +640,13 @@ export const Explorer = memo(function Explorer() {
     const lockedShapes = useAppState(
         (state) => containerStatesOf(state.currentDocument)?.locked ?? noShapes
     );
-    const layersSignature = document.layersIds
-        .map((id) => `${id}:${document.layers[id]?.name ?? id}`)
-        .join('\0');
-    const explorerLayers = useMemo<readonly ExplorerLayer[]>(
-        () =>
-            document.layersIds.map((id) => ({
-                id,
-                name: document.layers[id]?.name ?? id
-            })),
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the rendered id/name list.
-        [layersSignature]
+    const explorerLayers = useSettled<readonly ExplorerLayer[]>(
+        document.layersIds.map((id) => ({ id, name: document.layers[id]?.name ?? id }))
     );
     const filterButton = useRef<HTMLButtonElement>(null);
     const openRows = useOpenRows(document.id);
     const { explorer } = useControls();
-    const shapesIds = useShapesIds();
-    const drawOrder = new Map(shapesIds.map((id, index) => [id, index]));
+    const drawOrder = new Map(useShapesIds().map((id, index) => [id, index]));
     const focusedId = useAppState((state) =>
         state.enteredComponentId && state.currentDocument.components[state.enteredComponentId]
             ? state.enteredComponentId
@@ -728,10 +719,7 @@ export const Explorer = memo(function Explorer() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [componentIds, document.id]);
 
-    useLayoutEffect(
-        () => placeTabStop(outline.current),
-        [explorer.visible, focusedId, filter, status, tree, openRows, shapesIds, document.id]
-    );
+    useLayoutEffect(() => placeTabStop(outline.current));
 
     if (!explorer.visible) {
         return null;

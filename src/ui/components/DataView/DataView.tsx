@@ -298,7 +298,21 @@ export default function DataView() {
 function DataEditor() {
     const [selectedId, setSelectedId] = useState('');
     const [deletion, setDeletion] = useState<DataEdit>();
-    const data = useAppState((state) => {
+    const data = useDataEditorSnapshot(selectedId, deletion);
+
+    return (
+        <DataEditorContent
+            data={data}
+            selectedId={selectedId}
+            setSelectedId={setSelectedId}
+            deletion={deletion}
+            setDeletion={setDeletion}
+        />
+    );
+}
+
+function useDataEditorSnapshot(selectedId: string, deletion: DataEdit | undefined) {
+    return useAppState((state) => {
         const document = state.currentDocument;
         const entities = Object.values(document.dataEntities)
             .map((item) => ({ ...item }))
@@ -426,52 +440,9 @@ function DataEditor() {
                 Boolean(state.resetDocumentId)
         };
     });
-
-    return (
-        <DataEditorContent
-            data={data}
-            selectedId={selectedId}
-            setSelectedId={setSelectedId}
-            deletion={deletion}
-            setDeletion={setDeletion}
-        />
-    );
 }
 
-type DataEditorSnapshot = {
-    documentId: string;
-    entities: Array<{
-        id: string;
-        name: string;
-        labelFieldId?: string;
-        mapPosition?: { x: number; y: number };
-    }>;
-    model: MapEntity[];
-    fieldProblems: Record<string, number>;
-    recordCounts: Record<string, number>;
-    fieldCounts: Record<string, number>;
-    entity:
-        | {
-              id: string;
-              name: string;
-              labelFieldId?: string;
-              mapPosition?: { x: number; y: number };
-          }
-        | undefined;
-    fields: ReturnType<typeof dataFields>;
-    records: ReturnType<typeof dataRecords>;
-    rules: DataRule[];
-    brokenRules: Record<string, string[]>;
-    problems: ReturnType<typeof dataProblems>;
-    choices: Record<string, Choice[]>;
-    cellProblems: Record<string, Record<string, string>>;
-    label: string | undefined;
-    listsUsingDeletion: number;
-    rulesUsingDeletion: number;
-    referencesToDeletion: number;
-    hasLeftovers: boolean;
-    disabled: boolean;
-};
+type DataEditorSnapshot = ReturnType<typeof useDataEditorSnapshot>;
 
 function DataEditorContent({
     data,
