@@ -70,26 +70,25 @@ export async function workspaceRole(db: Db, userId: string, workspaceId: string)
     return found?.role;
 }
 
-/** The workspace a document is in, or undefined when there is no such document. */
-export async function documentWorkspace(db: Db, documentId: string) {
-    const document = await db
-        .selectFrom('documents')
-        .select('workspace_id')
-        .where('id', '=', documentId)
+/** The user's role on a document and the document's workspace, or undefined when they have none. */
+export async function documentAccess(db: Db, userId: string, documentId: string) {
+    return db
+        .selectFrom('documents as document')
+        .innerJoin('workspaces as workspace', 'workspace.id', 'document.workspace_id')
+        .innerJoin('workspace_members as member', (join) =>
+            join.onRef('member.workspace_id', '=', 'workspace.id').on('member.user_id', '=', userId)
+        )
+        .where('document.id', '=', documentId)
+        .select((select) => [
+            'workspace.id as workspaceId',
+            select.fn.coalesce('member.role', 'workspace.default_role').as('role')
+        ])
         .executeTakeFirst();
-
-    return document?.workspace_id;
 }
 
 /** The user's role on a document and its workspace, or undefined when they have none. */
 export async function documentRole(db: Db, userId: string, documentId: string) {
-    const document = await db
-        .selectFrom('documents')
-        .select('workspace_id')
-        .where('id', '=', documentId)
-        .executeTakeFirst();
-
-    return document && workspaceRole(db, userId, document.workspace_id);
+    return (await documentAccess(db, userId, documentId))?.role;
 }
 
 const DOCUMENT = ['id', 'name', 'created_at as createdAt', 'updated_at as updatedAt'] as const;

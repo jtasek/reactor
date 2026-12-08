@@ -194,7 +194,7 @@ export async function recordSession(
     if (continued) {
         return false;
     }
-    await db
+    const inserted = await db
         .insertInto('prototype_sessions')
         .values({
             link_id: session.linkId,
@@ -204,9 +204,10 @@ export async function recordSession(
             by_author: session.byAuthor
         })
         .onConflict((conflict) => conflict.doNothing())
-        .execute();
+        .returning('started_at')
+        .executeTakeFirst();
 
-    return true;
+    return inserted !== undefined;
 }
 
 /**

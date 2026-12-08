@@ -39,6 +39,38 @@ const refuseUpgrade = (socket: Duplex, status: number, reason: string) => {
     socket.end(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\n\r\n`);
 };
 
+/** Hocuspocus non-mutating frame types (Awareness, QueryAwareness, Ping, Pong). */
+const PASSIVE_MESSAGE_TYPES = new Set([1, 3, 9, 10]);
+
+/** Reads the Hocuspocus MessageType from a raw multiplexed frame, or -1 if unreadable. */
+function messageTypeOf(update: Uint8Array): number {
+    let offset = 0;
+    const readVarUint = () => {
+        let value = 0;
+        let shift = 0;
+        while (offset < update.length) {
+            const byte = update[offset++];
+            value += (byte & 0x7f) * 2 ** shift;
+            if ((byte & 0x80) === 0) {
+                return value;
+            }
+            shift += 7;
+            if (shift > 49) {
+                return -1;
+            }
+        }
+
+        return -1;
+    };
+    const nameLength = readVarUint();
+    if (nameLength < 0 || offset + nameLength >= update.length) {
+        return -1;
+    }
+    offset += nameLength;
+
+    return readVarUint();
+}
+
 /** Reads a document's saved content into `document`. */
 async function loadState(db: Db, documentId: string, document: Y.Doc) {
     const saved = await db
@@ -136,6 +168,8 @@ export function createSync({
     now?: () => Date;
 }) {
     const sockets = new Map<string, number>();
+    let closed = false;
+    let closing: Promise<void> | undefined;
     const served = () =>
         typeof editorVersion === 'function' ? editorVersion() : (editorVersion ?? SCHEMA_VERSION);
     const saved = (result: string) =>
@@ -163,7 +197,12 @@ export function createSync({
 
             connectionConfig.readOnly = !allows(role, 'editor');
         },
-        async beforeHandleMessage({ context, documentName, connection }) {
+        async beforeHandleMessage({ context, documentName, connection, update }) {
+            // Presence and keepalive frames do not mutate document state; skip per-frame DB hits.
+            // Access changes are still enforced by closeMember, sessionCheck and all sync frames.
+            if (PASSIVE_MESSAGE_TYPES.has(messageTypeOf(update))) {
+                return;
+            }
             const role = await documentRole(db, context.userId, documentName);
             if (!role || connection.readOnly !== !allows(role, 'editor')) {
                 connection.readOnly = true;
@@ -212,6 +251,11 @@ export function createSync({
     };
 
     async function upgrade(req: IncomingMessage, socket: Duplex, head: Buffer) {
+        if (closed) {
+            refuseUpgrade(socket, 503, 'Service Unavailable');
+
+            return;
+        }
         const url = new URL(req.url ?? '/', origin);
 
         if (url.pathname !== SYNC_PATH) {
@@ -260,6 +304,15 @@ export function createSync({
             return;
         }
 
+        if (socket.destroyed) {
+            return;
+        }
+        if (closed) {
+            refuseUpgrade(socket, 503, 'Service Unavailable');
+
+            return;
+        }
+
         if ((sockets.get(userId) ?? 0) >= MAX_SOCKETS_PER_USER) {
             refused('too-many');
             refuseUpgrade(socket, 429, 'Too Many Requests');
@@ -270,67 +323,80 @@ export function createSync({
         // Counted with the check, before anything else can run, and given back
         // once the socket closes, whether or not the upgrade succeeded.
         count(userId, 1);
-        socket.once('close', () => count(userId, -1));
+        let released = false;
+        const release = () => {
+            if (released) {
+                return;
+            }
+            released = true;
+            count(userId, -1);
+        };
+        socket.once('close', release);
 
-        server.handleUpgrade(req, socket, head, (websocket) => {
-            open++;
-            metrics.count('reactor_sync_connections_opened_total', 'Sync sockets opened.');
-            websocket.once('close', () => open--);
-            const request = new Request(url, { headers });
-            const connection = hocuspocus.handleConnection(websocket, request, {
-                userId,
-                name: session.user.name
-            });
-            const checking = setInterval(async () => {
-                let current;
+        try {
+            server.handleUpgrade(req, socket, head, (websocket) => {
+                open++;
+                metrics.count('reactor_sync_connections_opened_total', 'Sync sockets opened.');
+                websocket.once('close', () => open--);
+                const request = new Request(url, { headers });
+                const connection = hocuspocus.handleConnection(websocket, request, {
+                    userId,
+                    name: session.user.name
+                });
+                const checking = setInterval(async () => {
+                    let current;
 
-                try {
-                    current = await auth.api.getSession({
-                        headers,
-                        query: { disableRefresh: true }
-                    });
-                } catch {
-                    // A check that fails says nothing about the session; the next one decides.
-                    return;
-                }
+                    try {
+                        current = await auth.api.getSession({
+                            headers,
+                            query: { disableRefresh: true }
+                        });
+                    } catch {
+                        // A check that fails says nothing about the session; the next one decides.
+                        return;
+                    }
 
-                if (current?.user.id !== userId) {
-                    websocket.close(4401, 'Session ended');
-                    return;
-                }
+                    if (current?.user.id !== userId) {
+                        websocket.close(4401, 'Session ended');
+                        return;
+                    }
 
-                if (!(await agreedToTerms(db, userId).catch(() => true))) {
-                    websocket.close(TERMS_REQUIRED, 'Terms required');
-                    return;
-                }
-                try {
-                    for (const document of hocuspocus.documents.values()) {
-                        for (const client of document.getConnections()) {
-                            if (client.webSocket !== websocket) continue;
-                            const role = await documentRole(db, userId, document.name);
-                            if (!role || client.readOnly !== !allows(role, 'editor')) {
-                                client.readOnly = true;
-                                client.close({ code: 4403, reason: 'Access changed' });
+                    if (!(await agreedToTerms(db, userId).catch(() => true))) {
+                        websocket.close(TERMS_REQUIRED, 'Terms required');
+                        return;
+                    }
+                    try {
+                        for (const document of hocuspocus.documents.values()) {
+                            for (const client of document.getConnections()) {
+                                if (client.webSocket !== websocket) continue;
+                                const role = await documentRole(db, userId, document.name);
+                                if (!role || client.readOnly !== !allows(role, 'editor')) {
+                                    client.readOnly = true;
+                                    client.close({ code: 4403, reason: 'Access changed' });
+                                }
                             }
                         }
+                    } catch {
+                        /* A failed check is retried on the next interval and incoming message. */
                     }
-                } catch {
-                    /* A failed check is retried on the next interval and incoming message. */
-                }
-            }, sessionCheck);
+                }, sessionCheck);
 
-            websocket.on('message', (data: Buffer) =>
-                connection.handleMessage(new Uint8Array(data))
-            );
-            websocket.on('close', (code, reason) => {
-                clearInterval(checking);
-                connection.handleClose({ code, reason: reason.toString() });
+                websocket.on('message', (data: Buffer) =>
+                    connection.handleMessage(new Uint8Array(data))
+                );
+                websocket.on('close', (code, reason) => {
+                    clearInterval(checking);
+                    connection.handleClose({ code, reason: reason.toString() });
+                });
+                websocket.on('error', (error) => {
+                    metrics.count('reactor_sync_errors_total', 'Sync sockets that failed.');
+                    log.warn(error, 'A sync connection failed');
+                });
             });
-            websocket.on('error', (error) => {
-                metrics.count('reactor_sync_errors_total', 'Sync sockets that failed.');
-                log.warn(error, 'A sync connection failed');
-            });
-        });
+        } catch (error) {
+            release();
+            throw error;
+        }
     }
 
     return {
@@ -406,10 +472,15 @@ export function createSync({
         },
         /** Reconnects only this member, so the client refreshes its permissions and document list. */
         async closeMember(workspaceId: string, userId: string) {
+            const openIds = [...hocuspocus.documents.keys()];
+            if (openIds.length === 0) {
+                return;
+            }
             const documents = await db
                 .selectFrom('documents')
                 .select('id')
                 .where('workspace_id', '=', workspaceId)
+                .where('id', 'in', openIds)
                 .execute();
             for (const { id } of documents) {
                 for (const connection of hocuspocus.documents.get(id)?.getConnections() ?? []) {
@@ -421,13 +492,39 @@ export function createSync({
         },
         /** Saves every document open here and disconnects everyone. */
         async close() {
-            hocuspocus.closeConnections();
-            server.close();
-            await Promise.all(
-                [...hocuspocus.documents.values()].map((document) =>
-                    saveState(db, document.name, document, now())
-                )
-            );
+            if (closing) {
+                return closing;
+            }
+            closed = true;
+            closing = (async () => {
+                const documents = [...hocuspocus.documents.values()];
+                // Pending stores start now; the final save below waits behind them on each document's save lock.
+                const stored = documents.map((document) =>
+                    document.isLoading
+                        ? undefined
+                        : hocuspocus.debouncer.executeNow(`onStoreDocument-${document.name}`)
+                );
+                hocuspocus.closeConnections();
+                for (const client of server.clients) {
+                    client.close(1001, 'Server shutting down');
+                    setTimeout(() => {
+                        if (client.readyState !== client.CLOSED) {
+                            client.terminate();
+                        }
+                    }, 200).unref();
+                }
+                server.close();
+                await Promise.allSettled(stored);
+                await Promise.all(
+                    documents.map((document) =>
+                        document.saveMutex.runExclusive(() =>
+                            saveState(db, document.name, document, now())
+                        )
+                    )
+                );
+            })();
+
+            return closing;
         }
     };
 }

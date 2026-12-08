@@ -23,6 +23,14 @@ function tokenOf(req: Request) {
     return typeof token === 'string' && /^[a-f0-9]{64}$/.test(token) ? token : undefined;
 }
 
+/** Removes pending invitations whose expiration has passed. */
+export const deleteExpiredInvitations = (db: Db, now: Date) =>
+    db
+        .deleteFrom('workspace_invitations')
+        .where('accepted_at', 'is', null)
+        .where('expires_at', '<=', now)
+        .execute();
+
 /** Session and Origin checks are supplied by the parent API router. */
 export function createInvitations(db: Db) {
     const router = express.Router();
@@ -45,21 +53,31 @@ export function createInvitations(db: Db) {
             return refuse(res, 400, 'INVALID_EMAIL');
         if (role !== 'viewer' && role !== 'editor') return refuse(res, 400, 'INVALID_ROLE');
         const token = randomBytes(TOKEN_BYTES).toString('hex');
-        const invitation = await db.transaction().execute(async (trx) => {
-            // Serialize creation/renewal in this workspace; a new invite replaces pending links.
-            await trx
+        const created = await db.transaction().execute(async (trx) => {
+            // Lock the workspace first and re-verify admin access inside the transaction.
+            const workspace = await trx
                 .selectFrom('workspaces')
                 .select('id')
                 .where('id', '=', req.params.workspaceId)
                 .forUpdate()
-                .executeTakeFirstOrThrow();
+                .executeTakeFirst();
+            if (!workspace) {
+                return { ok: false as const, problem: 'NOT_FOUND' as const };
+            }
+            const actorRole = await workspaceRole(trx, req.userId, req.params.workspaceId);
+            if (!allows(actorRole, 'viewer')) {
+                return { ok: false as const, problem: 'NOT_FOUND' as const };
+            }
+            if (!allows(actorRole, 'admin')) {
+                return { ok: false as const, problem: 'FORBIDDEN' as const };
+            }
             await trx
                 .deleteFrom('workspace_invitations')
                 .where('workspace_id', '=', req.params.workspaceId)
                 .where('email', '=', email)
                 .where('accepted_at', 'is', null)
                 .execute();
-            return trx
+            const invitation = await trx
                 .insertInto('workspace_invitations')
                 .values({
                     id: randomUUID(),
@@ -74,8 +92,13 @@ export function createInvitations(db: Db) {
                 })
                 .returning(SUMMARY)
                 .executeTakeFirstOrThrow();
+
+            return { ok: true as const, invitation };
         });
-        res.status(201).json({ ...invitation, token });
+        if (!created.ok) {
+            return refuse(res, created.problem === 'FORBIDDEN' ? 403 : 404, created.problem);
+        }
+        res.status(201).json({ ...created.invitation, token });
     });
     router.get(WORKSPACE, async (req, res) => {
         res.json(

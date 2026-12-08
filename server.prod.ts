@@ -215,15 +215,23 @@ server.on('error', (err) => {
     process.exit(1);
 });
 
+let shuttingDown = false;
 const shutdown = (signal: string) => {
+    if (shuttingDown) {
+        return;
+    }
+    shuttingDown = true;
     logger.logger.info(`Received ${signal}, shutting down gracefully`);
     // Closing the sync disconnects its sockets, which would keep the server open,
     // and saves the documents open here before the database closes.
-    const synced = Promise.resolve(accounts?.sync.close());
+    const synced = Promise.resolve(accounts?.sync.close()).catch((err) => {
+        logger.logger.error(err, 'Document sync failed during shutdown');
+    });
 
     server.close(() => {
         synced.then(() => accounts?.close()).finally(() => process.exit(0));
     });
+    server.closeIdleConnections();
     // Force-exit if connections do not drain in time.
     setTimeout(() => process.exit(1), 10000).unref();
 };

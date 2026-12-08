@@ -18,6 +18,7 @@ import { logMailer, smtpMailer } from './mailer.ts';
 import { migrateApp } from './migrations.ts';
 import type { Log } from './schema.ts';
 import { createSync } from './sync.ts';
+import { deleteExpiredInvitations } from './invitations.ts';
 import { pruneSnapshots } from './history.ts';
 
 const required = (env: NodeJS.ProcessEnv, name: string) => {
@@ -87,6 +88,7 @@ export async function startAccounts(
         Promise.all([
             deleteUnusedAssets(db, blobs, new Date(Date.now() - UNUSED_ASSET_GRACE_MS)),
             deleteExpiredLinks(db, new Date()),
+            deleteExpiredInvitations(db, new Date()),
             pruneSnapshots(db, new Date())
         ]).catch((error: unknown) => log.error(error));
     // Soon after start as well, so a server restarted within the hour still cleans up.

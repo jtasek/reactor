@@ -12,8 +12,14 @@ server.on('error', (error) => {
     console.error(error);
     process.exit(1);
 });
+let shuttingDown = false;
 const shutdown = () => {
+    if (shuttingDown) {
+        return;
+    }
+    shuttingDown = true;
     server.close(() => process.exit(0));
+    server.closeIdleConnections();
     setTimeout(() => process.exit(1), 10000).unref();
 };
 process.on('SIGINT', shutdown);

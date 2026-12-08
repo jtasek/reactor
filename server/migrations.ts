@@ -381,6 +381,51 @@ const migrations: Record<string, Migration> = {
                 .columns(['user_id', 'created_at'])
                 .execute();
         }
+    },
+    '0014_performance_indexes': {
+        async up(db) {
+            await db.schema
+                .createIndex('shared_prototypes_creator_time')
+                .on('shared_prototypes')
+                .columns(['created_by', 'created_at'])
+                .execute();
+            await db.schema
+                .createIndex('prototype_links_expires')
+                .on('prototype_links')
+                .column('expires_at')
+                .execute();
+            await db.schema
+                .createIndex('document_snapshots_created')
+                .on('document_snapshots')
+                .column('created_at')
+                .execute();
+            await db.schema
+                .createIndex('document_snapshots_deleted_workspace')
+                .on('document_snapshots')
+                .columns(['workspace_id', 'document_id', 'created_at'])
+                .where(sql.ref('reason'), '=', 'deleted')
+                .execute();
+            await db.schema
+                .createIndex('assets_created')
+                .on('assets')
+                .column('created_at')
+                .execute();
+            await db.schema
+                .createIndex('asset_blobs_created')
+                .on('asset_blobs')
+                .column('created_at')
+                .execute();
+            await db.schema
+                .createIndex('workspace_invitations_email')
+                .on('workspace_invitations')
+                .column('email')
+                .execute();
+            await db.schema
+                .createIndex('feedback_created')
+                .on('feedback')
+                .column('created_at')
+                .execute();
+        }
     }
 };
 
