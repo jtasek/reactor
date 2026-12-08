@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import {
     screenViewTransformTarget,
     screenViewContainerTarget,
@@ -26,6 +27,7 @@ import {
 // than with `hooks.ts`, which every page needs as it opens.
 import { frameState, isFrameVisible, isFrameLocked } from './frameState';
 import { frameParents, validFrameParent, frameMoveProblem } from './frameMembership';
+import { pageOrder } from './screens';
 import { isReadOnly } from './documentAccess';
 import { containerStatesOf } from './containerState';
 import { isShapeLocked, isShapeVisible } from './utils';
@@ -93,6 +95,21 @@ export const useFrameRows = () =>
             }))
             .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     });
+
+/** Kept while a gesture moves things, so dragging a page's design doesn't redraw the Explorer. */
+export const usePageOrder = () => {
+    const last = useRef<string[]>([]);
+
+    return useAppState((state) => {
+        const { gesture } = state.events.pointer;
+
+        if (!('moved' in gesture && gesture.moved)) {
+            last.current = pageOrder(state.currentDocument);
+        }
+
+        return last.current;
+    });
+};
 
 /** How many items are selected: the shapes, or the frame. */
 export const useSelectionCount = () =>
