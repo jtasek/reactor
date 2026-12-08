@@ -179,17 +179,12 @@ function framePasteOperations(
     const emitted = new Set([copied.frame.id]);
 
     while (pending.size > 0) {
-        let progressed = false;
         for (const [id, child] of pending) {
             if (child.parentFrameId !== undefined && emitted.has(child.parentFrameId)) {
                 ordered.push(child);
                 emitted.add(id);
                 pending.delete(id);
-                progressed = true;
             }
-        }
-        if (!progressed) {
-            break;
         }
     }
 

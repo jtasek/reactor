@@ -1220,8 +1220,7 @@ function stage(
         ) {
             const index = parentChange
                 ? changed.get(record('shapes', parentChange.id))!
-                : (stagedGroupIndices.get(group.id) ??
-                  operations.findIndex((op) => op.op === 'addGroup'));
+                : stagedGroupIndices.get(group.id)!;
             throw problem(
                 index,
                 'A group must stay in one frame. Reparent all of its shapes together.'

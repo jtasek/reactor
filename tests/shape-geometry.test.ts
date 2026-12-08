@@ -322,3 +322,70 @@ it('moves a selected line from its selection box while an unselected line only h
     expect(hitsSelectedBox(shape, { x: 50, y: 25 }, 5)).toBe(false);
     expect(hitsSelectedBox({ ...shape, selected: true }, { x: 50, y: 25 }, 5)).toBe(true);
 });
+
+it('drops measured bounds when an update changes what a shape draws, and keeps the selection list', () => {
+    const { store } = createTestStore();
+
+    store.actions.addShape({
+        type: 'rectangle',
+        position: { x: 0, y: 0 },
+        size: { width: 80, height: 40 },
+        selected: true
+    });
+    const [id] = store.state.currentDocument.shapesIds;
+    const measured = {
+        topLeft: { x: -2, y: -2 },
+        bottomRight: { x: 82, y: 42 },
+        width: 84,
+        height: 44
+    };
+
+    store.actions.setShapeBounds({ id, bounds: measured });
+    store.actions.updateShape({ id, name: 'Card' });
+    expect(store.state.currentDocument.shapes[id].bounds).toEqual(measured);
+
+    store.actions.updateShape({ id, size: { width: 120, height: 40 }, selected: false });
+    expect(store.state.currentDocument.shapes[id].bounds).toBeUndefined();
+    expect(store.state.currentDocument.shapeSelection).not.toContain(id);
+});
+
+it('keeps an instance box with the instance when an update moves it', () => {
+    const { store } = createTestStore();
+
+    store.actions.addShape({
+        type: 'rectangle',
+        position: { x: 0, y: 0 },
+        size: { width: 40, height: 30 }
+    });
+    store.actions.addComponent({
+        id: 'card',
+        name: 'Card',
+        shapesIds: [...store.state.currentDocument.shapesIds]
+    });
+    store.actions.applyOperations({
+        documentId: store.state.currentDocumentId,
+        by: { kind: 'person' },
+        operations: [
+            {
+                op: 'addShape',
+                key: 'card',
+                shape: {
+                    type: 'instance',
+                    componentId: 'card',
+                    position: { x: 100, y: 100 },
+                    overrides: {}
+                }
+            }
+        ]
+    });
+    const id = store.state.currentDocument.shapesIds.at(-1)!;
+
+    store.actions.updateShape({ id, position: { x: 200, y: 100 } });
+
+    expect(json(store.state.currentDocument.shapes[id].bounds)).toEqual({
+        topLeft: { x: 200, y: 100 },
+        bottomRight: { x: 240, y: 130 },
+        width: 40,
+        height: 30
+    });
+});

@@ -280,6 +280,27 @@ describe('document sync', () => {
         expect(incompatibleDocuments(effects)).toHaveLength(1);
     });
 
+    it('moves the readable documents when another saved entry is not a document', async () => {
+        const save = JSON.parse(localSave());
+
+        save.documents = { broken: 5, ...save.documents };
+        const indexedDB = new IDBFactory();
+        const first = await start(indexedDB, {
+            seed: { [PERSISTENCE_KEY]: JSON.stringify(save) }
+        });
+
+        expect(Object.keys(first.store.state.documents)).toEqual(['saved']);
+        expect(messages(first)).toEqual([]);
+        await vi.waitFor(async () =>
+            expect(await (await database(indexedDB)).documentIds()).toEqual(['saved'])
+        );
+        await vi.waitFor(() =>
+            expect(Object.keys(JSON.parse(first.storage.get(PERSISTENCE_KEY)!).documents)).toEqual([
+                'broken'
+            ])
+        );
+    });
+
     it('removes a damaged save and starts a new document', async () => {
         const { store, storage } = await start(new IDBFactory(), {
             seed: { [PERSISTENCE_KEY]: '{unread' }
