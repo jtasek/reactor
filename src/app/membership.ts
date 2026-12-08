@@ -112,15 +112,21 @@ export function groupFrame(
         return null;
     }
 
-    const xs = corners.map((corner: Point) => corner.x);
-    const ys = corners.map((corner: Point) => corner.y);
-    const width = Math.max(...xs) - Math.min(...xs);
-    const height = Math.max(...ys) - Math.min(...ys);
-    const center = rotatePoint(
-        { x: Math.min(...xs) + width / 2, y: Math.min(...ys) + height / 2 },
-        origin,
-        rotation
-    );
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    for (const corner of corners) {
+        if (corner.x < minX) minX = corner.x;
+        if (corner.x > maxX) maxX = corner.x;
+        if (corner.y < minY) minY = corner.y;
+        if (corner.y > maxY) maxY = corner.y;
+    }
+
+    const width = maxX - minX;
+    const height = maxY - minY;
+    const center = rotatePoint({ x: minX + width / 2, y: minY + height / 2 }, origin, rotation);
     const topLeft = { x: center.x - width / 2, y: center.y - height / 2 };
 
     return {

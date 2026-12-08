@@ -19,7 +19,7 @@ import { createShape, createGroup, instanceName, shapeNamer } from './factories'
 import { componentSource, instanceBox } from './componentSource';
 import { focusedSourceOnlyId } from './componentSelection';
 import { shownGroupShapesIds, containersHolding } from './membership';
-import { isShapeLocked, isShapeVisible, shapeGeometry } from './utils';
+import { isShapeLocked, isShapeVisible, shapeGeometry, shapeStyle } from './utils';
 import { screenToWorld } from './camera';
 import { untracked } from './untracked';
 import { putShape, setShapesSelected } from './shapeSelection';
@@ -490,12 +490,19 @@ export const cloneShapes: ActionWithParam<string[]> = (context, shapeIds) => {
 
         const clone = createShape({
             ...shapeGeometry(original),
+            ...shapeStyle(original),
+            ...(original.margin ? { margin: { ...original.margin } } : {}),
+            ...(original.sizing ? { sizing: structuredClone(json(original.sizing)) } : {}),
+            ...(original.bindings ? { bindings: { ...original.bindings } } : {}),
+            ...(original.type === 'text' && original.template !== undefined
+                ? { template: original.template }
+                : {}),
             ...(original.type === 'instance'
                 ? {
                       dataList: original.dataList
                           ? structuredClone(json(original.dataList))
                           : undefined,
-                      bounds: original.bounds,
+                      bounds: original.bounds ? structuredClone(json(original.bounds)) : undefined,
                       interactions: original.interactions
                           ? structuredClone(json(original.interactions))
                           : undefined,

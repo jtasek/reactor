@@ -54,7 +54,9 @@ export class DocumentDatabase {
                     .createIndex('documentId', 'documentId');
             }
 
-            database.createObjectStore(ASSETS, { keyPath: 'hash' });
+            if (oldVersion < 2) {
+                database.createObjectStore(ASSETS, { keyPath: 'hash' });
+            }
         };
 
         return new DocumentDatabase(await request(opening));
@@ -131,8 +133,10 @@ export class DocumentDatabase {
                 return;
             }
 
+            const merged = merge(saved.map(({ update }) => update));
+
             keys.result.forEach((key) => updates.delete(key));
-            updates.add({ documentId, update: merge(saved.map(({ update }) => update)) });
+            updates.add({ documentId, update: merged });
         };
 
         return completion(transaction);

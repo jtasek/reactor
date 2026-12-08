@@ -631,4 +631,27 @@ describe('the copy, cut and paste shortcuts', () => {
         expect(readText).not.toHaveBeenCalled();
         expect(writeText).not.toHaveBeenCalled();
     });
+
+    it('preserves borderWidth, borderStyle, margin and sizing across copy and paste', () => {
+        const { store, ordered } = storeWith({
+            type: 'rectangle',
+            position: { x: 10, y: 20 },
+            size: { width: 80, height: 40 },
+            fill: '#ffffff',
+            stroke: '#111111',
+            borderWidth: 3,
+            borderStyle: 'dotted',
+            margin: { top: 6, right: 6, bottom: 6, left: 6 },
+            sizing: { width: { mode: 'fill' }, height: { mode: 'fixed' } }
+        });
+
+        const copied = store.actions.copySelection()!;
+        expect(store.actions.pasteShapes(copied)).toBe('pasted');
+        expect(ordered()[1]).toMatchObject({
+            borderWidth: 3,
+            borderStyle: 'dotted',
+            margin: { top: 6, right: 6, bottom: 6, left: 6 },
+            sizing: { width: { mode: 'fill' }, height: { mode: 'fixed' } }
+        });
+    });
 });

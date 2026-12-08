@@ -4,6 +4,7 @@ import {
     SCHEMA_VERSION,
     isReadableShape,
     migratePersistedState,
+    orUndefined,
     record,
     type PersistedState,
     type UnreadableDocument
@@ -148,7 +149,7 @@ export function loadLocalData(
 
     if (persisted) {
         for (const [key, document] of Object.entries(record(record(raw).documents))) {
-            const id = record(document).id;
+            const id = orUndefined(() => record(document).id);
             if (typeof id === 'string' && persisted.documents[id] && !known.includes(id)) {
                 trackLocalDocument(owner, effects, key, id);
             }
