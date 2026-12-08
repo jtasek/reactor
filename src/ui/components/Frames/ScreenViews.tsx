@@ -20,6 +20,7 @@ import {
 } from 'src/app/screenViewEditing';
 import type { Box, Frame, Point, Shape } from 'src/app/types';
 import { useShapeSelected } from 'src/app/selectionHooks';
+import { sameValue } from 'src/app/shapeState';
 import { getComponentByType } from 'src/tools/components';
 import { Label } from '../Label';
 import { Handles } from '../Selectable/Resizable';
@@ -160,7 +161,12 @@ const ProjectedShape = memo(
                 <g opacity={editingText ? 0 : painted.opacity} data-guide-outline="">
                     {painted.type === 'instance' ? (
                         <>
-                            <Instance instance={painted} source={source} context={context} />
+                            <Instance
+                                document={document}
+                                instance={painted}
+                                source={source}
+                                context={context}
+                            />
                             <rect
                                 data-view-instance-hit
                                 x={bounds.topLeft.x}
@@ -192,8 +198,7 @@ const ProjectedShape = memo(
         previous.placedOffset === next.placedOffset &&
         previous.inSelectedContainer === next.inSelectedContainer &&
         // Ordinary views reuse immutable geometry; focused editing still creates snapshots.
-        (previous.shape === next.shape ||
-            JSON.stringify(previous.shape) === JSON.stringify(next.shape))
+        sameValue(previous.shape, next.shape)
 );
 
 /** Matches `.hit`'s stroke width in styles.css: a frame's edge grip, half of it inside. */

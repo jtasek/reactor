@@ -1,12 +1,11 @@
 import React, { CSSProperties, FC } from 'react';
 import { borderStyleVariables } from 'src/app/border';
-import type { InstanceShape, Shape, VariableContext } from 'src/app/types';
+import type { Document, InstanceShape, Shape, VariableContext } from 'src/app/types';
 import type { ComponentSource } from 'src/app/componentSource';
 import { instanceComponent, instanceSource } from 'src/app/componentSource';
 import { applyInstanceOverrides } from 'src/app/componentProps';
 import { boxCenter, getShapeBounds } from 'src/app/utils';
 import { themeColors } from 'src/app/themeColors';
-import { useCurrentDocument } from 'src/app/hooks';
 import { instanceModes } from 'src/app/inheritedModes';
 import { getComponentByType } from 'src/tools/components';
 
@@ -29,6 +28,7 @@ function drawnMember(member: Shape): Shape {
 }
 
 interface Props {
+    document: Document;
     instance: InstanceShape;
     source: ComponentSource | null;
     ancestors?: ReadonlySet<string>;
@@ -37,13 +37,12 @@ interface Props {
 
 /** Draws source primitives in an instance's own frame; source flags do not affect them. */
 export const Instance: FC<Props> = ({
+    document,
     instance,
     source,
     ancestors = new Set(),
     context: theme
 }) => {
-    const document = useCurrentDocument();
-
     if (!source) {
         return (
             <rect
@@ -83,6 +82,7 @@ export const Instance: FC<Props> = ({
                     return (
                         <g key={shape.id} transform={transform} opacity={shape.opacity}>
                             <Instance
+                                document={document}
                                 instance={shape}
                                 source={instanceSource(document, shape, ancestorComponentIds)}
                                 ancestors={ancestorComponentIds}

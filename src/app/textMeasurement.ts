@@ -19,6 +19,13 @@ function metrics(value: string, fontSize: number, fontWeight: number) {
             // Drawn text uses `text-rendering: geometricPrecision`, which rounds ascent
             // and descent differently at fractional sizes; measure it the same way.
             canvas.textRendering = 'geometricPrecision';
+            // Clear fallback-font metrics once webfonts finish loading.
+            if (typeof document !== 'undefined' && document.fonts) {
+                void document.fonts.ready?.then(() => measurements.clear());
+                if (typeof document.fonts.addEventListener === 'function') {
+                    document.fonts.addEventListener('loadingdone', () => measurements.clear());
+                }
+            }
         }
     }
 
@@ -39,8 +46,14 @@ function metrics(value: string, fontSize: number, fontWeight: number) {
         width: measured.width,
         left: 0,
         right: measured.width,
-        ascent: measured.fontBoundingBoxAscent,
-        descent: measured.fontBoundingBoxDescent
+        ascent:
+            measured.fontBoundingBoxAscent > 0
+                ? measured.fontBoundingBoxAscent
+                : fontSize * FALLBACK_ASCENT,
+        descent:
+            measured.fontBoundingBoxDescent > 0
+                ? measured.fontBoundingBoxDescent
+                : fontSize * FALLBACK_DESCENT
     };
 }
 
@@ -53,9 +66,17 @@ function wrap(value: string, fontSize: number, width: number, fontWeight: number
     let line = '';
 
     for (const word of value.trim().replace(/\s+/g, ' ').split(' ')) {
-        if (line && metrics(line + word, fontSize, fontWeight).width > width) {
+        if (line && metrics(line + word, fontSize, fontWeight).width <= width) {
+            line += `${word} `;
+            continue;
+        }
+        if (line) {
             lines.push(line);
             line = '';
+        }
+        if (metrics(word, fontSize, fontWeight).width <= width) {
+            line = `${word} `;
+            continue;
         }
 
         for (const character of word) {

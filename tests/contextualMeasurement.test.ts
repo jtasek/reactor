@@ -5,6 +5,7 @@ import { projectScreenViews } from 'src/app/screenProjection';
 import { hasNumericLayout, projectContextualLayout } from 'src/app/contextualLayout';
 import { layoutDocument, renderedShape } from 'src/app/frameLayout';
 import { projectGeometry } from 'src/app/contextualGeometry';
+import { measureContextualText } from 'src/app/textMeasurement';
 import { pointerDocument } from 'src/app/screenViewEditing';
 import { resolveVariable } from 'src/app/variableResolver';
 import { projectPreview } from 'src/preview/project';
@@ -615,4 +616,16 @@ it('resizes wrapped text in a narrow frame to the box it draws', () => {
     expect(stored.topLeft.x).toBeCloseTo(drawn.topLeft.x, 5);
     expect(stored.topLeft.x).toBeCloseTo(before.topLeft.x, 5);
     expect(stored.topLeft.y).toBeCloseTo(before.topLeft.y, 5);
+});
+
+it('wraps fitting words and breaks overlong words consistently', () => {
+    const wrapped = measureContextualText({
+        value: 'hello world supercalifragilistic',
+        fontSize: 10,
+        wrapWidth: 72,
+        position: { x: 0, y: 0 }
+    });
+
+    expect(wrapped.textLayout.lines).toEqual(['hello world ', 'supercalifra', 'gilistic']);
+    expect(wrapped.bounds.width).toBeCloseTo(72, 5);
 });

@@ -20,6 +20,7 @@ import {
     rectToBox,
     stringifyPath
 } from 'src/app/utils';
+import { borderDash } from 'src/app/border';
 import { arrowHeadPoints } from 'src/app/lineGeometry';
 import { pathData } from 'src/app/pathGeometry';
 import { useImageUrl } from 'src/app/imageHooks';
@@ -177,10 +178,13 @@ function geometry(
     ancestors: ReadonlySet<string>,
     context: VariableContext
 ): ReactNode {
+    const borderWidth = shape.borderWidth ?? 1;
+    const dash = borderDash(shape.borderStyle, borderWidth);
     const outline = {
         fill: shape.fill ?? 'none',
-        stroke: shape.stroke ?? 'var(--text-color)',
-        strokeWidth: 1,
+        stroke: borderWidth === 0 ? 'none' : (shape.stroke ?? 'var(--text-color)'),
+        strokeWidth: borderWidth,
+        ...(dash ? { strokeDasharray: dash } : {}),
         vectorEffect: 'non-scaling-stroke' as const
     };
 
@@ -275,9 +279,9 @@ const PreviewShape: FC<{
     shape: Shape;
     ancestors: ReadonlySet<string>;
     context?: VariableContext;
+    simulation?: VariableContext;
     viewId?: string;
-}> = ({ document, shape, ancestors, themed = false, context, viewId }) => {
-    const simulation = useVariableContext(document.id);
+}> = ({ document, shape, ancestors, themed = false, context, simulation, viewId }) => {
     const inherited =
         context ??
         resolveModes(document, { simulation, viewId, frameId: shape.parentFrameId }).modes;
@@ -376,11 +380,18 @@ export const DocumentThumbnail: FC<{
     const measureRef = useRef(measure);
     measureRef.current = measure;
 
+    const owners = screenOwners(document.frames);
+    const visible = frameVisibility(document);
+    const frames = Object.values(document.frames).filter(
+        (frame) => !owners.get(frame.id) && visible(frame.id)
+    );
+    const empty = shapes.length === 0 && frames.length === 0;
+
     useLayoutEffect(measure);
     useEffect(() => {
         const svg = svgRef.current;
 
-        if (!svg || typeof ResizeObserver === 'undefined') {
+        if (empty || !svg || typeof ResizeObserver === 'undefined') {
             return;
         }
 
@@ -388,18 +399,13 @@ export const DocumentThumbnail: FC<{
         observer.observe(svg);
 
         return () => observer.disconnect();
-    });
+    }, [empty]);
 
-    const owners = screenOwners(document.frames);
-    const visible = frameVisibility(document);
-    const frames = Object.values(document.frames).filter(
-        (frame) => !owners.get(frame.id) && visible(frame.id)
-    );
     const views = projectScreenViews(sourceDocument, simulation).flatMap(({ view, projection }) =>
         projection ? [{ ...projection, viewId: view.id }] : []
     );
 
-    if (shapes.length === 0 && frames.length === 0) {
+    if (empty) {
         return (
             <div className={styles.thumbnailEmpty}>
                 <SquareDashed size={20} strokeWidth={1.5} aria-hidden="true" />
@@ -451,7 +457,12 @@ export const DocumentThumbnail: FC<{
                 ))}
                 {shapes.map((shape) => (
                     <Marked key={shape.id} changed={changed(shape.id)}>
-                        <PreviewShape document={document} shape={shape} ancestors={new Set()} />
+                        <PreviewShape
+                            document={document}
+                            shape={shape}
+                            ancestors={new Set()}
+                            simulation={simulation}
+                        />
                     </Marked>
                 ))}
                 {views.flatMap((view) =>
@@ -476,6 +487,7 @@ export const DocumentThumbnail: FC<{
                                 document={document}
                                 shape={shape}
                                 ancestors={new Set()}
+                                simulation={simulation}
                                 viewId={view.viewId}
                             />
                         </Marked>
@@ -568,6 +580,7 @@ export const ScreenThumbnail = memo(function ScreenThumbnail({
     /** Shapes to lay a pointer target over, for whoever holds the picture to style and use. */
     controls?: readonly string[];
 }) {
+    const simulation = useVariableContext(document.id);
     const outline = outlined === undefined ? undefined : drawing.boxes[outlined];
 
     return (
@@ -591,6 +604,7 @@ export const ScreenThumbnail = memo(function ScreenThumbnail({
                     document={document}
                     shape={shape}
                     ancestors={new Set()}
+                    simulation={simulation}
                     viewId={drawing.viewId}
                 />
             ))}

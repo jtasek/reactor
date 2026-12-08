@@ -118,7 +118,12 @@ export const ComponentDetails: FC<{ componentId: string }> = ({ componentId }) =
                     viewBox={`${source.box.topLeft.x - 8} ${source.box.topLeft.y - 8} ${Math.max(1, source.box.width + 16)} ${Math.max(1, source.box.height + 16)}`}
                     preserveAspectRatio="xMidYMid meet"
                 >
-                    <Instance instance={preview} source={source} context={context} />
+                    <Instance
+                        document={document}
+                        instance={preview}
+                        source={source}
+                        context={context}
+                    />
                 </svg>
             )}
             <ComponentRole componentId={componentId} />

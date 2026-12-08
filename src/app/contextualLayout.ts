@@ -78,7 +78,12 @@ export function projectContextualLayout(
     const modeProblems: Record<string, string> = {};
     const initial = contextualDocument(document, address, modeProblems, {}, shapeIds);
     const firstLayout = projectFrameLayout(initial);
-    const inputs = Object.keys(firstLayout.frameSizes).length
+    const resizedFrames = Object.entries(firstLayout.frameSizes).some(([id, size]) => {
+        const before = initial.frames[id]?.size;
+
+        return !before || before.width !== size.width || before.height !== size.height;
+    });
+    const inputs = resizedFrames
         ? contextualDocument(document, address, modeProblems, firstLayout.frameSizes, shapeIds)
         : initial;
     const layout = inputs === initial ? firstLayout : projectFrameLayout(inputs);
