@@ -1,4 +1,4 @@
-import { startScreen } from 'src/app/screens';
+import { pageOrder, startScreen } from 'src/app/screens';
 import {
     migratePersistedState,
     restoreDocuments,
@@ -31,6 +31,14 @@ it('starts on the first Screen until one is chosen, and saves the choice', () =>
             restoreDocuments(migratePersistedState({ ...saved, version: 30 })!)[document.id]
         )?.id
     ).toBe('home');
+});
+
+it('lists pages from the start page, then in the order they were made', () => {
+    const document = previewFixture();
+    document.frames.about = { ...document.frames.details, id: 'about', name: 'About' };
+    expect(pageOrder(document)).toEqual(['home', 'details', 'about']);
+    document.frames.about.start = true;
+    expect(pageOrder(document)).toEqual(['about', 'home', 'details']);
 });
 
 it('shares the start screen, moves it in one undo step and gives it up with its Screen', async () => {

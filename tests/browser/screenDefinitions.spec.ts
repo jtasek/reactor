@@ -89,3 +89,20 @@ test('keeps multiple screens and ordinary frames visible, persists conversion, a
     await expect(page.getByLabel('Screen view properties')).toBeVisible();
     await page.screenshot({ path: '/tmp/reactor-screen-identity-narrow.png' });
 });
+
+test('lists pages from the start page, in the order they were made', async ({ page }) => {
+    const document = previewFixture();
+    document.frames.about = { ...document.frames.details, id: 'about', name: 'About', start: true };
+    const saved = serializePersistedState({
+        currentDocumentId: document.id,
+        documents: { [document.id]: document }
+    });
+    await page.addInitScript((raw) => localStorage.setItem('reactor', raw), JSON.stringify(saved));
+    await openEditor(page, ['Explorer']);
+    const pages = explorer(page).getByRole('region', { name: 'Pages' });
+    await expect(pages.getByRole('button', { name: /^(About|Home|Details)$/ })).toHaveText([
+        'About',
+        'Home',
+        'Details'
+    ]);
+});

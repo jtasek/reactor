@@ -22,6 +22,16 @@ export function startScreen(document: Document): Frame | undefined {
     );
 }
 
+/** Pages in the order Prototype and Flow show them: the start page, then the rest as they were made. */
+export function pageOrder(document: Document): string[] {
+    const start = startScreen(document)?.id;
+    const ids = Object.keys(document.frames).filter(
+        (id) => document.frames[id].kind === 'screen' && id !== start
+    );
+
+    return start ? [start, ...ids] : ids;
+}
+
 /** SVG export takes a Screen view, or a root Screen as authored. Alternate layouts and Screens
  * nested in other frames are drawn as part of something else, so they are not artboards. */
 export function exportableFrame(

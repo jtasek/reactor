@@ -50,6 +50,7 @@ import { NewLayerCommand } from 'src/commands';
 import {
     useExplorerTree,
     useFrameRows,
+    usePageOrder,
     useSelectedFrameId,
     useShapesFrameState
 } from 'src/app/frameHooks';
@@ -619,6 +620,7 @@ export const Explorer = memo(function Explorer() {
     const outline = useRef<HTMLDivElement>(null);
     const panel = useRef<HTMLElement>(null);
     const frames = useFrameRows();
+    const pageRank = new Map(usePageOrder().map((id, index) => [id, index]));
     const selectedFrameId = useSelectedFrameId();
     const actions = useActions();
     const { editFrame, events, selectExplorerLayer, showOnlyLayer, showAllLayers, runCommand } =
@@ -763,7 +765,9 @@ export const Explorer = memo(function Explorer() {
     const views = frames.filter(
         (frame) => frame.kind === 'view' && frame.screenId && document.frames[frame.screenId]
     );
-    const screens = frames.filter((frame) => owners.get(frame.id) === frame.id);
+    const screens = frames
+        .filter((frame) => owners.get(frame.id) === frame.id)
+        .sort((a, b) => pageRank.get(a.id)! - pageRank.get(b.id)!);
     const shapesOf = ({ kind, id }: Dragged) =>
         kind === 'shape' ? [id] : (document.groups[id]?.shapesIds ?? []);
     // Same as the Parent picker: a group moves whole, positions stay where they are.

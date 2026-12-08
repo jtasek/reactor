@@ -26,6 +26,7 @@ import {
 // than with `hooks.ts`, which every page needs as it opens.
 import { frameState, isFrameVisible, isFrameLocked } from './frameState';
 import { frameParents, validFrameParent, frameMoveProblem } from './frameMembership';
+import { pageOrder } from './screens';
 import { isReadOnly } from './documentAccess';
 import { containerStatesOf } from './containerState';
 import { isShapeLocked, isShapeVisible } from './utils';
@@ -93,6 +94,8 @@ export const useFrameRows = () =>
             }))
             .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     });
+
+export const usePageOrder = () => useAppState((state) => pageOrder(state.currentDocument));
 
 /** How many items are selected: the shapes, or the frame. */
 export const useSelectionCount = () =>
