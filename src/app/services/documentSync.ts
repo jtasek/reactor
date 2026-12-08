@@ -334,10 +334,19 @@ export async function startDocumentSync(
     /** Opens a document from the server, saves it, and shares it with the other copies. */
     const openFromServer = (documentId: string, update: Uint8Array, replace = false) => {
         if (replace) {
-            if (!instance.state.documents[documentId]) addDocument({ id: documentId });
+            const hadDocument = Object.hasOwn(instance.state.documents, documentId);
+            if (!hadDocument) addDocument({ id: documentId });
             collaboration.close(documentId);
-            collaboration.open(documentId, update);
+            try {
+                collaboration.open(documentId, update);
+            } catch {
+                collaboration.close(documentId);
+                if (!hadDocument) discardDocument(documentId);
+
+                return false;
+            }
             saveWhole(documentId, update, true);
+
             return true;
         }
         if (isOpen(documentId)) {
@@ -428,7 +437,7 @@ export async function startDocumentSync(
                 }
             }
         });
-        followPresence(instance, server);
+        server.onDispose(followPresence(instance, server));
 
         await server.refresh();
     };

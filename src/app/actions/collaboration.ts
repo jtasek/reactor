@@ -2,7 +2,7 @@ import { forgetMissingShapes } from '../shapeSelection';
 import { isFrameVisible, unselectHiddenFrameShapes } from '../frameState';
 import { editorHelpers } from '../editorHelpers';
 import type { Action, ActionWithParam, Box, Document, Shape } from '../types';
-import { getBoundingBox, mapPointBetweenBoxes } from '../utils';
+import { getBoundingBox, mapPointBetweenBoxes, shapeGeometryKey } from '../utils';
 import {
     isRecord,
     sameJsonValue,
@@ -170,7 +170,15 @@ function applyChanges<C extends Collection>(
             continue;
         }
 
+        const beforeGeometry =
+            collection === 'shapes' && (current as Shape).bounds !== undefined
+                ? shapeGeometryKey(current as Shape)
+                : undefined;
+
         assignChangedFields(current, next, change.changed);
+        if (beforeGeometry !== undefined && shapeGeometryKey(current as Shape) !== beforeGeometry) {
+            delete (current as Shape).bounds;
+        }
         reordered ||= change.changed.includes('order');
     }
 

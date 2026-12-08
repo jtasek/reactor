@@ -869,4 +869,64 @@ describe('collaboration', () => {
             });
         }
     );
+
+    it('clears cached measured bounds when remote geometry updates arrive', async () => {
+        const copies = await createCopies(2, (store) => {
+            store.actions.addShape(rectangle(0));
+        });
+        const [a, b] = copies;
+        const [shapeId] = shownDocument(a).shapesIds;
+
+        b.store.actions.openDocument(DOCUMENT_ID);
+        b.store.actions.setShapeBounds({
+            id: shapeId,
+            bounds: {
+                topLeft: { x: -1, y: -1 },
+                bottomRight: { x: 21, y: 11 },
+                width: 22,
+                height: 12
+            }
+        });
+        expect(shownDocument(b).shapes[shapeId].bounds).toBeDefined();
+
+        edit(a, (actions) => actions.updateShape({ id: shapeId, size: { width: 80, height: 40 } }));
+        settle(copies);
+
+        expect(shownDocument(b).shapes[shapeId].bounds).toBeUndefined();
+    });
+
+    it('does not leak batch provenance when startBatch has no mutations', async () => {
+        const [copy] = await createCopies(1, (store) => {
+            store.actions.addShape(rectangle(0));
+        });
+        const [shapeId] = shownDocument(copy).shapesIds;
+
+        // Start an AI batch, flush with no edits, then make an ordinary user edit.
+        copy.collaboration.startBatch(DOCUMENT_ID, {
+            kind: 'ai',
+            model: 'test-model',
+            requestId: 'req-empty'
+        });
+        copy.collaboration.flush();
+
+        edit(copy, (actions) =>
+            actions.updateShape({ id: shapeId, size: { width: 50, height: 25 } })
+        );
+
+        expect(copy.collaboration.undoAuthors(DOCUMENT_ID).at(-1)).toEqual({ kind: 'person' });
+
+        // Also clear batch provenance after a microtask turn without an explicit flush.
+        copy.collaboration.startBatch(DOCUMENT_ID, {
+            kind: 'ai',
+            model: 'test-model',
+            requestId: 'req-empty-microtask'
+        });
+        await Promise.resolve();
+
+        edit(copy, (actions) =>
+            actions.updateShape({ id: shapeId, size: { width: 60, height: 30 } })
+        );
+
+        expect(copy.collaboration.undoAuthors(DOCUMENT_ID).at(-1)).toEqual({ kind: 'person' });
+    });
 });

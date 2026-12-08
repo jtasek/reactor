@@ -225,6 +225,7 @@ export class Collaboration {
     private stopListening?: () => void;
     private readonly bindings = new Map<string, Binding>();
     private applyingRemote = false;
+    private writing = false;
     private flushQueued = false;
     private paused = false;
     /** The document format this copy writes. */
@@ -466,6 +467,7 @@ export class Collaboration {
         this.write(documentId, binding);
         binding.history.stopCapturing();
         binding.batch = by;
+        this.queueFlush();
     }
 
     /** Who made each change this copy can undo in a document, oldest first. */
@@ -477,6 +479,9 @@ export class Collaboration {
 
     /** Writes this copy's pending changes, one Yjs transaction per document, unless paused. */
     flush(): void {
+        if (this.writing) {
+            return;
+        }
         this.flushQueued = false;
 
         if (this.paused) {
@@ -643,10 +648,17 @@ export class Collaboration {
 
     /** Writes the store's pending changes to the shared document, in one transaction. */
     private write(documentId: string, binding: Binding, dateEdit = true) {
+        if (this.writing) {
+            return;
+        }
         const { local } = binding;
         const heldEdit = binding.deferred.length > 0;
 
         if (!local.fields && local.entities.size === 0 && (this.paused || !heldEdit)) {
+            if (!this.paused && binding.batch) {
+                binding.batch = undefined;
+            }
+
             return;
         }
 
@@ -654,6 +666,8 @@ export class Collaboration {
 
         // What an older copy writes over a newer one's is never shared; reloading shows the newer.
         if (binding.outdated) {
+            binding.batch = undefined;
+
             return;
         }
 
@@ -661,64 +675,79 @@ export class Collaboration {
         const document = options.getDocument(documentId);
 
         if (!document) {
+            binding.batch = undefined;
+
             return;
         }
 
-        binding.doc.transact(() => {
-            const holding = this.paused && dateEdit;
-            let edited = false;
+        this.writing = true;
+        try {
+            binding.doc.transact(() => {
+                const holding = this.paused && dateEdit;
+                let edited = false;
 
-            if (local.fields) {
-                const fields = readDocumentFields(document);
-                const changed = changedFieldPaths(binding.fieldsView ?? {}, fields).filter(
-                    ([field]) => !UNDATED_FIELDS.has(field)
-                );
-
-                edited = changed.length > 0;
-                if (holding) {
-                    changed.forEach((path) =>
-                        binding.deferred.push(['document', documentId, path])
+                if (local.fields) {
+                    const fields = readDocumentFields(document);
+                    const changed = changedFieldPaths(binding.fieldsView ?? {}, fields).filter(
+                        ([field]) => !UNDATED_FIELDS.has(field)
                     );
+
+                    edited = changed.length > 0;
+                    if (holding) {
+                        changed.forEach((path) =>
+                            binding.deferred.push(['document', documentId, path])
+                        );
+                    }
+
+                    this.writeValues(binding.fields, fields, binding.fieldsView);
+                    binding.fieldsView = fields;
                 }
 
-                this.writeValues(binding.fields, fields, binding.fieldsView);
-                binding.fieldsView = fields;
-            }
+                local.entities.forEach((ids, collection) =>
+                    ids.forEach((id) => {
+                        const changed = this.writeEntity(binding, document, collection, id);
 
-            local.entities.forEach((ids, collection) =>
-                ids.forEach((id) => {
-                    const changed = this.writeEntity(binding, document, collection, id);
+                        edited ||= changed.length > 0;
+                        if (holding) {
+                            changed.forEach((path) =>
+                                binding.deferred.push([collection, id, path])
+                            );
+                        }
+                    })
+                );
 
-                    edited ||= changed.length > 0;
-                    if (holding) {
-                        changed.forEach((path) => binding.deferred.push([collection, id, path]));
+                if (dateEdit && !this.paused && (edited || heldEdit) && options.documentChanged) {
+                    // Dating `modified` belongs to this transaction, not a follow-up flush.
+                    const wasApplying = this.applyingRemote;
+                    this.applyingRemote = true;
+                    try {
+                        options.documentChanged(documentId);
+                    } finally {
+                        this.applyingRemote = wasApplying;
                     }
-                })
-            );
 
-            if (dateEdit && !this.paused && (edited || heldEdit) && options.documentChanged) {
-                options.documentChanged(documentId);
+                    const fields = readDocumentFields(document);
 
-                const fields = readDocumentFields(document);
+                    this.writeValues(binding.fields, fields, binding.fieldsView);
+                    binding.fieldsView = fields;
+                }
 
-                this.writeValues(binding.fields, fields, binding.fieldsView);
-                binding.fieldsView = fields;
+                if (dateEdit && !this.paused) {
+                    binding.deferred = [];
+                }
+
+                const version = `${this.version}`;
+
+                if (!binding.versions.has(version)) {
+                    binding.versions.set(version, true);
+                }
+            }, LOCAL);
+        } finally {
+            this.writing = false;
+            if (binding.batch) {
+                binding.batch = undefined;
+                binding.history?.stopCapturing();
             }
-
-            if (dateEdit && !this.paused) {
-                binding.deferred = [];
-            }
-
-            const version = `${this.version}`;
-
-            if (!binding.versions.has(version)) {
-                binding.versions.set(version, true);
-            }
-        }, LOCAL);
-
-        if (binding.batch) {
-            binding.batch = undefined;
-            binding.history?.stopCapturing();
         }
     }
 
@@ -990,8 +1019,18 @@ export class Collaboration {
         remote.entities.forEach((ids, collection) => ids.forEach((id) => read(collection, id)));
         this.referrers(binding, referenced).forEach(([collection, id]) => read(collection, id));
 
-        const exists: Exists = (collection, id) =>
-            binding.tables[collection].has(id) && !binding.invalid[collection].has(id);
+        const exists: Exists = (collection, id) => {
+            if (!binding.tables[collection].has(id) || binding.invalid[collection].has(id)) {
+                return false;
+            }
+            if (collection === 'frames') {
+                const frame = binding.tables.frames.get(id);
+
+                return !(frame instanceof yjs.Map && frame.get('kind') === 'view');
+            }
+
+            return true;
+        };
 
         return perCollection((collection) =>
             this.changesOf(binding, document, collection, reads[collection], exists)
@@ -1013,7 +1052,19 @@ export class Collaboration {
         yjs.applyUpdate(doc, yjs.encodeStateAsUpdate(binding.doc));
         yjs.applyUpdate(doc, update);
 
-        const exists: Exists = (collection, id) => doc.getMap(collection).has(id);
+        const exists: Exists = (collection, id) => {
+            const table = doc.getMap(collection);
+            if (!table.has(id)) {
+                return false;
+            }
+            if (collection === 'frames') {
+                const frame = table.get(id);
+
+                return !(frame instanceof yjs.Map && frame.get('kind') === 'view');
+            }
+
+            return true;
+        };
         const changes: Partial<EntityChanges> = {};
         const collect = <C extends Collection>(collection: C, ids: Set<string>) => {
             const table = doc.getMap(collection);
