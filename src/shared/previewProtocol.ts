@@ -470,8 +470,10 @@ export function readPreview(
         throw new Error('Prototype images exceed the 8 MiB limit. Remove or reduce some images.');
     }
 
-    const states = object(app.states ?? app.booleans ?? {});
-    for (const value of Object.values(states)) {
+    const rawStates = object(app.states ?? app.booleans ?? {});
+    const states: Record<string, PreviewStateValue> = {};
+    for (const [key, value] of Object.entries(rawStates)) {
+        stateKey(key);
         if (
             typeof value !== 'boolean' &&
             !finite(value) &&
@@ -479,6 +481,7 @@ export function readPreview(
         ) {
             throw new Error('Invalid prototype state.');
         }
+        states[key] = value as PreviewStateValue;
     }
     const has = (key: string) => Object.hasOwn(states, key);
     if (
@@ -550,8 +553,10 @@ export function readPreview(
 
 const STATE_OPERANDS = new Set(['state', 'value'] as const);
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function stateKey(value: unknown): string {
-    if (!string(value) || !value) {
+    if (!string(value) || !value || FORBIDDEN_KEYS.has(value)) {
         throw new Error('Invalid prototype state key.');
     }
 

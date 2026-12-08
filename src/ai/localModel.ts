@@ -119,6 +119,11 @@ function answer(prompt: string, context: Context): Answer {
 /** Resolves after `ms`, or rejects as soon as `signal` aborts. */
 const wait = (ms: number, signal: AbortSignal) =>
     new Promise<void>((resolve, reject) => {
+        if (signal.aborted) {
+            reject(signal.reason);
+
+            return;
+        }
         const stop = () => {
             clearTimeout(timer);
             reject(signal.reason);

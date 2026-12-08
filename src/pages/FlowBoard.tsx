@@ -143,7 +143,10 @@ const Rows = memo(function Rows({
     return (
         <ul className={styles.ports}>
             {state.transitions.map((transition) => {
-                const point = ports.get(transition.key)!;
+                const point = ports.get(transition.key);
+                if (!point) {
+                    return null;
+                }
                 const id = `flow-row-${state.id}-${transition.key}`.replace(/[^\w-]/g, '_');
                 const editable = canConnect && transition.editable && !transition.shared;
 

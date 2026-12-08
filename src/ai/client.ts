@@ -69,15 +69,24 @@ async function* readLines(body: ReadableStream<Uint8Array>): AsyncGenerator<Gate
     const decoder = new TextDecoder();
     let buffer = '';
 
-    for (let read = await reader.read(); !read.done; read = await reader.read()) {
-        buffer += decoder.decode(read.value, { stream: true });
+    try {
+        for (let read = await reader.read(); !read.done; read = await reader.read()) {
+            buffer += decoder.decode(read.value, { stream: true });
 
-        const lines = buffer.split('\n');
+            const lines = buffer.split('\n');
 
-        buffer = lines.pop() ?? '';
-        for (const line of lines.filter(Boolean)) {
-            yield JSON.parse(line) as GatewayEvent;
+            buffer = lines.pop() ?? '';
+            for (const line of lines.filter(Boolean)) {
+                yield JSON.parse(line) as GatewayEvent;
+            }
         }
+
+        buffer += decoder.decode();
+        if (buffer.trim()) {
+            yield JSON.parse(buffer) as GatewayEvent;
+        }
+    } finally {
+        reader.releaseLock();
     }
 }
 
@@ -307,7 +316,7 @@ export async function propose({
         const firstCheck = examine(first, checkProposal);
 
         signal.throwIfAborted();
-        if (firstCheck.valid || first.readings.length === 0) {
+        if (firstCheck.valid || first.readings.length === 0 || !first.requestId) {
             return conclude(first, firstCheck);
         }
 

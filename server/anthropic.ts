@@ -189,13 +189,19 @@ export function anthropicProvider({
                     case 'content_block_delta':
                         switch (event.delta?.type) {
                             case 'text_delta':
-                                block.text = `${String(block.text ?? '')}${event.delta.text}`;
+                                if (block) {
+                                    block.text = `${String(block.text ?? '')}${event.delta.text}`;
+                                }
                                 break;
                             case 'thinking_delta':
-                                block.thinking = `${String(block.thinking ?? '')}${event.delta.thinking}`;
+                                if (block) {
+                                    block.thinking = `${String(block.thinking ?? '')}${event.delta.thinking}`;
+                                }
                                 break;
                             case 'signature_delta':
-                                block.signature = event.delta.signature;
+                                if (block) {
+                                    block.signature = event.delta.signature;
+                                }
                                 break;
                             case 'input_json_delta':
                                 json.set(

@@ -211,7 +211,9 @@ const startPick =
         const visibility = node.visibility;
         const shown = visibility?.condition
             ? evaluateCondition(visibility.condition, (operand) =>
-                  operand.kind === 'state' ? states[operand.stateId] : undefined
+                  operand.kind === 'state' && Object.hasOwn(states, operand.stateId)
+                      ? states[operand.stateId]
+                      : undefined
               )
             : (visibility?.initial ?? true);
         if (!shown) {

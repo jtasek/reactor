@@ -1040,31 +1040,50 @@ export async function* readEvents(body: ReadableStream<Uint8Array>): AsyncGenera
     const reader = body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    const extract = (block: string) =>
+        block
+            .split('\n')
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.slice('data:'.length).trimStart())
+            .join('\n');
 
-    for (let read = await reader.read(); !read.done; read = await reader.read()) {
-        buffer += decoder.decode(read.value, { stream: true }).replace(/\r\n?/g, '\n');
+    try {
+        for (let read = await reader.read(); !read.done; read = await reader.read()) {
+            const combined = buffer + decoder.decode(read.value, { stream: true });
+            // Keep a trailing CR until the next chunk so a split CRLF does not become two newlines.
+            const trailingCr = combined.endsWith('\r');
+            buffer = (trailingCr ? combined.slice(0, -1) : combined).replace(/\r\n?/g, '\n');
 
-        let end = buffer.indexOf('\n\n');
+            let end = buffer.indexOf('\n\n');
 
-        while (end >= 0) {
-            const data = buffer
-                .slice(0, end)
-                .split('\n')
-                .filter((line) => line.startsWith('data:'))
-                .map((line) => line.slice('data:'.length).trimStart())
-                .join('\n');
+            while (end >= 0) {
+                const data = extract(buffer.slice(0, end));
 
-            buffer = buffer.slice(end + 2);
-            end = buffer.indexOf('\n\n');
-            if (data === '[DONE]') {
-                await reader.cancel();
+                buffer = buffer.slice(end + 2);
+                end = buffer.indexOf('\n\n');
+                if (data === '[DONE]') {
+                    await reader.cancel();
 
-                return;
+                    return;
+                }
+                if (data) {
+                    yield JSON.parse(data);
+                }
             }
-            if (data) {
-                yield JSON.parse(data);
+
+            if (trailingCr) {
+                buffer += '\r';
             }
         }
+
+        buffer = (buffer + decoder.decode()).replace(/\r\n?/g, '\n');
+        const trailing = extract(buffer);
+
+        if (trailing && trailing !== '[DONE]') {
+            yield JSON.parse(trailing);
+        }
+    } finally {
+        reader.releaseLock();
     }
 }
 

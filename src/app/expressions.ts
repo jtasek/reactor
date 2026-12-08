@@ -36,7 +36,7 @@ export function conditionProblems(condition: Condition, scope: ConditionScope): 
         if (item.kind === 'value') {
             return {
                 type:
-                    item.value === null
+                    item.value === null || (typeof item.value === 'string' && !item.value.trim())
                         ? 'null'
                         : (typeof item.value as 'string' | 'number' | 'boolean')
             };

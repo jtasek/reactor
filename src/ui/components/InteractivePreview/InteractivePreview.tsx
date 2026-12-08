@@ -122,13 +122,16 @@ export default function InteractivePreview({
         return () => controller.abort();
     }, []);
 
+    const drawingRef = useRef<PreviewDrawing | null>(null);
+    drawingRef.current = projection.drawing;
+
     useEffect(() => {
-        if (!projection.serialized || !origin) {
+        const drawing = drawingRef.current;
+        if (!projection.serialized || !drawing || !origin) {
             setPreparing(false);
 
             return;
         }
-        const drawing: PreviewDrawing = JSON.parse(projection.serialized);
         const controller = new AbortController();
         setPreparing(true);
         void prepare(drawing, controller.signal)

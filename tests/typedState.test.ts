@@ -248,6 +248,10 @@ describe('named text and number states', () => {
         delete input.control!.changeState;
         drawing.states!['state:tab'] = 'x'.repeat(1001);
         expect(() => readPreview(drawing)).toThrow('Invalid prototype state');
+        drawing.states = JSON.parse('{"__proto__":"bad"}');
+        expect(() => readPreview(drawing)).toThrow('Invalid prototype state key');
+        drawing.states = { constructor: 'bad' };
+        expect(() => readPreview(drawing)).toThrow('Invalid prototype state key');
     });
 });
 

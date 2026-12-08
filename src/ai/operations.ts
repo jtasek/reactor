@@ -221,7 +221,10 @@ export function readOperation(value: unknown): ProposedOperation {
             return {
                 op: 'addGroup',
                 name: text(operation.name, 'Its name'),
-                rotation: typeof operation.rotation === 'number' ? operation.rotation : 0,
+                rotation:
+                    typeof operation.rotation === 'number' && Number.isFinite(operation.rotation)
+                        ? operation.rotation
+                        : 0,
                 shapes: list(operation.shapes, 'Its shapes', 'A shape')
             };
         case 'updateVariable':
@@ -271,7 +274,7 @@ export function readOperation(value: unknown): ProposedOperation {
         case 'deleteVariable':
             return { op: 'deleteVariable', variable: text(operation.variable, 'Its variable') };
         case 'updateShape': {
-            const changes = fields(operation.changes, 'Its changes');
+            const changes = { ...fields(operation.changes, 'Its changes') };
 
             if (changes.bindings !== undefined) {
                 Object.values(fields(changes.bindings, 'Its bindings')).forEach((variable) =>
@@ -279,7 +282,7 @@ export function readOperation(value: unknown): ProposedOperation {
                 );
             }
 
-            if (changes.dataList) {
+            if (changes.dataList !== undefined && changes.dataList !== null) {
                 changes.dataList = readDataList(changes.dataList);
             }
 

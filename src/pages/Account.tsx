@@ -116,10 +116,26 @@ const DeleteAccount: FC<{ account: AccountUser }> = ({ account }) => {
     const confirmed = typed.trim().toLowerCase() === account.email.toLowerCase();
 
     useEffect(() => {
-        if (confirming) {
-            confirmation.current?.focus();
-            void hasPassword().then((has) => setNeedsPassword(has ?? false));
+        if (!confirming) {
+            return;
         }
+        let active = true;
+        confirmation.current?.focus();
+        void hasPassword()
+            .then((has) => {
+                if (active) {
+                    setNeedsPassword(has ?? false);
+                }
+            })
+            .catch(() => {
+                if (active) {
+                    setNeedsPassword(false);
+                }
+            });
+
+        return () => {
+            active = false;
+        };
     }, [confirming]);
 
     const submit = async (event: SubmitEvent) => {
