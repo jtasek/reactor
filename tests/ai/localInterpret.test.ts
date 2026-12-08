@@ -351,6 +351,10 @@ describe('the help', () => {
         expect(movedNegative.operations).toEqual([
             { op: 'updateShape', shape: 'card', changes: { position: { x: -30, y: 10 } } }
         ]);
+
+        expect(interpret('make Title bold', { selection: ['card'], shapes }).operations).toEqual([
+            { op: 'updateShape', shape: 'title', changes: { fontWeight: 700 } }
+        ]);
     });
 });
 

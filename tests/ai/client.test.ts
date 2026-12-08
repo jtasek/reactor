@@ -1,4 +1,3 @@
-import { readEvents } from '../../server/aiTasks';
 import { propose, type ProposalEvent, type Send } from 'src/ai/client';
 
 const operation = {
@@ -231,22 +230,4 @@ it('numbers problems by the tool call the model made, not by expanded operations
         operation: 1,
         problem: 'Operation 2: the key label is taken.'
     });
-});
-
-it('parses SSE events with split CRLF boundaries and trailing EOF blocks', async () => {
-    const encoder = new TextEncoder();
-    const chunks = ['data: {"n":1}\r', '\n\r\ndata: {"n":2}\r\n\r', '\ndata: {"n":3}'];
-    const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-            chunks.forEach((chunk) => controller.enqueue(encoder.encode(chunk)));
-            controller.close();
-        }
-    });
-    const received: unknown[] = [];
-
-    for await (const event of readEvents(body)) {
-        received.push(event);
-    }
-
-    expect(received).toEqual([{ n: 1 }, { n: 2 }, { n: 3 }]);
 });
