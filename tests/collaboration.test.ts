@@ -67,14 +67,6 @@ const EDITS: Array<(actions: Actions, document: Document, random: Random) => voi
         return id && actions.removeGroup(id);
     },
     (actions, { shapes }, random) => {
-        const [source, target] = [
-            pick(Object.keys(shapes), random),
-            pick(Object.keys(shapes), random)
-        ];
-
-        return source && target && actions.addLink({ source, target });
-    },
-    (actions, { shapes }, random) => {
         const [id, parentShapeId] = [
             pick(Object.keys(shapes), random),
             pick(Object.keys(shapes), random)
@@ -240,30 +232,6 @@ describe('collaboration', () => {
         });
     });
 
-    it('preserves hidden links when the document is renamed before their shapes arrive', async () => {
-        const copies = await createCopies(3);
-        const [a, b, c] = copies;
-
-        edit(a, (actions) => actions.addShape(rectangle()));
-
-        const [id] = shownDocument(a).shapesIds;
-
-        deliver(b);
-        edit(b, (actions) => actions.addLink({ id: 'link', source: id }));
-        c.inbox.reverse();
-        deliver(c, 1);
-        expect(shownDocument(c).links.link).toBeUndefined();
-
-        edit(c, (actions) => actions.updateDocument({ id: DOCUMENT_ID, name: 'renamed' }));
-        expect(sharedState(c).links.link.source).toBe(id);
-        settle(copies);
-
-        copies.forEach((copy) => {
-            expect(shownDocument(copy).links.link.source).toBe(id);
-            expect(shownDocument(copy).name).toBe('renamed');
-        });
-    });
-
     it('starts every copy with the same content', async () => {
         const copies = await createCopies(3, (store) => {
             store.actions.addShape(rectangle());
@@ -272,7 +240,6 @@ describe('collaboration', () => {
             const [first, second] = store.state.currentDocument.shapesIds;
 
             store.actions.addGroup({ id: 'group', shapesIds: [first, second] });
-            store.actions.addLink({ id: 'link', source: first, target: second });
             store.actions.updateShape({ id: second, parentShapeId: first });
         });
 
@@ -374,7 +341,6 @@ describe('collaboration', () => {
         edit(a, (actions) => actions.removeShape(deleted));
         edit(b, (actions) => {
             actions.addGroup({ id: 'group', shapesIds: [kept, deleted] });
-            actions.addLink({ id: 'link', source: kept, target: deleted });
             actions.updateShape({ id: kept, parentShapeId: deleted });
         });
         settle(copies);
@@ -383,7 +349,6 @@ describe('collaboration', () => {
             const document = shownDocument(copy);
 
             expect(document.groups.group.shapesIds).toEqual([kept]);
-            expect(document.links.link).toBeUndefined();
             expect(document.shapes[kept].parentShapeId).toBeUndefined();
         });
     });

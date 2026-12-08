@@ -66,15 +66,6 @@ export function deleteShapes(currentDocument: Document, shapeIds: readonly strin
         }
     }
 
-    for (const link of Object.values(plain.links)) {
-        if (
-            (link.source !== undefined && removed.has(link.source)) ||
-            (link.target !== undefined && removed.has(link.target))
-        ) {
-            delete currentDocument.links[link.id];
-        }
-    }
-
     for (const shape of Object.values(plain.shapes)) {
         if (shape.parentShapeId !== undefined && removed.has(shape.parentShapeId)) {
             delete currentDocument.shapes[shape.id].parentShapeId;

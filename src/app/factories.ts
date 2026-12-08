@@ -25,7 +25,6 @@ import {
     groupsIds,
     selectedLayersIds,
     layersIds,
-    linksIds,
     guidesIds,
     selectedShapes,
     selectedShapesIds,
@@ -51,7 +50,6 @@ import {
     Grid,
     Group,
     Layer,
-    Link,
     Notification,
     Guide,
     Shape,
@@ -66,7 +64,6 @@ const componentSequence = new Sequence();
 const documentSequence = new Sequence();
 const groupSequence = new Sequence();
 const layerSequence = new Sequence();
-const linkSequence = new Sequence();
 const guideSequence = new Sequence();
 
 export const newApplicationName = (): string => `reactor-${Date.now()}`;
@@ -76,7 +73,6 @@ export const newDocumentName = (number = documentSequence.next()): string =>
     number === 1 ? 'Untitled' : `Untitled ${number}`;
 export const newGroupName = (): string => `group-${groupSequence.next()}`;
 export const newLayerName = (): string => `layer-${layerSequence.next()}`;
-export const newLinkName = (): string => `link-${linkSequence.next()}`;
 export const newGuideName = (): string => `guide-${guideSequence.next()}`;
 
 /** A name in a type's sequence, such as `rectangle-3`. */
@@ -201,18 +197,6 @@ export function createShape(input: ShapeInput & Pick<Shape, 'order' | 'name'>): 
     };
 }
 
-export function createLink(options: Partial<Link> = {}): Link {
-    return {
-        id: newId(),
-        locked: false,
-        name: newLinkName(),
-        selected: false,
-        visible: true,
-        type: 'arrow',
-        ...options
-    };
-}
-
 export function createGuide(options: Partial<Guide> = {}): Guide {
     return {
         id: newId(),
@@ -265,7 +249,6 @@ export function createDocument(options: Partial<Document> = {}): Document {
         groups: {},
         history: { canUndo: false, canRedo: false },
         layers: {},
-        links: {},
         locked: false,
         modified: new Date(),
         modifiedBy: getCurrentUserName(),
@@ -301,7 +284,6 @@ export function createDocument(options: Partial<Document> = {}): Document {
         groupsIds,
         selectedLayersIds,
         layersIds,
-        linksIds,
         guidesIds,
         selectedShapesIds,
         selectionExtent,

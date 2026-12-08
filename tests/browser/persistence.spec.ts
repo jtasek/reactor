@@ -86,7 +86,6 @@ test('migrates a legacy text shape, renders its content, and moves it out of loc
                 groups: {},
                 layers: {},
                 components: {},
-                links: {},
                 guides: {}
             }
         }
@@ -141,7 +140,6 @@ test('asks what to do with saved documents it cannot open, and imports them with
         groups: {},
         layers: {},
         components: {},
-        links: {},
         guides: {}
     });
     const label = {

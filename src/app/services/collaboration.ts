@@ -138,7 +138,7 @@ const isLocalOnly = (field: string) =>
 /** Document fields whose changes are shared and saved but do not date the document. */
 const UNDATED_FIELDS = new Set(['tagTones', 'deleted']);
 /** Collections whose shared form can differ from what this copy wrote, as by members it hides. */
-const REFERRING = new Set<Collection>(['groups', 'layers', 'components', 'links']);
+const REFERRING = new Set<Collection>(['groups', 'layers', 'components']);
 /** Collections other entities refer to. */
 const REFERABLE = new Set<Collection>(['shapes', 'components', 'variables', 'frames']);
 
@@ -1080,8 +1080,7 @@ export class Collaboration {
             variables: (entity) => refers(entity.get('alias')),
             groups: members,
             layers: members,
-            components: (entity) => members(entity) || refers(entity.get('parentId')),
-            links: (entity) => refers(entity.get('source')) || refers(entity.get('target'))
+            components: (entity) => members(entity) || refers(entity.get('parentId'))
         };
         const found: Array<[Collection, string]> = [];
 

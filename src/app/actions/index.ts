@@ -6,7 +6,6 @@ export * from './components';
 export * from './document';
 export * from './group';
 export * from './layer';
-export * from './link';
 export * from './routes';
 export * from './guide';
 export * from './search';

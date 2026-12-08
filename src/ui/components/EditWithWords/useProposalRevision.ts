@@ -11,7 +11,6 @@ const DRAFT_INPUTS = [
     'groups',
     'layers',
     'components',
-    'links',
     'guides',
     'variables',
     'dimensions',

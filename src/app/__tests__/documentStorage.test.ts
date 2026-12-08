@@ -1,10 +1,4 @@
-import {
-    createDocument,
-    createShape,
-    createGroup,
-    createComponent,
-    createLink
-} from '../factories';
+import { createDocument, createShape, createGroup, createComponent } from '../factories';
 import {
     SCHEMA_VERSION,
     migratePersistedState,
@@ -152,18 +146,16 @@ describe('document storage', () => {
         ).toBeNull();
     });
 
-    it('drops memberships and links that refer to missing shapes, as deleting them would', () => {
+    it('drops memberships that refer to missing shapes, as deleting them would', () => {
         const saved = fixture();
         const [shapeId] = Object.keys(saved.documents.d.shapes);
         const onRepair = vi.fn();
 
         saved.documents.d.groups.g = createGroup({ id: 'g', shapesIds: ['missing', shapeId] });
-        saved.documents.d.links.l = createLink({ id: 'l', source: 'missing' });
 
         const document = migratePersistedState(saved, onRepair)?.documents.d;
 
         expect(document?.groups.g.shapesIds).toEqual([shapeId]);
-        expect(document?.links).toEqual({});
         expect(onRepair).toHaveBeenCalled();
     });
 
