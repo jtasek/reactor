@@ -278,7 +278,12 @@ export function shapeGeometry(shape: Shape): ShapeInput {
                 ...(shape.variantMode ? { variantMode: shape.variantMode } : {}),
                 ...(shape.modeOverrides ? { modeOverrides: { ...shape.modeOverrides } } : {}),
                 position: { ...shape.position },
-                overrides: { ...shape.overrides }
+                overrides: Object.fromEntries(
+                    Object.entries(shape.overrides).map(([key, value]) => [
+                        key,
+                        value && typeof value === 'object' ? { ...value } : value
+                    ])
+                )
             };
         default:
             return assertNever(shape);
@@ -293,11 +298,15 @@ export function shapeGeometry(shape: Shape): ShapeInput {
 /** How a shape is drawn beyond its geometry, as it is copied: only what it sets. */
 export function shapeStyle(
     shape: Shape
-): Partial<Pick<Shape, 'opacity' | 'fill' | 'stroke' | 'fontColor'>> {
+): Partial<
+    Pick<Shape, 'opacity' | 'fill' | 'stroke' | 'borderWidth' | 'borderStyle' | 'fontColor'>
+> {
     return {
         ...(shape.opacity === undefined ? {} : { opacity: shape.opacity }),
         ...(shape.fill === undefined ? {} : { fill: shape.fill }),
         ...(shape.stroke === undefined ? {} : { stroke: shape.stroke }),
+        ...(shape.borderWidth === undefined ? {} : { borderWidth: shape.borderWidth }),
+        ...(shape.borderStyle === undefined ? {} : { borderStyle: shape.borderStyle }),
         ...(shape.fontColor === undefined ? {} : { fontColor: shape.fontColor })
     };
 }

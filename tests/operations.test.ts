@@ -785,4 +785,102 @@ describe('changing and deleting with operations', () => {
         });
         expect(document().shapes[first]).toBeDefined();
     });
+
+    it('validates mode keys on number and text variables when setDimension removes a mode', () => {
+        const { store, apply } = setup();
+        const dimensionId = store.actions.createDimension('Density')!;
+        const defaultMode = store.state.currentDocument.dimensions[dimensionId].defaultModeId;
+        store.actions.addDimensionMode({ dimensionId, name: 'Spacious' });
+        const wideMode = Object.keys(
+            store.state.currentDocument.dimensions[dimensionId].modes
+        ).find((id) => id !== defaultMode)!;
+        const spacing = store.actions.createVariable({
+            name: 'Spacing',
+            type: 'number',
+            value: 8
+        })!;
+        store.actions.setVariableDimension({ variableId: spacing, dimensionId });
+        store.actions.setVariableModeValue({ variableId: spacing, modeId: wideMode, value: 16 });
+
+        const removed = {
+            ...store.state.currentDocument.dimensions[dimensionId],
+            modes: {
+                [defaultMode]:
+                    store.state.currentDocument.dimensions[dimensionId].modes[defaultMode]
+            }
+        };
+        expect(apply([{ op: 'setDimension', dimension: removed }])).toMatchObject({
+            applied: false
+        });
+    });
+
+    it('keeps untouched instances visible when validating interactions alongside variable edits', () => {
+        const { store, document, apply, brand, first } = setupDocument();
+
+        store.actions.addComponent({
+            id: 'btn',
+            name: 'Button',
+            shapesIds: [first]
+        });
+        const variantId = store.actions.createComponentVariant('btn')!;
+        const added = apply([
+            {
+                op: 'addFrame',
+                key: 'screen',
+                frame: {
+                    name: 'Home',
+                    kind: 'screen',
+                    visible: true,
+                    locked: false,
+                    position: { x: 0, y: 100 },
+                    size: { width: 320, height: 480 }
+                }
+            },
+            {
+                op: 'addShape',
+                key: 'trigger',
+                shape: {
+                    type: 'instance',
+                    componentId: 'btn',
+                    parentFrameId: 'screen',
+                    position: { x: 10, y: 110 },
+                    overrides: {}
+                }
+            },
+            {
+                op: 'addShape',
+                key: 'target',
+                shape: {
+                    type: 'instance',
+                    componentId: 'btn',
+                    parentFrameId: 'screen',
+                    position: { x: 100, y: 110 },
+                    overrides: {}
+                }
+            }
+        ]);
+        expect(added.applied).toBe(true);
+        if (!added.applied) {
+            return;
+        }
+
+        const updated = apply([
+            { op: 'updateVariable', variable: brand, value: '#ff6600' },
+            {
+                op: 'updateShape',
+                shape: added.ids.trigger,
+                changes: {
+                    interactions: {
+                        activate: {
+                            type: 'changeVariant',
+                            instanceId: added.ids.target,
+                            variantId
+                        }
+                    }
+                }
+            }
+        ]);
+        expect(updated).toEqual({ applied: true, ids: {} });
+        expect(document().shapes[added.ids.trigger]).toBeDefined();
+    });
 });

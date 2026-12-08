@@ -314,6 +314,8 @@ export function writeClipboard(
                   }
                 : {}),
             ...shapeStyle(shape),
+            ...(shape.margin ? { margin: shape.margin } : {}),
+            ...(shape.sizing ? { sizing: shape.sizing } : {}),
             name: shape.name,
             rotation: shape.rotation,
             ...(shape.description === undefined ? {} : { description: shape.description }),

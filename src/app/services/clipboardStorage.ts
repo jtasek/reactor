@@ -7,7 +7,9 @@ import {
     text,
     readBindings,
     readShapeGeometry,
-    readShapeStyle
+    readShapeStyle,
+    readSides,
+    readSizing
 } from './documentStorage';
 
 export function readCopiedGroup(value: unknown, shapeCount: number, taken: Set<number>) {
@@ -47,6 +49,8 @@ export function readCopiedShape(value: unknown): ShapeInput {
     return {
         ...geometry,
         ...readShapeStyle(value, geometry),
+        ...(s.margin === undefined ? {} : { margin: readSides(s.margin) }),
+        ...(s.sizing === undefined ? {} : { sizing: readSizing(s.sizing) }),
         name: text(s.name),
         rotation: s.rotation === undefined ? 0 : number(s.rotation),
         ...(s.description === undefined ? {} : { description: text(s.description) }),

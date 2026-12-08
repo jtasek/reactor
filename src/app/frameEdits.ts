@@ -98,6 +98,7 @@ function addFrame(context: Context, input: Extract<FrameEdit, { kind: 'add' | 'p
             position,
             size: input.kind === 'add' ? input.size : input.frame.size,
             ...(source?.parentFrameId === undefined ? {} : { parentFrameId: source.parentFrameId }),
+            ...(source?.margin ? { margin: { ...source.margin } } : {}),
             ...(source?.sizing ? { sizing: source.sizing } : {}),
             ...(source?.stack ? { stack: source.stack } : {}),
             ...(source?.modeOverrides ? { modeOverrides: source.modeOverrides } : {}),
@@ -178,12 +179,17 @@ function framePasteOperations(
     const emitted = new Set([copied.frame.id]);
 
     while (pending.size > 0) {
+        let progressed = false;
         for (const [id, child] of pending) {
             if (child.parentFrameId !== undefined && emitted.has(child.parentFrameId)) {
                 ordered.push(child);
                 emitted.add(id);
                 pending.delete(id);
+                progressed = true;
             }
+        }
+        if (!progressed) {
+            break;
         }
     }
 

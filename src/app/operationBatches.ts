@@ -214,6 +214,7 @@ function stage(
         ].some((container) => container.locked && container.shapesIds.includes(id));
 
     const retained = new Map<string, Set<string>>();
+    const stagedGroupIndices = new Map<string, number>();
     /** Property IDs instances of a component here already hold values for, found once per batch. */
     const retainedOverrideIds = (componentId: string) => {
         let ids = retained.get(componentId);
@@ -709,7 +710,7 @@ function stage(
     if (dimensionIds.size) {
         Object.values(variables).forEach((variable) => {
             if (
-                variable.type === 'color' &&
+                variable.type !== 'boolean' &&
                 variable.dimensionId &&
                 dimensionIds.has(variable.dimensionId)
             )
@@ -1010,6 +1011,7 @@ function stage(
 
         readEntity('groups', group);
         shapesIds.forEach((id) => inGroups.add(id));
+        stagedGroupIndices.set(group.id, index);
         staged.groups.push(group);
     };
 
@@ -1218,7 +1220,8 @@ function stage(
         ) {
             const index = parentChange
                 ? changed.get(record('shapes', parentChange.id))!
-                : operations.findIndex((op) => op.op === 'addGroup');
+                : (stagedGroupIndices.get(group.id) ??
+                  operations.findIndex((op) => op.op === 'addGroup'));
             throw problem(
                 index,
                 'A group must stay in one frame. Reparent all of its shapes together.'
@@ -1558,7 +1561,7 @@ function stage(
         const proposed: Document = {
             ...document,
             frames: { ...frames },
-            shapes: { ...(projected?.shapes ?? document.shapes) },
+            shapes: { ...document.shapes, ...(projected?.shapes ?? {}) },
             components: { ...document.components }
         };
         staged.frames.forEach((frame) => (proposed.frames[frame.id] = frame));

@@ -64,6 +64,7 @@ import {
     isShapeLocked,
     isShapeVisible,
     shapeGeometry,
+    shapeGeometryKey,
     boxCenter,
     angleBetween,
     movedEdges,
@@ -289,6 +290,8 @@ export const detachInstances: ActionWithParam<string[]> = ({ state }, instanceId
             const copy = createShape({
                 ...shapeGeometry(shown),
                 ...shapeStyle(shown),
+                ...(shown.margin ? { margin: { ...shown.margin } } : {}),
+                ...(shown.sizing ? { sizing: structuredClone(json(shown.sizing)) } : {}),
                 name: nextShapeName(Object.values(untracked(document).shapes), shown.type),
                 order: orders[memberIndex],
                 rotation: shown.rotation,
@@ -1022,11 +1025,20 @@ export const updateShape = (
         return;
     }
 
-    unbindEditedProperties(shape, Object.keys(options));
-    if (shape.type === 'text' && 'value' in options && !('template' in options)) {
+    const beforeGeometry = shapeGeometryKey(shape);
+    const { selected, ...rest } = options;
+
+    unbindEditedProperties(shape, Object.keys(rest));
+    if (shape.type === 'text' && 'value' in rest && !('template' in rest)) {
         delete shape.template;
     }
-    Object.assign(shape, options);
+    Object.assign(shape, rest);
+    if (selected !== undefined) {
+        setShapeSelected(state.currentDocument, shape.id, selected);
+    }
+    if (shapeGeometryKey(shape) !== beforeGeometry) {
+        delete shape.bounds;
+    }
 };
 
 /**
