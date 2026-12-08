@@ -89,7 +89,9 @@ async function loadState(db: Db, documentId: string, document: Y.Doc) {
  * document is due a snapshot, the content saved before is kept as one first, so
  * each snapshot holds the document as it was before a stretch of changes.
  */
-async function saveEncodedState(db: Db, documentId: string, state: Buffer, now: Date) {
+async function saveState(db: Db, documentId: string, document: Y.Doc, now: Date) {
+    const state = Buffer.from(Y.encodeStateAsUpdate(document));
+
     await db.transaction().execute(async (trx) => {
         const updated = await trx
             .updateTable('documents')
@@ -131,10 +133,6 @@ async function saveEncodedState(db: Db, documentId: string, state: Buffer, now: 
     });
 }
 
-async function saveState(db: Db, documentId: string, document: Y.Doc, now: Date) {
-    await saveEncodedState(db, documentId, Buffer.from(Y.encodeStateAsUpdate(document)), now);
-}
-
 /**
  * Shares documents between the copies of the editor that have them open, through
  * a WebSocket at `SYNC_PATH`, and saves them in the database. The upgrade needs
@@ -170,8 +168,6 @@ export function createSync({
     now?: () => Date;
 }) {
     const sockets = new Map<string, number>();
-    const inFlightStores = new Set<Promise<void>>();
-    const savedOnClose = new Set<string>();
     let closed = false;
     let closing: Promise<void> | undefined;
     const served = () =>
@@ -225,24 +221,13 @@ export function createSync({
             dropNewerVersions(document, served());
         },
         async onStoreDocument({ documentName, document }) {
-            const run = (async () => {
-                try {
-                    await saveState(db, documentName, document, now());
-                    if (closed) {
-                        savedOnClose.add(documentName);
-                    }
-                    saved('ok');
-                } catch (error) {
-                    saved('failed');
-                    log.error(error, `Document ${documentName} could not be saved`);
-                    throw error;
-                }
-            })();
-            inFlightStores.add(run);
             try {
-                await run;
-            } finally {
-                inFlightStores.delete(run);
+                await saveState(db, documentName, document, now());
+                saved('ok');
+            } catch (error) {
+                saved('failed');
+                log.error(error, `Document ${documentName} could not be saved`);
+                throw error;
             }
         }
     });
@@ -319,7 +304,12 @@ export function createSync({
             return;
         }
 
-        if (socket.destroyed || closed) {
+        if (socket.destroyed) {
+            return;
+        }
+        if (closed) {
+            refuseUpgrade(socket, 503, 'Service Unavailable');
+
             return;
         }
 
@@ -507,15 +497,14 @@ export function createSync({
             }
             closed = true;
             closing = (async () => {
-                // Capture states before closing connections may trigger unloads.
-                const openDocs = new Map(
-                    [...hocuspocus.documents.values()].map((document) => [
-                        document.name,
-                        Buffer.from(Y.encodeStateAsUpdate(document))
-                    ])
+                const documents = [...hocuspocus.documents.values()];
+                // Pending stores start now; the final save below waits behind them on each document's save lock.
+                const stored = documents.map((document) =>
+                    document.isLoading
+                        ? undefined
+                        : hocuspocus.debouncer.executeNow(`onStoreDocument-${document.name}`)
                 );
                 hocuspocus.closeConnections();
-                hocuspocus.flushPendingStores();
                 for (const client of server.clients) {
                     client.close(1001, 'Server shutting down');
                     setTimeout(() => {
@@ -525,14 +514,13 @@ export function createSync({
                     }, 200).unref();
                 }
                 server.close();
-                // Drain in-flight Hocuspocus stores so they neither race nor outlive DB shutdown.
-                while (inFlightStores.size > 0) {
-                    await Promise.allSettled([...inFlightStores]);
-                }
+                await Promise.allSettled(stored);
                 await Promise.all(
-                    [...openDocs.entries()]
-                        .filter(([name]) => !savedOnClose.has(name))
-                        .map(([name, state]) => saveEncodedState(db, name, state, now()))
+                    documents.map((document) =>
+                        document.saveMutex.runExclusive(() =>
+                            saveState(db, document.name, document, now())
+                        )
+                    )
                 );
             })();
 

@@ -356,3 +356,11 @@ it('does not leak socket slots when upgrades abort mid-flight', async () => {
     // The user must still be able to connect cleanly without hitting 429.
     expect(await upgrade(served, { origin: ORIGIN, cookie: ada.cookie })).toBe(101);
 });
+
+it('refuses new sync sockets once the sync is closing', async () => {
+    const { served, ada } = await start();
+
+    await served.sync.close();
+
+    expect(await upgrade(served, { origin: ORIGIN, cookie: ada.cookie })).toBe(503);
+});

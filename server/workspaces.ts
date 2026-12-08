@@ -70,18 +70,7 @@ export async function workspaceRole(db: Db, userId: string, workspaceId: string)
     return found?.role;
 }
 
-/** The workspace a document is in, or undefined when there is no such document. */
-export async function documentWorkspace(db: Db, documentId: string) {
-    const document = await db
-        .selectFrom('documents')
-        .select('workspace_id')
-        .where('id', '=', documentId)
-        .executeTakeFirst();
-
-    return document?.workspace_id;
-}
-
-/** The user's role on a document and its workspace, or undefined when they have none. */
+/** The user's role on a document and the document's workspace, or undefined when they have none. */
 export async function documentAccess(db: Db, userId: string, documentId: string) {
     return db
         .selectFrom('documents as document')
