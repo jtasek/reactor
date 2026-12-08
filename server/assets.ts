@@ -100,15 +100,34 @@ async function roomForAsset(
     trx: Db,
     { documentId, hash, bytes, quota }: AssetToAdd
 ): Promise<'room' | Exclude<AddedAsset, 'added'>> {
-    const workspace = await trx
-        .selectFrom('workspaces')
-        .innerJoin('documents', 'documents.workspace_id', 'workspaces.id')
-        .select('workspaces.id')
-        .where('documents.id', '=', documentId)
-        .forUpdate()
+    const found = await trx
+        .selectFrom('documents')
+        .select('workspace_id')
+        .where('id', '=', documentId)
         .executeTakeFirst();
 
-    if (!workspace) {
+    if (!found) {
+        return 'noDocument';
+    }
+
+    // Lock the workspace first, then the document, matching prototypeLinks/members lock order
+    // so concurrent uploads and workspace mutations cannot deadlock.
+    const workspace = await trx
+        .selectFrom('workspaces')
+        .select('id')
+        .where('id', '=', found.workspace_id)
+        .forUpdate()
+        .executeTakeFirst();
+    const document =
+        workspace &&
+        (await trx
+            .selectFrom('documents')
+            .select('id')
+            .where('id', '=', documentId)
+            .forUpdate()
+            .executeTakeFirst());
+
+    if (!workspace || !document) {
         return 'noDocument';
     }
 

@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { accountReach } from '../../server/accountDeletion';
 import { findLink, serve, type DocumentSummary } from './support';
 
 type Served = Awaited<ReturnType<typeof serve>>;
@@ -177,4 +178,34 @@ it('still deletes the account when closing its connections fails', async () => {
 
     expect((await deleteAccount(served, ada.cookie)).status).toBe(200);
     expect(await userId(served, 'ada@example.com')).toBeUndefined();
+});
+
+it('keeps pending invitations intact if beforeDelete runs without completing deletion', async () => {
+    const served = await serve();
+    await served.user('ada@example.com');
+    const cy = await served.user('cy@example.com');
+    const adaId = (await userId(served, 'ada@example.com'))!;
+    const cyId = (await userId(served, 'cy@example.com'))!;
+
+    await served.db
+        .insertInto('workspace_invitations')
+        .values({
+            id: 'pending-ada',
+            workspace_id: cy.personal.id,
+            email: 'ada@example.com',
+            role: 'viewer',
+            token_hash: 'pending-ada-hash',
+            created_by: cyId,
+            expires_at: new Date(Date.now() + 60_000)
+        })
+        .execute();
+
+    // Reading reach before deletion must be read-only; deletion happens only when finish() runs.
+    const finish = await accountReach(served.db, adaId, 'ada@example.com');
+    expect(await served.db.selectFrom('workspace_invitations').select('id').execute()).toEqual([
+        { id: 'pending-ada' }
+    ]);
+
+    await finish();
+    expect(await served.db.selectFrom('workspace_invitations').select('id').execute()).toEqual([]);
 });

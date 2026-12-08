@@ -13,6 +13,7 @@ import { LEGAL_VERSION } from '../src/shared/legal.ts';
 /** The header that carries the client's address, set only by `authHandler`. */
 const CLIENT_ADDRESS = 'x-reactor-client-address';
 const PASSWORD_RESET_SECONDS = 60 * 60;
+const CLOSING_ENTRY_TTL_MS = 5 * 60 * 1000;
 
 /**
  * Accounts and sessions, stored in the `auth` schema of `db`. People sign up with
@@ -40,7 +41,13 @@ export function createAuth({
     socialProviders?: SocialProviders;
     connections?: () => AccountConnections;
 }) {
-    const closing = new Map<string, Awaited<ReturnType<typeof accountReach>>>();
+    const closing = new Map<
+        string,
+        {
+            close: Awaited<ReturnType<typeof accountReach>>;
+            timer: ReturnType<typeof setTimeout>;
+        }
+    >();
     const auth = betterAuth({
         baseURL,
         basePath: '/api/auth',
@@ -71,17 +78,31 @@ export function createAuth({
             deleteUser: {
                 enabled: true,
                 beforeDelete: async (user) => {
-                    closing.set(user.id, await accountReach(db, user.id, user.email));
+                    const previous = closing.get(user.id);
+                    if (previous) {
+                        clearTimeout(previous.timer);
+                    }
+                    const close = await accountReach(db, user.id, user.email);
+                    const timer = setTimeout(() => {
+                        if (closing.get(user.id)?.timer === timer) {
+                            closing.delete(user.id);
+                        }
+                    }, CLOSING_ENTRY_TTL_MS);
+                    timer.unref();
+                    closing.set(user.id, { close, timer });
                 },
                 afterDelete: async (user) => {
-                    const close = closing.get(user.id);
+                    const entry = closing.get(user.id);
                     const open = connections?.();
 
-                    closing.delete(user.id);
+                    if (entry) {
+                        clearTimeout(entry.timer);
+                        closing.delete(user.id);
+                    }
 
                     // The account is gone either way; the sync's session check closes what this misses.
-                    if (close && open) {
-                        await close(open).catch(() => undefined);
+                    if (entry) {
+                        await entry.close(open).catch(() => undefined);
                     }
                 }
             }

@@ -313,3 +313,46 @@ it('rechecks idle connections when membership changes outside this server', asyn
     await vi.waitFor(() => expect(viewer.closed).toHaveBeenCalled());
     expect(owner.closed).not.toHaveBeenCalled();
 });
+
+it('closes active sockets and persists open documents cleanly on sync.close()', async () => {
+    const { served, ada, plan } = await start();
+    const copy = open(served, ada.cookie, plan.id);
+    expect(await copy.outcome).toBe('synced');
+
+    copy.document.getText('notes').insert(0, 'Saved on shutdown');
+    await vi.waitFor(async () => {
+        const current = await served.sync.currentState(plan.id);
+        const probe = new Y.Doc();
+        Y.applyUpdate(probe, current);
+        expect(notes(probe)).toBe('Saved on shutdown');
+    });
+
+    await Promise.all([served.sync.close(), served.sync.close()]);
+    await vi.waitFor(() => expect(copy.closed).toHaveBeenCalled());
+
+    const saved = await served.db
+        .selectFrom('document_states')
+        .select('state')
+        .where('document_id', '=', plan.id)
+        .executeTakeFirstOrThrow();
+    const restored = new Y.Doc();
+    Y.applyUpdate(restored, new Uint8Array(saved.state));
+    expect(notes(restored)).toBe('Saved on shutdown');
+});
+
+it('does not leak socket slots when upgrades abort mid-flight', async () => {
+    const { served, ada } = await start();
+
+    // Start and immediately destroy more than MAX_SOCKETS_PER_USER (16) raw upgrades.
+    for (let i = 0; i < 20; i++) {
+        const socket = new WebSocket(served.syncURL, {
+            headers: { origin: ORIGIN, cookie: ada.cookie }
+        });
+        socket.on('error', () => {});
+        socket.terminate();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    // The user must still be able to connect cleanly without hitting 429.
+    expect(await upgrade(served, { origin: ORIGIN, cookie: ada.cookie })).toBe(101);
+});

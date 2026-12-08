@@ -8,7 +8,13 @@ import type { Database, Log } from './schema.ts';
  * replaced by the next query, instead of ending the process.
  */
 export function openPool(connectionString: string, log: Pick<Log, 'error'>) {
-    const pool = new pg.Pool({ connectionString });
+    const pool = new pg.Pool({
+        connectionString,
+        max: 20,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 10_000,
+        statement_timeout: 30_000
+    });
 
     pool.on('error', (error) => log.error(error, 'An idle database connection failed'));
 

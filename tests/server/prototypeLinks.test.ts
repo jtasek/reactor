@@ -1,5 +1,6 @@
 import { sql } from 'kysely';
 import { serve, type DocumentSummary } from './support';
+import { recordSession } from '../../server/repositories/prototypeLinks';
 import { PREVIEW_PROTOCOL_VERSION } from '../../src/shared/previewProtocol';
 
 const PREVIEW = 'https://app.prototype.test';
@@ -64,7 +65,7 @@ it('publishes a validated immutable snapshot, opens without cookies and revokes 
     expect(opened.status).toBe(200);
     expect(opened.headers.get('access-control-allow-origin')).toBe(PREVIEW);
     expect(opened.headers.get('access-control-allow-credentials')).toBeNull();
-    expect(opened.headers.get('cache-control')).toBe('no-store');
+    expect(opened.headers.get('cache-control')).toBe('no-store, no-transform');
     const snapshot = await opened.json();
     expect(snapshot.version).toBe(PREVIEW_PROTOCOL_VERSION);
     expect(snapshot.application.documentId).toBe(link.id);
@@ -273,4 +274,67 @@ it('marks snapshots from another preview version as outdated instead of opening 
     ).json();
     expect(listed).toMatchObject({ id: created.id, outdated: true });
     expect(listed.version).toBeUndefined();
+});
+
+it('rate-limits public prototype opens, disables compression transforms, and deduplicates session counts', async () => {
+    const server = await serve({
+        previewOrigin: PREVIEW,
+        prototypeOpenLimits: { perAddress: 2, total: 10, windowMs: 60_000 }
+    });
+    const admin = await server.user('admin@example.com');
+    const document = await server.json<DocumentSummary>(
+        server.call('POST', `/workspaces/${admin.personal.id}/documents`, {
+            cookie: admin.cookie,
+            body: { name: 'App' }
+        })
+    );
+    const created = await (
+        await server.call('POST', `/documents/${document.id}/prototype-links`, {
+            cookie: admin.cookie,
+            body: {
+                name: 'Shared',
+                application: {
+                    documentId: document.id,
+                    images: {},
+                    screens: [
+                        { id: 's', name: 'Home', x: 0, y: 0, width: 390, height: 844, nodes: [] }
+                    ]
+                }
+            }
+        })
+    ).json();
+    const token = new URL(created.url).hash.slice(1);
+    const open = () =>
+        server.call('POST', '/prototype-links/open', {
+            body: { token },
+            headers: { origin: PREVIEW }
+        });
+
+    const first = await open();
+    expect(first.status).toBe(200);
+    expect(first.headers.get('cache-control')).toBe('no-store, no-transform');
+    expect((await open()).status).toBe(200);
+    const limited = await open();
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toEqual({ code: 'TOO_MANY_REQUESTS' });
+
+    // Duplicate recordSession at the exact same timestamp returns false instead of over-counting.
+    const now = new Date('2026-12-08T12:00:00Z');
+    const since = new Date(now.getTime() - 30 * 60 * 1000);
+    expect(
+        await recordSession(
+            server.db,
+            { linkId: created.id, player: 'player-hash', byAuthor: false },
+            since,
+            now
+        )
+    ).toBe(true);
+    expect(
+        await recordSession(
+            server.db,
+            { linkId: created.id, player: 'player-hash', byAuthor: false },
+            new Date(now.getTime() + 1000),
+            now
+        )
+    ).toBe(false);
 });

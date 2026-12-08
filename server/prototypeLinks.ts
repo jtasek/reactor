@@ -16,12 +16,52 @@ const STATUS: Record<ShareProblem, number> = {
 export const sendsPrototypeSnapshot = (req: Request) =>
     req.method === 'POST' && /^\/documents\/[^/]+\/prototype-links\/?$/i.test(req.path);
 
+export interface PrototypeOpenLimits {
+    perAddress: number;
+    total: number;
+    windowMs: number;
+}
+
+export const PROTOTYPE_OPEN_LIMITS: PrototypeOpenLimits = {
+    perAddress: 60,
+    total: 600,
+    windowMs: 60 * 1000
+};
+
 /** Mounted before cookie authentication: the random capability grants this snapshot only. */
-export function publicPrototypeLinks(db: Db, previewOrigin?: string, measured?: Measured) {
+export function publicPrototypeLinks(
+    db: Db,
+    previewOrigin?: string,
+    measured?: Measured & { openLimits?: PrototypeOpenLimits }
+) {
     const api = express.Router();
     const service = createPrototypeLinkService(db, measured);
+    const limits = measured?.openLimits ?? PROTOTYPE_OPEN_LIMITS;
+    const clock = measured?.now ?? (() => new Date());
+    let windowStart = 0;
+    let total = 0;
+    const perAddress = new Map<string, number>();
+
+    const admitted = (address: string) => {
+        const current = clock().getTime();
+        if (current - windowStart >= limits.windowMs) {
+            windowStart = current;
+            total = 0;
+            perAddress.clear();
+        }
+        const sent = perAddress.get(address) ?? 0;
+        if (total >= limits.total || sent >= limits.perAddress) {
+            return false;
+        }
+        total++;
+        perAddress.set(address, sent + 1);
+
+        return true;
+    };
+
     api.use('/prototype-links/open', (req, res, next) => {
-        res.set('Cache-Control', 'no-store');
+        // `no-transform` also avoids gzip CPU amplification on large base64 image snapshots.
+        res.set('Cache-Control', 'no-store, no-transform');
         res.set('Referrer-Policy', 'no-referrer');
         res.set('Vary', 'Origin');
         if (!previewOrigin || req.headers.origin !== previewOrigin) {
@@ -34,6 +74,11 @@ export function publicPrototypeLinks(db: Db, previewOrigin?: string, measured?: 
         res.set('Access-Control-Allow-Headers', 'Content-Type');
         if (req.method === 'OPTIONS') {
             res.sendStatus(204);
+
+            return;
+        }
+        if (!admitted(req.ip ?? '')) {
+            res.status(429).json({ code: 'TOO_MANY_REQUESTS' });
 
             return;
         }

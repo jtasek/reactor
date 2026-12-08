@@ -1,4 +1,9 @@
-import { prototypeLinks, publicPrototypeLinks, sendsPrototypeSnapshot } from './prototypeLinks.ts';
+import {
+    prototypeLinks,
+    publicPrototypeLinks,
+    sendsPrototypeSnapshot,
+    type PrototypeOpenLimits
+} from './prototypeLinks.ts';
 import { createMembers, type AccessChanged } from './members.ts';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { fromNodeHeaders } from 'better-auth/node';
@@ -20,8 +25,8 @@ import {
     listDocuments,
     ensurePersonalWorkspace,
     workspaceRole,
+    documentAccess,
     documentRole,
-    documentWorkspace,
     listWorkspaces
 } from './workspaces.ts';
 import { createAi, sendsAiRequest, type AiLimits } from './ai.ts';
@@ -104,6 +109,7 @@ export function createApi({
     assetQuota = WORKSPACE_ASSET_BYTES,
     ai,
     previewOrigin,
+    prototypeOpenLimits,
     history,
     metrics = noMetrics,
     now = () => new Date()
@@ -114,6 +120,7 @@ export function createApi({
     /** The time deletions are dated with; a test may move it on. */
     now?: () => Date;
     previewOrigin?: string;
+    prototypeOpenLimits?: PrototypeOpenLimits;
     auth: Auth;
     origin: string;
     onDeleted?: (documentId: string) => void;
@@ -126,7 +133,14 @@ export function createApi({
     ai?: { provider: AiProvider; limits?: AiLimits };
 }) {
     const api = express.Router();
-    api.use(publicPrototypeLinks(db, previewOrigin, { metrics, log, now }));
+    api.use(
+        publicPrototypeLinks(db, previewOrigin, {
+            metrics,
+            log,
+            now,
+            openLimits: prototypeOpenLimits
+        })
+    );
 
     // Only public provider names, so signed-out people see the configured sign-in choices.
     api.get('/sign-in/providers', (_req, res) => {
@@ -161,10 +175,9 @@ export function createApi({
 
     /** The user's role on a document and its workspace, when they may read it. */
     const readableDocument = async (userId: string, documentId: string) => {
-        const role = await documentRole(db, userId, documentId);
-        const workspaceId = allows(role, 'viewer')
-            ? await documentWorkspace(db, documentId)
-            : undefined;
+        const access = await documentAccess(db, userId, documentId);
+        const role = access?.role;
+        const workspaceId = allows(role, 'viewer') ? access?.workspaceId : undefined;
 
         return { role, workspaceId };
     };
@@ -190,7 +203,7 @@ export function createApi({
 
     api.use(legalAgreement(db));
     api.use(requireTerms(db));
-    api.use(prototypeLinks(db, previewOrigin, { metrics, log }));
+    api.use(prototypeLinks(db, previewOrigin, { metrics, log, now }));
     api.use(feedbackRoutes(db, { metrics, now }));
     api.use(createInvitations(db));
     api.use(createMembers(db, onAccessChanged, log));

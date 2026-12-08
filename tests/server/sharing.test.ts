@@ -1,4 +1,5 @@
 import { sql } from 'kysely';
+import { deleteExpiredInvitations } from '../../server/invitations';
 import { serve } from './support';
 
 type Invitation = { id: string; token: string; email: string; role: string; expiresAt: string };
@@ -275,4 +276,27 @@ it('does not downgrade an existing admin when accepting an invitation', async ()
         role: string;
     }>`select role from workspace_members where workspace_id = ${admin.personal.id}`.execute(db);
     expect(rows.rows).toEqual([{ role: 'admin' }]);
+});
+
+it('prunes expired pending invitations while keeping active and accepted ones', async () => {
+    const { create, accept, db } = await setup();
+    const expired = (await (await create('viewer', 'old@example.com')).json()) as Invitation;
+    const active = (await (await create('viewer', 'active@example.com')).json()) as Invitation;
+    const accepted = (await (await create('editor', 'recipient@example.com')).json()) as Invitation;
+    expect((await accept(accepted.token)).status).toBe(200);
+
+    await db
+        .updateTable('workspace_invitations')
+        .set({ expires_at: new Date(0) })
+        .where('id', 'in', [expired.id, accepted.id])
+        .execute();
+
+    await deleteExpiredInvitations(db, new Date());
+
+    const remaining = await db
+        .selectFrom('workspace_invitations')
+        .select('id')
+        .orderBy('id')
+        .execute();
+    expect(remaining.map((row) => row.id)).toEqual([active.id, accepted.id].sort());
 });

@@ -5,6 +5,7 @@ import { Kysely, PostgresDialect, type KyselyPlugin } from 'kysely';
 import { PGliteDialect } from 'kysely-pglite-dialect';
 import pg from 'pg';
 import { createApi } from '../../server/api';
+import type { PrototypeOpenLimits } from '../../server/prototypeLinks';
 import { listFeedback } from '../../server/feedback';
 import { authHandler, createAuth, migrateAuth } from '../../server/auth';
 import { migrateApp } from '../../server/migrations';
@@ -254,6 +255,7 @@ let clients = 0;
 
 export interface ServeOptions {
     previewOrigin?: string;
+    prototypeOpenLimits?: PrototypeOpenLimits;
     socialProviders?: Parameters<typeof createAuth>[0]['socialProviders'];
     databasePlugins?: KyselyPlugin[];
     sessionCheck?: number;
@@ -288,6 +290,7 @@ export async function serve(options: ServeOptions = {}) {
 export async function startServer({
     socialProviders,
     previewOrigin,
+    prototypeOpenLimits,
     sessionCheck,
     editorVersion,
     now,
@@ -347,6 +350,7 @@ export async function startServer({
             log,
             assetQuota,
             previewOrigin,
+            prototypeOpenLimits,
             ai
         })
     );

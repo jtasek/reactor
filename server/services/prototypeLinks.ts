@@ -100,55 +100,66 @@ export function createPrototypeLinkService(
             if (!permitted.ok) {
                 return permitted;
             }
-            const links = await repository.listLinks(db, documentId, new Date());
+            const links = await repository.listLinks(db, documentId, clock());
 
             return { ok: true as const, links: links.map(described) };
         },
-        create: (actorId: string, documentId: string, body: unknown) =>
-            db.transaction().execute(async (tx) => {
+        create: async (actorId: string, documentId: string, body: unknown) => {
+            // Check access and validate/serialize the snapshot before acquiring row locks.
+            const pre = await access(db, actorId, documentId, false);
+            if (!pre.ok) {
+                return pre;
+            }
+            if (
+                !body ||
+                typeof body !== 'object' ||
+                !('name' in body) ||
+                typeof body.name !== 'string' ||
+                !body.name.trim() ||
+                body.name.trim().length > 200 ||
+                !('application' in body)
+            ) {
+                published('invalid');
+
+                return failed('INVALID_SNAPSHOT');
+            }
+            const id = randomUUID();
+            const read = () => {
+                try {
+                    const application = readPreview(body.application);
+
+                    return application.documentId === documentId && application.screens.length
+                        ? application
+                        : null;
+                } catch {
+                    return null;
+                }
+            };
+            const application = read();
+            if (!application) {
+                published('invalid');
+
+                return failed('INVALID_SNAPSHOT');
+            }
+            const name = body.name.trim();
+            const snapshot = JSON.stringify({
+                version: PREVIEW_PROTOCOL_VERSION,
+                application: { ...application, documentId: id }
+            });
+            const size = Buffer.byteLength(snapshot);
+            const rawStarted =
+                'started' in body && typeof body.started === 'string'
+                    ? new Date(body.started)
+                    : null;
+
+            return db.transaction().execute(async (tx) => {
                 const permitted = await access(tx, actorId, documentId);
                 if (!permitted.ok) {
                     return permitted;
                 }
-                if (
-                    !body ||
-                    typeof body !== 'object' ||
-                    !('name' in body) ||
-                    typeof body.name !== 'string' ||
-                    !body.name.trim() ||
-                    body.name.trim().length > 200 ||
-                    !('application' in body)
-                ) {
-                    published('invalid');
-
-                    return failed('INVALID_SNAPSHOT');
-                }
-                const id = randomUUID();
-                const read = () => {
-                    try {
-                        const application = readPreview(body.application);
-
-                        return application.documentId === documentId && application.screens.length
-                            ? application
-                            : null;
-                    } catch {
-                        return null;
-                    }
-                };
-                const application = read();
-                if (!application) {
-                    published('invalid');
-
-                    return failed('INVALID_SNAPSHOT');
-                }
-                const snapshot = JSON.stringify({
-                    version: PREVIEW_PROTOCOL_VERSION,
-                    application: { ...application, documentId: id }
-                });
-                const now = new Date();
+                const now = clock();
                 await repository.removeExpired(tx, permitted.workspaceId, now);
                 const links = await repository.workspaceLinks(tx, permitted.workspaceId);
-                const size = Buffer.byteLength(snapshot);
                 if (
                     links.filter((link) => link.document_id === documentId).length >=
                         MAX_DOCUMENT_LINKS ||
@@ -163,22 +174,18 @@ export function createPrototypeLinkService(
                     id,
                     document_id: documentId,
                     workspace_id: permitted.workspaceId,
-                    name: body.name.trim(),
+                    name,
                     token_hash: tokenHash(token),
                     snapshot,
                     version: PREVIEW_PROTOCOL_VERSION,
                     size,
                     expires_at: new Date(now.getTime() + LINK_LIFETIME_MS)
                 });
-                const started =
-                    'started' in body && typeof body.started === 'string'
-                        ? new Date(body.started)
-                        : null;
                 const startedAt =
-                    started &&
-                    started <= now &&
-                    now.getTime() - started.getTime() <= OLDEST_START_MS
-                        ? started
+                    rawStarted &&
+                    rawStarted <= now &&
+                    now.getTime() - rawStarted.getTime() <= OLDEST_START_MS
+                        ? rawStarted
                         : null;
                 await repository.recordShare(tx, {
                     link_id: id,
@@ -205,7 +212,8 @@ export function createPrototypeLinkService(
                 }
 
                 return { ok: true as const, link: described(link), token };
-            }),
+            });
+        },
         revoke: (actorId: string, documentId: string, id: string) =>
             db.transaction().execute(async (tx) => {
                 const permitted = await access(tx, actorId, documentId);

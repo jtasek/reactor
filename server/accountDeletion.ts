@@ -9,17 +9,12 @@ export interface AccountConnections {
 /**
  * Deleting an account deletes the workspaces it owns, with their documents,
  * history and shared links, and its memberships of others' workspaces, through the
- * tables' cascades; invitations still waiting for its email address go here. Read
- * before the account goes, the returned function then disconnects everyone from the
- * deleted documents and the person from the rest.
+ * tables' cascades. Read before the account goes (without mutating anything), the
+ * returned function then deletes pending invitations for its email and disconnects
+ * everyone from the deleted documents and the person from the rest.
  */
 export async function accountReach(db: Db, userId: string, email: string) {
-    await db
-        .deleteFrom('workspace_invitations')
-        .where('email', '=', email.trim().toLowerCase())
-        .where('accepted_at', 'is', null)
-        .execute();
-
+    const normalizedEmail = email.trim().toLowerCase();
     const owned = await db
         .selectFrom('documents')
         .innerJoin('workspaces', 'workspaces.id', 'documents.workspace_id')
@@ -36,7 +31,17 @@ export async function accountReach(db: Db, userId: string, email: string) {
         )
         .execute();
 
-    return async (connections: AccountConnections) => {
+    return async (connections?: AccountConnections) => {
+        await db
+            .deleteFrom('workspace_invitations')
+            .where('email', '=', normalizedEmail)
+            .where('accepted_at', 'is', null)
+            .execute();
+
+        if (!connections) {
+            return;
+        }
+
         for (const { id } of owned) {
             connections.closeDocument(id);
         }

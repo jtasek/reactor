@@ -86,17 +86,25 @@ server.on('error', (err) => {
     process.exit(1);
 });
 
+let shuttingDown = false;
 const shutdown = () => {
+    if (shuttingDown) {
+        return;
+    }
+    shuttingDown = true;
     // The watching compiler would keep the process running.
     const closed = Promise.all([
         accounts?.sync.close(),
         new Promise((resolve) => devMiddleware.close(resolve))
-    ]);
+    ]).catch((err) => {
+        console.error(err);
+    });
 
     hotMiddleware.close();
     server.close(() => {
         closed.then(() => accounts?.close()).finally(() => process.exit(0));
     });
+    server.closeIdleConnections();
     // Force-exit if connections do not drain in time.
     setTimeout(() => process.exit(1), 10000).unref();
 };
