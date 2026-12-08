@@ -24,13 +24,19 @@ export interface AiLimits {
     personTokens: number;
     workspaceRequests: number;
     workspaceTokens: number;
+    /** Repair conversations held in memory at once. */
+    keptRequests: number;
+    /** Combined size of the repair conversations held in memory. */
+    keptBytes: number;
 }
 
 export const AI_LIMITS: AiLimits = {
     personRequests: 100,
     personTokens: 2_000_000,
     workspaceRequests: 500,
-    workspaceTokens: 10_000_000
+    workspaceTokens: 10_000_000,
+    keptRequests: 100,
+    keptBytes: 50 * 1024 * 1024
 };
 
 const LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -56,9 +62,11 @@ const TURN_TIMEOUT_MS = 60_000;
 
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
+const readAiRequest = express.json({ limit: MAX_REQUEST_BODY });
+
 /** Whether the request asks for a change, the one whose body may hold a document and an image. */
 export const sendsAiRequest = (req: Request) =>
-    req.method === 'POST' && /^\/ai\/documents\/[^/]+\/requests$/.test(req.path);
+    req.method === 'POST' && /^\/ai\/documents\/[^/]+\/requests\/?$/i.test(req.path);
 
 class Refusal extends Error {
     status: number;
@@ -204,8 +212,16 @@ interface Kept {
     documentId: string;
     conversation: Conversation;
     answer: Answer;
+    bytes: number;
     until: number;
+    timer: ReturnType<typeof setTimeout>;
 }
+
+const estimateKeptBytes = (conversation: Conversation, answer: Answer) =>
+    conversation.request.prompt.length +
+    JSON.stringify(conversation.request.context).length +
+    (conversation.request.image?.data.length ?? 0) +
+    JSON.stringify(answer).length;
 
 /**
  * The AI gateway, mounted at `/api/ai` behind the API's session and `Origin`
@@ -228,12 +244,44 @@ export function createAi({
     /** People with a request running: each may run one at a time. */
     const busy = new Set<string>();
     const kept = new Map<string, Kept>();
+    let keptBytes = 0;
 
-    const keep = (requestId: string, entry: Kept) => {
-        const now = Date.now();
+    const dropKept = (requestId: string) => {
+        const entry = kept.get(requestId);
+        if (!entry) {
+            return;
+        }
+        clearTimeout(entry.timer);
+        keptBytes -= entry.bytes;
+        kept.delete(requestId);
+    };
 
-        kept.forEach(({ until }, id) => until < now && kept.delete(id));
-        kept.set(requestId, entry);
+    const keep = (requestId: string, entry: Omit<Kept, 'bytes' | 'timer'>) => {
+        const bytes = estimateKeptBytes(entry.conversation, entry.answer);
+        if (bytes > limits.keptBytes || limits.keptRequests <= 0) {
+            return;
+        }
+
+        dropKept(requestId);
+        for (const id of kept.keys()) {
+            if (kept.size < limits.keptRequests && keptBytes + bytes <= limits.keptBytes) {
+                break;
+            }
+            dropKept(id);
+        }
+
+        const timer = setTimeout(
+            () => {
+                if (kept.get(requestId)?.timer === timer) {
+                    dropKept(requestId);
+                }
+            },
+            Math.max(0, entry.until - Date.now())
+        );
+        timer.unref();
+
+        kept.set(requestId, { ...entry, bytes, timer });
+        keptBytes += bytes;
     };
 
     const addUsage = (requestId: string, { inputTokens, outputTokens }: Usage) =>
@@ -256,7 +304,11 @@ export function createAi({
         repairable: boolean
     ) {
         const controller = new AbortController();
-        const send = (event: object) => res.write(`${JSON.stringify(event)}\n`);
+        const send = (event: object) => {
+            if (!res.writableEnded && !res.destroyed) {
+                res.write(`${JSON.stringify(event)}\n`);
+            }
+        };
         let usage: Usage = { inputTokens: 0, outputTokens: 0 };
         const task = conversation.request.task;
         const turnKind = repairable ? 'request' : 'repair';
@@ -266,14 +318,24 @@ export function createAi({
         let result = 'failed';
 
         res.on('close', () => controller.abort());
-        // Not compressed, as compression holds back what is written until it ends.
-        res.status(200).set({
-            'Content-Type': 'application/x-ndjson',
-            'Cache-Control': 'no-store, no-transform'
-        });
-        send({ type: 'start', requestId, model: provider.model(conversation.request.task) });
+        if (res.destroyed || res.closed || req.socket?.destroyed) {
+            controller.abort();
+        }
+        if (!controller.signal.aborted) {
+            // Not compressed, as compression holds back what is written until it ends.
+            res.status(200).set({
+                'Content-Type': 'application/x-ndjson',
+                'Cache-Control': 'no-store, no-transform'
+            });
+            send({ type: 'start', requestId, model: provider.model(conversation.request.task) });
+        }
 
         try {
+            if (controller.signal.aborted) {
+                result = 'aborted';
+
+                return;
+            }
             const turn = await provider.turn(
                 conversation,
                 AbortSignal.any([controller.signal, AbortSignal.timeout(TURN_TIMEOUT_MS)]),
@@ -336,8 +398,14 @@ export function createAi({
                 seconds(),
                 { task, turn: turnKind }
             );
-            await addUsage(requestId, usage);
-            res.end();
+            try {
+                await addUsage(requestId, usage);
+            } catch (error) {
+                (req.log ?? console).error(error);
+            }
+            if (!res.writableEnded && !res.destroyed) {
+                res.end();
+            }
         }
     }
 
@@ -382,9 +450,7 @@ export function createAi({
             const workspaceId = await editableDocument(db, req.userId, req.params.documentId);
 
             await new Promise<void>((resolve, reject) =>
-                express.json({ limit: MAX_REQUEST_BODY })(req, res, (error?: unknown) =>
-                    error ? reject(error) : resolve()
-                )
+                readAiRequest(req, res, (error?: unknown) => (error ? reject(error) : resolve()))
             );
             const request = readRequest(req.body);
 
@@ -465,7 +531,7 @@ export function createAi({
                 }
 
                 // Consume the one repair only when it may actually start.
-                kept.delete(requestId);
+                dropKept(requestId);
                 await streamTurn(
                     req,
                     res,

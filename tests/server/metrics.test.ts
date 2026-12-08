@@ -1,7 +1,7 @@
 import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/provider';
 import WebSocket from 'ws';
 import * as Y from 'yjs';
-import { createMetrics } from '../../server/metrics';
+import { createMetrics, noMetrics } from '../../server/metrics';
 import { answer, replay } from '../ai/replay';
 import { ORIGIN, serve, type DocumentSummary, type ServeOptions } from './support';
 
@@ -366,9 +366,56 @@ describe('browser error reports', () => {
         expect(value(text, 'reactor_browser_errors_total{kind="rejection"}')).toBe(1);
         expect(value(text, 'reactor_browser_errors_dropped_total')).toBe(1);
     });
+
+    it('checks the origin before reading oversized bodies', async () => {
+        const warn = vi.fn();
+        const server = await setup({ log: { warn } });
+        const oversized = 'x'.repeat(10_000);
+
+        const otherHost = await fetch(`${server.address}/api/client-errors`, {
+            method: 'POST',
+            headers: {
+                origin: 'http://elsewhere.test',
+                'content-type': 'text/plain;charset=UTF-8'
+            },
+            body: oversized
+        });
+        expect(otherHost.status).toBe(403);
+        expect(await otherHost.json()).toEqual({ code: 'INVALID_ORIGIN' });
+
+        // Behind a TLS proxy without `trust proxy` the browser's origin is https.
+        const behindProxy = server.address.replace(/^http:/, 'https:');
+        expect((await report(server.address, { message: 'a' }, behindProxy)).status).toBe(204);
+
+        const tooLarge = await fetch(`${server.address}/api/client-errors`, {
+            method: 'POST',
+            headers: { origin: server.address, 'content-type': 'text/plain;charset=UTF-8' },
+            body: oversized
+        });
+        expect(tooLarge.status).toBe(413);
+        expect(await tooLarge.json()).toEqual({ code: 'INVALID_BODY' });
+
+        const pinned = await setup({
+            log: { warn },
+            browserErrorOrigin: 'https://app.reactor.test'
+        });
+        expect((await report(pinned.address, { message: 'a' }, pinned.address)).status).toBe(403);
+        expect(
+            (await report(pinned.address, { message: 'a' }, 'https://app.reactor.test')).status
+        ).toBe(204);
+    });
 });
 
 describe('the metrics text', () => {
+    it('keeps noMetrics stateless without invoking gauge callbacks', () => {
+        const read = vi.fn(() => 42);
+        noMetrics.count('ignored_total', 'Ignored.');
+        noMetrics.gauge('ignored_gauge', 'Ignored.', read);
+        noMetrics.observe('ignored_seconds', 'Ignored.', 1);
+
+        expect(noMetrics.render()).toBe('');
+        expect(read).not.toHaveBeenCalled();
+    });
     it('escapes label values and renders histograms cumulatively', () => {
         const metrics = createMetrics();
         metrics.count('things_total', 'Things.', { name: 'a "quoted"\nname' });

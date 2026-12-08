@@ -4,8 +4,6 @@ import type { AddressInfo } from 'net';
 import { Kysely, PostgresDialect, type KyselyPlugin } from 'kysely';
 import { PGliteDialect } from 'kysely-pglite-dialect';
 import pg from 'pg';
-import type { AiLimits } from '../../server/ai';
-import type { AiProvider } from '../../server/aiTasks';
 import { createApi } from '../../server/api';
 import { listFeedback } from '../../server/feedback';
 import { authHandler, createAuth, migrateAuth } from '../../server/auth';
@@ -265,9 +263,10 @@ export interface ServeOptions {
     now?: () => Date;
     assetQuota?: number;
     /** Where AI requests go, and their limits; without it, AI is off. */
-    ai?: { provider: AiProvider; limits?: AiLimits };
+    ai?: Parameters<typeof createApi>[0]['ai'];
     /** The bearer token `/metrics` takes; without it, there are no metrics routes. */
     metricsToken?: string;
+    browserErrorOrigin?: string;
     browserErrorLimits?: BrowserErrorLimits;
     /** Where browser error reports are logged. */
     log?: { warn: (...args: unknown[]) => void };
@@ -296,6 +295,7 @@ export async function startServer({
     ai,
     databasePlugins,
     metricsToken,
+    browserErrorOrigin,
     browserErrorLimits,
     log: browserLog = { warn: () => {} }
 }: ServeOptions = {}) {
@@ -324,7 +324,14 @@ export async function startServer({
             feedback: () => listFeedback(accounts.db)
         })
     );
-    app.use(browserErrors({ metrics, log: browserLog, limits: browserErrorLimits }));
+    app.use(
+        browserErrors({
+            metrics,
+            log: browserLog,
+            origin: browserErrorOrigin,
+            limits: browserErrorLimits
+        })
+    );
     app.all('/api/auth/*splat', authHandler(accounts.auth));
     app.use(
         '/api',

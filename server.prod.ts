@@ -43,13 +43,44 @@ if (!fs.existsSync(INDEX_HTML)) {
 
 // With accounts, documents sync over a WebSocket on the editor's own address,
 // which some browsers do not count as 'self'.
-const SYNC_ORIGIN =
+const AUTH_ORIGIN =
     process.env.DATABASE_URL && process.env.BETTER_AUTH_URL
-        ? new URL(process.env.BETTER_AUTH_URL).origin.replace(/^http/, 'ws')
+        ? new URL(process.env.BETTER_AUTH_URL).origin
         : undefined;
+const SYNC_ORIGIN = AUTH_ORIGIN?.replace(/^http/, 'ws');
+
+const stripQuery = (value: unknown) =>
+    typeof value === 'string' ? value.split('?')[0] : undefined;
 
 const logger = pinoHttp({
     level: LOG_LEVEL,
+    // Never log session cookies, bearer tokens or URL query strings (which may hold auth tokens).
+    redact: {
+        paths: ['req.headers.cookie', 'req.headers.authorization', 'res.headers["set-cookie"]'],
+        remove: true
+    },
+    serializers: {
+        req(req: {
+            id?: unknown;
+            method?: string;
+            url?: string;
+            headers?: Record<string, unknown>;
+            remoteAddress?: string;
+        }) {
+            const headers = req.headers ? { ...req.headers } : undefined;
+            if (headers && typeof headers.referer === 'string') {
+                headers.referer = stripQuery(headers.referer);
+            }
+
+            return {
+                id: req.id,
+                method: req.method,
+                url: stripQuery(req.url),
+                headers,
+                remoteAddress: req.remoteAddress
+            };
+        }
+    },
     // Health-check probes are high-volume and low-signal; do not log them.
     autoLogging: { ignore: (req) => req.url === '/healthz' }
 });
@@ -133,7 +164,7 @@ app.use(
         feedback: accounts?.feedback
     })
 );
-app.use(browserErrors({ metrics, log: logger.logger }));
+app.use(browserErrors({ metrics, log: logger.logger, origin: AUTH_ORIGIN }));
 
 // Before any body parser, which would consume the request Better Auth reads.
 if (accounts) {
@@ -163,8 +194,12 @@ app.use(
 app.use(serveBuild(DIST_DIR));
 app.use(notFound);
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
+app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+        next(err);
+
+        return;
+    }
     req.log?.error(err);
     res.status(500).type('text/plain').send('Internal Server Error');
 });

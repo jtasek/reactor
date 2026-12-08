@@ -109,3 +109,51 @@ test('shuts down cleanly when asked to stop', async ({ request }) => {
 
     expect(await exited).toBe(0);
 });
+
+test('redacts auth credentials and query strings from production logs and returns 413 for oversized client errors', async ({
+    request
+}) => {
+    const port = 4176;
+    const base = `http://127.0.0.1:${port}`;
+    const { server, exited, output } = startServer({ PORT: String(port) });
+    const health = () =>
+        server.exitCode === null
+            ? request.get(`${base}/healthz`, { timeout: HEALTH_CHECK_MS }).then(
+                  (response) => (response.ok() ? 'answering' : 'starting'),
+                  () => 'starting'
+              )
+            : `exited with ${server.exitCode}:\n${output()}`;
+
+    await expect.poll(health, { timeout: SERVER_START_MS }).not.toBe('starting');
+
+    const cookieSecret = 'secret-session-cookie-value-999';
+    const bearerSecret = 'secret-metrics-bearer-token-999';
+    const querySecret = 'secret-magic-link-token-999';
+    const refererSecret = 'secret-referer-token-999';
+
+    const probe = await request.get(`${base}/api/preview-config?token=${querySecret}`, {
+        headers: {
+            cookie: `better-auth.session_token=${cookieSecret}`,
+            authorization: `Bearer ${bearerSecret}`,
+            referer: `${base}/login?code=${refererSecret}`
+        }
+    });
+    expect(probe.ok()).toBe(true);
+
+    const oversized = await request.post(`${base}/api/client-errors`, {
+        headers: { origin: base, 'content-type': 'text/plain;charset=UTF-8' },
+        data: 'x'.repeat(10_000)
+    });
+    expect(oversized.status()).toBe(413);
+    expect(await oversized.json()).toEqual({ code: 'INVALID_BODY' });
+
+    await expect.poll(() => output(), { timeout: 5_000 }).toContain('/api/preview-config');
+    const logs = output();
+    expect(logs).not.toContain(cookieSecret);
+    expect(logs).not.toContain(bearerSecret);
+    expect(logs).not.toContain(querySecret);
+    expect(logs).not.toContain(refererSecret);
+
+    server.kill('SIGTERM');
+    expect(await exited).toBe(0);
+});
