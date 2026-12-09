@@ -274,6 +274,29 @@ it('preserves a concurrent explicit action when a role edit runs alongside it', 
     expect(shownDocument(b).components.button.interaction?.role).toBe('button');
 });
 
+it('keeps inherited actions when an operation updates only the instance role', () => {
+    const { store, document, instance, resolve, change } = fixture();
+    expect(
+        store.actions.applyOperations({
+            documentId: document.id,
+            by: { kind: 'person' },
+            operations: [
+                {
+                    op: 'updateShape',
+                    shape: 'next',
+                    changes: {
+                        interaction: { role: 'text', props: { content: 'label' } }
+                    }
+                }
+            ]
+        }).applied
+    ).toBe(true);
+    expect(inheritedActivation(instance())).toBe(true);
+    expect(resolve()).toEqual(navigate('details').activate);
+    change('component', navigate('home'));
+    expect(resolve()).toEqual(navigate('home').activate);
+});
+
 it('keeps variant actions with the family', () => {
     const { store } = createTestStore();
     const document = store.state.currentDocument;
