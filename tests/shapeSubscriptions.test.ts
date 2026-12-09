@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from 'react';
+import { act, createElement, Profiler } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { vi } from 'vitest';
@@ -60,15 +60,30 @@ describe('a shape on the canvas', () => {
         store.actions.hideGroup(groupId);
 
         const states = containerStatesOf(store.state.currentDocument);
-        const markup = renderToStaticMarkup(
+        const onRender = vi.fn();
+        const mounted = mountSvg(
             createElement(
                 StoreProvider,
                 { value: store },
-                createElement(Shape, { shapeId, states })
+                createElement(
+                    Profiler,
+                    { id: 'hidden-shape', onRender },
+                    createElement(Shape, { shapeId, states })
+                )
             )
         );
 
-        expect(markup).toBe('');
+        expect(mounted.svg.innerHTML).toBe('');
+        expect(onRender).toHaveBeenCalledTimes(1);
+
+        // Mutating group fields must not re-render a shape that receives container states via props.
+        act(() => {
+            store.actions.updateGroup({ id: groupId, name: 'Renamed' });
+            store.actions.lockGroup(groupId);
+        });
+        expect(onRender).toHaveBeenCalledTimes(1);
+
+        mounted.unmount();
     });
 
     it('does not place Screen view artwork for absent container selections', () => {
@@ -148,22 +163,33 @@ describe('a shape on the canvas', () => {
             (id) => store.state.currentDocument.shapes[id].type === 'instance'
         )!;
         const states = containerStatesOf(store.state.currentDocument);
+        const onRender = vi.fn();
         const mounted = mountSvg(
             createElement(
                 StoreProvider,
                 { value: store },
-                createElement(Shape, { shapeId: instanceId, states })
+                createElement(
+                    Profiler,
+                    { id: 'instance-shape', onRender },
+                    createElement(Shape, { shapeId: instanceId, states })
+                )
             )
         );
 
         expect(mounted.svg.innerHTML).toContain('<rect');
-        const initialRect = mounted.svg.querySelector('rect');
+        expect(onRender).toHaveBeenCalledTimes(1);
 
         act(() => {
             store.actions.selectShape(memberId);
             store.actions.activateShape(memberId);
         });
-        expect(mounted.svg.querySelector('rect')).toBe(initialRect);
+        expect(onRender).toHaveBeenCalledTimes(1);
+
+        // Visual edits on the source member DO re-render the instance.
+        act(() => {
+            store.actions.updateShape({ id: memberId, fill: '#ff0000' });
+        });
+        expect(onRender).toHaveBeenCalledTimes(2);
 
         mounted.unmount();
     });
