@@ -1,8 +1,7 @@
 import { useCallback } from 'react';
 import { effect } from 'alien-signals';
 import type { Context } from './index';
-import { collectReads, useSelector, type ReadCollector } from '../store';
-import { getReactiveVersion } from '../store/reactive';
+import { collectReads, getReactiveVersion, useSelector, type ReadCollector } from '../store';
 
 type State = Context['state'];
 

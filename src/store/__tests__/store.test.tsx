@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, StrictMode } from 'react';
+import { act, StrictMode, useCallback } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { effect } from 'alien-signals';
 import {
@@ -843,6 +843,114 @@ describe('React store bindings', () => {
         expect(renders).toBe(2);
         expect(container.querySelector('[data-inspector]')?.textContent).toBe('-12.5:true');
 
+        store.dispose();
+    });
+
+    it('mounts useSelector in one render after prior mutations and skips reinstalling memoized selectors', () => {
+        const store = createFixtureStore();
+        // Bump store version before mount to catch any stale initial version check.
+        store.state.a = 7;
+
+        let renders = 0;
+        let selectorRuns = 0;
+
+        function MemoizedBadge({ unrelated }: { unrelated: number }) {
+            renders++;
+            const select = useCallback((s: TestState) => {
+                selectorRuns++;
+
+                return s.a * 2;
+            }, []);
+            const value = useSelector(select);
+
+            return (
+                <span data-badge>
+                    {value}:{unrelated}
+                </span>
+            );
+        }
+
+        act(() => {
+            root.render(
+                <StoreProvider value={store}>
+                    <MemoizedBadge unrelated={1} />
+                </StoreProvider>
+            );
+        });
+
+        expect(renders).toBe(1);
+        expect(selectorRuns).toBe(2); // 1 render read + 1 initial effect subscribe
+        expect(container.querySelector('[data-badge]')?.textContent).toBe('14:1');
+
+        // Unrelated parent re-render must not tear down/reinstall the memoized selector effect.
+        act(() => {
+            root.render(
+                <StoreProvider value={store}>
+                    <MemoizedBadge unrelated={2} />
+                </StoreProvider>
+            );
+        });
+
+        expect(renders).toBe(2);
+        expect(selectorRuns).toBe(3); // 1 render read only, 0 extra effect re-runs
+        expect(container.querySelector('[data-badge]')?.textContent).toBe('14:2');
+
+        store.dispose();
+    });
+
+    it('coalesces batched nested reactions and avoids double-firing on direct replacement', () => {
+        const store = createFixtureStore();
+        const docCalls: number[] = [];
+        const idsCalls: number[] = [];
+
+        const stopDoc = store.reaction(
+            (s) => s.documents.d1,
+            (doc) => docCalls.push(doc.shapes.s1?.x ?? -1),
+            { nested: true }
+        );
+        const stopIds = store.reaction(
+            (s) => s.documents.d1.shapesIds,
+            (ids) => idsCalls.push(ids.length),
+            { nested: true }
+        );
+
+        // Multi-write batched action fires nested reaction once with final consistent state.
+        store.batch(() => {
+            store.state.documents.d1.shapes.s1.x = 11;
+            store.state.documents.d1.shapes.s1.y = 22;
+            store.state.documents.d1.shapes.s1.x = 33;
+        });
+        expect(docCalls).toEqual([33]);
+
+        // Unrelated root key mutation must not trigger nested document reaction.
+        store.state.a = 123;
+        expect(docCalls).toEqual([33]);
+
+        // In-place array push fires nested array reaction once.
+        store.actions.addShape({ id: 's3', x: 50, y: 60 });
+        expect(idsCalls).toEqual([3]);
+        expect(docCalls).toEqual([33, 33]);
+
+        // Direct replacement outside batch fires once with the fresh object (never stale).
+        store.state.documents.d1 = {
+            ...snapshot(store.state.documents.d1),
+            shapes: { s1: { id: 's1', x: 99, y: 0 } },
+            shapesIds: ['s1']
+        } as TestState['documents']['d1'];
+        expect(docCalls).toEqual([33, 33, 99]);
+
+        // Direct replacement inside batch also fires once with the fresh object.
+        store.batch(() => {
+            store.state.documents.d1 = {
+                ...snapshot(store.state.documents.d1),
+                shapes: { s1: { id: 's1', x: 101, y: 0 } },
+                shapesIds: ['s1']
+            } as TestState['documents']['d1'];
+        });
+        expect(docCalls).toEqual([33, 33, 99, 101]);
+
+        stopDoc();
+        stopIds();
         store.dispose();
     });
 });

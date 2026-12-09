@@ -1,8 +1,12 @@
 import { useRef } from 'react';
 import { effect } from 'alien-signals';
 import type { Context } from '.';
-import { collectReads, createCollectingProxy, useTrackedState, type ReadCollector } from '../store';
-import { getReactiveVersion } from '../store/reactive';
+import {
+    createCollectingProxy,
+    getReactiveVersion,
+    useTrackedState,
+    type ReadCollector
+} from '../store';
 import { untracked } from './untracked';
 
 type State = Context['state'];
@@ -160,5 +164,3 @@ export function useSettled<T>(value: T): T {
 
     return kept.current;
 }
-
-export { collectReads };

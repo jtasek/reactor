@@ -1,4 +1,4 @@
-import { effect } from 'alien-signals';
+import { effect, signal } from 'alien-signals';
 import {
     batch,
     createReactiveRoot,
@@ -143,18 +143,22 @@ export function createStore<S extends object, A extends ActionRecord, E extends 
     };
 
     const reaction: Reaction<S> = (select, callback, reactionOptions) => {
+        const nested = Boolean(reactionOptions?.nested);
+        const nestedVersion = nested ? signal(0) : null;
         let initialized = false;
         let previous: unknown;
+        let previousNestedTick = 0;
         let targetPath: string[] | null = null;
-        let firedInEffect = false;
 
         const stopEffect = effect(() => {
             const next = select(state);
-            targetPath = reactionOptions?.nested ? getReactivePath(next) : null;
+            const nestedTick = nestedVersion ? nestedVersion() : 0;
+            targetPath = nested ? getReactivePath(next) : null;
 
             if (!initialized) {
                 initialized = true;
                 previous = next;
+                previousNestedTick = nestedTick;
 
                 if (reactionOptions?.immediate) {
                     untrackedRead(() => callback(next));
@@ -163,22 +167,18 @@ export function createStore<S extends object, A extends ActionRecord, E extends 
                 return;
             }
 
-            if (Object.is(previous, next)) {
+            if (Object.is(previous, next) && nestedTick === previousNestedTick) {
                 return;
             }
 
             previous = next;
-            firedInEffect = true;
-            try {
-                untrackedRead(() => callback(next));
-            } finally {
-                firedInEffect = false;
-            }
+            previousNestedTick = nestedTick;
+            untrackedRead(() => callback(next));
         });
 
-        const stopNested = reactionOptions?.nested
+        const stopNested = nestedVersion
             ? addMutationListener(({ path, delimiter }) => {
-                  if (firedInEffect || !targetPath || targetPath.length === 0) {
+                  if (!targetPath || targetPath.length === 0) {
                       return;
                   }
                   const segments = path.split(delimiter);
@@ -186,7 +186,7 @@ export function createStore<S extends object, A extends ActionRecord, E extends 
                       segments.length >= targetPath.length &&
                       targetPath.every((segment, index) => segments[index] === segment)
                   ) {
-                      untrackedRead(() => callback(previous as Parameters<typeof callback>[0]));
+                      nestedVersion(nestedVersion() + 1);
                   }
               })
             : null;

@@ -522,8 +522,10 @@ function wrap<T extends object>(
                         detach(runtime, previous, node, String(prop));
                         attach(runtime, rawValue, node, String(prop));
                     }
-                    bump(node.arraySignal);
-                    notify(runtime, node, prop === 'length' ? undefined : String(prop));
+                    batch(() => {
+                        bump(node.arraySignal);
+                        notify(runtime, node, prop === 'length' ? undefined : String(prop));
+                    });
                 }
 
                 return ok;
@@ -549,8 +551,8 @@ function wrap<T extends object>(
                     if (!hadKey) {
                         bump(node.keysSignal);
                     }
+                    notify(runtime, node, key);
                 });
-                notify(runtime, node, key);
             }
 
             return ok;
@@ -571,8 +573,10 @@ function wrap<T extends object>(
             }
 
             if (isArray) {
-                bump(node.arraySignal);
-                notify(runtime, node, String(prop));
+                batch(() => {
+                    bump(node.arraySignal);
+                    notify(runtime, node, String(prop));
+                });
 
                 return true;
             }
@@ -584,8 +588,8 @@ function wrap<T extends object>(
                 batch(() => {
                     bump(node.keySignals.get(prop));
                     bump(node.keysSignal);
+                    notify(runtime, node, key);
                 });
-                notify(runtime, node, key);
             }
 
             return true;
@@ -620,6 +624,7 @@ export function createCollectingProxy<T>(
         }
 
         if (Array.isArray(value)) {
+            cache.set(value, value);
             let changed = false;
             const mapped = value.map((item) => {
                 const next = createCollectingProxy(item, collector, isCollecting, cache);
@@ -637,6 +642,7 @@ export function createCollectingProxy<T>(
         }
 
         if (isPlainObject(value)) {
+            cache.set(value, value);
             let changed = false;
             const mapped: Record<string, unknown> = {};
 

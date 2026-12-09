@@ -4,6 +4,7 @@ export {
     collectReads,
     createCollectingProxy,
     createReactiveRoot,
+    getReactiveVersion,
     isPlainObject,
     RAW_TARGET,
     REACTIVE_NODE,
