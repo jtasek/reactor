@@ -57,6 +57,7 @@ export function batch<T>(fn: () => T): T {
 type VersionSignal = ReturnType<typeof signal<number>>;
 
 export interface NodeState {
+    runtime: ReactiveRuntime;
     raw: object;
     proxy: object;
     parent: NodeState | null;
@@ -72,6 +73,7 @@ export interface ReactiveRuntime {
     nodes: WeakMap<object, NodeState>;
     rootProxy: unknown;
     listeners: Set<MutationListener>;
+    version: number;
 }
 
 const MUTATING_ARRAY_METHODS = new Set<PropertyKey>([
@@ -231,17 +233,28 @@ function pathSegments(node: NodeState, leaf?: string): string[] {
     return segments;
 }
 
-function notify(runtime: ReactiveRuntime, node: NodeState, leaf?: string): void {
-    if (runtime.listeners.size === 0) {
-        return;
+/** Returns the store's monotonic mutation counter for a reactive root or child proxy. */
+export function getReactiveVersion(value: unknown): number {
+    if (value !== null && typeof value === 'object' && REACTIVE_NODE in value) {
+        return (value as Record<typeof REACTIVE_NODE, NodeState>)[REACTIVE_NODE].runtime.version;
     }
 
+    return 0;
+}
+
+function notify(runtime: ReactiveRuntime, node: NodeState, leaf?: string): void {
     // Detached objects (removed from the store tree) never emit store mutations.
     let ancestor: NodeState = node;
     while (ancestor.parent !== null) {
         ancestor = ancestor.parent;
     }
     if (ancestor.proxy !== runtime.rootProxy) {
+        return;
+    }
+
+    runtime.version++;
+
+    if (runtime.listeners.size === 0) {
         return;
     }
 
@@ -271,6 +284,19 @@ function detach(runtime: ReactiveRuntime, value: unknown, parent: NodeState, key
     }
 }
 
+function detachFromParent(runtime: ReactiveRuntime, parent: NodeState, items: unknown[]): void {
+    for (const item of items) {
+        if (!isTrackable(item)) {
+            continue;
+        }
+        const child = runtime.nodes.get(item);
+        if (child && child.parent === parent) {
+            child.parent = null;
+            child.parentKey = null;
+        }
+    }
+}
+
 function attach(runtime: ReactiveRuntime, value: unknown, parent: NodeState, key: string): void {
     if (!isTrackable(value)) {
         return;
@@ -293,7 +319,8 @@ export function createReactiveRoot<T extends object>(
     const runtime: ReactiveRuntime = {
         nodes: new WeakMap(),
         rootProxy: null,
-        listeners: new Set()
+        listeners: new Set(),
+        version: 0
     };
 
     const state = wrap(runtime, unwrap(initial), null, null);
@@ -311,7 +338,7 @@ function wrap<T extends object>(
     const existing = runtime.nodes.get(raw);
 
     if (existing) {
-        if (parent !== null) {
+        if (parent !== null && existing.parent === null && existing.proxy !== runtime.rootProxy) {
             existing.parent = parent;
             existing.parentKey = parentKey;
         }
@@ -321,6 +348,7 @@ function wrap<T extends object>(
 
     const isArray = Array.isArray(raw);
     const node: NodeState = {
+        runtime,
         raw,
         proxy: null as unknown as object,
         parent,
@@ -356,10 +384,20 @@ function wrap<T extends object>(
                         const method = Reflect.get(array, prop) as (...a: unknown[]) => unknown;
                         const result = batch(() => {
                             const value = method.apply(array, rawArgs);
-                            const changed =
-                                prop !== 'pop' && prop !== 'shift'
-                                    ? true
-                                    : array.length !== beforeLength;
+                            let changed = true;
+
+                            if (prop === 'push' || prop === 'unshift') {
+                                changed = rawArgs.length > 0;
+                            } else if (prop === 'pop' || prop === 'shift') {
+                                changed = array.length !== beforeLength;
+                                if (changed) {
+                                    detachFromParent(runtime, node, [value]);
+                                }
+                            } else if (prop === 'splice') {
+                                const removed = value as unknown[];
+                                changed = removed.length > 0 || rawArgs.length > 2;
+                                detachFromParent(runtime, node, removed);
+                            }
 
                             if (changed) {
                                 bump(node.arraySignal);
@@ -394,7 +432,16 @@ function wrap<T extends object>(
 
                 if (!comp) {
                     const fn = rawValue[DERIVED];
-                    comp = computed(() => fn(node.proxy, runtime.rootProxy));
+                    comp = computed(() => {
+                        const previousCollector = activeCollector;
+                        activeCollector = null;
+
+                        try {
+                            return fn(node.proxy, runtime.rootProxy);
+                        } finally {
+                            activeCollector = previousCollector;
+                        }
+                    });
                     node.computeds.set(prop, comp);
                 }
 
@@ -439,9 +486,21 @@ function wrap<T extends object>(
             }
 
             if (isArray) {
+                const array = target as unknown[];
+                const truncated =
+                    prop === 'length' && Number(rawValue) < array.length
+                        ? array.slice(Number(rawValue))
+                        : [];
                 const ok = Reflect.set(target, prop, rawValue);
 
                 if (ok) {
+                    if (truncated.length > 0) {
+                        detachFromParent(runtime, node, truncated);
+                    }
+                    if (prop !== 'length') {
+                        detach(runtime, previous, node, String(prop));
+                        attach(runtime, rawValue, node, String(prop));
+                    }
                     bump(node.arraySignal);
                     notify(runtime, node, prop === 'length' ? undefined : String(prop));
                 }
@@ -528,7 +587,20 @@ export function createCollectingProxy<T>(
     isCollecting: () => boolean,
     cache = new WeakMap<object, object>()
 ): T {
-    if (value === null || typeof value !== 'object' || !(REACTIVE_NODE in value)) {
+    if (value === null || typeof value !== 'object') {
+        return value;
+    }
+
+    if (!(REACTIVE_NODE in value)) {
+        if (
+            Array.isArray(value) &&
+            value.some((item) => item !== null && typeof item === 'object' && REACTIVE_NODE in item)
+        ) {
+            return value.map((item) =>
+                createCollectingProxy(item, collector, isCollecting, cache)
+            ) as unknown as T;
+        }
+
         return value;
     }
 

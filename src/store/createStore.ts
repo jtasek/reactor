@@ -22,11 +22,9 @@ export type ActionRecord = {
     [key: string]: ((...args: never[]) => unknown) | ActionRecord;
 };
 
-type BoundAction<F> = F extends (context: never) => infer R
-    ? () => R
-    : F extends (context: never, payload: infer P) => infer R
-      ? (payload: P) => R
-      : never;
+type BoundAction<F> = F extends (context: never, ...args: infer Args) => infer R
+    ? (...args: Args) => R
+    : never;
 
 export type BoundActions<A> = {
     [K in keyof A]: A[K] extends (...args: never[]) => unknown

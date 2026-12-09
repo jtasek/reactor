@@ -36,6 +36,7 @@ interface TestDocument {
     shapesIds: string[];
     shapeCount: number;
     hasShapes: boolean;
+    allShapes: TestShape[];
 }
 
 interface TestState {
@@ -60,7 +61,10 @@ function makeDoc(id: string, shapes: Record<string, TestShape> = {}): TestDocume
         shapeCount: derived<TestDocument, TestState, number>(
             (doc) => Object.keys(doc.shapes).length
         ),
-        hasShapes: derived<TestDocument, TestState, boolean>((doc) => doc.shapeCount > 0)
+        hasShapes: derived<TestDocument, TestState, boolean>((doc) => doc.shapeCount > 0),
+        allShapes: derived<TestDocument, TestState, TestShape[]>((doc) =>
+            doc.shapesIds.map((shapeId) => doc.shapes[shapeId])
+        )
     };
 }
 
@@ -107,6 +111,9 @@ function createFixtureStore() {
         setPair(context: ActionContext, { a, b }: { a: number; b: number }) {
             context.state.a = a;
             context.state.b = b;
+        },
+        bumpA(context: ActionContext, delta?: number) {
+            context.state.a += delta ?? 1;
         },
         nested: {
             toggleFlag(context: ActionContext) {
@@ -691,6 +698,105 @@ describe('React store bindings', () => {
         store.actions.inc();
         expect(store.state.count).toBe(11);
         expect(calls).toEqual(['count=11']);
+        store.dispose();
+    });
+
+    it('keeps optional action parameters typed, suppresses no-op array calls, and preserves canonical paths', () => {
+        const store = createFixtureStore();
+        store.actions.bumpA();
+        expect(store.state.a).toBe(2);
+        store.actions.bumpA(5);
+        expect(store.state.a).toBe(7);
+
+        // No-op array mutators emit no mutations.
+        const mutations: Mutation[] = [];
+        const stop = store.addMutationListener((m) => mutations.push(m));
+        store.state.tags.push();
+        store.state.tags.unshift();
+        store.state.tags.splice(0, 0);
+        expect(mutations).toEqual([]);
+
+        // Reading a shape through a derived list never hijacks its canonical mutation path.
+        const first = store.state.currentDocument.allShapes[0];
+        first.x = 777;
+        expect(mutations).toEqual([
+            { path: 'documents.d1.shapes.s1.x', delimiter: '.', hasChangedValue: true }
+        ]);
+
+        // Removing an object from an array detaches it so later edits emit no phantom mutations.
+        const listStore = createStore({
+            state: {
+                items: [
+                    { id: 'i1', n: 1 },
+                    { id: 'i2', n: 2 }
+                ]
+            },
+            actions: {},
+            effects: {}
+        });
+        const listMutations: Mutation[] = [];
+        listStore.addMutationListener((m) => listMutations.push(m));
+        const second = listStore.state.items[1];
+        listStore.state.items.pop();
+        listMutations.length = 0;
+        second.n = 99;
+        expect(listMutations).toEqual([]);
+
+        stop();
+        store.dispose();
+        listStore.dispose();
+    });
+
+    it('does not leak inner derived reads in useTrackedState and tracks derived shape arrays', () => {
+        const store = createFixtureStore();
+        let hasShapesRenders = 0;
+        let listRenders = 0;
+        let includesMatch = false;
+
+        function HasShapesBadge() {
+            hasShapesRenders++;
+            const has = useTrackedState((s: TestState) => s.currentDocument.hasShapes);
+
+            return <span data-has>{String(has)}</span>;
+        }
+
+        function ShapeList() {
+            listRenders++;
+            const doc = useTrackedState((s: TestState) => s.currentDocument);
+            includesMatch = doc.allShapes.includes(doc.shapes.s1);
+
+            return <span data-list>{doc.allShapes.map((shape) => shape.x).join(',')}</span>;
+        }
+
+        act(() => {
+            root.render(
+                <StoreProvider value={store}>
+                    <HasShapesBadge />
+                    <ShapeList />
+                </StoreProvider>
+            );
+        });
+
+        expect(hasShapesRenders).toBe(1);
+        expect(listRenders).toBe(1);
+        expect(includesMatch).toBe(true);
+        expect(container.querySelector('[data-list]')?.textContent).toBe('10,30');
+
+        // Adding s3 keeps hasShapes === true: HasShapesBadge must NOT re-render, ShapeList MUST.
+        act(() => {
+            store.actions.addShape({ id: 's3', x: 50, y: 60 });
+        });
+        expect(hasShapesRenders).toBe(1);
+        expect(listRenders).toBe(2);
+        expect(container.querySelector('[data-list]')?.textContent).toBe('10,30,50');
+
+        // Mutating s1.x inside derived allShapes must re-render ShapeList.
+        act(() => {
+            store.actions.moveShape({ id: 's1', x: 15, y: 20 });
+        });
+        expect(listRenders).toBe(3);
+        expect(container.querySelector('[data-list]')?.textContent).toBe('15,30,50');
+
         store.dispose();
     });
 });
