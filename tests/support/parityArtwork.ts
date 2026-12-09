@@ -18,7 +18,6 @@ export function parityArtworkDocument() {
         shapes[id] = {
             ...createShape({ name: id, order: `a${order++}`, ...input }),
             id,
-            key: id,
             selected: false
         };
     };

@@ -1,4 +1,3 @@
-import * as Y from 'yjs';
 import { json } from 'overmind';
 import { effectiveActivation, inheritedActivation } from 'src/app/screenInteractions';
 import { resolveComponentRole } from 'src/app/componentRoles';
@@ -50,29 +49,6 @@ function fixture() {
     return { store, document, instance, resolve, change };
 }
 
-it('adapts legacy Button navigation, including old instance role overrides without navigation', () => {
-    const document = previewFixture();
-    const instance = () => document.shapes.next as InstanceShape;
-    delete document.components.button.interactions;
-    delete instance().interactions;
-    const resolve = () => effectiveActivation(document.components.button, instance());
-    expect(resolve()).toEqual(navigate('details').activate);
-    instance().interaction = { role: 'button', props: { label: 'label' } };
-    expect(resolve()).toBeNull();
-    instance().interaction!.navigateTo = 'home';
-    expect(resolve()).toEqual(navigate('home').activate);
-    const saved = serializePersistedState({
-        currentDocumentId: document.id,
-        documents: { [document.id]: document }
-    });
-    const restored = restoreDocuments(migratePersistedState({ ...saved, version: 22 })!)[
-        document.id
-    ];
-    expect(
-        effectiveActivation(restored.components.button, restored.shapes.next as InstanceShape)
-    ).toEqual(navigate('home').activate);
-});
-
 it('inherits, customizes and removes actions independently of roles and instance values', () => {
     const { store, document, instance, resolve, change } = fixture();
     change('component', navigate('details'));
@@ -101,7 +77,7 @@ it('inherits, customizes and removes actions independently of roles and instance
     expect(instance().overrides.label).toBe('Open');
 });
 
-it('keeps legacy navigation when a role changes and gives an untyped actionable component an accessible button', () => {
+it('keeps navigation when a role changes and gives an untyped actionable component an accessible button', () => {
     const { store, document, resolve } = fixture();
     store.actions.editRole({ target: 'component', id: 'button', settings: null });
     expect(document.components.button.interaction).toBeUndefined();
@@ -274,77 +250,7 @@ it('converges action and visual edits and undoes only the local action change', 
     expect((shownDocument(b).shapes.next as InstanceShape).overrides.label).toBe('Open');
 });
 
-it('accepts legacy navigation operations while keeping subsequent role changes independent', () => {
-    const { store, document, resolve } = fixture();
-    expect(
-        store.actions.applyOperations({
-            documentId: document.id,
-            by: { kind: 'person' },
-            operations: [
-                {
-                    op: 'updateShape',
-                    shape: 'next',
-                    changes: {
-                        interaction: {
-                            role: 'button',
-                            props: { label: 'label' },
-                            navigateTo: 'home'
-                        }
-                    }
-                }
-            ]
-        }).applied
-    ).toBe(true);
-    expect(resolve()).toEqual(navigate('home').activate);
-    expect(
-        store.actions.applyOperations({
-            documentId: document.id,
-            by: { kind: 'person' },
-            operations: [
-                {
-                    op: 'updateShape',
-                    shape: 'next',
-                    changes: {
-                        interaction: { role: 'none', props: {} }
-                    }
-                }
-            ]
-        }).applied
-    ).toBe(true);
-    expect(resolve()).toEqual(navigate('home').activate);
-});
-
-it('does not replace an independent action when a role-only operation carries its unchanged legacy destination', () => {
-    const { store, document, change, resolve } = fixture();
-    store.actions.editRole({
-        target: 'instance',
-        id: 'next',
-        settings: {
-            role: 'button',
-            props: { label: 'label' },
-            navigateTo: 'details'
-        }
-    });
-    change('instance', navigate('home'));
-    expect(
-        store.actions.applyOperations({
-            documentId: document.id,
-            by: { kind: 'person' },
-            operations: [
-                {
-                    op: 'updateShape',
-                    shape: 'next',
-                    changes: {
-                        interaction: { role: 'button', props: {}, navigateTo: 'details' }
-                    }
-                }
-            ]
-        }).applied
-    ).toBe(true);
-    expect(resolve()).toEqual(navigate('home').activate);
-});
-
-it('preserves a concurrent explicit action when the first role edit separates legacy navigation', async () => {
+it('preserves a concurrent explicit action when a role edit runs alongside it', async () => {
     const copies = await createCopies(2, (store) => {
         setup(store);
     });
@@ -366,77 +272,6 @@ it('preserves a concurrent explicit action when the first role edit separates le
         navigate('home').activate
     );
     expect(shownDocument(b).components.button.interaction?.role).toBe('button');
-});
-
-it.each([false, true])(
-    'preserves edits across independent legacy migrations before synchronization (reverse delivery: %s)',
-    async (reverse) => {
-        const [source] = await createCopies(1, setup);
-        const legacy = new Y.Doc();
-        Y.applyUpdate(legacy, source.collaboration.state(DOCUMENT_ID));
-        for (const collection of ['components', 'shapes']) {
-            legacy.getMap(collection).forEach((entity) => {
-                if (entity instanceof Y.Map) {
-                    entity.delete('interactions');
-                }
-            });
-        }
-        const update = Y.encodeStateAsUpdate(legacy);
-        const copies = await createCopies(2);
-        copies.forEach((copy) => copy.collaboration.receive(DOCUMENT_ID, update));
-        const [a, b] = copies;
-        expect(shownDocument(a).components.button.interactions).toEqual(navigate('details'));
-        expect(shownDocument(b).components.button.interactions).toEqual(navigate('details'));
-        edit(a, (actions) =>
-            actions.editRole({ target: 'component', id: 'button', settings: null })
-        );
-        edit(b, (actions) =>
-            actions.editInteractions({
-                target: 'component',
-                id: 'button',
-                settings: navigate('home')
-            })
-        );
-        settle(reverse ? [...copies].reverse() : copies);
-        expect(effectiveActivation(shownDocument(a).components.button)).toEqual(
-            navigate('home').activate
-        );
-        expect(effectiveActivation(shownDocument(b).components.button)).toEqual(
-            navigate('home').activate
-        );
-        legacy.destroy();
-    }
-);
-
-it('keeps an inherited action when an operation customizes the role with the source destination', () => {
-    const { store, document, instance, resolve, change } = fixture();
-    const customize = () =>
-        store.actions.applyOperations({
-            documentId: document.id,
-            by: { kind: 'person' },
-            operations: [
-                {
-                    op: 'updateShape',
-                    shape: 'next',
-                    changes: {
-                        interaction: {
-                            role: 'button',
-                            props: { label: 'label' },
-                            navigateTo: 'details'
-                        }
-                    }
-                }
-            ]
-        }).applied;
-    expect(customize()).toBe(true);
-    expect(inheritedActivation(instance())).toBe(true);
-    change('component', navigate('home'));
-    expect(resolve()).toEqual(navigate('home').activate);
-    // The source's role still carries its old destination; echoing it changes nothing.
-    expect(document.components.button.interaction?.navigateTo).toBe('details');
-    store.actions.editRole({ target: 'instance', id: 'next', settings: null });
-    expect(customize()).toBe(true);
-    expect(resolve()).toEqual(navigate('home').activate);
 });
 
 it('keeps variant actions with the family', () => {

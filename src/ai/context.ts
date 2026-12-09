@@ -17,15 +17,7 @@ const MAX_CONTEXT_RECORDS = 300;
 const MAX_RECORD_NAMES = 50;
 
 /** What a shape keeps for the editor alone, or names elsewhere, as its ID. */
-const EDITOR_FIELDS = new Set([
-    'id',
-    'created',
-    'modified',
-    'createdBy',
-    'modifiedBy',
-    'order',
-    'children'
-]);
+const EDITOR_FIELDS = new Set(['id', 'order']);
 
 export class ContextTooLarge extends Error {
     constructor() {

@@ -142,7 +142,6 @@ describe('document ownership', () => {
         const document = store.state.currentDocument;
         const [deletedId, remainingId] = document.shapesIds;
 
-        store.actions.updateShape({ id: remainingId, parentShapeId: deletedId });
         store.actions.addGroup({ id: 'group', shapesIds: [deletedId, remainingId] });
         store.actions.addLayer({ id: 'layer', shapesIds: [deletedId, remainingId] });
         store.actions.unselectShapes();
@@ -153,7 +152,6 @@ describe('document ownership', () => {
         expect(document.selectedShapesIds).toEqual([]);
         expect(document.groups.group.shapesIds).toEqual([remainingId]);
         expect(document.layers.layer.shapesIds).toEqual([remainingId]);
-        expect(document.shapes[remainingId].parentShapeId).toBeUndefined();
         expect(() => serializePersistedState(store.state)).not.toThrow();
     });
 

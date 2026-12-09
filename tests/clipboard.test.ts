@@ -375,7 +375,7 @@ it('copies selected shapes in drawing order with their group, without layers or 
     store.actions.pasteShapes(copied);
 
     expect(ordered().map((shape) => shape.type)).toEqual(['ellipse', 'rectangle']);
-    expect(ordered().every((shape) => !shape.locked && !shape.parentShapeId)).toBe(true);
+    expect(ordered().every((shape) => !shape.locked)).toBe(true);
     expect(
         Object.values(document().groups).map((group) => ({
             rotation: group.rotation,

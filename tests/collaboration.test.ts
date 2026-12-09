@@ -67,14 +67,6 @@ const EDITS: Array<(actions: Actions, document: Document, random: Random) => voi
         return id && actions.removeGroup(id);
     },
     (actions, { shapes }, random) => {
-        const [id, parentShapeId] = [
-            pick(Object.keys(shapes), random),
-            pick(Object.keys(shapes), random)
-        ];
-
-        return id && parentShapeId !== id && actions.updateShape({ id, parentShapeId });
-    },
-    (actions, { shapes }, random) => {
         const id = pick(Object.keys(shapes), random);
 
         return id && actions.toggleShapeLocked(id);
@@ -240,7 +232,6 @@ describe('collaboration', () => {
             const [first, second] = store.state.currentDocument.shapesIds;
 
             store.actions.addGroup({ id: 'group', shapesIds: [first, second] });
-            store.actions.updateShape({ id: second, parentShapeId: first });
         });
 
         copies.forEach((copy) => expect(sharedContent(copy)).toEqual(sharedContent(copies[0])));
@@ -341,7 +332,6 @@ describe('collaboration', () => {
         edit(a, (actions) => actions.removeShape(deleted));
         edit(b, (actions) => {
             actions.addGroup({ id: 'group', shapesIds: [kept, deleted] });
-            actions.updateShape({ id: kept, parentShapeId: deleted });
         });
         settle(copies);
 
@@ -349,7 +339,6 @@ describe('collaboration', () => {
             const document = shownDocument(copy);
 
             expect(document.groups.group.shapesIds).toEqual([kept]);
-            expect(document.shapes[kept].parentShapeId).toBeUndefined();
         });
     });
 

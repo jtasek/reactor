@@ -45,8 +45,7 @@ export function recordDetailFixture() {
     const { document, instance } = dataListFixture();
     instance.interaction = {
         role: 'button',
-        props: { label: 'label' },
-        navigateTo: 'details'
+        props: { label: 'label' }
     };
     instance.interactions = { activate: { type: 'navigate', screenId: 'details' } };
     document.shapes.detail = {

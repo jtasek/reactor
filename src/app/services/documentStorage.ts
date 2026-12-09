@@ -31,7 +31,7 @@ import type {
     VariableDimension,
     Frame
 } from '../types';
-import { createDocument, createInteractions } from '../factories';
+import { createDocument } from '../factories';
 import { orderAbove, resolveDrawOrderTies, validDrawOrder } from '../drawOrder';
 import { isClosedShape, isHexColor, isStrokedShape } from '../utils';
 import { buildVariable, isVariableType } from '../variables';
@@ -54,7 +54,6 @@ export const RUNTIME_FIELDS = new Set([
     'textLayout',
     'filter',
     'history',
-    'key',
     'selected',
     'sourceOnlyShapesIds',
     'componentMembersIds',
@@ -84,15 +83,8 @@ export type Collection = (typeof COLLECTIONS)[number];
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-/** A shape's durable fields: runtime-only state is omitted and dates are ISO strings. */
-type ShapeData = DistributiveOmit<
-    Shape,
-    'created' | 'modified' | 'selected' | 'active' | 'bounds' | 'children' | 'key'
-> & {
-    created: string;
-    modified: string;
-    children?: ShapeData[];
-};
+/** A shape's durable fields: runtime-only state is omitted. */
+type ShapeData = DistributiveOmit<Shape, 'selected' | 'active' | 'bounds'>;
 type MemberData = Omit<Group, 'selected'> & { parentId?: string };
 type ComponentData = Omit<Component, 'selected' | 'sourceShapes'> & {
     sourceShapes?: Record<string, ShapeData | Shape>;
@@ -366,22 +358,16 @@ function readComponent(value: unknown): ComponentData {
     };
 }
 
-function readShape(value: unknown, readChild: (child: unknown) => ShapeData): ShapeData {
+function readShape(value: unknown): ShapeData {
     const s = record(value);
     const base = {
         ...entity(value),
-        created: date(s.created),
-        modified: date(s.modified),
-        createdBy: text(s.createdBy),
-        modifiedBy: text(s.modifiedBy),
         order: validDrawOrder(s.order) ?? '',
         rotation: s.rotation === undefined ? 0 : number(s.rotation),
         ...(s.description === undefined ? {} : { description: text(s.description) }),
         ...(s.parentFrameId === undefined ? {} : { parentFrameId: id(s.parentFrameId) }),
         ...(s.sizing === undefined ? {} : { sizing: readSizing(s.sizing) }),
         ...(s.layoutOrder === undefined ? {} : { layoutOrder: number(s.layoutOrder) }),
-        ...(s.parentShapeId === undefined ? {} : { parentShapeId: id(s.parentShapeId) }),
-        ...(s.children === undefined ? {} : { children: list(s.children, readChild) }),
         ...(s.bindings === undefined ? {} : { bindings: readBindings(s.bindings) }),
         ...(s.margin === undefined ? {} : { margin: readSides(s.margin) })
     };
@@ -596,7 +582,7 @@ function readGuide(value: unknown): GuideData {
 
 /** Like `readShape`, but a missing or invalid draw order makes the shape invalid. */
 function readOrderedShape(value: unknown): ShapeData {
-    const shape = readShape(value, readOrderedShape);
+    const shape = readShape(value);
 
     if (!shape.order) {
         throw new Error('Invalid draw order');
@@ -611,10 +597,7 @@ function readRoleAndInteractions(value: Record<string, unknown>) {
 
     return {
         ...(interaction ? { interaction } : {}),
-        interactions:
-            value.interactions === undefined
-                ? createInteractions(interaction)
-                : readInteractions(value.interactions)
+        interactions: value.interactions === undefined ? {} : readInteractions(value.interactions)
     };
 }
 
@@ -717,10 +700,6 @@ export function readRoleSettings(value: unknown): import('../types').RoleSetting
 
     return {
         role: settings.role as import('../types').RoleSettings['role'],
-        // Only buttons navigate; a stray link on another role is dropped rather than kept.
-        ...(settings.navigateTo === undefined || settings.role !== 'button'
-            ? {}
-            : { navigateTo: id(settings.navigateTo) }),
         ...(settings.controlId === undefined ? {} : { controlId: id(settings.controlId) }),
         props: Object.fromEntries(
             Object.entries(record(settings.props)).map(([key, value]) => [id(key), id(value)])
@@ -1123,13 +1102,7 @@ const referenceRepairs: {
     dataFields: (field) => field,
     dataRecords: (record) => record,
     dataRules: (rule) => rule,
-    shapes: (shape, exists) => {
-        const next = withoutMissingFrame(shape, exists);
-
-        return next.parentShapeId === undefined || exists('shapes', next.parentShapeId)
-            ? next
-            : { ...next, parentShapeId: undefined };
-    },
+    shapes: withoutMissingFrame,
     frames: withoutMissingFrame,
     groups: withoutMissingMembers,
     layers: withoutMissingMembers,
@@ -1228,12 +1201,10 @@ export function readDocumentFields(value: unknown): DocumentFields {
     return readFields(record(value));
 }
 
-const readAnyShape = (value: unknown): ShapeData => readShape(value, readAnyShape);
-
-/** Whether a saved shape, with the shapes it holds, can be read. */
+/** Whether a saved shape can be read. */
 export function isReadableShape(value: unknown): boolean {
     try {
-        readAnyShape(value);
+        readShape(value);
 
         return true;
     } catch {
@@ -1244,7 +1215,7 @@ export function isReadableShape(value: unknown): boolean {
 function readShapes(value: unknown, onRepair: () => void): Record<string, ShapeData> {
     const unordered: ShapeData[] = [];
     const read = (item: unknown): ShapeData => {
-        const shape = readShape(item, read);
+        const shape = readShape(item);
 
         if (!shape.order) {
             unordered.push(shape);
@@ -1505,12 +1476,8 @@ export function migratePersistedState(
 export function hydrateShape(shape: ShapeData): Shape {
     return {
         ...shape,
-        key: `${shape.type}-${shape.id}`,
-        created: new Date(shape.created),
-        modified: new Date(shape.modified),
         selected: false,
-        active: false,
-        children: shape.children?.map(hydrateShape)
+        active: false
     };
 }
 

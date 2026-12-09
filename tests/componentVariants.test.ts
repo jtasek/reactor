@@ -262,7 +262,8 @@ it('retains nested instance choices and text templates, and copies source groups
         position: { x: 50, y: 0 },
         overrides: { label: { variableId: 'label' } },
         modeOverrides: { theme: 'dark' },
-        interaction: { role: 'button', props: {}, navigateTo: 'checkout' }
+        interaction: { role: 'button', props: {} },
+        interactions: { activate: { type: 'navigate', screenId: 'checkout' } }
     });
     const nestedId = document.shapesIds.at(-1)!;
     store.actions.addShape({
@@ -286,7 +287,7 @@ it('retains nested instance choices and text templates, and copies source groups
         componentId: 'alternate',
         modeOverrides: { theme: 'dark' },
         overrides: { label: { variableId: 'label' } },
-        interaction: { navigateTo: 'checkout' }
+        interactions: { activate: { type: 'navigate', screenId: 'checkout' } }
     });
     expect(copies.find((shape) => shape.type === 'text')).toMatchObject({
         template: '${label}',
@@ -308,11 +309,11 @@ it('retains nested instance choices and text templates, and copies source groups
     store.actions.updateShape({
         id: nested.id,
         modeOverrides: { theme: 'light' },
-        interaction: { role: 'button', props: {}, navigateTo: 'other' }
+        interactions: { activate: { type: 'navigate', screenId: 'other' } }
     });
     expect(document.shapes[nestedId]).toMatchObject({
         modeOverrides: { theme: 'dark' },
-        interaction: { navigateTo: 'checkout' }
+        interactions: { activate: { type: 'navigate', screenId: 'checkout' } }
     });
 });
 
@@ -544,19 +545,19 @@ it('uses semantic role comparison and identical compatibility checks for linking
     copy.components.default.interaction = {
         role: 'button',
         props: { label: 'label', disabled: 'disabled' },
-        navigateTo: 'home'
+        controlId: 'primary-action'
     };
     copy.components.alternate.interaction = {
         role: 'button',
         props: { disabled: 'disabled', label: 'label' },
-        navigateTo: 'home'
+        controlId: 'primary-action'
     };
     expect(canLinkComponentVariant(copy, 'default', 'alternate')).toBe(true);
     expect(componentVariants(copy, 'default').candidates).toContainEqual({
         id: 'alternate',
         name: 'Alternate'
     });
-    copy.components.alternate.interaction.navigateTo = 'elsewhere';
+    copy.components.alternate.interaction.controlId = 'other-action';
     expect(canLinkComponentVariant(copy, 'default', 'alternate')).toBe(false);
     expect(componentVariants(copy, 'default').candidates).not.toContainEqual({
         id: 'alternate',

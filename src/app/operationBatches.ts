@@ -1,5 +1,5 @@
 import { putShape } from './shapeSelection';
-import { instanceAction, legacyActivation, separateInteractions } from './screenInteractions';
+import { instanceAction } from './screenInteractions';
 import { isScreenLayout } from './screenLayouts';
 import { initialScreenView } from './screenViewMigration';
 import {
@@ -804,9 +804,6 @@ function stage(
         if (shape.parentFrameId !== undefined) {
             shape.parentFrameId = frameReference(shape.parentFrameId, index);
         }
-        if (shape.parentShapeId !== undefined) {
-            shape.parentShapeId = reference(shape.parentShapeId, 'shapes', index);
-        }
         readEntity('shapes', shape);
         namer?.taken.add(name);
         ids.set(key, shape.id);
@@ -854,23 +851,6 @@ function stage(
         const shape = structuredClone(json(current));
         unbindEditedProperties(shape, fields);
         const bindings = shape.bindings ?? {};
-        if (shape.type === 'instance' && 'interaction' in changes) {
-            separateInteractions(shape);
-        }
-        if (
-            shape.type === 'instance' &&
-            changes.interaction &&
-            'navigateTo' in changes.interaction &&
-            // Compare with the role the instance shows, which it may inherit from its source.
-            changes.interaction.navigateTo !==
-                (current.type === 'instance'
-                    ? (current.interaction ?? document.components[current.componentId]?.interaction)
-                          ?.navigateTo
-                    : undefined) &&
-            (!('interactions' in changes) || changes.interactions === undefined)
-        ) {
-            shape.interactions = { activate: legacyActivation(changes.interaction) };
-        }
         Object.assign(shape, structuredClone(changes));
         if (shape.type === 'instance' && changes.interaction === null) {
             delete shape.interaction;

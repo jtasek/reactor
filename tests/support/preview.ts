@@ -38,7 +38,8 @@ export function previewFixture() {
         sourceOnly: true,
         shapesIds: [caption.id],
         props: [{ id: 'label', shapeId: caption.id, key: 'text', label: 'Label' }],
-        interaction: { role: 'button', props: { label: 'label' }, navigateTo: 'details' }
+        interaction: { role: 'button', props: { label: 'label' } },
+        interactions: { activate: { type: 'navigate', screenId: 'details' } }
     });
     const input = createComponent({
         id: 'input',

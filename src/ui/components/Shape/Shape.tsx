@@ -241,7 +241,6 @@ export const Shape = memo((props: Props) => {
         const transform = shape.rotation
             ? `rotate(${shape.rotation} ${center.x} ${center.y})`
             : undefined;
-        const { key, ...paintedProps } = painted;
 
         return (
             <g
@@ -255,7 +254,12 @@ export const Shape = memo((props: Props) => {
                     } as CSSProperties
                 }
             >
-                {Component && createElement(Component, { ...paintedProps, key, selected: false })}
+                {Component &&
+                    createElement(Component, {
+                        ...painted,
+                        key: `${painted.type}-${painted.id}`,
+                        selected: false
+                    })}
             </g>
         );
     }
@@ -267,7 +271,6 @@ export const Shape = memo((props: Props) => {
     const transform = shape.rotation
         ? `rotate(${shape.rotation} ${center.x} ${center.y})`
         : undefined;
-    const { key, ...paintedProps } = painted;
 
     return (
         <g transform={transform}>
@@ -295,7 +298,12 @@ export const Shape = memo((props: Props) => {
                         context={theme}
                     />
                 ) : (
-                    Component && createElement(Component, { ...paintedProps, key, selected: false })
+                    Component &&
+                    createElement(Component, {
+                        ...painted,
+                        key: `${painted.type}-${painted.id}`,
+                        selected: false
+                    })
                 )}
             </g>
             {editingText && <ShapeTextEditor shape={shape} document={document} />}

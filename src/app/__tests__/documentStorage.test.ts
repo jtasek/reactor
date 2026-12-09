@@ -39,7 +39,6 @@ describe('document storage', () => {
 
         expect(migrated).toEqual(saved);
         expect(document.created).toBeInstanceOf(Date);
-        expect(document.shapes[Object.keys(document.shapes)[0]].created).toBeInstanceOf(Date);
         expect(saved.documents.d).not.toHaveProperty('shapesIds');
         expect(saved.documents.d).not.toHaveProperty('selectedShapes');
         expect(Object.values(saved.documents.d.shapes)[0]).not.toHaveProperty('selected');
@@ -159,17 +158,17 @@ describe('document storage', () => {
         expect(onRepair).toHaveBeenCalled();
     });
 
-    it('drops shape and component parents that are missing', () => {
+    it('drops shape frames and component parents that are missing', () => {
         const saved = fixture();
         const [shapeId] = Object.keys(saved.documents.d.shapes);
         const onRepair = vi.fn();
 
-        saved.documents.d.shapes[shapeId].parentShapeId = 'missing';
+        saved.documents.d.shapes[shapeId].parentFrameId = 'missing';
         saved.documents.d.components.c = createComponent({ id: 'c', parentId: 'missing' });
 
         const document = migratePersistedState(saved, onRepair)?.documents.d;
 
-        expect(document?.shapes[shapeId].parentShapeId).toBeUndefined();
+        expect(document?.shapes[shapeId].parentFrameId).toBeUndefined();
         expect(document?.components.c.parentId).toBeUndefined();
         expect(onRepair).toHaveBeenCalled();
     });

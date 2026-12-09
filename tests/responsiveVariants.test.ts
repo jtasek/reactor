@@ -63,7 +63,7 @@ it('resolves two Screen views and the local prototype viewport without changing 
             value: 'Continue',
             fontSize: font
         });
-        expect(button.interaction?.navigateTo).toBe('home');
+        expect(button.interactions?.activate).toEqual({ type: 'navigate', screenId: 'home' });
         const preview = projectPreview(document, {}, [], {
             modes: {},
             screenId: 'screen',

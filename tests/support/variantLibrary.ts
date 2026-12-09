@@ -74,7 +74,8 @@ export function variantLibrary() {
             componentId: 'family',
             variantId: 'wide',
             overrides: { label: 'Continue' },
-            interaction: { role: 'button', props: { label: 'label' }, navigateTo: 'home' },
+            interaction: { role: 'button', props: { label: 'label' } },
+            interactions: { activate: { type: 'navigate', screenId: 'home' } },
             order: 'a0',
             position: { x: 200, y: 100 }
         }),

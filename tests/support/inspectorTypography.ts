@@ -19,7 +19,6 @@ export function buildInspectorTypography(
                 order: orderAbove(Object.values(shapes).at(-1)?.order ?? null)
             }),
             id,
-            key: id,
             selected: false
         };
 

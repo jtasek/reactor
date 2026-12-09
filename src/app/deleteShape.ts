@@ -65,18 +65,6 @@ export function deleteShapes(currentDocument: Document, shapeIds: readonly strin
             });
         }
     }
-
-    for (const shape of Object.values(plain.shapes)) {
-        if (shape.parentShapeId !== undefined && removed.has(shape.parentShapeId)) {
-            delete currentDocument.shapes[shape.id].parentShapeId;
-        }
-
-        if (shape.children?.some((child) => removed.has(child.id))) {
-            currentDocument.shapes[shape.id].children = shape.children.filter(
-                (child) => !removed.has(child.id)
-            );
-        }
-    }
 }
 
 /** Removes one shape: see `deleteShapes`. */

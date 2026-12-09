@@ -57,16 +57,12 @@ describe('deleting many shapes', () => {
 
         const [a, b, c, d] = shapes.map((shape) => shape.id);
 
-        document.shapes[d].parentShapeId = a;
-        document.shapes[d].children = [document.shapes[b]];
         document.groups.g = { ...createGroup({ name: 'g', shapesIds: [a, c] }), id: 'g' };
 
         deleteShapes(document, [a, b]);
 
         expect(document.shapesIds).toEqual([c, d]);
         expect(Object.keys(document.shapes)).toEqual([c, d]);
-        expect(document.shapes[d].parentShapeId).toBeUndefined();
-        expect(document.shapes[d].children).toEqual([]);
         expect(document.groups.g.shapesIds).toEqual([c]);
     });
 });
