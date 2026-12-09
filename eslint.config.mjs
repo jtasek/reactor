@@ -14,6 +14,7 @@ export default [
     {
         ignores: [
             'dist/**',
+            'dist-preview/**',
             'node_modules/**',
             'static/**',
             '**/*.css.d.ts',
@@ -33,7 +34,7 @@ export default [
         languageOptions: {
             parser: tsParser,
             parserOptions: {
-                ecmaVersion: 2021,
+                ecmaVersion: 2022,
                 sourceType: 'module',
                 ecmaFeatures: { jsx: true }
             },
@@ -84,6 +85,13 @@ export default [
             'react/react-in-jsx-scope': 'off',
             'react-hooks/rules-of-hooks': 'error',
             'react-hooks/exhaustive-deps': 'warn',
+            'security/detect-bidi-characters': 'error',
+            'security/detect-buffer-noassert': 'error',
+            'security/detect-disable-mustache-escape': 'error',
+            'security/detect-eval-with-expression': 'error',
+            'security/detect-new-buffer': 'error',
+            'security/detect-no-csrf-before-method-override': 'error',
+            'security/detect-pseudoRandomBytes': 'error',
             semi: ['error', 'always']
         }
     },

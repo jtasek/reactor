@@ -70,16 +70,6 @@ export const config = {
                         }
                     }
                 ]
-            },
-            {
-                test: /\.svg$/,
-                exclude: /node_modules/,
-                include: path.join(__dirname, 'src'),
-                use: [
-                    {
-                        loader: 'file-loader'
-                    }
-                ]
             }
         ]
     },
