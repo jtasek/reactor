@@ -37,7 +37,7 @@ import {
     getShapeBounds,
     boxCenter
 } from 'src/app/utils';
-import { useActions } from 'src/app/hooks';
+import { useActions, useIsShapeHovered } from 'src/app/hooks';
 import { useShapeState } from 'src/app/shapeState';
 import { untracked } from 'src/app/untracked';
 
@@ -347,7 +347,7 @@ const ShapeOutline = memo(({ shape, locked, inLayout, redraw, drawing }: Outline
     const state = useShapeState();
     const stored = state.currentDocument.shapes[shape.id];
     const selected = Boolean(stored?.selected);
-    const active = Boolean(stored?.active);
+    const active = useIsShapeHovered(shape.id);
     const held = selected && state.events.pointer.keepsShapeBounds;
     const groups = useContext(ShapeGroupsContext);
     const ofShape = () => groups.of(shape.id);

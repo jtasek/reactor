@@ -8,6 +8,7 @@ import { useActions, useAppState, useGestureInProgress } from 'src/app/hooks';
 import { useSelectedShapesProperties } from 'src/app/selectionHooks';
 import { useSelectedVariables, useTextTemplateProblems, useVariables } from 'src/app/variableHooks';
 import { selectionIdentity, type SelectionIdentity } from '../selectionIdentity';
+import { isGuideSelected } from 'src/app/session';
 import { untracked } from 'src/app/untracked';
 
 const cannotShow = (names: string[]) => `Cannot show ${names.join(', ')}`;
@@ -36,7 +37,7 @@ const HeldInspector = memo(function HeldInspector({ gestureEnds }: { gestureEnds
     const selectedGuideId = useAppState((state) =>
         state.ui.guides.visible
             ? Object.values(state.currentDocument.guides).find(
-                  (guide) => guide.selected && guide.visible
+                  (guide) => isGuideSelected(state.session, guide.id) && guide.visible
               )?.id
             : undefined
     );
@@ -54,7 +55,7 @@ const HeldInspector = memo(function HeldInspector({ gestureEnds }: { gestureEnds
 
         heldSelection.current = {
             shapeIds: [...document.selectedShapesIds],
-            identity: selectionIdentity(document)
+            identity: selectionIdentity(document, state.session.surfaceSelected)
         };
 
         return heldSelection.current;

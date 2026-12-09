@@ -59,7 +59,6 @@ export const ComponentDetails: FC<{ componentId: string }> = ({ componentId }) =
     const preview: InstanceShape = {
         id: 'component-preview',
         type: 'instance',
-        active: false,
         locked: false,
         name: component.name,
         order: 'a0',

@@ -18,6 +18,7 @@ import type { FlowPreview } from 'src/ui/components/EditWithWords/FlowBar';
 import {
     useActions,
     useAppState,
+    useDocumentHistory,
     useEffects,
     useReaction,
     useVariableContext
@@ -184,8 +185,9 @@ function FlowWorkspace() {
             state.currentDocument.locked ||
             state.events.pointer.gesture.kind !== 'idle'
     );
-    const canUndo = !disabled && document.history.canUndo;
-    const canRedo = !disabled && document.history.canRedo;
+    const history = useDocumentHistory(document.id);
+    const canUndo = !disabled && history.canUndo;
+    const canRedo = !disabled && history.canRedo;
 
     // Device-local arrangement, apart from the shared document and canvas positions.
     const storageKey = `reactor:flow:${document.id}`;

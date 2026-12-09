@@ -127,7 +127,12 @@ export const useSelectedComponentsIds = () =>
 
 export const useHoveredComponentsIds = () =>
     useAppState((state) =>
-        hoveredComponentsIds(state.currentDocument, state.enteredComponentId, state.events.pointer)
+        hoveredComponentsIds(
+            state.currentDocument,
+            state.enteredComponentId,
+            state.events.pointer,
+            state.session.hoveredShapeId
+        )
     );
 
 export const useComponentLocked = (id: string) =>

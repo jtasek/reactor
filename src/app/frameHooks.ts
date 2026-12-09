@@ -68,7 +68,11 @@ export const useExplorerTree = (status: ExplorerStatusFilter) =>
                 ? document.shownLayerId
                 : undefined;
 
-        return explorerTree(document, document.filter, explorerKeep(document, layerId, status));
+        return explorerTree(
+            document,
+            state.session.filter,
+            explorerKeep(document, layerId, status)
+        );
     });
 
 /** The frames' names, sorted, reading only what the explorer's rows show. */

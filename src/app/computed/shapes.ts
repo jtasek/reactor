@@ -18,8 +18,6 @@ import {
     selectionExtent as findSelectionExtent
 } from '../membership';
 
-export const commandsIds = derived(({ commands }: Application) => Object.keys(commands), sameValue);
-
 /** Whether Canvas geometry depends on context: see `needsContextualGeometry`. */
 export const contextualGeometry = derived(
     (document: Document, state: Application) =>

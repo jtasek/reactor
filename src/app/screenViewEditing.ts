@@ -108,7 +108,6 @@ function placedScreenViews(document: Document, position?: Point, viewId?: string
                     const shape = json(source);
                     translateShape(shape, offset);
                     shape.selected = flags && (document.shapes[shape.id]?.selected ?? false);
-                    shape.active = flags && (document.shapes[shape.id]?.active ?? false);
 
                     return shape;
                 })
@@ -612,7 +611,6 @@ export function placedPointerDocument(
 const SELECTION_FIELDS = [
     'shapeSelection',
     'selectedFrameId',
-    'surfaceSelected',
     'selectedShapesIds',
     'selectedShapes',
     'selectedGroupsIds',
@@ -639,8 +637,8 @@ function unselectedFields(document: Document): Document {
 
 /**
  * `placed` with the document's `SELECTION_FIELDS`, and its shapes drawn selected
- * or active as the document's are. Reads the selection list, not every shape's
- * `selected` flag, and copies only the shapes it marks.
+ * as the document's are. Reads the selection list, not every shape's `selected`
+ * flag, and copies only the shapes it marks.
  */
 function withShapeFlags(placed: Document, document: Document): Document {
     const shapes = { ...placed.shapes };
@@ -648,16 +646,6 @@ function withShapeFlags(placed: Document, document: Document): Document {
     for (const id of document.shapeSelection) {
         if (shapes[id] && document.shapes[id]?.selected) {
             shapes[id] = { ...shapes[id], selected: true };
-        }
-    }
-    // Untracked: a shape turns active as the pointer enters it, and what reads
-    // hover follows the pointer already. Reading each shape costs a click inside
-    // a large view tens of milliseconds.
-    const plain = untracked(document.shapes);
-
-    for (const id of placed.shapesIds) {
-        if (plain[id]?.active) {
-            shapes[id] = { ...shapes[id], active: true };
         }
     }
 

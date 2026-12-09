@@ -1,4 +1,5 @@
 import { isFrameLocked } from 'src/app/frameState';
+import { isGuideSelected } from 'src/app/session';
 import { Trash2 } from 'lucide-react';
 import { Command } from 'src/app/types';
 
@@ -38,7 +39,8 @@ export const DeleteCommand: Command = {
         (!state.currentDocument.locked &&
             state.ui.guides.visible &&
             Object.values(state.currentDocument.guides).some(
-                (guide) => guide.selected && guide.visible && !guide.locked
+                (guide) =>
+                    isGuideSelected(state.session, guide.id) && guide.visible && !guide.locked
             )),
     execute: deleteSelectedShapes
 };

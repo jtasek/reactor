@@ -347,7 +347,13 @@ describe('a group as one object', () => {
         const { store, groupId, document } = spaced();
         const { events } = store.actions;
         const hovered = () =>
-            hoveredGroupsIds(document(), store.state.enteredGroupId, store.state.events.pointer);
+            hoveredGroupsIds(
+                document(),
+                store.state.enteredGroupId,
+                store.state.events.pointer,
+                document().groupFrames,
+                store.state.session.hoveredShapeId
+            );
 
         store.actions.unselectShapes();
         events.movePointer({ pointerId: 1, position: { x: 35, y: 5 } });
@@ -364,7 +370,13 @@ describe('a group as one object', () => {
         const { store, groupId, document } = spaced();
         const { events } = store.actions;
         const hovered = () =>
-            hoveredGroupsIds(document(), store.state.enteredGroupId, store.state.events.pointer);
+            hoveredGroupsIds(
+                document(),
+                store.state.enteredGroupId,
+                store.state.events.pointer,
+                document().groupFrames,
+                store.state.session.hoveredShapeId
+            );
 
         store.actions.unselectShapes();
         store.actions.addShape({ ...square(30), selected: false });
@@ -404,7 +416,13 @@ describe('a group as one object', () => {
     it('is highlighted under the pointer until it is selected or entered', () => {
         const { store, ids, groupId, document } = grouped();
         const hovered = () =>
-            hoveredGroupsIds(document(), store.state.enteredGroupId, store.state.events.pointer);
+            hoveredGroupsIds(
+                document(),
+                store.state.enteredGroupId,
+                store.state.events.pointer,
+                document().groupFrames,
+                store.state.session.hoveredShapeId
+            );
 
         store.actions.events.movePointer({ pointerId: 1, position: { x: 5, y: 5 } });
         store.actions.activateShape(ids[0]);

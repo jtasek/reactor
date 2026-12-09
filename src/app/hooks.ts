@@ -1,6 +1,12 @@
 import { renderedShape } from './frameLayout';
 import { variableContext } from './variableModes';
-import { snapshot as json, useStore, useStoreReaction, useTrackedState } from '../store';
+import {
+    snapshot as json,
+    useSelector,
+    useStore,
+    useStoreReaction,
+    useTrackedState
+} from '../store';
 import { commandsFor, commandsIn, getCommands } from './actions';
 import type { AppActions, AppEffects, AppState, Context } from '.';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
@@ -11,6 +17,7 @@ import { takesEditorInput } from '../events/input';
 import { editorLoaded, subscribeToEditorHelpers } from './editorHelpers';
 import { componentSource } from './componentSource';
 import { groupFrame, selectionScope } from './membership';
+import { documentHistory } from './session';
 import {
     useCommandEnabled,
     useCommandOn,
@@ -124,8 +131,16 @@ export const useDocumentName = () => {
 };
 
 export const useDocumentFilter = () => {
-    return useAppState((state) => state.currentDocument.filter);
+    return useAppState((state) => state.session.filter);
 };
+
+/** Whether `shapeId` is currently hovered; skips re-renders for all other shapes. */
+export const useIsShapeHovered = (shapeId: string) =>
+    useSelector((state: Context['state']) => state.session.hoveredShapeId === shapeId);
+
+/** Undo/redo availability for the active document (or `documentId`). */
+export const useDocumentHistory = (documentId?: string) =>
+    useAppState((state) => documentHistory(state, documentId));
 
 export const useSelectedShapesIds = () => {
     return useAppState((state) => state.currentDocument.selectedShapesIds);

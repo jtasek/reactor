@@ -194,7 +194,7 @@ export const selectExplorerLayer: ActionWithParam<string | null> = (
     actions.unselectShapes();
 
     if (layerId === null) {
-        document.surfaceSelected = true;
+        state.session.surfaceSelected = true;
 
         return;
     }

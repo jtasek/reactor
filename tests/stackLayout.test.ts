@@ -330,7 +330,6 @@ it('uses drawn extents for rotated shapes, paths and text, and falls back safely
         name: 'Broken',
         visible: true,
         locked: false,
-        selected: false,
         shapesIds: [path, label]
     };
     delete snapshot.shapes[label].parentFrameId;

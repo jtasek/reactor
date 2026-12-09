@@ -296,21 +296,21 @@ it('selects Surface without creating or saving a layer', () => {
     const document = store.state.currentDocument;
 
     store.actions.selectExplorerLayer(null);
-    expect(document.surfaceSelected).toBe(true);
+    expect(store.state.session.surfaceSelected).toBe(true);
     expect(document.layers).toEqual({});
     const saved = serializePersistedState(store.state);
     expect(saved.documents[document.id]).not.toHaveProperty('surfaceSelected');
 
     store.actions.addLayer({ id: 'walls', name: 'Walls' });
     store.actions.selectExplorerLayer('walls');
-    expect(document.surfaceSelected).not.toBe(true);
+    expect(store.state.session.surfaceSelected).toBe(false);
     expect(document.layers.walls.selected).toBe(true);
 
     store.actions.selectExplorerLayer(null);
-    expect(document.surfaceSelected).toBe(true);
+    expect(store.state.session.surfaceSelected).toBe(true);
     expect(document.layers.walls.selected).toBe(false);
     store.actions.unselectShapes();
-    expect(document.surfaceSelected).not.toBe(true);
+    expect(store.state.session.surfaceSelected).toBe(false);
 });
 
 it('keeps existing canvas sources in their layer tree', () => {

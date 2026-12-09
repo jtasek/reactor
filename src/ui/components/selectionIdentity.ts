@@ -9,7 +9,10 @@ export interface SelectionIdentity {
 }
 
 /** The object represented by one selection, including container selections. */
-export function selectionIdentity(document: Document): SelectionIdentity | null {
+export function selectionIdentity(
+    document: Document,
+    surfaceSelected = false
+): SelectionIdentity | null {
     const componentId = document.selectedComponentsIds[0];
 
     if (
@@ -56,7 +59,7 @@ export function selectionIdentity(document: Document): SelectionIdentity | null 
         };
     }
 
-    if (document.surfaceSelected) {
+    if (surfaceSelected) {
         const shown = shownShapesIds(document, document.editingComponentId);
         const onLayers = new Set(
             Object.values(document.layers).flatMap((layer) => layer.shapesIds)

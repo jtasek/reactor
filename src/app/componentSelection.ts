@@ -103,7 +103,8 @@ export function componentAtPoint(
 export function hoveredComponentsIds(
     document: Document,
     enteredComponentId: string | null,
-    pointer: { current: Point; dragging: boolean; inside: boolean }
+    pointer: { current: Point; dragging: boolean; inside: boolean },
+    hoveredShapeId: string | null = null
 ) {
     if (!pointer.inside || pointer.dragging) {
         return [];
@@ -113,8 +114,10 @@ export function hoveredComponentsIds(
     if (!component || document.selectedComponentsIds.includes(component.id)) {
         return [];
     }
-    const members = new Set(component.shapesIds);
-    const covered = document.shapesIds.some((id) => document.shapes[id].active && !members.has(id));
+    const covered =
+        hoveredShapeId !== null &&
+        Object.hasOwn(document.shapes, hoveredShapeId) &&
+        !component.shapesIds.includes(hoveredShapeId);
 
     return covered ? [] : [component.id];
 }

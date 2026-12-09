@@ -47,20 +47,16 @@ export const RUNTIME_FIELDS = new Set([
     'frameLayout',
     'contextualGeometry',
     'screenViewGeometry',
-    'active',
     'bounds',
     'projectedSource',
     'layoutSize',
     'textLayout',
-    'filter',
-    'history',
     'selected',
     'sourceOnlyShapesIds',
     'componentMembersIds',
     'containerStates',
     'hasHiddenItems',
     'shownLayerId',
-    'surfaceSelected',
     'shapeSelection'
 ]);
 export const COLLECTIONS = [
@@ -84,12 +80,12 @@ export type Collection = (typeof COLLECTIONS)[number];
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /** A shape's durable fields: runtime-only state is omitted. */
-type ShapeData = DistributiveOmit<Shape, 'selected' | 'active' | 'bounds'>;
-type MemberData = Omit<Group, 'selected'> & { parentId?: string };
-type ComponentData = Omit<Component, 'selected' | 'sourceShapes'> & {
+type ShapeData = DistributiveOmit<Shape, 'selected' | 'bounds'>;
+type MemberData = Group & { parentId?: string };
+type ComponentData = Omit<Component, 'sourceShapes'> & {
     sourceShapes?: Record<string, ShapeData | Shape>;
 };
-type GuideData = Omit<Guide, 'selected'>;
+type GuideData = Guide;
 
 /** A document's durable fields, without its entities and its per-device camera. */
 export type DocumentFields = Pick<
@@ -1476,10 +1472,14 @@ export function migratePersistedState(
 export function hydrateShape(shape: ShapeData): Shape {
     return {
         ...shape,
-        selected: false,
-        active: false
+        selected: false
     };
 }
+
+export const hydrateGroup = (group: MemberData): Group => ({
+    ...group,
+    shapesIds: [...group.shapesIds]
+});
 
 export const hydrateMember = (member: MemberData) => ({
     ...member,
@@ -1488,7 +1488,7 @@ export const hydrateMember = (member: MemberData) => ({
 });
 
 export const hydrateComponent = (component: ComponentData): Component => ({
-    ...hydrateMember(component),
+    ...hydrateGroup(component),
     sourceShapes: component.sourceShapes
         ? Object.fromEntries(
               Object.entries(component.sourceShapes).map(([id, shape]) => [
@@ -1499,7 +1499,7 @@ export const hydrateComponent = (component: ComponentData): Component => ({
         : undefined
 });
 
-export const hydrateGuide = (guide: GuideData): Guide => ({ ...guide, selected: false });
+export const hydrateGuide = (guide: GuideData): Guide => structuredClone(guide);
 
 const hydrateVariable = (variable: Variable): Variable => structuredClone(variable);
 
@@ -1513,7 +1513,7 @@ const entityHydrators: {
     dataRules: (rule) => structuredClone(rule),
     frames: (frame) => structuredClone(frame),
     shapes: hydrateShape,
-    groups: hydrateMember,
+    groups: hydrateGroup,
     layers: hydrateMember,
     components: hydrateComponent,
     guides: hydrateGuide,

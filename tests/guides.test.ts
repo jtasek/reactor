@@ -1,6 +1,7 @@
 import { registerCommand, registerTool } from 'src/app/actions/startup';
 import { snapToGuides } from 'src/app/snapping';
 import { createGuide } from 'src/app/factories';
+import { isGuideSelected } from 'src/app/session';
 import { DeleteCommand } from 'src/commands/delete';
 import { RectTool } from 'src/tools/components/Rect';
 import { createTestStore } from './support/store';
@@ -86,7 +87,7 @@ it('selects and deletes a guide without deleting the previously selected shape',
     });
     store.actions.selectGuide('vertical');
     expect(store.state.currentDocument.selectedShapesIds).toEqual([]);
-    expect(store.state.currentDocument.guides.vertical.selected).toBe(true);
+    expect(isGuideSelected(store.state.session, 'vertical')).toBe(true);
     expect(store.actions.runCommand(DeleteCommand)).toBe(true);
     expect(store.state.currentDocument.guides.vertical).toBeUndefined();
     expect(store.state.currentDocument.shapesIds).toHaveLength(1);
@@ -107,7 +108,7 @@ it('selecting a group clears guide selection so Delete removes only the group', 
 
     store.actions.toggleGroupSelected('group');
     expect(store.state.currentDocument.selectedShapesIds).toEqual(shapeIds);
-    expect(store.state.currentDocument.guides.vertical.selected).toBe(false);
+    expect(isGuideSelected(store.state.session, 'vertical')).toBe(false);
     expect(store.actions.runCommand(DeleteCommand)).toBe(true);
     expect(store.state.currentDocument.shapesIds).toHaveLength(0);
     expect(store.state.currentDocument.groups.group).toBeUndefined();
@@ -128,7 +129,7 @@ it.each([false, true])(
         store.actions.selectGuide('vertical');
         store.actions.runCommandOn({ shapeIds: [shapeId], commandId: 'delete' });
         expect(store.state.currentDocument.guides.vertical).toBeDefined();
-        expect(store.state.currentDocument.guides.vertical.selected).toBe(locked);
+        expect(isGuideSelected(store.state.session, 'vertical')).toBe(locked);
         expect(store.state.currentDocument.shapesIds).toHaveLength(locked ? 1 : 0);
     }
 );
@@ -160,6 +161,6 @@ it('clears guide selection on a canvas click and leaves its position unchanged',
     store.actions.selectGuide('vertical');
     store.actions.events.beginGesture({ pointerId: 1, position: { x: 300, y: 300 } });
     store.actions.events.endGesture({ pointerId: 1, position: { x: 300, y: 300 } });
-    expect(store.state.currentDocument.guides.vertical.selected).toBe(false);
+    expect(isGuideSelected(store.state.session, 'vertical')).toBe(false);
     expect(store.state.currentDocument.guides.vertical.position.x).toBe(100);
 });

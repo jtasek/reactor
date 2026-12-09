@@ -259,6 +259,17 @@ export const applyRemoteChanges: ActionWithParam<RemoteChanges> = ({ state }, ch
         delete document.selectedFrameId;
     }
 
+    if (documentId === state.currentDocumentId) {
+        if (state.session.hoveredShapeId && !document.shapes[state.session.hoveredShapeId]) {
+            state.session.hoveredShapeId = null;
+        }
+        for (const guideId of Object.keys(state.session.selectedGuideIds)) {
+            if (!document.guides[guideId]) {
+                delete state.session.selectedGuideIds[guideId];
+            }
+        }
+    }
+
     unselectHiddenFrameShapes(document);
 };
 

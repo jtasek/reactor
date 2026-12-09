@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { documentHistory } from 'src/app/session';
 import { snapshot as json } from 'src/store';
 import { previewFixture } from './support/preview';
 import { createTestStore } from './support/store';
@@ -183,7 +184,7 @@ it('upgrades legacy shared frames on open and receive, without promoting an expl
     expect(shownDocument(copy).frames.home.kind).toBe('screen');
     expect(shownDocument(copy).frames.card.kind).toBe('frame');
     expect(shownDocument(copy).frames.ordinary.kind).toBe('frame');
-    expect(shownDocument(copy).history.canUndo).toBe(false);
+    expect(documentHistory(copy.store.state).canUndo).toBe(false);
     copy.collaboration.undo(DOCUMENT_ID);
     expect(shownDocument(copy).frames.home.kind).toBe('screen');
     Y.applyUpdate(old, copy.collaboration.state(DOCUMENT_ID));
