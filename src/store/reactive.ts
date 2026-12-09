@@ -1,5 +1,5 @@
 import { computed, endBatch, getActiveSub, setActiveSub, signal, startBatch } from 'alien-signals';
-import { DERIVED, isDerived } from './derived';
+import { DERIVED, DERIVED_EQUALS, isDerived } from './derived';
 
 export const RAW_TARGET = Symbol('reactor.raw');
 export const REACTIVE_NODE = Symbol('reactor.node');
@@ -242,6 +242,15 @@ export function getReactiveVersion(value: unknown): number {
     return 0;
 }
 
+/** Returns the canonical path segments of a reactive node, or null if not a tracked node. */
+export function getReactivePath(value: unknown): string[] | null {
+    if (value !== null && typeof value === 'object' && REACTIVE_NODE in value) {
+        return pathSegments((value as Record<typeof REACTIVE_NODE, NodeState>)[REACTIVE_NODE]);
+    }
+
+    return null;
+}
+
 function notify(runtime: ReactiveRuntime, node: NodeState, leaf?: string): void {
     // Detached objects (removed from the store tree) never emit store mutations.
     let ancestor: NodeState = node;
@@ -432,12 +441,24 @@ function wrap<T extends object>(
 
                 if (!comp) {
                     const fn = rawValue[DERIVED];
+                    const equals = rawValue[DERIVED_EQUALS];
+                    let hasPrevious = false;
+                    let lastValue: unknown;
                     comp = computed(() => {
                         const previousCollector = activeCollector;
                         activeCollector = null;
 
                         try {
-                            return fn(node.proxy, runtime.rootProxy);
+                            const next = fn(node.proxy, runtime.rootProxy);
+
+                            if (hasPrevious && equals && equals(lastValue, next)) {
+                                return lastValue;
+                            }
+
+                            hasPrevious = true;
+                            lastValue = next;
+
+                            return next;
                         } finally {
                             activeCollector = previousCollector;
                         }
@@ -592,13 +613,47 @@ export function createCollectingProxy<T>(
     }
 
     if (!(REACTIVE_NODE in value)) {
-        if (
-            Array.isArray(value) &&
-            value.some((item) => item !== null && typeof item === 'object' && REACTIVE_NODE in item)
-        ) {
-            return value.map((item) =>
-                createCollectingProxy(item, collector, isCollecting, cache)
-            ) as unknown as T;
+        const cached = cache.get(value);
+
+        if (cached) {
+            return cached as T;
+        }
+
+        if (Array.isArray(value)) {
+            let changed = false;
+            const mapped = value.map((item) => {
+                const next = createCollectingProxy(item, collector, isCollecting, cache);
+
+                if (next !== item) {
+                    changed = true;
+                }
+
+                return next;
+            });
+            const output = (changed ? mapped : value) as unknown as T;
+            cache.set(value, output as object);
+
+            return output;
+        }
+
+        if (isPlainObject(value)) {
+            let changed = false;
+            const mapped: Record<string, unknown> = {};
+
+            for (const [key, item] of Object.entries(value)) {
+                const next = createCollectingProxy(item, collector, isCollecting, cache);
+
+                if (next !== item) {
+                    changed = true;
+                }
+
+                mapped[key] = next;
+            }
+
+            const output = (changed ? mapped : value) as unknown as T;
+            cache.set(value, output as object);
+
+            return output;
         }
 
         return value;
@@ -648,6 +703,7 @@ export function createCollectingProxy<T>(
     });
 
     cache.set(value, facade);
+    cache.set(facade, facade);
 
     return facade as T;
 }

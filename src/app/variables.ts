@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { updateFrameVariables, supportsNumberModes } from './frameVariables';
 import type { Document, Point, Shape, Text, Variable, VariableType } from './types';
 import { isHexColor } from './utils';

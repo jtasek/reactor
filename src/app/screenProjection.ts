@@ -4,7 +4,7 @@ import { frameStatesOf, frameVisibility } from './frameState';
 import { translateShape } from './geometry';
 import { shownShapesIds } from './membership';
 import type { Document, Frame, Point, Shape, Size, VariableContext } from './types';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import {
     screenLayoutRoot,
     screenLayoutMembers,

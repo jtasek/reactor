@@ -58,7 +58,7 @@ export async function createCopies(
     const state = first.collaboration.state(DOCUMENT_ID);
 
     others.forEach(({ collaboration }) => collaboration.open(DOCUMENT_ID, state));
-    copies.forEach(({ inbox }) => inbox.splice(0));
+    settle(copies);
 
     return copies;
 }

@@ -183,6 +183,7 @@ test('asks what to do with saved documents it cannot open, and imports them with
     await expect(primary).toBeFocused();
     await primary.click();
     await expect(page.getByRole('status')).toContainText('Imported 1 document without 1 shape.');
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('reactor'))).toBeNull();
 
     await page.reload();
 

@@ -2,7 +2,7 @@ import * as Y from 'yjs';
 import { legacyTheme, variableContext } from 'src/app/variableModes';
 import { createComponent, createShape } from 'src/app/factories';
 import { applyInstanceOverrides } from 'src/app/componentProps';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { resolveVariable } from 'src/app/variableResolver';
 import { themeColors } from 'src/app/themeColors';
 import {

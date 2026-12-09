@@ -1,5 +1,5 @@
 import { drawnBox } from 'src/app/membership';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { createTestStore } from './support/store';
 import {
     createCopies,

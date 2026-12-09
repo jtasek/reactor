@@ -1,4 +1,4 @@
-import { derived } from 'overmind';
+import { derived } from '../../store';
 import { Application } from '../types';
 
 export const documentsIds = derived(({ documents }: Application) => {

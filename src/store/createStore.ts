@@ -2,6 +2,7 @@ import { effect } from 'alien-signals';
 import {
     batch,
     createReactiveRoot,
+    getReactivePath,
     isPlainObject,
     type MutationListener,
     untrackedRead
@@ -10,6 +11,7 @@ import { isDerived } from './derived';
 
 export interface ReactionOptions {
     immediate?: boolean;
+    nested?: boolean;
 }
 
 export type Reaction<S> = <T>(
@@ -143,9 +145,12 @@ export function createStore<S extends object, A extends ActionRecord, E extends 
     const reaction: Reaction<S> = (select, callback, reactionOptions) => {
         let initialized = false;
         let previous: unknown;
+        let targetPath: string[] | null = null;
+        let firedInEffect = false;
 
-        const stop = effect(() => {
+        const stopEffect = effect(() => {
             const next = select(state);
+            targetPath = reactionOptions?.nested ? getReactivePath(next) : null;
 
             if (!initialized) {
                 initialized = true;
@@ -163,12 +168,33 @@ export function createStore<S extends object, A extends ActionRecord, E extends 
             }
 
             previous = next;
-            untrackedRead(() => callback(next));
+            firedInEffect = true;
+            try {
+                untrackedRead(() => callback(next));
+            } finally {
+                firedInEffect = false;
+            }
         });
+
+        const stopNested = reactionOptions?.nested
+            ? addMutationListener(({ path, delimiter }) => {
+                  if (firedInEffect || !targetPath || targetPath.length === 0) {
+                      return;
+                  }
+                  const segments = path.split(delimiter);
+                  if (
+                      segments.length >= targetPath.length &&
+                      targetPath.every((segment, index) => segments[index] === segment)
+                  ) {
+                      untrackedRead(() => callback(previous as Parameters<typeof callback>[0]));
+                  }
+              })
+            : null;
 
         const cleanup = () => {
             activeReactions.delete(cleanup);
-            stop();
+            stopNested?.();
+            stopEffect();
         };
 
         activeReactions.add(cleanup);

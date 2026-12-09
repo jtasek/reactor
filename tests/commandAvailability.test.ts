@@ -42,7 +42,7 @@ describe('watching the store for command availability', () => {
         });
         publishCommandAvailability({});
 
-        return { store, stop: watchCommandAvailability(store.reaction) };
+        return { store, stop: watchCommandAvailability(store.state) };
     }
 
     it('answers at once and again with the change that enables a command', () => {

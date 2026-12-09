@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { registerCommand } from 'src/app/actions/startup';
 import {
     AlignBottomCommand,

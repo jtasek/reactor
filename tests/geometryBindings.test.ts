@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type { HandleTarget } from 'src/events/types';
 import { createTestStore } from './support/store';
 import { createCopies, edit, settle, shownDocument, sharedContent } from './support/collaboration';

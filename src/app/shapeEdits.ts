@@ -1,5 +1,5 @@
 import { putShape, selectOnlyShapes, setShapeSelected, setShapesSelected } from './shapeSelection';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { drawingScreen, pointerDocument, screenViewGestureTarget } from './screenViewEditing';
 import { transformComponentShape } from './componentViewTransform';
 import { initializeStackOrder } from './stackEdits';

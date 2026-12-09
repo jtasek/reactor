@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { hitTestShape, hitsSelectedBox, resizeCursor } from 'src/app/geometry';
 import type { Box, Point, Shape } from 'src/app/types';
 import { boxCenter, getBoundingBox, getShapeBounds, rotatePoint } from 'src/app/utils';

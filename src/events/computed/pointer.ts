@@ -1,4 +1,4 @@
-import { derived } from 'overmind';
+import { derived } from '../../store';
 import { Application, Point, Size } from 'src/app/types';
 import { Gesture, Pointer } from '../types';
 

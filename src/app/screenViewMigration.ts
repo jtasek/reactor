@@ -5,6 +5,7 @@ export function initialScreenView(screen: Frame, id: string): Frame {
     return {
         id,
         kind: 'view',
+        bindings: {},
         modeOverrides: {},
         screenId: screen.id,
         name: `${screen.size.width} px`,

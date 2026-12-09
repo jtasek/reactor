@@ -26,4 +26,10 @@ export {
     type Store,
     type StoreConfig
 } from './createStore';
-export { StoreProvider, useSelector, useStore, useStoreReaction, useTrackedState } from './react';
+export {
+    StoreProvider,
+    useSelector,
+    useStore,
+    useStoreReaction,
+    useTrackedState
+} from './bindings';

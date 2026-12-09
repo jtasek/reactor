@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { createShape, createComponent, createDocument } from 'src/app/factories';
 import { componentPropertyMappings, componentVariantProblems } from 'src/app/componentVariants';
 import { projectGeometry } from 'src/app/contextualGeometry';

@@ -18,7 +18,7 @@ import {
 import { takesEditorInput } from './input';
 import { renderedShape, hasLayoutOffset, frameLayout } from 'src/app/frameLayout';
 import { isFrameVisible } from 'src/app/frameState';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { Context } from 'src/app';
 import { ActionWithParam, Box, Point, Shape } from 'src/app/types';
 import { screenToWorld } from 'src/app/camera';

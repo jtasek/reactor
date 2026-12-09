@@ -1,6 +1,6 @@
 import { pointerDocument } from 'src/app/screenViewEditing';
 import { explorerTree } from 'src/app/explorerTree';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { createTestStore } from './support/store';
 import {
     hydrateDocument,

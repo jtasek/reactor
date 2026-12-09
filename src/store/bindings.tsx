@@ -24,7 +24,7 @@ export function StoreProvider<S extends object, A extends ActionRecord, E extend
     children
 }: {
     value: Store<S, A, E>;
-    children: ReactNode;
+    children?: ReactNode;
 }) {
     return (
         <StoreContext.Provider value={value as unknown as Store<object, ActionRecord, object>}>
@@ -157,14 +157,16 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
     const renderStoreVersion = getReactiveVersion(store.state);
     const deps: ReadCollector = new Map();
     const collecting = { current: true };
-    const result = collectReads(deps, () => select(store.state));
+    const cache = new WeakMap<object, object>();
+    const trackedState = createCollectingProxy(store.state, deps, () => collecting.current, cache);
+    const result = collectReads(deps, () => select(trackedState));
 
     useLayoutEffect(() => {
         collecting.current = false;
         attachEffect(controller, deps, renderStoreVersion, currentStoreVersion);
     });
 
-    return createCollectingProxy(result, deps, () => collecting.current);
+    return createCollectingProxy(result, deps, () => collecting.current, cache);
 }
 
 /**

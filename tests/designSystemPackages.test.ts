@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { createDocument } from 'src/app/factories';
 import {
     exportDesignSystemPackage,

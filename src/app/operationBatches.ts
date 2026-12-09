@@ -1,4 +1,5 @@
 import { putShape } from './shapeSelection';
+import { setIfChanged } from './untracked';
 import { instanceAction } from './screenInteractions';
 import { isScreenLayout } from './screenLayouts';
 import { initialScreenView } from './screenViewMigration';
@@ -19,7 +20,7 @@ import {
 import { frameParents, projectFrameStates } from './frameState';
 import { deleteFrame, validFrameParent, frameContents, frameMoveProblem } from './frameMembership';
 import { legacyTheme, minWidthProblem, readDimension } from './variableModes';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type {
     Frame,
     Component,
@@ -1628,8 +1629,29 @@ export function writeBatch(document: Document, staged: Staged) {
         staged.deletedFrames
     );
 
-    [...staged.frames, ...staged.updatedFrames].forEach((frame) => {
+    staged.frames.forEach((frame) => {
         document.frames[frame.id] = frame;
+    });
+    staged.updatedFrames.forEach((frame) => {
+        const existing = document.frames[frame.id];
+
+        if (!existing) {
+            document.frames[frame.id] = frame;
+
+            return;
+        }
+        for (const key of Object.keys(existing) as (keyof Frame)[]) {
+            if (!(key in frame)) {
+                delete existing[key];
+            }
+        }
+        for (const [key, value] of Object.entries(frame)) {
+            if (value === undefined) {
+                delete (existing as unknown as Record<string, unknown>)[key];
+            } else {
+                setIfChanged(existing as unknown as Record<string, unknown>, key, value);
+            }
+        }
     });
     staged.dimensions.forEach((dimension) => {
         document.dimensions[dimension.id] = dimension;

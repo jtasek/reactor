@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { booleanVisibility, simpleCondition } from 'src/app/prototypeState';
 import { buildStarterTemplate } from 'src/templates/build';
 import { STARTER_TEMPLATES } from 'src/templates/catalog';

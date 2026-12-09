@@ -799,4 +799,50 @@ describe('React store bindings', () => {
 
         store.dispose();
     });
+
+    it('tracks nested reads on reactive objects returned inside plain object selectors', () => {
+        const store = createFixtureStore();
+        let renders = 0;
+
+        function ShapeInspector() {
+            renders++;
+            const { shape, flag } = useTrackedState((s: TestState) => ({
+                shape: s.currentDocument.shapes.s1,
+                flag: s.flag
+            }));
+
+            return (
+                <span data-inspector>
+                    {shape.x}:{String(flag)}
+                </span>
+            );
+        }
+
+        act(() => {
+            root.render(
+                <StoreProvider value={store}>
+                    <ShapeInspector />
+                </StoreProvider>
+            );
+        });
+
+        expect(renders).toBe(1);
+        expect(container.querySelector('[data-inspector]')?.textContent).toBe('10:true');
+
+        // Unread sibling properties (s1.y, s2.x) must NOT re-render.
+        act(() => {
+            store.state.currentDocument.shapes.s1.y = 999;
+            store.state.currentDocument.shapes.s2.x = 888;
+        });
+        expect(renders).toBe(1);
+
+        // Mutating s1.x MUST re-render through the object returned by the selector.
+        act(() => {
+            store.state.currentDocument.shapes.s1.x = -12.5;
+        });
+        expect(renders).toBe(2);
+        expect(container.querySelector('[data-inspector]')?.textContent).toBe('-12.5:true');
+
+        store.dispose();
+    });
 });

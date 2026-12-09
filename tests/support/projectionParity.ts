@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Provider } from 'overmind-react';
+import { StoreProvider } from 'src/store';
 import { registerEditor } from 'src/pages/registerEditor';
 import { ScreenViews } from 'src/ui/components/Frames/ScreenViews';
 import { Shapes } from 'src/ui/components/Surface/Shapes';
@@ -374,7 +374,7 @@ export type ShapeMarks = Map<string, Mark[]>;
 /** Each View's artwork as the editor draws it on the canvas, keyed by View id. */
 export function canvasProjection(store: ParityStore) {
     const markup = renderToStaticMarkup(
-        createElement(Provider, { value: store }, createElement(ScreenViews))
+        createElement(StoreProvider, { value: store }, createElement(ScreenViews))
     );
     const [container] = parseMarkup(markup);
     const result = new Map<string, ShapeMarks>();
@@ -417,7 +417,7 @@ export function canvasProjection(store: ParityStore) {
  */
 export function canvasShapes(store: ParityStore, x: number, y: number) {
     const markup = renderToStaticMarkup(
-        createElement(Provider, { value: store }, createElement(Shapes))
+        createElement(StoreProvider, { value: store }, createElement(Shapes))
     );
     const [container] = parseMarkup(markup);
     const marks: Mark[] = [];

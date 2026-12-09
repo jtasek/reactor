@@ -1,4 +1,5 @@
 import type { Document, Frame, RoleSettings, Size } from './types';
+import { untracked } from './untracked';
 import { frameParents } from './frameState';
 
 export const MISSING_SCREEN_LAYOUT = 'The chosen design is unavailable. Showing the main design.';
@@ -184,7 +185,15 @@ export function screenLayoutDocument(
             : frame;
 
     return {
-        ...document,
+        ...untracked(document),
+        shapes: document.shapes,
+        shapesIds: document.shapesIds,
+        groups: document.groups,
+        layers: document.layers,
+        components: document.components,
+        variables: document.variables,
+        dimensions: document.dimensions,
+        shownLayerId: document.shownLayerId,
         frames: {
             ...document.frames,
             [screenId]: resize(screen),

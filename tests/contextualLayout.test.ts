@@ -1,5 +1,5 @@
 import { previewModes } from 'src/app/modeEdits';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { createTestStore } from './support/store';
 import { projectScreenViews } from 'src/app/screenProjection';
 import {

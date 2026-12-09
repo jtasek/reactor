@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { ActionsMenu } from './ActionsMenu';
 import { useActions, useCurrentDocument, useEffects } from 'src/app/hooks';
 import { minWidthProblem, ordered, readDimension, sizesDimension } from 'src/app/variableModes';

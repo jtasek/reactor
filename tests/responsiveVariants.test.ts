@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { editableScreenView } from 'src/app/screenViewEditing';
 import { createComponent, createShape } from 'src/app/factories';
 import { instanceProperties } from 'src/app/computed/componentPanels';

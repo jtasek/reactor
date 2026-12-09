@@ -1,5 +1,5 @@
 import { Play, Plus } from 'lucide-react';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { Icon } from 'src/ui/components/Icon';
 import { PageBar, PageBarHistory, pageBarStyles } from 'src/ui/components/PageBar';
 import { registerEditor } from './registerEditor';

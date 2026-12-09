@@ -1,6 +1,5 @@
-import { createOvermind } from 'overmind';
+import { createAppStore } from 'src/app';
 import * as Y from 'yjs';
-import { config } from 'src/app';
 import { createApplication, createDocument } from 'src/app/factories';
 import { Collaboration } from 'src/app/services/collaboration';
 import { listenToMutations } from 'src/app/services/mutations';
@@ -236,21 +235,18 @@ describe('undo', () => {
     it('closes a batch before another action runs in the same task', async () => {
         const collaboration = new Collaboration(JOINED_MS);
         const document = createDocument({ id: DOCUMENT_ID });
-        const store = createOvermind(
-            {
-                ...config,
-                state: {
-                    ...config.state,
-                    ...createApplication({
+        const store = createAppStore({
+            effects: { collaboration },
+            initialState: (state) => {
+                Object.assign(
+                    state,
+                    createApplication({
                         currentDocumentId: DOCUMENT_ID,
                         documents: { [DOCUMENT_ID]: document }
                     })
-                },
-                effects: { ...config.effects, collaboration },
-                actions: { ...config.actions, onInitializeOvermind: () => {} }
-            },
-            { devtools: false, hotReloading: false }
-        );
+                );
+            }
+        });
         const shared = new Y.Doc();
         const authors = () => collaboration.undoAuthors(DOCUMENT_ID);
         const shapes = () => shared.getMap('shapes').toJSON();

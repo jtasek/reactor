@@ -1,4 +1,4 @@
-import { IS_PROXY, VALUE } from 'proxy-state-tree';
+import { unwrap } from '../store';
 
 /**
  * The plain value behind a store value, read without the store tracking each
@@ -6,9 +6,7 @@ import { IS_PROXY, VALUE } from 'proxy-state-tree';
  * changes made through it are neither tracked nor shared.
  */
 export function untracked<T extends object>(value: T): T {
-    const proxied = value as T & { [IS_PROXY]?: boolean; [VALUE]?: T };
-
-    return proxied[IS_PROXY] ? (proxied[VALUE] ?? value) : value;
+    return unwrap(value);
 }
 
 /**

@@ -14,9 +14,8 @@ import * as dimensions from 'src/app/variableDimensionEdits';
 import * as aliases from 'src/app/variableAliases';
 import { IDBFactory } from 'fake-indexeddb';
 import { createDragTargets } from 'src/app/services/dragTargets';
-import { createOvermindMock } from 'overmind';
 import { vi } from 'vitest';
-import { config } from 'src/app';
+import { config, createAppStore } from 'src/app';
 import {
     DEFAULT_ARROW_KEY_STEP,
     DEFAULT_PHONE_WIDTH,
@@ -189,8 +188,11 @@ export function createTestStore(
             version: '1.0'
         }
     });
-    const store = createOvermindMock(config, effects, (state) => {
-        Object.assign(state, app);
+    const store = createAppStore({
+        effects,
+        initialState: (state) => {
+            Object.assign(state, app);
+        }
     });
 
     effects.clipboard.connect(store.actions);

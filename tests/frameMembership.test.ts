@@ -4,7 +4,7 @@ import { isShapeVisible, isShapeLocked } from 'src/app/utils';
 import { DeleteCommand } from 'src/commands/delete';
 import { CloneCommand } from 'src/commands/clone';
 import { CutCommand } from 'src/commands/clipboard';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { createTestStore } from './support/store';
 import {
     createCopies,

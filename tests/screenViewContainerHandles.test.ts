@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { canvasComponentFrame } from 'src/app/frameHooks';
 import { canTransformScreenViewContainer } from 'src/app/screenViewEditing';

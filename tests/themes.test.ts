@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     checkAccessibility,

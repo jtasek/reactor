@@ -1,5 +1,5 @@
 import { editorHelpers } from '../editorHelpers';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type { ActionWithParam, ActionWithParamAndResult, VariableType } from '../types';
 import { applyProperty, canEdit } from '../properties';
 import {

@@ -1,4 +1,3 @@
-import type { IProxyStateTree } from 'proxy-state-tree';
 import { registerEditor } from 'src/pages/registerEditor';
 import { hasLayoutOffset, renderedShape } from 'src/app/frameLayout';
 import { artworkModes } from 'src/app/modeHooks';
@@ -12,7 +11,6 @@ import {
 } from 'src/app/utils';
 import { boundsHeld, isMeasuringShape } from 'src/ui/components/Shape/measuring';
 import { trackShapeReads } from 'src/app/shapeState';
-import { storeOf } from 'src/app/storeOf';
 import type { Context } from 'src/app';
 import { createTestStore } from './support/store';
 
@@ -25,6 +23,7 @@ function readLikeShape(state: State, id: string) {
     const visible = isShapeVisible(document, id);
 
     themeColors(shape, document, artworkModes(state, shape).modes);
+    getShapeBounds(shape);
     isShapeLocked(document, id);
     isMeasuringShape(state, id, visible);
     boundsHeld(state, id);
@@ -54,13 +53,9 @@ function documentOf(count: number) {
 function rendersDuring(
     store: ReturnType<typeof documentOf>,
     read: (state: State) => unknown,
-    change: () => void,
-    shapeId?: string
+    change: () => void
 ) {
-    const tracked = trackShapeReads(
-        storeOf(store.reaction) as IProxyStateTree<object, unknown>,
-        shapeId
-    );
+    const tracked = trackShapeReads(store.state);
     let renders = 0;
 
     read(tracked.state);
@@ -108,16 +103,14 @@ describe('a shape drawn on the canvas', () => {
                 () =>
                     store.actions.setShapesBounds([
                         { id, bounds: rectToBox({ x: 1, y: 2, width: 3, height: 4 }) }
-                    ]),
-                id
+                    ])
             )
         ).toBe(1);
         expect(
             rendersDuring(
                 store,
                 (state) => readLikeShape(state, id),
-                () => store.actions.removeShapes([id]),
-                id
+                () => store.actions.removeShapes([id])
             )
         ).toBe(1);
     });
@@ -128,18 +121,15 @@ describe('a shape drawn on the canvas', () => {
         const [id] = store.state.currentDocument.shapesIds;
         const read = (state: State) => readLikeShape(state, id);
 
-        expect(rendersDuring(store, read, () => store.actions.selectShape(id), id)).toBe(0);
-        expect(rendersDuring(store, read, () => store.actions.activateShape(id), id)).toBe(0);
+        expect(rendersDuring(store, read, () => store.actions.selectShape(id))).toBe(0);
+        expect(rendersDuring(store, read, () => store.actions.activateShape(id))).toBe(0);
         // A marquee from empty canvas keeps no bounds; a drag of the shape does.
         store.actions.events.beginGesture({ pointerId: 1, position: { x: 500, y: 500 } });
         expect(boundsHeld(store.state, id)).toBe(false);
         store.actions.events.cancelGesture();
         expect(
-            rendersDuring(
-                store,
-                read,
-                () => store.actions.events.beginGesture({ pointerId: 1, position: { x: 5, y: 5 } }),
-                id
+            rendersDuring(store, read, () =>
+                store.actions.events.beginGesture({ pointerId: 1, position: { x: 5, y: 5 } })
             )
         ).toBe(0);
         expect(store.state.events.pointer.gesture.kind).toBe('moving');
@@ -148,14 +138,13 @@ describe('a shape drawn on the canvas', () => {
 
     it('renders again as another shape it reads is selected', () => {
         const store = documentOf(3);
-        const [id, other] = store.state.currentDocument.shapesIds;
+        const [, other] = store.state.currentDocument.shapesIds;
 
         expect(
             rendersDuring(
                 store,
                 (state) => state.currentDocument.shapes[other].selected,
-                () => store.actions.selectShape(other),
-                id
+                () => store.actions.selectShape(other)
             )
         ).toBe(1);
     });
@@ -224,45 +213,6 @@ describe('a shape drawn on the canvas', () => {
                 () => store.actions.removeShapes([first])
             )
         ).toBe(1);
-    });
-
-    it('renders on every change when it cannot see which derived values were read', () => {
-        const store = documentOf(3);
-        const [first, , last] = store.state.currentDocument.shapesIds;
-        const root = storeOf(store.reaction) as unknown as {
-            options: { onGetFunction?: unknown };
-        };
-        // Without derived values to check, skipping could miss a change.
-        const evaluate = root.options.onGetFunction;
-        root.options.onGetFunction = undefined;
-        const tracked = trackShapeReads(root as unknown as IProxyStateTree<object, unknown>);
-        root.options.onGetFunction = evaluate;
-        let renders = 0;
-
-        void tracked.state.documents[tracked.state.currentDocumentId].shapes[last].visible;
-        const stop = tracked.subscribe(() => renders++);
-        store.actions.removeShapes([first]);
-        stop();
-
-        expect(renders).toBe(1);
-    });
-
-    it('starts watching without adding its reads to a render still being tracked', () => {
-        const store = documentOf(3);
-        const [, , last] = store.state.currentDocument.shapesIds;
-        const root = storeOf(store.reaction) as IProxyStateTree<object, unknown>;
-        const shape = trackShapeReads(root);
-
-        readLikeShape(shape.state, last);
-        // The next component's render, tracked until its own layout effect
-        // subscribes; this shape's layout effect runs first.
-        const other = root.getTrackStateTree();
-        other.track();
-        const stop = shape.subscribe(() => {});
-        root.unsetTrackStateTree(other);
-        stop();
-
-        expect([...other.pathDependencies]).toEqual([]);
     });
 
     it('skips unrelated shape additions for outline readers while tracking selected and active flags', () => {

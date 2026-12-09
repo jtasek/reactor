@@ -1,15 +1,9 @@
 import { renderedShape } from './frameLayout';
 import { variableContext } from './variableModes';
-import { json } from 'overmind';
-import {
-    createActionsHook,
-    createEffectsHook,
-    createReactionHook,
-    createStateHook
-} from 'overmind-react';
+import { snapshot as json, useStore, useStoreReaction, useTrackedState } from '../store';
 import { commandsFor, commandsIn, getCommands } from './actions';
-import { Context } from '.';
-import { useCallback, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
+import type { AppActions, AppEffects, AppState, Context } from '.';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { isShapeLocked } from './utils';
 import { type ContainerStates, containerStatesOf } from './containerState';
 import type { CommandPlace, CommandScope, VariableContext } from './types';
@@ -26,26 +20,16 @@ import {
 
 export { useCommandEnabled, useCommandOn, useCommandsEnabled, useCommandsOn };
 
-export const useActions = createActionsHook<Context>();
-export const useEffects = createEffectsHook<Context>();
-export const useReaction = createReactionHook<Context>();
-const useRootState = createStateHook<Context>();
+export const useActions = () => useStore<AppState, AppActions, AppEffects>().actions;
+export const useEffects = () => useStore<AppState, AppActions, AppEffects>().effects;
+export const useReaction = () => useStoreReaction<AppState>();
 
 /**
- * What `select` reads from the state. overmind-react runs a selector before
- * it starts tracking the component, which subscribes whichever component rendered
- * before to what the selector reads; selecting here, after it, subscribes this one.
- *
- * Each call starts its own tracking tree and subscription. A component rendered
- * many times per frame, such as each Shape while a frame is dragged, reads
- * `useAppState((state) => state)` once and passes that state to pure readers
- * instead of calling several hooks; tests/shapeSubscriptions.test.ts holds Shape to it.
- * Shape reads it through `useShapeState` (`shapeState.ts`), which also skips
- * renders when only other shapes are added or removed.
+ * Reads from the reactive store and subscribes only to the exact signals accessed
+ * inside `select(state)` and any nested properties read during the component's render.
  */
-export const useAppState = <T>(select: (state: Context['state']) => T): T => {
-    return select(useRootState());
-};
+export const useAppState = <T>(select: (state: Context['state']) => T): T =>
+    useTrackedState(select);
 
 export const useConfig = () => {
     return useAppState((state) => state.config);
@@ -175,32 +159,8 @@ export const useLoading = () => {
     return useAppState((state) => state.loading);
 };
 
-/**
- * Whether this copy's documents are saved and synced. It changes on its own, also
- * while the editor's page first renders, before overmind-react listens for
- * changes, so it is read again once the page shows.
- */
-export const useSaveStatus = () => {
-    const status = useAppState((state) => state.saveStatus);
-    const reaction = useReaction();
-    const [, catchUp] = useReducer((renders: number) => renders + 1, 0);
-
-    useLayoutEffect(() => {
-        const stop = reaction(
-            (state) => state.saveStatus.kind,
-            (kind) => {
-                if (kind !== status.kind) {
-                    catchUp();
-                }
-            },
-            { immediate: true }
-        );
-
-        stop();
-    }, [reaction, status.kind]);
-
-    return status;
-};
+/** Whether this copy's documents are saved and synced. */
+export const useSaveStatus = () => useAppState((state) => state.saveStatus);
 
 export const useAccount = () => {
     return useAppState((state) => state.account);

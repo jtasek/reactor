@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type { Document, InstanceShape } from 'src/app/types';
 import { componentPropValue } from 'src/app/componentProps';
 import {
