@@ -57,6 +57,7 @@ interface SubscriptionController {
     stop: (() => void) | null;
     deps: ReadCollector;
     renderStoreVersion: number;
+    store: Store<object, ActionRecord, object> | null;
 }
 
 function attachEffect(
@@ -122,7 +123,8 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
             notify: null,
             stop: null,
             deps: new Map(),
-            renderStoreVersion: 0
+            renderStoreVersion: 0,
+            store: null
         };
     }
 
@@ -132,12 +134,14 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
     const subscribe = useCallback(
         (onStoreChange: () => void) => {
             controller.notify = onStoreChange;
-            attachEffect(
-                controller,
-                controller.deps,
-                controller.renderStoreVersion,
-                currentStoreVersion
-            );
+            if (controller.store === (store as unknown as Store<object, ActionRecord, object>)) {
+                attachEffect(
+                    controller,
+                    controller.deps,
+                    controller.renderStoreVersion,
+                    currentStoreVersion
+                );
+            }
 
             return () => {
                 controller.stop?.();
@@ -145,7 +149,7 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
                 controller.notify = null;
             };
         },
-        [controller, currentStoreVersion]
+        [controller, currentStoreVersion, store]
     );
 
     useSyncExternalStore(
@@ -163,6 +167,7 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
 
     useLayoutEffect(() => {
         collecting.current = false;
+        controller.store = store as unknown as Store<object, ActionRecord, object>;
         attachEffect(controller, deps, renderStoreVersion, currentStoreVersion);
     });
 
@@ -259,7 +264,7 @@ export function useSelector<S extends object, T>(
     const subscribe = useCallback(
         (onStoreChange: () => void) => {
             box.notify = onStoreChange;
-            if (box.initialized) {
+            if (box.initialized && box.installedStore === store) {
                 install(box.renderStoreVersion);
             }
 
@@ -269,7 +274,7 @@ export function useSelector<S extends object, T>(
                 box.notify = null;
             };
         },
-        [box, install]
+        [box, install, store]
     );
 
     useSyncExternalStore(

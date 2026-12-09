@@ -2,7 +2,7 @@ import { FC, useLayoutEffect } from 'react';
 import { effect } from 'alien-signals';
 import { getCommands } from 'src/app/actions/startup';
 import { publishCommandAvailability } from 'src/app/commandAvailability';
-import { useStore } from 'src/store';
+import { untrackedRead, useStore } from 'src/store';
 import type { AppState, Context } from 'src/app';
 import type { Command } from 'src/app/types';
 
@@ -64,7 +64,7 @@ export function watchCommandAvailability(state: State) {
         }
 
         if (answers) {
-            publishCommandAvailability(answers.available, answers.on);
+            untrackedRead(() => publishCommandAvailability(answers.available, answers.on));
         }
     });
 }

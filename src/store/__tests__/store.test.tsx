@@ -983,4 +983,110 @@ describe('React store bindings', () => {
         stopOther();
         store.dispose();
     });
+
+    it('keeps array element mutation paths accurate after unshift and reverse', () => {
+        const store = createStore({
+            state: {
+                points: [
+                    { x: 1, y: 2 },
+                    { x: 3, y: 4 }
+                ]
+            },
+            actions: {},
+            effects: {}
+        });
+        const paths: string[] = [];
+        const stop = store.addMutationListener(({ path }) => paths.push(path));
+
+        // Wrap both elements before reordering.
+        const first = store.state.points[0];
+        void store.state.points[1];
+
+        store.state.points.unshift({ x: 0, y: 0 });
+        first.x = 10;
+        store.state.points.reverse();
+        first.y = 20;
+
+        expect(paths).toEqual(['points', 'points.1.x', 'points', 'points.1.y']);
+
+        stop();
+        store.dispose();
+    });
+
+    it('preserves collecting-proxy identity for array lookups in event handlers and across StoreProvider swaps', () => {
+        const store1 = createStore({
+            state: {
+                value: 1,
+                items: [{ id: 'a' }, { id: 'b' }]
+            },
+            actions: {},
+            effects: {}
+        });
+        const store2 = createStore({
+            state: {
+                value: 20,
+                items: [{ id: 'x' }]
+            },
+            actions: {},
+            effects: {}
+        });
+
+        let foundIndex = -1;
+
+        function View() {
+            const state = useTrackedState((s: typeof store1.state) => s);
+            const selected = useSelector((s: typeof store1.state) => s.value);
+            const first = state.items[0];
+
+            return (
+                <button
+                    type="button"
+                    data-val={`${state.value}:${selected}:${first.id}`}
+                    onClick={() => {
+                        foundIndex = state.items.indexOf(first);
+                    }}
+                >
+                    check
+                </button>
+            );
+        }
+
+        act(() => {
+            root.render(
+                <StoreProvider value={store1}>
+                    <View />
+                </StoreProvider>
+            );
+        });
+
+        expect(container.querySelector('button')?.getAttribute('data-val')).toBe('1:1:a');
+
+        act(() => {
+            container.querySelector('button')?.click();
+        });
+        expect(foundIndex).toBe(0);
+
+        // Swap StoreProvider to store2: updates must follow store2 and ignore store1.
+        act(() => {
+            root.render(
+                <StoreProvider value={store2}>
+                    <View />
+                </StoreProvider>
+            );
+        });
+        expect(container.querySelector('button')?.getAttribute('data-val')).toBe('20:20:x');
+
+        act(() => {
+            store1.state.value = 999;
+        });
+        expect(container.querySelector('button')?.getAttribute('data-val')).toBe('20:20:x');
+
+        act(() => {
+            store2.state.value = 30;
+        });
+        expect(container.querySelector('button')?.getAttribute('data-val')).toBe('30:30:x');
+
+        store1.dispose();
+        store2.dispose();
+    });
 });

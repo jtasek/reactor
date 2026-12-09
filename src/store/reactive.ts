@@ -414,6 +414,11 @@ function wrap<T extends object>(
                             }
 
                             if (changed) {
+                                const start = prop === 'push' ? beforeLength : 0;
+
+                                for (let index = start; index < array.length; index++) {
+                                    attach(runtime, array[index], node, String(index));
+                                }
                                 bump(node.arraySignal);
                                 notify(runtime, node);
                             }
@@ -690,7 +695,7 @@ export function createCollectingProxy<T>(
                 return (...args: unknown[]) =>
                     isCollecting()
                         ? collectReads(collector, () => result.apply(receiver, args))
-                        : result.apply(target, args);
+                        : result.apply(receiver, args);
             }
 
             return createCollectingProxy(result, collector, isCollecting, cache);
