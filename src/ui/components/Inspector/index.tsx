@@ -8,7 +8,6 @@ import { useActions, useAppState, useGestureInProgress } from 'src/app/hooks';
 import { useSelectedShapesProperties } from 'src/app/selectionHooks';
 import { useSelectedVariables, useTextTemplateProblems, useVariables } from 'src/app/variableHooks';
 import { selectionIdentity, type SelectionIdentity } from '../selectionIdentity';
-import { isGuideSelected } from 'src/app/session';
 import { untracked } from 'src/app/untracked';
 
 const cannotShow = (names: string[]) => `Cannot show ${names.join(', ')}`;
@@ -36,9 +35,9 @@ const HeldInspector = memo(function HeldInspector({ gestureEnds }: { gestureEnds
     const selectedFrameId = useSelectedFrameId();
     const selectedGuideId = useAppState((state) =>
         state.ui.guides.visible
-            ? Object.values(state.currentDocument.guides).find(
-                  (guide) => isGuideSelected(state.session, guide.id) && guide.visible
-              )?.id
+            ? Object.keys(state.session.selectedGuideIds).find(
+                  (id) => state.currentDocument.guides[id]?.visible
+              )
             : undefined
     );
     const rows = useSelectedShapesProperties(gestureEnds);

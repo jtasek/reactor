@@ -136,7 +136,12 @@ export const useDocumentFilter = () => {
 
 /** Whether `shapeId` is currently hovered; skips re-renders for all other shapes. */
 export const useIsShapeHovered = (shapeId: string) =>
-    useSelector((state: Context['state']) => state.session.hoveredShapeId === shapeId);
+    useSelector(
+        useCallback(
+            (state: Context['state']) => state.session.hoveredShapeId === shapeId,
+            [shapeId]
+        )
+    );
 
 /** Undo/redo availability for the active document (or `documentId`). */
 export const useDocumentHistory = (documentId?: string) =>

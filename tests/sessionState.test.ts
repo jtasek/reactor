@@ -130,6 +130,16 @@ describe('ephemeral editor session state', () => {
         expect(saved.documents[firstId].guides.g1).not.toHaveProperty('selected');
         expect(saved.documents[firstId].shapes[shapeId]).not.toHaveProperty('active');
 
+        // Re-opening the same document keeps session state intact.
+        store.actions.openDocument(firstId);
+        expect(store.state.session.hoveredShapeId).toBe(shapeId);
+        expect(store.state.session.filter).toBe('rect');
+        expect(isGuideSelected(store.state.session, 'g1')).toBe(true);
+
+        // Removing a hovered shape via removeShape clears hoveredShapeId.
+        store.actions.removeShape(shapeId);
+        expect(store.state.session.hoveredShapeId).toBeNull();
+
         // Switching to a new document clears active-document session flags but keeps firstId's history.
         store.actions.newDocument();
         expect(store.state.session.hoveredShapeId).toBeNull();

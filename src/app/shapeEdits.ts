@@ -324,6 +324,9 @@ export const detachInstances: ActionWithParam<string[]> = ({ state }, instanceId
             );
         });
         deleteShape(state.currentDocument, id);
+        if (state.session.hoveredShapeId === id) {
+            state.session.hoveredShapeId = null;
+        }
         document.shapesIds.splice(index, 0, ...copyIds);
         layers.forEach((layer) => {
             layer.shapesIds.push(...copyIds);
@@ -398,6 +401,9 @@ export const removeShape: ActionWithParam<string> = ({ state, actions }, shapeId
     }
 
     deleteShape(state.currentDocument, shapeId);
+    if (state.session.hoveredShapeId === shapeId) {
+        state.session.hoveredShapeId = null;
+    }
 };
 
 export const toggleShapeSelected: ActionWithParam<string> = ({ state, actions }, shapeId) => {

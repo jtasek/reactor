@@ -311,11 +311,15 @@ export const purgeDeletedDocuments: Action = ({ state }) => {
 export const openDocument: ActionWithParam<string> = ({ state }, documentId) => {
     getDocument(state, documentId);
 
+    const switched = state.currentDocumentId !== documentId;
+
     state.currentDocumentId = documentId;
     state.enteredComponentId = null;
     state.resetDocumentId = null;
     state.historyDocumentId = null;
-    resetDocumentSession(state.session);
+    if (switched) {
+        resetDocumentSession(state.session);
+    }
 };
 
 export const editDocument: ActionWithParam<string> = ({ actions, effects }, documentId) => {
