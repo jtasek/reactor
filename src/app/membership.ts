@@ -224,7 +224,8 @@ export function hoveredGroupsIds(
     document: Document,
     enteredGroupId: string | null,
     pointer: { current: Point; dragging: boolean; inside: boolean },
-    frames = document.groupFrames
+    frames = document.groupFrames,
+    hoveredShapeId: string | null = null
 ): string[] {
     const group =
         pointer.inside && !pointer.dragging
@@ -235,9 +236,10 @@ export function hoveredGroupsIds(
         return [];
     }
 
-    const takesThePress = document.shapesIds.some(
-        (id) => document.shapes[id].active && !group.shapesIds.includes(id)
-    );
+    const takesThePress =
+        hoveredShapeId !== null &&
+        Object.hasOwn(document.shapes, hoveredShapeId) &&
+        !group.shapesIds.includes(hoveredShapeId);
 
     return takesThePress ? [] : [group.id];
 }

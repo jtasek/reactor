@@ -5,6 +5,7 @@ import type { ErrorReportConfiguration } from './services/errorReport';
 import type { ContainerStates } from './containerState';
 import type { projectScreenViews } from './screenProjection';
 import type { DataEntity, DataField, DataRecord, DataRule } from './dataTypes';
+import type { EditorSession } from './session';
 import type { Condition } from '../shared/conditions';
 import type { FrameLayout } from './frameLayout';
 import type { FrameState } from './frameState';
@@ -75,7 +76,6 @@ export interface Guide {
     name: string;
     orientation: Orientation;
     position: Point;
-    selected: boolean;
     visible: boolean;
 }
 
@@ -148,7 +148,6 @@ export type BorderStyle = 'solid' | 'dashed' | 'dotted';
 
 /** Fields every shape carries, whatever its geometry. */
 export interface ShapeBase {
-    active: boolean;
     /** The variable each property follows, by property key, while it holds its value. */
     bindings?: Record<string, string>;
     bounds?: Box;
@@ -367,7 +366,6 @@ export interface Group {
     name: string;
     /** Degrees the group's box is turned by; its shapes carry their own rotations. */
     rotation?: number;
-    selected: boolean;
     shapesIds: string[];
     visible: boolean;
 }
@@ -399,7 +397,6 @@ export interface Component {
     parentId?: string;
     locked: boolean;
     name: string;
-    selected: boolean;
     shapesIds: string[];
     props?: ComponentProp[];
     /** Imported library source shapes live here rather than on the canvas. */
@@ -496,7 +493,6 @@ export interface Document {
     description?: string;
     /** Saved as a template: offered in the template picker instead of among documents. */
     template?: boolean;
-    filter: string;
     grid: Grid;
     componentsIds: string[];
     components: HashTable<Component>;
@@ -524,9 +520,6 @@ export interface Document {
     name: string;
     guides: HashTable<Guide>;
     guidesIds: string[];
-    /** Runtime: what this copy can undo and redo of the document. */
-    history: UndoHistory;
-    selected: boolean;
     selectedShapes: Shape[];
     selectedShapesIds: string[];
     /**
@@ -542,8 +535,6 @@ export interface Document {
     shapesIds: string[];
     /** The one layer this screen shows, with the shapes on no layer; all layers when unset. */
     shownLayerId?: string;
-    /** Runtime selection of the built-in layer for shapes on no named layer. */
-    surfaceSelected?: boolean;
     tags: string[];
     /**
      * The tone picked for a tag, by its `tagKey`; a tag without one, or with a value that
@@ -707,8 +698,8 @@ export type Application = {
     /** The outdated document whose gesture stopped part way, to say so. Never saved. */
     interruptedDocumentId?: string;
     ai: AiAvailability;
-    commands: HashTable<Command>;
-    commandsIds: string[];
+    /** Per-tab ephemeral editor session state; never saved or synced. */
+    session: EditorSession;
     config: Configuration;
     previewModes: Record<string, Record<string, string>>;
     currentDocumentId: string;

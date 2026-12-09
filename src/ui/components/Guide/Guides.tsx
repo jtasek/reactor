@@ -5,6 +5,7 @@ import { useGuideDrag } from './useGuideDrag';
 import { useActions, useAppState, useActiveToolsIds, useCamera, useGuides } from 'src/app/hooks';
 import { useGroupFrames, useHoveredGroupsIds } from 'src/app/selectionHooks';
 import { Camera, Guide as GuideType } from 'src/app/types';
+import { isGuideSelected } from 'src/app/session';
 import { beyondClickSlip } from 'src/events/gestures';
 
 import styles from './styles.css';
@@ -27,6 +28,7 @@ export const Guides: FC<Props> = ({ camera }) => {
     const guides = useGuides();
     const view = useCamera();
     const { drag } = useGuideDrag();
+    const session = useAppState((state) => state.session);
 
     return (
         <g id="guides">
@@ -41,7 +43,7 @@ export const Guides: FC<Props> = ({ camera }) => {
                             orientation={guide.orientation}
                             at={dragged ? dragged.at : screenOffset(guide, camera ?? view)}
                             removing={dragged?.removing}
-                            selected={!camera && guide.selected}
+                            selected={!camera && isGuideSelected(session, guide.id)}
                             position={dragged?.offset}
                             label={dragged?.label}
                             marks={dragged?.marks}

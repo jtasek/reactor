@@ -31,7 +31,7 @@ export function deleteShapes(currentDocument: Document, shapeIds: readonly strin
     }
 
     for (const table of ['groups', 'layers', 'components'] as const) {
-        for (const member of Object.values(plain[table])) {
+        for (const member of Object.values(plain[table]) as { id: string; shapesIds: string[] }[]) {
             if (member.shapesIds.some((id) => removed.has(id))) {
                 currentDocument[table][member.id].shapesIds = member.shapesIds.filter(
                     (id) => !removed.has(id)

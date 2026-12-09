@@ -166,12 +166,6 @@ export const toggleGroupSelected: ActionWithParam<string> = ({ state, actions },
     actions.unselectGuides();
 };
 
-export const unselectGroup: ActionWithParam<string> = ({ state }, groupId) => {
-    const group = getGroup(state, groupId);
-
-    group.selected = false;
-};
-
 export const toggleGroupLocked: ActionWithParam<string> = ({ state }, groupId) => {
     const group = getGroup(state, groupId);
 

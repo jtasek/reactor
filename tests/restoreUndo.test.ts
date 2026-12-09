@@ -1,4 +1,5 @@
 import * as Y from 'yjs';
+import { documentHistory } from 'src/app/session';
 import { restoreContent } from '../server/restoreContent';
 import { createCopies, DOCUMENT_ID, edit, shownDocument } from './support/collaboration';
 
@@ -39,7 +40,7 @@ describe('a restore on the server', () => {
                 'position' in shape ? shape.position : undefined
             )
         ).toEqual([{ x: 1, y: 1 }]);
-        expect(shownDocument(ada).history).toEqual({ canUndo: false, canRedo: false });
+        expect(documentHistory(ada.store.state)).toEqual({ canUndo: false, canRedo: false });
 
         // Undo has nothing left, so it cannot remove what the restore brought back.
         ada.collaboration.undo(DOCUMENT_ID);

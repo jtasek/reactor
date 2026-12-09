@@ -181,7 +181,6 @@ it('marks hidden controls and controls in variants an instance never draws', () 
         id: 'hidden',
         name: 'Hidden group',
         locked: false,
-        selected: false,
         shapesIds: ['next'],
         visible: false
     };

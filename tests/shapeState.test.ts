@@ -215,13 +215,13 @@ describe('a shape drawn on the canvas', () => {
         ).toBe(1);
     });
 
-    it('skips unrelated shape additions for outline readers while tracking selected and active flags', () => {
+    it('skips unrelated shape additions for outline readers while tracking selected and hover state', () => {
         const store = documentOf(3);
         const [, , last] = store.state.currentDocument.shapesIds;
 
         const readOutline = (state: typeof store.state) => {
             const stored = state.currentDocument.shapes[last];
-            return Boolean(stored?.selected) || Boolean(stored?.active);
+            return Boolean(stored?.selected) || state.session.hoveredShapeId === last;
         };
 
         expect(

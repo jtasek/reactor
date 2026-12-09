@@ -2,6 +2,7 @@ import { Undo2, Redo2 } from 'lucide-react';
 import type { Command } from 'src/app/types';
 import type { Context } from 'src/app';
 import { takesEditorInput } from 'src/events/input';
+import { documentHistory } from 'src/app/session';
 
 const canChange = (state: Context['state']) =>
     takesEditorInput(state) && !state.currentDocument.locked;
@@ -16,7 +17,7 @@ export const UndoCommand: Command = {
         size: 24
     },
     shortcut: 'mod+z',
-    canExecute: ({ state }) => canChange(state) && state.currentDocument.history.canUndo,
+    canExecute: ({ state }) => canChange(state) && documentHistory(state).canUndo,
     execute: ({ state, effects }) => effects.collaboration.undo(state.currentDocumentId)
 };
 
@@ -30,6 +31,6 @@ export const RedoCommand: Command = {
         size: 24
     },
     shortcut: 'mod+shift+z',
-    canExecute: ({ state }) => canChange(state) && state.currentDocument.history.canRedo,
+    canExecute: ({ state }) => canChange(state) && documentHistory(state).canRedo,
     execute: ({ state, effects }) => effects.collaboration.redo(state.currentDocumentId)
 };

@@ -29,9 +29,6 @@ export const removeSelectionFromGroups: Action = (context) =>
 export const toggleGroupSelected: ActionWithParam<string> = (context, input) =>
     editorHelpers().groups.toggleGroupSelected(context, input);
 
-export const unselectGroup: ActionWithParam<string> = (context, input) =>
-    editorHelpers().groups.unselectGroup(context, input);
-
 export const toggleGroupLocked: ActionWithParam<string> = (context, input) =>
     editorHelpers().groups.toggleGroupLocked(context, input);
 

@@ -13,6 +13,7 @@ import { takesEditorInput } from 'src/events/input';
 import { copyDocument } from '../services/documentStorage';
 import { DOCUMENTS_LAYOUT_KEY, deletedForGood } from '../documentList';
 import { accountLabel } from '../services/accounts';
+import { resetDocumentSession } from '../session';
 
 /** The name documents record as who made or edited them here. */
 const personName = ({ account }: Application) =>
@@ -45,8 +46,9 @@ const getDocument = ({ documents }: Application, documentId: string) => {
 const setDocument = ({ documents }: Application, document: Document) =>
     (documents[document.id] = document);
 
-const deleteDocument = ({ documents }: Application, documentId: string) => {
+const deleteDocument = ({ documents, session }: Application, documentId: string) => {
     delete documents[documentId];
+    delete session.historyByDocument[documentId];
 };
 
 /** Opens another document than one deleted, or a new one when none is left outside Recently Deleted. */
@@ -56,6 +58,7 @@ const replaceCurrentDocument = (state: Application, documentId: string) => {
     }
 
     state.enteredComponentId = null;
+    resetDocumentSession(state.session);
 
     const nextId = Object.keys(state.documents).find(
         (id) => id !== documentId && !state.documents[id].deleted && !state.documents[id].template
@@ -115,6 +118,7 @@ export const newDocument: Action = ({ state, effects }) => {
     setDocument(state, document);
     state.currentDocumentId = document.id;
     state.enteredComponentId = null;
+    resetDocumentSession(state.session);
     effects.navigate('/');
 };
 
@@ -160,9 +164,8 @@ export const resetDocument: Action = ({ state }) => {
     document.components = {};
     document.camera = createCamera();
     document.grid = createGrid();
-    document.filter = '';
     delete document.shownLayerId;
-    delete document.surfaceSelected;
+    resetDocumentSession(state.session);
     state.enteredGroupId = null;
     state.enteredComponentId = null;
 };
@@ -207,6 +210,7 @@ export const newDocumentFromSavedTemplate: ActionWithParam<{ templateId: string;
     document.name = name;
     state.currentDocumentId = document.id;
     state.enteredComponentId = null;
+    resetDocumentSession(state.session);
     effects.navigate('/');
 };
 
@@ -229,7 +233,7 @@ export const setDocumentHistory: ActionWithParam<{ documentId: string; history: 
         return;
     }
 
-    document.history = history;
+    state.session.historyByDocument[documentId] = history;
 };
 
 /**
@@ -307,27 +311,20 @@ export const purgeDeletedDocuments: Action = ({ state }) => {
 export const openDocument: ActionWithParam<string> = ({ state }, documentId) => {
     getDocument(state, documentId);
 
+    const switched = state.currentDocumentId !== documentId;
+
     state.currentDocumentId = documentId;
     state.enteredComponentId = null;
     state.resetDocumentId = null;
     state.historyDocumentId = null;
+    if (switched) {
+        resetDocumentSession(state.session);
+    }
 };
 
 export const editDocument: ActionWithParam<string> = ({ actions, effects }, documentId) => {
     actions.openDocument(documentId);
     effects.navigate('/');
-};
-
-export const selectDocument: ActionWithParam<string> = ({ state }, documentId) => {
-    const document = getDocument(state, documentId);
-
-    document.selected = true;
-};
-
-export const unselectDocument: ActionWithParam<string> = ({ state }, documentId) => {
-    const document = getDocument(state, documentId);
-
-    document.selected = false;
 };
 
 export const lockDocument: ActionWithParam<string> = ({ state }, documentId) => {
@@ -369,5 +366,6 @@ export const newDocumentFromTemplate: ActionWithParam<StarterDocument & { id?: s
     setDocument(state, document);
     state.currentDocumentId = document.id;
     state.enteredComponentId = null;
+    resetDocumentSession(state.session);
     effects.navigate('/');
 };

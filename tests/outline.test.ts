@@ -226,8 +226,8 @@ describe('filtering the outline', () => {
         edit(a, (actions) => actions.search('rect'));
         deliver(b);
 
-        expect(shownDocument(a).filter).toBe('rect');
-        expect(shownDocument(b).filter).toBe('');
+        expect(a.store.state.session.filter).toBe('rect');
+        expect(b.store.state.session.filter).toBe('');
         expect(JSON.stringify(serializePersistedState(a.store.state))).not.toContain('"rect"');
     });
 });

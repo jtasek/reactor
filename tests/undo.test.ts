@@ -1,6 +1,7 @@
 import { createAppStore } from 'src/app';
 import * as Y from 'yjs';
 import { createApplication, createDocument } from 'src/app/factories';
+import { documentHistory } from 'src/app/session';
 import { Collaboration } from 'src/app/services/collaboration';
 import { listenToMutations } from 'src/app/services/mutations';
 import { RedoCommand, UndoCommand } from 'src/commands';
@@ -26,7 +27,7 @@ const JOINED_MS = 60_000;
 
 const undo = (copy: Copy) => copy.collaboration.undo(DOCUMENT_ID);
 const redo = (copy: Copy) => copy.collaboration.redo(DOCUMENT_ID);
-const history = (copy: Copy) => shownDocument(copy).history;
+const history = (copy: Copy) => documentHistory(copy.store.state);
 
 describe('undo', () => {
     it('undoes and redoes a shape a copy added, in every copy', async () => {

@@ -69,7 +69,8 @@ export const useHoveredGroupsIds = (frames: Record<string, GroupFrame | undefine
             document,
             state.enteredGroupId,
             state.events.pointer,
-            frames
+            frames,
+            state.session.hoveredShapeId
         ).filter(
             (id) =>
                 !document.groups[id].shapesIds.every((shapeId) => componentMembersIds.has(shapeId))

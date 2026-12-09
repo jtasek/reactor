@@ -35,9 +35,9 @@ const HeldInspector = memo(function HeldInspector({ gestureEnds }: { gestureEnds
     const selectedFrameId = useSelectedFrameId();
     const selectedGuideId = useAppState((state) =>
         state.ui.guides.visible
-            ? Object.values(state.currentDocument.guides).find(
-                  (guide) => guide.selected && guide.visible
-              )?.id
+            ? Object.keys(state.session.selectedGuideIds).find(
+                  (id) => state.currentDocument.guides[id]?.visible
+              )
             : undefined
     );
     const rows = useSelectedShapesProperties(gestureEnds);
@@ -54,7 +54,7 @@ const HeldInspector = memo(function HeldInspector({ gestureEnds }: { gestureEnds
 
         heldSelection.current = {
             shapeIds: [...document.selectedShapesIds],
-            identity: selectionIdentity(document)
+            identity: selectionIdentity(document, state.session.surfaceSelected)
         };
 
         return heldSelection.current;

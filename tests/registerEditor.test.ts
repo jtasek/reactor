@@ -76,6 +76,5 @@ describe('the editor’s commands and tools', () => {
             expect(markup).toContain('aria-hidden="true"');
             expect(markup).toContain('stroke-width="1.5"');
         }
-        expect(store.state.commands).toEqual({});
     });
 });

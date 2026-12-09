@@ -238,7 +238,7 @@ export const beginGesture = (
             : address
     );
     setIfChanged(state, 'selectedComponent', null);
-    deleteIfPresent(state.currentDocument, 'surfaceSelected');
+    setIfChanged(state.session, 'surfaceSelected', false);
     effects.collaboration.pause();
 
     const owner = {
@@ -838,7 +838,7 @@ export const cancelGesture = (
         Object.entries(gesture.shapes).forEach(([id, snapshot]) => {
             const shape = state.currentDocument.shapes[id];
 
-            // Restore what the gesture edited, but keep the live hover state.
+            // Restore what the gesture edited.
             if (shape) {
                 const restored = json(snapshot);
 
@@ -846,7 +846,7 @@ export const cancelGesture = (
                 Object.keys(shape)
                     .filter((key) => !(key in restored))
                     .forEach((key) => Reflect.deleteProperty(shape, key));
-                Object.assign(shape, restored, { active: shape.active });
+                Object.assign(shape, restored);
                 restoredEntities.push(['shapes', id]);
             }
         });

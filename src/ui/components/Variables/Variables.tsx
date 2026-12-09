@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Plus, Hash, Type, ToggleLeft, Layers, ChevronLeft } from 'lucide-react';
-import { useActions, useCurrentDocument, useEffects } from 'src/app/hooks';
+import { useActions, useCurrentDocument, useDocumentHistory, useEffects } from 'src/app/hooks';
 import { useVariables, useVariableUses } from 'src/app/variableHooks';
 import { ordered } from 'src/app/variableModes';
 import { Icon } from '../Icon';
@@ -79,8 +79,9 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
         };
     }, [fullPage, dirty, effects]);
 
-    const canUndo = !document.locked && !dirty && document.history.canUndo;
-    const canRedo = !document.locked && !dirty && document.history.canRedo;
+    const history = useDocumentHistory(document.id);
+    const canUndo = !document.locked && !dirty && history.canUndo;
+    const canRedo = !document.locked && !dirty && history.canRedo;
     useEffect(() => {
         if (!fullPage) {
             return;

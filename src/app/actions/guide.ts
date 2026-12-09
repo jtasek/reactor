@@ -2,6 +2,7 @@ import { Action, ActionWithParam, Application, Guide } from '../types';
 import { isReadOnly } from '../documentAccess';
 import type { Orientation } from '../types';
 import { createGuide } from '../factories';
+import { clearSelectedGuides } from '../session';
 
 const getGuide = ({ currentDocument }: Application, guideId: string) => {
     const guide = currentDocument.guides[guideId];
@@ -37,6 +38,7 @@ export const removeGuide: ActionWithParam<string> = ({ state }, guideId) => {
         return;
     }
     deleteGuide(state, guideId);
+    delete state.session.selectedGuideIds[guideId];
 };
 
 /** Selects one guide, replacing the canvas selection. */
@@ -47,24 +49,20 @@ export const selectGuide: ActionWithParam<string> = ({ state, actions }, guideId
     }
     actions.unselectShapes();
     state.enteredGroupId = null;
-    guide.selected = true;
+    state.session.selectedGuideIds[guideId] = true;
 };
 
 export const unselectGuides: Action = ({ state }) => {
-    Object.values(state.currentDocument.guides).forEach((guide) => {
-        if (!guide.selected) {
-            return;
-        }
-        guide.selected = false;
-    });
+    clearSelectedGuides(state.session);
 };
 
 export const removeSelectedGuides: Action = ({ state, actions }) => {
     if (!state.ui.guides.visible || state.currentDocument.locked) {
         return;
     }
-    Object.values(state.currentDocument.guides).forEach((guide) => {
-        if (!guide.selected || !guide.visible || guide.locked) {
+    Object.keys(state.session.selectedGuideIds).forEach((id) => {
+        const guide = state.currentDocument.guides[id];
+        if (!guide || !guide.visible || guide.locked) {
             return;
         }
         actions.removeGuide(guide.id);

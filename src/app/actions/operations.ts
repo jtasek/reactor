@@ -28,6 +28,13 @@ export const applyOperations: ActionWithParamAndResult<Batch, BatchResult> = (
 
     effects.collaboration.startBatch(batch.documentId, batch.by);
     writeBatch(document, result.staged);
+    if (
+        batch.documentId === state.currentDocumentId &&
+        state.session.hoveredShapeId &&
+        !document.shapes[state.session.hoveredShapeId]
+    ) {
+        state.session.hoveredShapeId = null;
+    }
     effects.collaboration.flush();
 
     return { applied: true, ids: result.staged.ids };

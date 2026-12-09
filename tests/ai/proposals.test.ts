@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { operations as screenOperations } from './cases/create-responsive-screen/case';
 import { propose, type ProposalEvent } from 'src/ai/client';
-import { DOCUMENT_ID, createCopies, sharedContent, shownDocument } from '../support/collaboration';
+import { documentHistory } from 'src/app/session';
+import { DOCUMENT_ID, createCopies, sharedContent } from '../support/collaboration';
 import { startHarness } from './harness';
 import {
     MODELS,
@@ -143,7 +144,7 @@ describe.each(PROVIDERS)('proposals from $provider', (each) => {
         });
 
         expect(sharedContent(copy)).toEqual(before);
-        expect(shownDocument(copy).history.canUndo).toBe(false);
+        expect(documentHistory(copy.store.state).canUndo).toBe(false);
 
         return { result, events, replayed };
     }

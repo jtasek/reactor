@@ -11,7 +11,6 @@ import {
     frameLayout,
     contextualGeometry,
     screenViewGeometry,
-    commandsIds,
     componentsIds,
     sourceOnlyShapesIds,
     selectedComponentsIds,
@@ -39,6 +38,7 @@ import { inDrawingOrder } from './drawOrder';
 import { v4 as newId } from 'uuid';
 import { Sequence } from './sequence';
 import { DEFAULT_PANEL_LAYOUT, readPanelLayout } from './panelLayout';
+import { createSession } from './session';
 
 import {
     Application,
@@ -165,7 +165,6 @@ export function createShape(input: ShapeInput & Pick<Shape, 'order' | 'name'>): 
     const id = newId();
 
     return {
-        active: false,
         locked: false,
         rotation: 0,
         selected: true,
@@ -183,7 +182,6 @@ export function createGuide(options: Partial<Guide> = {}): Guide {
         name: newGuideName(),
         orientation: 'horizontal',
         position: { x: 0, y: 0 },
-        selected: false,
         visible: true,
         ...options
     };
@@ -194,7 +192,6 @@ export function createGroup(options: Partial<Group> = {}): Group {
         id: newId(),
         locked: false,
         name: newGroupName(),
-        selected: false,
         shapesIds: [],
         visible: true,
         ...options
@@ -221,19 +218,16 @@ export function createDocument(options: Partial<Document> = {}): Document {
         created: new Date(),
         createdBy: getCurrentUserName(),
         description: '',
-        filter: '',
         grid: createGrid(),
         components: {},
         frames: {},
         groups: {},
-        history: { canUndo: false, canRedo: false },
         layers: {},
         locked: false,
         modified: new Date(),
         modifiedBy: getCurrentUserName(),
         name: newDocumentName(),
         guides: {},
-        selected: false,
         shapes: {},
         tags: [],
         tagTones: {},
@@ -283,7 +277,6 @@ export function createComponent(options: Partial<Component> = {}): Component {
         id: newId(),
         locked: false,
         name: newComponentName(),
-        selected: false,
         shapesIds: [],
         visible: true,
         ...options
@@ -302,8 +295,7 @@ export function createApplication(options: Partial<Application> = {}): Applicati
     return {
         id: newApplicationName(),
         started: new Date(),
-        commands: {},
-        commandsIds,
+        session: createSession(),
         config: {
             version: '1.0',
             arrowKeyStep: DEFAULT_ARROW_KEY_STEP,

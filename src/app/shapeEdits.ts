@@ -251,6 +251,9 @@ export const removeShapes: ActionWithParam<string[]> = ({ state, actions }, shap
     const groups = containersHolding(currentDocument.groups, removed);
 
     deleteShapes(state.currentDocument, removed);
+    if (state.session.hoveredShapeId && removed.includes(state.session.hoveredShapeId)) {
+        state.session.hoveredShapeId = null;
+    }
     groups
         .filter((group) => group.shapesIds.length === 0)
         .forEach((group) => delete currentDocument.groups[group.id]);
@@ -321,6 +324,9 @@ export const detachInstances: ActionWithParam<string[]> = ({ state }, instanceId
             );
         });
         deleteShape(state.currentDocument, id);
+        if (state.session.hoveredShapeId === id) {
+            state.session.hoveredShapeId = null;
+        }
         document.shapesIds.splice(index, 0, ...copyIds);
         layers.forEach((layer) => {
             layer.shapesIds.push(...copyIds);
@@ -395,6 +401,9 @@ export const removeShape: ActionWithParam<string> = ({ state, actions }, shapeId
     }
 
     deleteShape(state.currentDocument, shapeId);
+    if (state.session.hoveredShapeId === shapeId) {
+        state.session.hoveredShapeId = null;
+    }
 };
 
 export const toggleShapeSelected: ActionWithParam<string> = ({ state, actions }, shapeId) => {
@@ -903,10 +912,12 @@ export const unselectShapes: Action = ({ state, actions }) => {
     setIfChanged(state, 'selectedComponent', null);
     setIfChanged(state, 'enteredComponentId', null);
     deleteIfPresent(state.currentDocument, 'selectedFrameId');
-    deleteIfPresent(state.currentDocument, 'surfaceSelected');
+    setIfChanged(state.session, 'surfaceSelected', false);
     actions.unselectGuides();
     Object.values(state.currentDocument.layers).forEach((layer) => {
-        layer.selected = false;
+        if (layer.selected) {
+            layer.selected = false;
+        }
     });
     selectOnlyShapes(state.currentDocument, []);
 };
@@ -917,18 +928,13 @@ export const unselectShape: ActionWithParam<string> = ({ state }, shapeId) => {
 };
 
 export const activateShape: ActionWithParam<string> = ({ state }, shapeId) => {
-    const shape = getShape(state, shapeId);
-
-    if (!shape.active) {
-        shape.active = true;
-    }
+    getShape(state, shapeId);
+    setIfChanged(state.session, 'hoveredShapeId', shapeId);
 };
 
 export const deactivateShape: ActionWithParam<string> = ({ state }, shapeId) => {
-    const shape = getShape(state, shapeId);
-
-    if (shape.active) {
-        shape.active = false;
+    if (state.session.hoveredShapeId === shapeId) {
+        state.session.hoveredShapeId = null;
     }
 };
 

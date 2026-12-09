@@ -67,8 +67,6 @@ describe('document modification dates', () => {
         const { id, name, shapesIds } = store.state.currentDocument;
 
         vi.setSystemTime(edited);
-        store.actions.selectDocument(id);
-        store.actions.unselectDocument(id);
         store.actions.unselectShapes();
         store.actions.tools.panCamera({ dx: 30, dy: 40 });
         store.actions.setShapeBounds({
@@ -81,7 +79,8 @@ describe('document modification dates', () => {
             }
         });
         store.actions.showOnlyLayer('layer');
-        store.actions.updateDocument({ id, name, filter: 'rectangle' });
+        store.actions.search('rectangle');
+        store.actions.updateDocument({ id, name });
         effects.collaboration.flush();
 
         expect(store.state.documents[id].modified).toEqual(created);

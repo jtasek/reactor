@@ -64,6 +64,7 @@ import {
     useCurrentDocument,
     useDocumentFilter,
     useGroup,
+    useIsShapeHovered,
     useShape,
     useShapesIds,
     useScopedCommands,
@@ -119,6 +120,7 @@ const ShapeItem = memo<{
     const inherited = useShapesFrameState([shapeId]);
     const sourceSelected = useSourceSelected(sourceId ?? null);
     const focusedId = useEditingComponentForShape(shapeId);
+    const active = useIsShapeHovered(shapeId);
     // Double-clicking an instance edits its component; the variant it shows, if it has one.
     const { documentLocked, editedId } = useAppState((state) => {
         const instance = state.currentDocument.shapes[shapeId];
@@ -183,7 +185,7 @@ const ShapeItem = memo<{
             icon={<ObjectTypeSymbol type={shape.type} />}
             dragged={sourceId ? undefined : { kind: 'shape', id: shapeId }}
             selected={shape.selected && !sourceSelected}
-            active={shape.active}
+            active={active}
             visible={shape.visible && !inherited.hidden}
             onClick={handleSelect}
             onDoubleClick={editedId ? () => editComponentSource(editedId) : undefined}

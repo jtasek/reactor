@@ -42,7 +42,7 @@ export const runCommandOn: ActionWithParam<{ shapeIds: string[]; commandId: stri
     }
 
     const before = {
-        guides: Object.values(state.currentDocument.guides).filter((guide) => guide.selected),
+        guideIds: Object.keys(state.session.selectedGuideIds),
         selected: [...untracked(state.currentDocument).shapeSelection],
         enteredGroupId: state.enteredGroupId,
         selectedFrameId: state.currentDocument.selectedFrameId
@@ -58,8 +58,10 @@ export const runCommandOn: ActionWithParam<{ shapeIds: string[]; commandId: stri
 
     if (!actions.runCommand(command)) {
         select(before.selected);
-        before.guides.forEach((guide) => {
-            guide.selected = true;
+        before.guideIds.forEach((guideId) => {
+            if (state.currentDocument.guides[guideId]) {
+                state.session.selectedGuideIds[guideId] = true;
+            }
         });
         state.enteredGroupId = before.enteredGroupId;
         if (before.selectedFrameId && state.currentDocument.frames[before.selectedFrameId]) {

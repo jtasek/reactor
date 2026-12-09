@@ -195,7 +195,6 @@ it('retains intrinsic rotated/grouped geometry and diagnoses unsupported sizing'
         name: 'Group',
         shapesIds: ['a', 'b'],
         locked: false,
-        selected: false,
         visible: true
     };
     expect(projectFrameLayout(document).problems.a).toContain('ungrouped');
