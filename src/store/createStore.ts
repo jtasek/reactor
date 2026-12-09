@@ -145,6 +145,7 @@ export function createStore<S extends object, A extends ActionRecord, E extends 
     const reaction: Reaction<S> = (select, callback, reactionOptions) => {
         const nested = Boolean(reactionOptions?.nested);
         const nestedVersion = nested ? signal(0) : null;
+        let nestedCount = 0;
         let initialized = false;
         let previous: unknown;
         let previousNestedTick = 0;
@@ -186,7 +187,7 @@ export function createStore<S extends object, A extends ActionRecord, E extends 
                       segments.length >= targetPath.length &&
                       targetPath.every((segment, index) => segments[index] === segment)
                   ) {
-                      nestedVersion(nestedVersion() + 1);
+                      nestedVersion(++nestedCount);
                   }
               })
             : null;

@@ -193,6 +193,11 @@ export function screenLayoutDocument(
         components: document.components,
         variables: document.variables,
         dimensions: document.dimensions,
+        dataEntities: document.dataEntities,
+        dataFields: document.dataFields,
+        dataRecords: document.dataRecords,
+        dataRules: document.dataRules,
+        prototypeBooleans: document.prototypeBooleans,
         shownLayerId: document.shownLayerId,
         frames: {
             ...document.frames,

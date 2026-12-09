@@ -214,9 +214,14 @@ function trackArray(node: NodeState): void {
 }
 
 function bump(cell: VersionSignal | null | undefined): void {
-    if (cell) {
-        cell(cell() + 1);
+    if (!cell) {
+        return;
     }
+
+    const previousSub = setActiveSub(undefined);
+    const next = cell() + 1;
+    setActiveSub(previousSub);
+    cell(next);
 }
 
 function pathSegments(node: NodeState, leaf?: string): string[] {

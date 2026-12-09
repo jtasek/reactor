@@ -953,4 +953,34 @@ describe('React store bindings', () => {
         stopIds();
         store.dispose();
     });
+
+    it('does not subscribe an active effect to keys it only writes', () => {
+        const store = createFixtureStore();
+        // Pre-initialize key signal on `b` by reading it in an unrelated effect.
+        const stopOther = effect(() => {
+            void store.state.b;
+        });
+        let runs = 0;
+
+        const stop = effect(() => {
+            runs++;
+            store.state.b = store.state.a * 10;
+        });
+
+        expect(runs).toBe(1);
+        expect(store.state.b).toBe(10);
+
+        // External write to `b` must NOT re-run the writer effect (it only read `a`).
+        store.state.b = 999;
+        expect(runs).toBe(1);
+
+        // Changing `a` still re-runs the effect once without looping.
+        store.state.a = 3;
+        expect(runs).toBe(2);
+        expect(store.state.b).toBe(30);
+
+        stop();
+        stopOther();
+        store.dispose();
+    });
 });
