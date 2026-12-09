@@ -82,6 +82,7 @@
   "dependencies": {
     "@hocuspocus/provider": "4.7.0",
     "@hocuspocus/server": "4.7.0",
+    "alien-signals": "^3.2.1",
     "better-auth": "^1.7.6",
     "compression": "^1.8.2",
     "express": "^5.2.1",
