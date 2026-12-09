@@ -103,7 +103,7 @@ export const Shape = memo((props: Props) => {
     // subscription setup and teardown for every child on each drag frame. It does
     // not render again when other shapes are added or removed, nor as this one is
     // selected or hovered: ShapeOutline draws that.
-    const state = useShapeState(shapeId);
+    const state = useShapeState();
     const document = state.currentDocument;
     const shape = renderedShape(document, shapeId);
     const theme = artworkModes(state, shape).modes;

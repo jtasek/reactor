@@ -82,12 +82,6 @@ test('activates an input on Enter without navigating on focus and retains typed 
         .getByLabel(/^On (activation|Enter): action$/)
         .selectOption({ label: 'Navigate to Details' });
     await page.getByRole('button', { name: 'Back to canvas', exact: true }).click();
-    // Old input role overrides retain the former no-action behavior until inheritance is chosen.
-    const inputHit = page.locator(
-        '#screen-views > [data-screen-view="view"] [data-shape-id="name"] [data-view-instance-hit]'
-    );
-    await inputHit.click();
-    await page.getByLabel(/^On (activation|Enter): action$/).selectOption('inherit');
     const preview = await openPrototype(page);
     const input = preview.getByRole('textbox', { name: 'Your name', exact: true });
     await input.fill('Ada');
@@ -100,7 +94,7 @@ test('activates an input on Enter without navigating on focus and retains typed 
     // Wait for the asynchronous layout projection, not the unchanged input value.
     await expect(preview.locator('svg[aria-label="Home"]')).toHaveAttribute('width', '800');
     await expect(input).toHaveValue('Ada');
-    // The alternate's legacy role override remains independent of the source action.
+    // Both layouts inherit the source action.
     await input.press('Enter');
-    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('home');
+    await expect(page.getByLabel('Page', { exact: true })).toHaveValue('details');
 });

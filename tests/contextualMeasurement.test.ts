@@ -1,5 +1,5 @@
 import { editorHelpers, provideEditorHelpers } from 'src/app/editorHelpers';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { createTestStore } from './support/store';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { hasNumericLayout, projectContextualLayout } from 'src/app/contextualLayout';

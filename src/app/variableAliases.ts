@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type { Document, Variable } from './types';
 import { applyVariableChanges, buildVariable, escapeTemplate } from './variables';
 import { resolveVariable, variableProblems, variableDefinition } from './variableResolver';

@@ -1,6 +1,6 @@
 import { responsiveVariantsDocument } from './support/responsiveVariants';
 import type { InstanceShape, Text } from 'src/app/types';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { screenLayoutsDocument } from './support/screenLayouts';
 import { projectScreen } from 'src/app/screenProjection';
 import { projectPreview } from 'src/preview/project';

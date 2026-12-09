@@ -94,18 +94,14 @@ function registerRoutes(effects: Context['effects'], actions: Context['actions']
     });
 }
 
-/**  Do not rename, it's a mandatory action name! */
-export const onInitializeOvermind = async (
-    context: Context,
-    instance: Pick<Context, 'state' | 'actions' | 'addMutationListener'>
-) => {
+export const onInitialize = async (context: Context) => {
     const { state, effects, actions } = context;
-    const addMutationListener = listenToMutations(instance);
+    const addMutationListener = listenToMutations(context);
 
     state.config.debugMode = debugMode();
     registerRoutes(effects, actions);
-    effects.clipboard.connect(instance.actions);
-    effects.assets.connect(instance.actions);
+    effects.clipboard.connect(actions);
+    effects.assets.connect(actions);
     try {
         state.config.panelLayout = readPanelLayout(effects.loadState(PANEL_LAYOUT_KEY));
     } catch {
@@ -130,11 +126,7 @@ export const onInitializeOvermind = async (
     const owner = effects.lastOwner() ?? documentOwner(await reading);
 
     try {
-        await startDocumentSync(
-            context,
-            { state: instance.state, actions: instance.actions, addMutationListener },
-            owner
-        );
+        await startDocumentSync(context, { state, actions, addMutationListener }, owner);
     } catch {
         actions.displayError('Saved documents could not be loaded. Reload the page to try again.');
         actions.setSaveStatus({
@@ -158,27 +150,27 @@ export const onInitializeOvermind = async (
     const local = effects.localAi();
 
     if (local === 'always') {
-        instance.actions.setAiAvailability('local');
+        actions.setAiAvailability('local');
     } else if (state.account.kind === 'signedIn') {
         void effects.api
             .aiAvailable()
             .then((available) =>
-                instance.actions.setAiAvailability(
+                actions.setAiAvailability(
                     available ? 'available' : local === 'withoutServer' ? 'local' : 'unavailable'
                 )
             );
     } else if (local === 'withoutServer') {
-        instance.actions.setAiAvailability('local');
+        actions.setAiAvailability('local');
     }
 
     // Once startup has ended; an action run while it runs counts as part of it.
-    setTimeout(instance.actions.noticeLocalDocuments);
+    setTimeout(actions.noticeLocalDocuments);
     addMutationListener(({ path, delimiter }) => {
         const [root, documentId, field] = path.split(delimiter);
 
         // A document was added or removed; checked once the action ends.
         if (root === 'documents' && documentId !== undefined && field === undefined) {
-            queueMicrotask(instance.actions.noticeLocalDocuments);
+            queueMicrotask(actions.noticeLocalDocuments);
         }
     });
 };

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, StrictMode } from 'react';
+import { act, StrictMode, useCallback } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { effect } from 'alien-signals';
 import {
@@ -798,5 +798,295 @@ describe('React store bindings', () => {
         expect(container.querySelector('[data-list]')?.textContent).toBe('15,30,50');
 
         store.dispose();
+    });
+
+    it('tracks nested reads on reactive objects returned inside plain object selectors', () => {
+        const store = createFixtureStore();
+        let renders = 0;
+
+        function ShapeInspector() {
+            renders++;
+            const { shape, flag } = useTrackedState((s: TestState) => ({
+                shape: s.currentDocument.shapes.s1,
+                flag: s.flag
+            }));
+
+            return (
+                <span data-inspector>
+                    {shape.x}:{String(flag)}
+                </span>
+            );
+        }
+
+        act(() => {
+            root.render(
+                <StoreProvider value={store}>
+                    <ShapeInspector />
+                </StoreProvider>
+            );
+        });
+
+        expect(renders).toBe(1);
+        expect(container.querySelector('[data-inspector]')?.textContent).toBe('10:true');
+
+        // Unread sibling properties (s1.y, s2.x) must NOT re-render.
+        act(() => {
+            store.state.currentDocument.shapes.s1.y = 999;
+            store.state.currentDocument.shapes.s2.x = 888;
+        });
+        expect(renders).toBe(1);
+
+        // Mutating s1.x MUST re-render through the object returned by the selector.
+        act(() => {
+            store.state.currentDocument.shapes.s1.x = -12.5;
+        });
+        expect(renders).toBe(2);
+        expect(container.querySelector('[data-inspector]')?.textContent).toBe('-12.5:true');
+
+        store.dispose();
+    });
+
+    it('mounts useSelector in one render after prior mutations and skips reinstalling memoized selectors', () => {
+        const store = createFixtureStore();
+        // Bump store version before mount to catch any stale initial version check.
+        store.state.a = 7;
+
+        let renders = 0;
+        let selectorRuns = 0;
+
+        function MemoizedBadge({ unrelated }: { unrelated: number }) {
+            renders++;
+            const select = useCallback((s: TestState) => {
+                selectorRuns++;
+
+                return s.a * 2;
+            }, []);
+            const value = useSelector(select);
+
+            return (
+                <span data-badge>
+                    {value}:{unrelated}
+                </span>
+            );
+        }
+
+        act(() => {
+            root.render(
+                <StoreProvider value={store}>
+                    <MemoizedBadge unrelated={1} />
+                </StoreProvider>
+            );
+        });
+
+        expect(renders).toBe(1);
+        expect(selectorRuns).toBe(2); // 1 render read + 1 initial effect subscribe
+        expect(container.querySelector('[data-badge]')?.textContent).toBe('14:1');
+
+        // Unrelated parent re-render must not tear down/reinstall the memoized selector effect.
+        act(() => {
+            root.render(
+                <StoreProvider value={store}>
+                    <MemoizedBadge unrelated={2} />
+                </StoreProvider>
+            );
+        });
+
+        expect(renders).toBe(2);
+        expect(selectorRuns).toBe(3); // 1 render read only, 0 extra effect re-runs
+        expect(container.querySelector('[data-badge]')?.textContent).toBe('14:2');
+
+        store.dispose();
+    });
+
+    it('coalesces batched nested reactions and avoids double-firing on direct replacement', () => {
+        const store = createFixtureStore();
+        const docCalls: number[] = [];
+        const idsCalls: number[] = [];
+
+        const stopDoc = store.reaction(
+            (s) => s.documents.d1,
+            (doc) => docCalls.push(doc.shapes.s1?.x ?? -1),
+            { nested: true }
+        );
+        const stopIds = store.reaction(
+            (s) => s.documents.d1.shapesIds,
+            (ids) => idsCalls.push(ids.length),
+            { nested: true }
+        );
+
+        // Multi-write batched action fires nested reaction once with final consistent state.
+        store.batch(() => {
+            store.state.documents.d1.shapes.s1.x = 11;
+            store.state.documents.d1.shapes.s1.y = 22;
+            store.state.documents.d1.shapes.s1.x = 33;
+        });
+        expect(docCalls).toEqual([33]);
+
+        // Unrelated root key mutation must not trigger nested document reaction.
+        store.state.a = 123;
+        expect(docCalls).toEqual([33]);
+
+        // In-place array push fires nested array reaction once.
+        store.actions.addShape({ id: 's3', x: 50, y: 60 });
+        expect(idsCalls).toEqual([3]);
+        expect(docCalls).toEqual([33, 33]);
+
+        // Direct replacement outside batch fires once with the fresh object (never stale).
+        store.state.documents.d1 = {
+            ...snapshot(store.state.documents.d1),
+            shapes: { s1: { id: 's1', x: 99, y: 0 } },
+            shapesIds: ['s1']
+        } as TestState['documents']['d1'];
+        expect(docCalls).toEqual([33, 33, 99]);
+
+        // Direct replacement inside batch also fires once with the fresh object.
+        store.batch(() => {
+            store.state.documents.d1 = {
+                ...snapshot(store.state.documents.d1),
+                shapes: { s1: { id: 's1', x: 101, y: 0 } },
+                shapesIds: ['s1']
+            } as TestState['documents']['d1'];
+        });
+        expect(docCalls).toEqual([33, 33, 99, 101]);
+
+        stopDoc();
+        stopIds();
+        store.dispose();
+    });
+
+    it('does not subscribe an active effect to keys it only writes', () => {
+        const store = createFixtureStore();
+        // Pre-initialize key signal on `b` by reading it in an unrelated effect.
+        const stopOther = effect(() => {
+            void store.state.b;
+        });
+        let runs = 0;
+
+        const stop = effect(() => {
+            runs++;
+            store.state.b = store.state.a * 10;
+        });
+
+        expect(runs).toBe(1);
+        expect(store.state.b).toBe(10);
+
+        // External write to `b` must NOT re-run the writer effect (it only read `a`).
+        store.state.b = 999;
+        expect(runs).toBe(1);
+
+        // Changing `a` still re-runs the effect once without looping.
+        store.state.a = 3;
+        expect(runs).toBe(2);
+        expect(store.state.b).toBe(30);
+
+        stop();
+        stopOther();
+        store.dispose();
+    });
+
+    it('keeps array element mutation paths accurate after unshift and reverse', () => {
+        const store = createStore({
+            state: {
+                points: [
+                    { x: 1, y: 2 },
+                    { x: 3, y: 4 }
+                ]
+            },
+            actions: {},
+            effects: {}
+        });
+        const paths: string[] = [];
+        const stop = store.addMutationListener(({ path }) => paths.push(path));
+
+        // Wrap both elements before reordering.
+        const first = store.state.points[0];
+        void store.state.points[1];
+
+        store.state.points.unshift({ x: 0, y: 0 });
+        first.x = 10;
+        store.state.points.reverse();
+        first.y = 20;
+
+        expect(paths).toEqual(['points', 'points.1.x', 'points', 'points.1.y']);
+
+        stop();
+        store.dispose();
+    });
+
+    it('preserves collecting-proxy identity for array lookups in event handlers and across StoreProvider swaps', () => {
+        const store1 = createStore({
+            state: {
+                value: 1,
+                items: [{ id: 'a' }, { id: 'b' }]
+            },
+            actions: {},
+            effects: {}
+        });
+        const store2 = createStore({
+            state: {
+                value: 20,
+                items: [{ id: 'x' }]
+            },
+            actions: {},
+            effects: {}
+        });
+
+        let foundIndex = -1;
+
+        function View() {
+            const state = useTrackedState((s: typeof store1.state) => s);
+            const selected = useSelector((s: typeof store1.state) => s.value);
+            const first = state.items[0];
+
+            return (
+                <button
+                    type="button"
+                    data-val={`${state.value}:${selected}:${first.id}`}
+                    onClick={() => {
+                        foundIndex = state.items.indexOf(first);
+                    }}
+                >
+                    check
+                </button>
+            );
+        }
+
+        act(() => {
+            root.render(
+                <StoreProvider value={store1}>
+                    <View />
+                </StoreProvider>
+            );
+        });
+
+        expect(container.querySelector('button')?.getAttribute('data-val')).toBe('1:1:a');
+
+        act(() => {
+            container.querySelector('button')?.click();
+        });
+        expect(foundIndex).toBe(0);
+
+        // Swap StoreProvider to store2: updates must follow store2 and ignore store1.
+        act(() => {
+            root.render(
+                <StoreProvider value={store2}>
+                    <View />
+                </StoreProvider>
+            );
+        });
+        expect(container.querySelector('button')?.getAttribute('data-val')).toBe('20:20:x');
+
+        act(() => {
+            store1.state.value = 999;
+        });
+        expect(container.querySelector('button')?.getAttribute('data-val')).toBe('20:20:x');
+
+        act(() => {
+            store2.state.value = 30;
+        });
+        expect(container.querySelector('button')?.getAttribute('data-val')).toBe('30:30:x');
+
+        store1.dispose();
+        store2.dispose();
     });
 });

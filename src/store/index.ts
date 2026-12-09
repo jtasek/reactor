@@ -4,6 +4,7 @@ export {
     collectReads,
     createCollectingProxy,
     createReactiveRoot,
+    getReactiveVersion,
     isPlainObject,
     RAW_TARGET,
     REACTIVE_NODE,
@@ -26,4 +27,10 @@ export {
     type Store,
     type StoreConfig
 } from './createStore';
-export { StoreProvider, useSelector, useStore, useStoreReaction, useTrackedState } from './react';
+export {
+    StoreProvider,
+    useSelector,
+    useStore,
+    useStoreReaction,
+    useTrackedState
+} from './bindings';

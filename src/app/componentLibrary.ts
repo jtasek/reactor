@@ -1,7 +1,7 @@
 import type { ActionWithParam } from './types';
 import type { Context } from './index';
 import type { Component, Document, Shape, RoleSettings, InteractionSettings } from './types';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { shapeGeometry, shapeStyle } from './utils';
 import { memberTokens, stageLibraryTokens } from './libraryTokens';
 import { writeBatch } from './operationBatches';

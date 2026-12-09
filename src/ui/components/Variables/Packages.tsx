@@ -4,7 +4,7 @@ import {
     parseDesignTokenInterchange
 } from 'src/app/designTokenInterchange';
 import React, { useEffect, useRef, useState } from 'react';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { useActions, useCurrentDocument, useEffects } from 'src/app/hooks';
 import {
     exportDesignSystemPackage,

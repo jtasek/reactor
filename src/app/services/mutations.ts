@@ -3,18 +3,17 @@ import type { Context } from 'src/app';
 type Listener = Parameters<Context['addMutationListener']>[0];
 
 /**
- * One store mutation listener, registered first, that passes each mutation on to
- * the listeners added through the returned function. Overmind drops a derived
- * value's listener while it calls listeners, which skips the listener right after
- * it; a listener registered before any other is never the one skipped, and a Set
- * keeps calling the rest when one is removed.
+ * Multiplexes store mutations to listeners added through the returned function
+ * so listeners can unsubscribe safely during notification.
  */
 export function listenToMutations(instance: Pick<Context, 'addMutationListener'>) {
     const listeners = new Set<Listener>();
 
-    instance.addMutationListener((mutation, paths, flushId) =>
-        listeners.forEach((listener) => listener(mutation, paths, flushId))
-    );
+    instance.addMutationListener((mutation) => {
+        for (const listener of [...listeners]) {
+            listener(mutation);
+        }
+    });
 
     return (listener: Listener) => {
         listeners.add(listener);

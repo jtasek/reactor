@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { documentContext } from 'src/ai/context';
 import { readOperation } from 'src/ai/operations';
 import { describeOperation } from 'src/ai/describe';

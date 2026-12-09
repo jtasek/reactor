@@ -1,4 +1,5 @@
-import { json } from 'overmind';
+import { effect } from 'alien-signals';
+import { snapshot as json } from 'src/store';
 import { createDocument, createShape } from 'src/app/factories';
 import { projectScreen, projectScreenViews } from 'src/app/screenProjection';
 import {
@@ -244,28 +245,30 @@ it('keeps local view content independent of placement while tracking layout and 
     });
     const document = store.state.currentDocument;
     const view = Object.values(document.frames).find((frame) => frame.kind === 'view')!;
-    const tree = store.getTrackStateTree();
     const origin = { x: 0, y: 0 };
-    tree.trackScope(() => {
-        projectScreenViews((tree.state as typeof store.state).currentDocument, {}, origin);
+    let projectionRuns = 0;
+    const stop = effect(() => {
+        projectionRuns++;
+        projectScreenViews(store.state.currentDocument, {}, origin);
     });
-    const dependencies = [...tree.pathDependencies];
-    expect(dependencies.some((path) => path.includes(`frames.${view.id}.position`))).toBe(false);
-    expect(dependencies.some((path) => path.includes(`frames.${view.id}.size`))).toBe(true);
+    expect(projectionRuns).toBe(1);
     const before = json(projectScreenViews(document, {}, origin)[0].projection);
     store.actions.editFrame({
         kind: 'update',
         id: view.id,
         changes: { position: { x: 600, y: 300 } }
     });
+    expect(projectionRuns).toBe(1);
     expect(json(projectScreenViews(document, {}, origin)[0].projection)).toEqual(before);
     store.actions.editFrame({
         kind: 'update',
         id: view.id,
         changes: { size: { width: 500, height: 200 } }
     });
+    expect(projectionRuns).toBe(2);
     expect(projectScreenViews(document, {}, origin)[0].projection?.shapes[0]).toMatchObject({
         position: { x: 10, y: 10 },
         size: { width: 480 }
     });
+    stop();
 });

@@ -1,6 +1,4 @@
-import type { IProxyStateTree } from 'proxy-state-tree';
 import { storeAnswer } from 'src/app/storeAnswer';
-import { storeOf } from 'src/app/storeOf';
 import type { Context } from 'src/app';
 import { createTestStore } from './support/store';
 
@@ -27,7 +25,7 @@ function changesDuring(
     read: (state: State) => unknown,
     change: () => void
 ) {
-    const answer = storeAnswer(storeOf(store.reaction) as IProxyStateTree<object, unknown>, read);
+    const answer = storeAnswer(store.state, read);
     let heard = 0;
 
     answer.read();
@@ -77,10 +75,7 @@ it('hears of a shape added to a table it went through', () => {
 it('hears at once of a flush between its answer and its subscription', () => {
     const store = setup();
     const [first] = store.state.currentDocument.shapesIds;
-    const answer = storeAnswer(
-        storeOf(store.reaction) as IProxyStateTree<object, unknown>,
-        (state) => state.currentDocument.selectedShapesIds
-    );
+    const answer = storeAnswer(store.state, (state) => state.currentDocument.selectedShapesIds);
     let heard = 0;
 
     answer.read();

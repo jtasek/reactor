@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { dataProblems, dataRecords, MAX_RECORDS_PER_ENTITY, recordLabel } from 'src/app/data';
 import type { AddEntity, Operation } from 'src/app/operations';
 import { stageBatch } from 'src/app/operationBatches';

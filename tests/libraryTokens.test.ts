@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type { Document, Shape } from 'src/app/types';
 import { createComponent, createDocument, createShape } from 'src/app/factories';
 import { componentFingerprint } from 'src/app/componentLibrary';

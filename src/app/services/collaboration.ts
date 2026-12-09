@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type * as Yjs from 'yjs';
 import type { Document, UndoHistory } from '../types';
 import type { Provenance } from '../operations';

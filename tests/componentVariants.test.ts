@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { componentVariantProblems, canLinkComponentVariant } from 'src/app/componentVariants';
 import { componentVariants, instanceProperties } from 'src/app/computed/componentPanels';
 import { createTestStore } from './support/store';

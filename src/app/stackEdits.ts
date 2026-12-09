@@ -1,6 +1,6 @@
 import { getShapeBounds, assertNever } from './utils';
 import { byDrawingOrder } from './drawOrder';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type { Document, Frame, Shape } from './types';
 import { frameLayout, renderedFrame, renderedShape } from './frameLayout';
 import { frameContents } from './frameMembership';

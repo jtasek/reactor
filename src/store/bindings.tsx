@@ -24,7 +24,7 @@ export function StoreProvider<S extends object, A extends ActionRecord, E extend
     children
 }: {
     value: Store<S, A, E>;
-    children: ReactNode;
+    children?: ReactNode;
 }) {
     return (
         <StoreContext.Provider value={value as unknown as Store<object, ActionRecord, object>}>
@@ -57,6 +57,7 @@ interface SubscriptionController {
     stop: (() => void) | null;
     deps: ReadCollector;
     renderStoreVersion: number;
+    store: Store<object, ActionRecord, object> | null;
 }
 
 function attachEffect(
@@ -122,7 +123,8 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
             notify: null,
             stop: null,
             deps: new Map(),
-            renderStoreVersion: 0
+            renderStoreVersion: 0,
+            store: null
         };
     }
 
@@ -132,12 +134,14 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
     const subscribe = useCallback(
         (onStoreChange: () => void) => {
             controller.notify = onStoreChange;
-            attachEffect(
-                controller,
-                controller.deps,
-                controller.renderStoreVersion,
-                currentStoreVersion
-            );
+            if (controller.store === (store as unknown as Store<object, ActionRecord, object>)) {
+                attachEffect(
+                    controller,
+                    controller.deps,
+                    controller.renderStoreVersion,
+                    currentStoreVersion
+                );
+            }
 
             return () => {
                 controller.stop?.();
@@ -145,7 +149,7 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
                 controller.notify = null;
             };
         },
-        [controller, currentStoreVersion]
+        [controller, currentStoreVersion, store]
     );
 
     useSyncExternalStore(
@@ -157,14 +161,17 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
     const renderStoreVersion = getReactiveVersion(store.state);
     const deps: ReadCollector = new Map();
     const collecting = { current: true };
-    const result = collectReads(deps, () => select(store.state));
+    const cache = new WeakMap<object, object>();
+    const trackedState = createCollectingProxy(store.state, deps, () => collecting.current, cache);
+    const result = collectReads(deps, () => select(trackedState));
 
     useLayoutEffect(() => {
         collecting.current = false;
+        controller.store = store as unknown as Store<object, ActionRecord, object>;
         attachEffect(controller, deps, renderStoreVersion, currentStoreVersion);
     });
 
-    return createCollectingProxy(result, deps, () => collecting.current);
+    return createCollectingProxy(result, deps, () => collecting.current, cache);
 }
 
 /**
@@ -178,14 +185,14 @@ export function useSelector<S extends object, T>(
     const store = useStore<S>();
     const selectRef = useRef(select);
     const equalsRef = useRef(equals);
-    selectRef.current = select;
-    equalsRef.current = equals;
 
     const stateRef = useRef<{
         initialized: boolean;
         value: T;
         version: number;
         renderStoreVersion: number;
+        installedSelect: ((state: S) => T) | null;
+        installedStore: Store<S, ActionRecord, object> | null;
         notify: (() => void) | null;
         stop: (() => void) | null;
     }>({
@@ -193,6 +200,8 @@ export function useSelector<S extends object, T>(
         value: undefined as T,
         version: 0,
         renderStoreVersion: 0,
+        installedSelect: null,
+        installedStore: null,
         notify: null,
         stop: null
     });
@@ -203,6 +212,8 @@ export function useSelector<S extends object, T>(
         (renderStoreVersion: number) => {
             const previousStop = box.stop;
             box.renderStoreVersion = renderStoreVersion;
+            box.installedSelect = selectRef.current;
+            box.installedStore = store;
 
             if (!box.notify) {
                 box.stop = null;
@@ -253,7 +264,9 @@ export function useSelector<S extends object, T>(
     const subscribe = useCallback(
         (onStoreChange: () => void) => {
             box.notify = onStoreChange;
-            install(box.renderStoreVersion);
+            if (box.initialized && box.installedStore === store) {
+                install(box.renderStoreVersion);
+            }
 
             return () => {
                 box.stop?.();
@@ -261,7 +274,7 @@ export function useSelector<S extends object, T>(
                 box.notify = null;
             };
         },
-        [box, install]
+        [box, install, store]
     );
 
     useSyncExternalStore(
@@ -271,12 +284,32 @@ export function useSelector<S extends object, T>(
     );
 
     const renderStoreVersion = getReactiveVersion(store.state);
-    const rendered = untrackedRead(() => selectRef.current(store.state));
+    const rendered = untrackedRead(() => select(store.state));
 
     useLayoutEffect(() => {
+        const needsInstall =
+            !box.stop ||
+            !box.initialized ||
+            box.installedSelect !== select ||
+            box.installedStore !== store;
+
+        selectRef.current = select;
+        equalsRef.current = equals;
         box.initialized = true;
         box.value = rendered;
-        install(renderStoreVersion);
+        box.renderStoreVersion = renderStoreVersion;
+
+        if (needsInstall) {
+            install(renderStoreVersion);
+        } else if (getReactiveVersion(store.state) !== renderStoreVersion) {
+            const candidate = untrackedRead(() => select(store.state));
+
+            if (!equals(rendered, candidate)) {
+                box.value = candidate;
+                box.version++;
+                box.notify?.();
+            }
+        }
     });
 
     return rendered;

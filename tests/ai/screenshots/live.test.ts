@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { chromium, type Browser } from '@playwright/test';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { propose } from 'src/ai/client';
 import { documentContext } from 'src/ai/context';
 import { authoringKeys } from 'src/app/screenAuthoring';

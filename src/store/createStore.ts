@@ -1,7 +1,8 @@
-import { effect } from 'alien-signals';
+import { effect, signal } from 'alien-signals';
 import {
     batch,
     createReactiveRoot,
+    getReactivePath,
     isPlainObject,
     type MutationListener,
     untrackedRead
@@ -10,6 +11,7 @@ import { isDerived } from './derived';
 
 export interface ReactionOptions {
     immediate?: boolean;
+    nested?: boolean;
 }
 
 export type Reaction<S> = <T>(
@@ -141,15 +143,23 @@ export function createStore<S extends object, A extends ActionRecord, E extends 
     };
 
     const reaction: Reaction<S> = (select, callback, reactionOptions) => {
+        const nested = Boolean(reactionOptions?.nested);
+        const nestedVersion = nested ? signal(0) : null;
+        let nestedCount = 0;
         let initialized = false;
         let previous: unknown;
+        let previousNestedTick = 0;
+        let targetPath: string[] | null = null;
 
-        const stop = effect(() => {
+        const stopEffect = effect(() => {
             const next = select(state);
+            const nestedTick = nestedVersion ? nestedVersion() : 0;
+            targetPath = nested ? getReactivePath(next) : null;
 
             if (!initialized) {
                 initialized = true;
                 previous = next;
+                previousNestedTick = nestedTick;
 
                 if (reactionOptions?.immediate) {
                     untrackedRead(() => callback(next));
@@ -158,17 +168,34 @@ export function createStore<S extends object, A extends ActionRecord, E extends 
                 return;
             }
 
-            if (Object.is(previous, next)) {
+            if (Object.is(previous, next) && nestedTick === previousNestedTick) {
                 return;
             }
 
             previous = next;
+            previousNestedTick = nestedTick;
             untrackedRead(() => callback(next));
         });
 
+        const stopNested = nestedVersion
+            ? addMutationListener(({ path, delimiter }) => {
+                  if (!targetPath || targetPath.length === 0) {
+                      return;
+                  }
+                  const segments = path.split(delimiter);
+                  if (
+                      segments.length >= targetPath.length &&
+                      targetPath.every((segment, index) => segments[index] === segment)
+                  ) {
+                      nestedVersion(++nestedCount);
+                  }
+              })
+            : null;
+
         const cleanup = () => {
             activeReactions.delete(cleanup);
-            stop();
+            stopNested?.();
+            stopEffect();
         };
 
         activeReactions.add(cleanup);

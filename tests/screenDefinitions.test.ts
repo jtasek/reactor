@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { previewFixture } from './support/preview';
 import { createTestStore } from './support/store';
 import { createCopies, edit, settle, shownDocument, DOCUMENT_ID } from './support/collaboration';

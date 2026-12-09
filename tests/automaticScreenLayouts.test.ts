@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { selectScreenLayout, viewLayoutRoot, screenLayoutProblems } from 'src/app/screenLayouts';
 import { projectScreen } from 'src/app/screenProjection';
 import { projectPreview } from 'src/preview/project';

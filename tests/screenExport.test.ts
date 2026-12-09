@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { createTestStore } from './support/store';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { createDocument, createShape } from 'src/app/factories';

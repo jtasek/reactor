@@ -1,5 +1,5 @@
 import { previewModes } from 'src/app/modeEdits';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { responsiveDocument } from './support/responsiveModes';
 import { createTestStore } from './support/store';
 import { createCopies, DOCUMENT_ID, edit, settle, shownDocument } from './support/collaboration';

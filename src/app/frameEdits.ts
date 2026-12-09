@@ -16,7 +16,7 @@ import {
     lockedFrameForShapes,
     unselectHiddenFrameShapes
 } from './frameState';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type { Context } from './index';
 import type { Frame, Point, ResizeHandlerType, Shape } from './types';
 import type { Gesture } from 'src/events/types';

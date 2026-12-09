@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { effectiveActivation, inheritedActivation } from 'src/app/screenInteractions';
 import { resolveComponentRole } from 'src/app/componentRoles';
 import { componentFingerprint, librarySnapshot } from 'src/app/componentLibrary';

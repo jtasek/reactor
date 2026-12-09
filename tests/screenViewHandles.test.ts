@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { canTransformScreenViewShape, screenViewTransformTarget } from 'src/app/screenViewEditing';
 import { createTestStore } from './support/store';

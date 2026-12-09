@@ -1,7 +1,8 @@
 import { projectFrameLayout } from '../frameLayout';
 import { projectFrameStates } from '../frameState';
 import { containerStatesOf, projectContainerStates } from '../containerState';
-import { derived } from 'overmind';
+import { derived } from '../../store';
+import { sameValue } from '../shapeState';
 import { Application, Document } from '../types';
 import { isShapeVisible } from '../utils';
 import { listedSelectedShapesIds } from '../shapeSelection';
@@ -17,9 +18,7 @@ import {
     selectionExtent as findSelectionExtent
 } from '../membership';
 
-export const commandsIds = derived(({ commands }: Application) => {
-    return Object.keys(commands);
-});
+export const commandsIds = derived(({ commands }: Application) => Object.keys(commands), sameValue);
 
 /** Whether Canvas geometry depends on context: see `needsContextualGeometry`. */
 export const contextualGeometry = derived(
@@ -29,10 +28,12 @@ export const contextualGeometry = derived(
         editorHelpers().layout.needsContextualGeometry(document)
 );
 
-export const frameLayout = derived((document: Document, state: Application) =>
-    document.contextualGeometry
-        ? editorHelpers().layout.canvasLayout(document, state.previewModes[document.id])
-        : projectFrameLayout(document)
+export const frameLayout = derived(
+    (document: Document, state: Application) =>
+        document.contextualGeometry
+            ? editorHelpers().layout.canvasLayout(document, state.previewModes[document.id])
+            : projectFrameLayout(document),
+    sameValue
 );
 
 /** Selection and hover do not invalidate the editor's local-coordinate artwork. */
@@ -45,16 +46,26 @@ export const screenViewGeometry = derived((document: Document, state: Applicatio
         : []
 );
 
-export const frameStates = derived((document: Document) => projectFrameStates(document.frames));
+export const frameStates = derived(
+    (document: Document) => projectFrameStates(document.frames),
+    sameValue
+);
 
 /** Which shapes their groups, layers and components hide or lock: see `projectContainerStates`. */
-export const containerStates = derived((document: Document) => projectContainerStates(document));
+export const containerStates = derived(
+    (document: Document) => projectContainerStates(document),
+    sameValue
+);
 
-export const framesIds = derived((document: Document) => Object.keys(document.frames).sort());
+export const framesIds = derived(
+    (document: Document) => Object.keys(document.frames).sort(),
+    sameValue
+);
 
-export const componentsIds = derived((currentDocument: Document) => {
-    return Object.keys(currentDocument.components);
-});
+export const componentsIds = derived(
+    (currentDocument: Document) => Object.keys(currentDocument.components),
+    sameValue
+);
 
 export const sourceOnlyShapesIds = derived(
     (document: Document) =>
@@ -62,41 +73,49 @@ export const sourceOnlyShapesIds = derived(
             Object.values(document.components)
                 .filter((component) => component.sourceOnly && !component.library)
                 .flatMap((component) => component.shapesIds)
-        )
+        ),
+    sameValue
 );
 
 export const selectedComponentsIds = derived(
     (document: Document, { enteredComponentId }: Application) =>
-        selectedComponentsIdsOf(document, enteredComponentId)
+        selectedComponentsIdsOf(document, enteredComponentId),
+    sameValue
 );
 
 export const editingComponentId = derived(
     (_document: Document, { enteredComponentId }: Application) => enteredComponentId
 );
 
-export const componentFrames = derived((document: Document) =>
-    Object.fromEntries(
-        localComponents(document).map((component) => [
-            component.id,
-            groupFrame(document, component) ?? undefined
-        ])
-    )
+export const componentFrames = derived(
+    (document: Document) =>
+        Object.fromEntries(
+            localComponents(document).map((component) => [
+                component.id,
+                groupFrame(document, component) ?? undefined
+            ])
+        ),
+    sameValue
 );
 
 export const componentMembersIds = derived(
     (document: Document) =>
-        new Set(localComponents(document).flatMap((component) => component.shapesIds))
+        new Set(localComponents(document).flatMap((component) => component.shapesIds)),
+    sameValue
 );
 
-export const variablesIds = derived((currentDocument: Document) =>
-    Object.values(currentDocument.variables)
-        .sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))
-        .map((variable) => variable.id)
+export const variablesIds = derived(
+    (currentDocument: Document) =>
+        Object.values(currentDocument.variables)
+            .sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))
+            .map((variable) => variable.id),
+    sameValue
 );
 
-export const groupsIds = derived((currentDocument: Document) => {
-    return Object.keys(currentDocument.groups);
-});
+export const groupsIds = derived(
+    (currentDocument: Document) => Object.keys(currentDocument.groups),
+    sameValue
+);
 
 /** The groups selected as one: see `selectedGroupsIdsOf`. */
 export const selectedGroupsIds = derived(
@@ -115,7 +134,8 @@ export const selectedGroupsIds = derived(
                     componentMembers.has(shapeId)
                 )
         );
-    }
+    },
+    sameValue
 );
 
 /** Each group's box and rotation, kept until its shapes change; none without a shown shape. */
@@ -128,7 +148,7 @@ export const groupFrames = derived((currentDocument: Document) => {
             groupFrame(currentDocument, group, states) ?? undefined
         ])
     );
-});
+}, sameValue);
 
 /**
  * Whether anything is hidden: see `hasHidden`. Kept until a visibility changes,
@@ -136,19 +156,23 @@ export const groupFrames = derived((currentDocument: Document) => {
  */
 export const hasHiddenItems = derived((currentDocument: Document) => anyHidden(currentDocument));
 
-export const layersIds = derived((currentDocument: Document) => {
-    return Object.keys(currentDocument.layers);
-});
+export const layersIds = derived(
+    (currentDocument: Document) => Object.keys(currentDocument.layers),
+    sameValue
+);
 
-export const selectedLayersIds = derived((currentDocument: Document) => {
-    return Object.values(currentDocument.layers)
-        .filter((layer) => layer.selected)
-        .map((layer) => layer.id);
-});
+export const selectedLayersIds = derived(
+    (currentDocument: Document) =>
+        Object.values(currentDocument.layers)
+            .filter((layer) => layer.selected)
+            .map((layer) => layer.id),
+    sameValue
+);
 
-export const guidesIds = derived((currentDocument: Document) => {
-    return Object.keys(currentDocument.guides);
-});
+export const guidesIds = derived(
+    (currentDocument: Document) => Object.keys(currentDocument.guides),
+    sameValue
+);
 
 // The selection commands act on: a hidden shape keeps its `selected` flag but is
 // left out until it is shown again.
@@ -157,13 +181,15 @@ export const selectedShapes = derived((currentDocument: Document) =>
 );
 
 /** The box around the selected shapes, kept until they change: see `selectionExtent`. */
-export const selectionExtent = derived((currentDocument: Document) =>
-    findSelectionExtent(currentDocument)
+export const selectionExtent = derived(
+    (currentDocument: Document) => findSelectionExtent(currentDocument),
+    sameValue
 );
 
 /** The selected items Align and Space may move, kept until they change: see `listMovableSelectedItems`. */
-export const movableSelectedItems = derived((currentDocument: Document) =>
-    listMovableSelectedItems(currentDocument)
+export const movableSelectedItems = derived(
+    (currentDocument: Document) => listMovableSelectedItems(currentDocument),
+    sameValue
 );
 
 /** All alignment controls share the same local eligibility and placed boxes. */
@@ -188,8 +214,9 @@ export const pointerViewGeometry = derived((state: Context['state']) => {
 });
 
 /** The selected shapes commands may change, kept until they change: see `editableSelectedShapesIds` in `membership.ts`. */
-export const editableSelectedShapesIds = derived((currentDocument: Document) =>
-    findEditableSelectedShapesIds(currentDocument)
+export const editableSelectedShapesIds = derived(
+    (currentDocument: Document) => findEditableSelectedShapesIds(currentDocument),
+    sameValue
 );
 
 // Read from the document's list, so it depends on the selected shapes only.
@@ -198,4 +225,4 @@ export const selectedShapesIds = derived((currentDocument: Document) => {
     const states = listed.length > 0 ? containerStatesOf(currentDocument) : undefined;
 
     return listed.filter((id) => isShapeVisible(currentDocument, id, states));
-});
+}, sameValue);

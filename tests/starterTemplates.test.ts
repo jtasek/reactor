@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { v4 as newId } from 'uuid';
 import { buildStarterTemplate } from 'src/templates/build';
 import { STARTER_TEMPLATES, type StarterTemplateId } from 'src/templates/catalog';

@@ -1,5 +1,5 @@
 import { isReadOnly } from '../documentAccess';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import type { Context } from 'src/app';
 import type { Application } from '../types';
 import { createDocument } from '../factories';

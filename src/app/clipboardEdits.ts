@@ -1,5 +1,5 @@
 import { remapVariantTargets } from './interactiveVariants';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { renderedShape } from './frameLayout';
 import { initializeStackOrder } from './stackEdits';
 import { isFrameLocked, lockedFrameForShapes } from './frameState';

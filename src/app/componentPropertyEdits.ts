@@ -1,5 +1,5 @@
 import { putShape } from './shapeSelection';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { createComponent, createGroup, createShape, instanceName } from './factories';
 import { readCopiedShape } from './services/clipboardStorage';
 import { componentSource, instanceBox, instanceSource } from './componentSource';

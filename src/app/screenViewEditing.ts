@@ -19,7 +19,7 @@ import { MAX_PROJECTED_NODES, projectScreenViews } from './screenProjection';
 import { hasNumericLayout } from './contextualLayout';
 import { projectGeometry } from './contextualGeometry';
 import { untracked } from './untracked';
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { translateShape } from './geometry';
 import { componentSource, instanceBox, instanceSource } from './componentSource';
 import { transformComponentShape } from './componentViewTransform';

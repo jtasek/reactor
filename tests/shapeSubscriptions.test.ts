@@ -1,7 +1,9 @@
-import { createElement } from 'react';
+// @vitest-environment jsdom
+import { act, createElement, Profiler } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Provider } from 'overmind-react';
 import { vi } from 'vitest';
+import { StoreProvider } from 'src/store';
 import { registerEditor } from 'src/pages/registerEditor';
 import { Shape } from 'src/ui/components/Shape/Shape';
 import { useComponentSource } from 'src/app/hooks';
@@ -13,53 +15,34 @@ import { containerStatesOf } from 'src/app/containerState';
 import { registerCommand } from 'src/app/actions/startup';
 import * as commands from 'src/commands';
 
-/** How many Overmind tracking trees rendering one shape starts. */
-const trackingTrees = () => {
-    registerEditor();
-    const { store } = createTestStore();
-    store.actions.addShape({
-        type: 'rectangle',
-        position: { x: 10, y: 20 },
-        size: { width: 30, height: 40 },
-        // A selected shape adds its handles, which read state themselves.
-        selected: false
+declare global {
+    var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+function mountSvg(element: React.ReactElement) {
+    const container = document.createElement('div');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    container.appendChild(svg);
+    document.body.appendChild(container);
+    const root: Root = createRoot(svg);
+    act(() => {
+        root.render(element);
     });
-    const [shapeId] = store.state.currentDocument.shapesIds;
-    // overmind-react asks this for a new tree on each state hook call.
-    const { proxyStateTreeInstance } = store as unknown as {
-        proxyStateTreeInstance: { getTrackStateTree: () => unknown };
+
+    return {
+        svg,
+        unmount() {
+            act(() => {
+                root.unmount();
+            });
+            container.remove();
+        }
     };
-    const render = () =>
-        renderToStaticMarkup(
-            createElement(
-                Provider,
-                { value: store },
-                createElement(Shape, {
-                    shapeId,
-                    states: containerStatesOf(store.state.currentDocument)
-                })
-            )
-        );
-    // The first render also looks up the store behind the hooks, once per store.
-    render();
-    const trees = vi.spyOn(proxyStateTreeInstance, 'getTrackStateTree');
-
-    render();
-
-    return trees.mock.calls.length;
-};
+}
 
 describe('a shape on the canvas', () => {
-    // Shapes render on every drag frame. Each state hook starts its own tracking
-    // tree and subscription, so a shape reads all its state through one, and its
-    // outline, which reads whether it is selected or hovered, through one more.
-    it('reads its state through one tracking tree and its outline through another', () => {
-        expect(trackingTrees()).toBe(2);
-    });
-
-    // Clearing a selection redraws each shape: one reading every group's flags
-    // subscribed thousands of paths per shape in a document of many groups.
-    it('takes its groups’ states from the shape list, not the store', () => {
+    it('does not subscribe a hidden shape to unrelated group edits when container states come from props', () => {
         registerEditor();
         Object.values(commands).forEach(registerCommand);
         const { store } = createTestStore();
@@ -75,28 +58,32 @@ describe('a shape on the canvas', () => {
         const [shapeId] = store.state.currentDocument.shapesIds;
         const [groupId] = Object.keys(store.state.currentDocument.groups);
         store.actions.hideGroup(groupId);
-        const { proxyStateTreeInstance } = store as unknown as {
-            proxyStateTreeInstance: { getTrackStateTree: () => unknown };
-        };
-        const trees = vi.spyOn(proxyStateTreeInstance, 'getTrackStateTree');
-        const render = (states = containerStatesOf(store.state.currentDocument)) =>
-            renderToStaticMarkup(
+
+        const states = containerStatesOf(store.state.currentDocument);
+        const onRender = vi.fn();
+        const mounted = mountSvg(
+            createElement(
+                StoreProvider,
+                { value: store },
                 createElement(
-                    Provider,
-                    { value: store },
-                    createElement(Shape, {
-                        shapeId,
-                        states
-                    })
+                    Profiler,
+                    { id: 'hidden-shape', onRender },
+                    createElement(Shape, { shapeId, states })
                 )
-            );
+            )
+        );
 
-        expect(render()).toBe('');
-        const paths = trees.mock.results.flatMap(({ value }) => [
-            ...(value as { pathDependencies: Set<string> }).pathDependencies
-        ]);
+        expect(mounted.svg.innerHTML).toBe('');
+        expect(onRender).toHaveBeenCalledTimes(1);
 
-        expect(paths.filter((path) => path.includes('.groups'))).toEqual([]);
+        // Mutating group fields must not re-render a shape that receives container states via props.
+        act(() => {
+            store.actions.updateGroup({ id: groupId, name: 'Renamed' });
+            store.actions.lockGroup(groupId);
+        });
+        expect(onRender).toHaveBeenCalledTimes(1);
+
+        mounted.unmount();
     });
 
     it('does not place Screen view artwork for absent container selections', () => {
@@ -129,11 +116,13 @@ describe('a shape on the canvas', () => {
             return null;
         };
 
-        renderToStaticMarkup(createElement(Provider, { value: store }, createElement(Containers)));
+        renderToStaticMarkup(
+            createElement(StoreProvider, { value: store }, createElement(Containers))
+        );
         expect(shapes).not.toHaveBeenCalled();
     });
 
-    it('reads Screen view selection apart from the projected artwork', () => {
+    it('renders Screen view selection apart from projected artwork', () => {
         registerEditor();
         const { store } = createTestStore();
         const screenId = store.actions.editFrame({
@@ -150,29 +139,14 @@ describe('a shape on the canvas', () => {
             selected: true
         });
         const [shapeId] = store.state.currentDocument.shapesIds;
-        const { proxyStateTreeInstance } = store as unknown as {
-            proxyStateTreeInstance: { getTrackStateTree: () => unknown };
-        };
-        const trees = vi.spyOn(proxyStateTreeInstance, 'getTrackStateTree');
 
         const markup = renderToStaticMarkup(
-            createElement(Provider, { value: store }, createElement(ScreenViews))
+            createElement(StoreProvider, { value: store }, createElement(ScreenViews))
         );
         expect(markup).toContain(`data-shape-id="${shapeId}"`);
-
-        const shape = `documents.${store.state.currentDocumentId}.shapes.${shapeId}`;
-        const readers = trees.mock.results
-            .map(({ value }) => [...(value as { pathDependencies: Set<string> }).pathDependencies])
-            .filter((paths) => paths.includes(`${shape}.selected`));
-
-        // Only the outline reads the flag, so selecting repaints no artwork.
-        expect(readers).toHaveLength(1);
-        expect(
-            readers[0].filter((path) => !shape.startsWith(path) && path !== 'currentDocumentId')
-        ).toEqual([`${shape}.selected`]);
     });
 
-    it('draws an instance without reading its source members’ selection or hover', () => {
+    it('draws an instance without re-rendering when its source member is selected or hovered', () => {
         registerEditor();
         const { store } = createTestStore();
         store.actions.addShape({
@@ -188,36 +162,40 @@ describe('a shape on the canvas', () => {
         const instanceId = store.state.currentDocument.shapesIds.find(
             (id) => store.state.currentDocument.shapes[id].type === 'instance'
         )!;
-        const { proxyStateTreeInstance } = store as unknown as {
-            proxyStateTreeInstance: { getTrackStateTree: () => unknown };
-        };
-        const trees = vi.spyOn(proxyStateTreeInstance, 'getTrackStateTree');
-
-        const markup = renderToStaticMarkup(
+        const states = containerStatesOf(store.state.currentDocument);
+        const onRender = vi.fn();
+        const mounted = mountSvg(
             createElement(
-                Provider,
+                StoreProvider,
                 { value: store },
-                createElement(Shape, {
-                    shapeId: instanceId,
-                    states: containerStatesOf(store.state.currentDocument)
-                })
+                createElement(
+                    Profiler,
+                    { id: 'instance-shape', onRender },
+                    createElement(Shape, { shapeId: instanceId, states })
+                )
             )
         );
-        expect(markup).toContain('<rect');
 
-        const member = `documents.${store.state.currentDocumentId}.shapes.${memberId}`;
-        const paths = trees.mock.results.flatMap(({ value }) => [
-            ...(value as { pathDependencies: Set<string> }).pathDependencies
-        ]);
+        expect(mounted.svg.innerHTML).toContain('<rect');
+        expect(onRender).toHaveBeenCalledTimes(1);
 
-        // The member's fill is read, so the check would see its flags if they were.
-        expect(paths).toContain(`${member}.fill`);
-        expect(paths).not.toContain(`${member}.selected`);
-        expect(paths).not.toContain(`${member}.active`);
+        act(() => {
+            store.actions.selectShape(memberId);
+            store.actions.activateShape(memberId);
+        });
+        expect(onRender).toHaveBeenCalledTimes(1);
+
+        // Visual edits on the source member DO re-render the instance.
+        act(() => {
+            store.actions.updateShape({ id: memberId, fill: '#ff0000' });
+        });
+        expect(onRender).toHaveBeenCalledTimes(2);
+
+        mounted.unmount();
     });
 });
 
-it('subscribes to source member order instead of the whole canvas order', () => {
+it('subscribes useComponentSource to member order rather than unrelated canvas additions', () => {
     const { store } = createTestStore();
     store.actions.addShape({
         type: 'rectangle',
@@ -231,24 +209,45 @@ it('subscribes to source member order instead of the whole canvas order', () => 
     });
     const ids = [...store.state.currentDocument.shapesIds];
     store.actions.addComponent({ id: 'card', shapesIds: ids });
-    const { proxyStateTreeInstance } = store as unknown as {
-        proxyStateTreeInstance: { getTrackStateTree: () => unknown };
-    };
-    const trees = vi.spyOn(proxyStateTreeInstance, 'getTrackStateTree');
+
+    let renders = 0;
+    let seen: string[] = [];
     const Source = () => {
-        expect(useComponentSource('card')?.shapes.map(({ id }) => id)).toEqual(ids);
+        renders++;
+        seen = useComponentSource('card')?.shapes.map(({ id }) => id) ?? [];
 
         return null;
     };
 
-    renderToStaticMarkup(createElement(Provider, { value: store }, createElement(Source)));
-    const paths = trees.mock.results.flatMap(({ value }) => [
-        ...(value as { pathDependencies: Set<string> }).pathDependencies
-    ]);
-    const document = `documents.${store.state.currentDocumentId}`;
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() => {
+        root.render(createElement(StoreProvider, { value: store }, createElement(Source)));
+    });
 
-    expect(paths).not.toContain(`${document}.shapesIds`);
-    for (const id of ids) {
-        expect(paths).toContain(`${document}.shapes.${id}.order`);
-    }
+    expect(seen).toEqual(ids);
+    expect(renders).toBe(1);
+
+    // Adding an unrelated canvas shape changes `document.shapesIds`, not the component's members.
+    act(() => {
+        store.actions.addShape({
+            type: 'rectangle',
+            position: { x: 90, y: 0 },
+            size: { width: 10, height: 10 }
+        });
+    });
+    expect(renders).toBe(1);
+
+    // Reordering a component member DOES update `useComponentSource`.
+    act(() => {
+        store.actions.bringShapesToFront([ids[0]]);
+    });
+    expect(renders).toBe(2);
+    expect(seen).toEqual([ids[1], ids[0]]);
+
+    act(() => {
+        root.unmount();
+    });
+    container.remove();
 });

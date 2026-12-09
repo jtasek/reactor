@@ -1,4 +1,5 @@
 import type { Document } from 'src/app/types';
+import { effect } from 'alien-signals';
 import { RUNTIME_FIELDS } from 'src/app/services/documentStorage';
 import { createTestStore } from './support/store';
 
@@ -30,24 +31,17 @@ function expectInStep(document: Document) {
     expect([...document.shapeSelection].sort()).toEqual(flagged);
 }
 
-/** The store paths reading `key` of the current document depends on. */
-function trackedPaths(store: Store, key: keyof Document) {
-    const tree = (
-        store as unknown as {
-            proxyStateTreeInstance: {
-                getTrackStateTree: () => {
-                    track: () => void;
-                    state: { currentDocument: Document };
-                    pathDependencies: Set<string>;
-                };
-            };
-        }
-    ).proxyStateTreeInstance.getTrackStateTree();
+/** Runs `change` while observing `key` on `currentDocument` and returns how many times it re-ran. */
+function notificationsDuring(store: Store, key: keyof Document, change: () => void) {
+    let runs = 0;
+    const stop = effect(() => {
+        runs++;
+        void store.state.currentDocument[key];
+    });
+    change();
+    stop();
 
-    tree.track();
-    void tree.state.currentDocument[key];
-
-    return tree.pathDependencies.size;
+    return runs - 1;
 }
 
 describe('the list of selected shapes', () => {
@@ -134,18 +128,33 @@ describe('the list of selected shapes', () => {
     });
 
     it('lets what reads the selection depend on the selected shapes, not on every shape', () => {
-        const counts = [20, 400].map((count) => {
-            const store = storeWith(count);
-            const ids = store.state.currentDocument.shapesIds;
+        const store = storeWith(400);
+        const ids = store.state.currentDocument.shapesIds;
 
-            store.actions.selectShape(ids[1]);
-            store.actions.selectShape(ids[5]);
+        store.actions.selectShape(ids[1]);
+        store.actions.selectShape(ids[5]);
 
-            return (
-                ['selectedShapesIds', 'editableSelectedShapesIds', 'selectedGroupsIds'] as const
-            ).map((key) => trackedPaths(store, key));
-        });
+        const keys = [
+            'selectedShapesIds',
+            'editableSelectedShapesIds',
+            'selectedGroupsIds'
+        ] as const;
 
-        expect(counts[1]).toEqual(counts[0]);
+        // Changing an unselected shape does not notify selection readers.
+        for (const key of keys) {
+            expect(
+                notificationsDuring(store, key, () => {
+                    store.actions.updateShape({ id: ids[200], name: 'Renamed' });
+                    store.actions.hideShape(ids[201]);
+                })
+            ).toBe(0);
+        }
+
+        // Hiding a selected shape notifies selection readers.
+        expect(
+            notificationsDuring(store, 'selectedShapesIds', () => {
+                store.actions.hideShape(ids[1]);
+            })
+        ).toBe(1);
     });
 });

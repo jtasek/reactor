@@ -1,4 +1,4 @@
-import { json } from 'overmind';
+import { snapshot as json } from 'src/store';
 import { registerTool } from 'src/app/actions/startup';
 import { RectTool } from 'src/tools/components/Rect';
 import { componentScreenView, pointerDocument } from 'src/app/screenViewEditing';
