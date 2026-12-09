@@ -3,7 +3,7 @@ import { exposableProperties, resolveComponentProp } from './componentProps';
 import { componentSource } from './componentSource';
 import { effectiveRoleSettings, roleLinks } from './componentRoles';
 
-/** Same role, same role links (in any key order) and, for buttons, the same target. */
+/** Same role, same role links (in any key order) and same control identity. */
 export function sameRoleSettings(expected: RoleSettings, actual: RoleSettings): boolean {
     if (expected.role !== actual.role) {
         return false;
@@ -15,7 +15,6 @@ export function sameRoleSettings(expected: RoleSettings, actual: RoleSettings): 
     const actualLinks = roleLinks(actual.role, actual.props);
 
     return (
-        expected.navigateTo === actual.navigateTo &&
         expected.controlId === actual.controlId &&
         Object.keys(expectedLinks).length === Object.keys(actualLinks).length &&
         Object.entries(expectedLinks).every(([key, value]) => actualLinks[key] === value)

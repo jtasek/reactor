@@ -42,10 +42,10 @@ function layeredDocument(): PersistedState {
                 dataRules: {},
                 shapes: {
                     box: {
-                        ...metadata,
                         id: 'box',
                         name: 'Box',
                         type: 'rectangle',
+                        locked: false,
                         visible: true,
                         order: 'a0',
                         rotation: 0,

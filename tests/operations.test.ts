@@ -105,26 +105,6 @@ describe('applying operations', () => {
                 { ...rectangle(40), key: 'other' }
             ]
         ],
-        [
-            'a parent shape the document lacks',
-            [
-                rectangle(),
-                {
-                    ...rectangle(40),
-                    shape: { ...rectangle(40).shape, parentShapeId: 'missing' }
-                }
-            ]
-        ],
-        [
-            'a parent shape made later in the batch',
-            [
-                {
-                    ...rectangle(),
-                    shape: { ...rectangle().shape, parentShapeId: 'rectangle at 40' }
-                },
-                rectangle(40)
-            ]
-        ],
         ['a key made twice', [rectangle(), rectangle()]],
         [
             'a record the readers refuse',
@@ -169,48 +149,24 @@ describe('applying operations', () => {
         expect(content()).toEqual(before);
     });
 
-    it('resolves parent shapes from existing IDs and earlier batch keys', () => {
+    it('keeps imported component source shapes local to the component', () => {
         const { document, apply } = setup();
-
-        apply([rectangle()]);
-        const [existing] = document().shapesIds;
-        const result = apply([
-            rectangle(40),
-            { ...rectangle(80), shape: { ...rectangle(80).shape, parentShapeId: existing } },
-            {
-                ...rectangle(120),
-                shape: { ...rectangle(120).shape, parentShapeId: 'rectangle at 40' }
-            }
-        ]);
-
-        expect(result.applied).toBe(true);
-        if (!result.applied) {
-            return;
-        }
-        expect(document().shapes[result.ids['rectangle at 80']].parentShapeId).toBe(existing);
-        expect(document().shapes[result.ids['rectangle at 120']].parentShapeId).toBe(
-            result.ids['rectangle at 40']
-        );
-    });
-
-    it('keeps imported component source parent references local to the component', () => {
-        const { document, apply } = setup();
-        const parent = createShape({ ...rectangle().shape, name: 'Parent', order: 'a0' });
-        const child = createShape({
+        const first = createShape({ ...rectangle().shape, name: 'First', order: 'a0' });
+        const second = createShape({
             ...rectangle(40).shape,
-            name: 'Child',
-            order: 'a1',
-            parentShapeId: parent.id
+            name: 'Second',
+            order: 'a1'
         });
         const component = createComponent({
-            shapesIds: [parent.id, child.id],
-            sourceShapes: { [parent.id]: parent, [child.id]: child }
+            shapesIds: [first.id, second.id],
+            sourceShapes: { [first.id]: first, [second.id]: second }
         });
 
         expect(apply([{ op: 'addComponent', component }])).toMatchObject({ applied: true });
-        expect(document().components[component.id].sourceShapes?.[child.id].parentShapeId).toBe(
-            parent.id
-        );
+        expect(Object.keys(document().components[component.id].sourceShapes ?? {})).toEqual([
+            first.id,
+            second.id
+        ]);
         expect(document().shapesIds).toEqual([]);
     });
 

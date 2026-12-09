@@ -53,7 +53,8 @@ export function accessibilityFixture(withView = false) {
         sourceOnly: true,
         shapesIds: [backing.id, caption.id],
         props: [{ id: 'label', shapeId: caption.id, key: 'text', label: 'Label' }],
-        interaction: { role: 'button', props: { label: 'label' }, navigateTo: 'home' }
+        interaction: { role: 'button', props: { label: 'label' } },
+        interactions: { activate: { type: 'navigate', screenId: 'home' } }
     });
     const plain = createComponent({
         id: 'plain',

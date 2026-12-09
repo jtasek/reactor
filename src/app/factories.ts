@@ -44,8 +44,6 @@ import {
     Application,
     Camera,
     Component,
-    RoleSettings,
-    InteractionSettings,
     Document,
     Grid,
     Group,
@@ -53,8 +51,7 @@ import {
     Notification,
     Guide,
     Shape,
-    ShapeInput,
-    User
+    ShapeInput
 } from './types';
 
 export const DEFAULT_ARROW_KEY_STEP = 10;
@@ -147,16 +144,6 @@ export const instanceName = (componentName: string, taken: Set<string>): string 
 export const nextShapeName = (shapes: Iterable<Shape>, type: Shape['type']): string =>
     shapeNamer(shapes)(type);
 
-export const getAnonymousUser = (): User => {
-    return {
-        id: '1',
-        isAuthenticated: true,
-        lastLoggedIn: new Date(),
-        loggedIn: new Date(),
-        name: 'Anonymous'
-    };
-};
-
 /** The name recorded for a document's author and editors when no one is signed in. */
 export const ANONYMOUS = 'anonymous';
 
@@ -179,21 +166,13 @@ export function createShape(input: ShapeInput & Pick<Shape, 'order' | 'name'>): 
 
     return {
         active: false,
-        children: [],
-        created: new Date(),
-        createdBy: getCurrentUserName(),
         locked: false,
-        modified: new Date(),
-        modifiedBy: getCurrentUserName(),
         rotation: 0,
         selected: true,
         visible: true,
-        ...(input.type === 'instance'
-            ? { modeOverrides: {}, interactions: createInteractions(input.interaction) }
-            : {}),
+        ...(input.type === 'instance' ? { modeOverrides: {}, interactions: {} } : {}),
         ...input,
-        id,
-        key: `${input.type}-${id}`
+        id
     };
 }
 
@@ -298,23 +277,9 @@ export function createDocument(options: Partial<Document> = {}): Document {
     };
 }
 
-/** Initialize the independent action boundary before any concurrent role edits. */
-export function createInteractions(settings?: RoleSettings): InteractionSettings {
-    if (!settings) {
-        return {};
-    }
-
-    return {
-        activate:
-            settings.role === 'button' && settings.navigateTo
-                ? { type: 'navigate', screenId: settings.navigateTo }
-                : null
-    };
-}
-
 export function createComponent(options: Partial<Component> = {}): Component {
     return {
-        interactions: createInteractions(options.interaction),
+        interactions: {},
         id: newId(),
         locked: false,
         name: newComponentName(),
@@ -337,7 +302,6 @@ export function createApplication(options: Partial<Application> = {}): Applicati
     return {
         id: newApplicationName(),
         started: new Date(),
-        user: getAnonymousUser(),
         commands: {},
         commandsIds,
         config: {
@@ -366,9 +330,7 @@ export function createApplication(options: Partial<Application> = {}): Applicati
         aiEditDocumentId: null,
         aiEditView: 'panel',
         guideDragActive: false,
-        devices: {},
         notifications: [],
-        providers: {},
         documentsIds,
         documents: { 'document-1': createDocument({ id: 'document-1' }) },
         loading: true,

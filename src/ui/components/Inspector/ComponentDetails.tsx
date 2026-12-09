@@ -58,13 +58,8 @@ export const ComponentDetails: FC<{ componentId: string }> = ({ componentId }) =
     } = useComponentVariants(componentId);
     const preview: InstanceShape = {
         id: 'component-preview',
-        key: 'component-preview',
         type: 'instance',
         active: false,
-        created: document.created,
-        createdBy: document.createdBy,
-        modified: document.modified,
-        modifiedBy: document.modifiedBy,
         locked: false,
         name: component.name,
         order: 'a0',

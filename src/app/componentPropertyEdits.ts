@@ -314,13 +314,6 @@ export const createComponentVariant: ActionWithParamAndResult<string, string | u
         })
     );
     const ids = new Map(source.shapes.map((shape, index) => [shape.id, copies[index].id]));
-    copies.forEach((copy, index) => {
-        const parent = source.shapes[index].parentShapeId;
-
-        if (parent && ids.has(parent)) {
-            copy.parentShapeId = ids.get(parent);
-        }
-    });
     const variant = createComponent({
         name: instanceName(
             `${family.name} variant`,

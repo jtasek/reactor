@@ -514,7 +514,6 @@ export const cloneShapes: ActionWithParam<string[]> = (context, shapeIds) => {
             order,
             name,
             description: original.description,
-            parentShapeId: original.parentShapeId,
             parentFrameId: original.parentFrameId,
             rotation: original.rotation,
             locked: original.locked,

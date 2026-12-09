@@ -135,10 +135,7 @@ const ProjectedShape = memo(
             ? `rotate(${shape.rotation} ${center.x} ${center.y})`
             : undefined;
         const Primitive =
-            painted.type === 'instance'
-                ? null
-                : (getComponentByType(painted.type) as FC<Omit<Shape, 'key'>>);
-        const { key, ...props } = painted;
+            painted.type === 'instance' ? null : (getComponentByType(painted.type) as FC<Shape>);
         const editingText =
             state.editingText?.documentId === document.id &&
             state.editingText.viewId === viewId &&
@@ -177,7 +174,12 @@ const ProjectedShape = memo(
                             />
                         </>
                     ) : (
-                        Primitive && createElement(Primitive, { ...props, key, selected: false })
+                        Primitive &&
+                        createElement(Primitive, {
+                            ...painted,
+                            key: `${painted.type}-${painted.id}`,
+                            selected: false
+                        })
                     )}
                 </g>
                 {editingText && <ShapeTextEditor shape={shape} document={document} />}

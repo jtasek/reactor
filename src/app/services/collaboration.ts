@@ -1116,8 +1116,7 @@ export class Collaboration {
             return Array.isArray(list) && list.some(refers);
         };
         const tests: Partial<Record<Collection, (entity: YEntity) => boolean>> = {
-            shapes: (entity) =>
-                refers(entity.get('parentShapeId')) || refers(entity.get('parentFrameId')),
+            shapes: (entity) => refers(entity.get('parentFrameId')),
             frames: (entity) => refers(entity.get('parentFrameId')),
             variables: (entity) => refers(entity.get('alias')),
             groups: members,

@@ -268,8 +268,7 @@ describe('what the check reads', () => {
         });
         document.components.button.interaction = {
             role: 'button',
-            props: { label: 'spoken' },
-            navigateTo: 'home'
+            props: { label: 'spoken' }
         };
         const issue = accessibilityIssues(document, check(document)).find(
             ({ problem }) => problem.key === 'home/submit'

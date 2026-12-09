@@ -3,7 +3,7 @@ import { readPreview } from 'src/shared/previewProtocol';
 import { previewFixture } from './support/preview';
 import { createComponent, createDocument, createShape } from 'src/app/factories';
 import {
-    readRoleSettings,
+    readInteractions,
     serializePersistedState,
     migratePersistedState,
     restoreDocuments
@@ -139,22 +139,25 @@ it('refuses raw markup, executable attributes, external resources and unbounded 
     expect(() => readPreview(output)).toThrow();
 });
 
-it('preserves navigation through durable readers and library fingerprints, and opens schema v10 files', () => {
+it('preserves navigation through durable readers and library fingerprints', () => {
     const document = previewFixture();
-    expect(readRoleSettings(document.components.button.interaction).navigateTo).toBe('details');
+    expect(readInteractions(document.components.button.interactions).activate).toEqual({
+        type: 'navigate',
+        screenId: 'details'
+    });
     const saved = serializePersistedState({
         currentDocumentId: document.id,
         documents: { [document.id]: document }
     });
-    const restored = restoreDocuments(migratePersistedState({ ...saved, version: 10 })!);
-    expect(restored['preview-document'].components.button.interaction?.navigateTo).toBe('details');
+    const restored = restoreDocuments(migratePersistedState(saved)!);
+    expect(restored['preview-document'].components.button.interactions?.activate).toEqual({
+        type: 'navigate',
+        screenId: 'details'
+    });
     // Screen links stay in their own document, so they don't flag library updates.
     const before = componentFingerprint(document, 'button');
-    document.components.button.interaction!.navigateTo = 'home';
+    document.components.button.interactions = { activate: { type: 'navigate', screenId: 'home' } };
     expect(componentFingerprint(document, 'button')).toBe(before);
-    expect(
-        readRoleSettings({ role: 'input', props: {}, navigateTo: 'details' }).navigateTo
-    ).toBeUndefined();
 });
 
 it.each([
@@ -189,7 +192,8 @@ it('drops screen links from library components copied into another document', ()
     library.shapes.nested = {
         ...library.shapes.next,
         id: 'nested',
-        interaction: { role: 'button', props: { label: 'label' }, navigateTo: 'home' }
+        interaction: { role: 'button', props: { label: 'label' } },
+        interactions: { activate: { type: 'navigate', screenId: 'home' } }
     } as typeof library.shapes.next;
     const panel = createComponent({
         id: 'panel',
@@ -204,9 +208,13 @@ it('drops screen links from library components copied into another document', ()
     const button = copies.find((component) => component.id === 'button')!;
     const copiedPanel = copies.find((component) => component.id === 'panel')!;
     expect(button.interaction).toEqual({ role: 'button', props: { label: 'label' } });
+    expect(button.interactions?.activate).toBeNull();
     const nested = copiedPanel.sourceShapes!.nested;
-    expect(nested.type === 'instance' && nested.interaction?.navigateTo).toBeUndefined();
-    expect(library.components.button.interaction?.navigateTo).toBe('details');
+    expect(nested.type === 'instance' && nested.interactions?.activate).toBeNull();
+    expect(library.components.button.interactions?.activate).toEqual({
+        type: 'navigate',
+        screenId: 'details'
+    });
 });
 
 it('diagnoses image sources that are not stored assets explicitly', () => {

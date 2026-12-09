@@ -50,7 +50,10 @@ it('migrates legacy roots without changing artwork, geometry or navigation IDs, 
     expect(data.frames.card.kind).toBe('frame');
     expect(data.shapes).toEqual(saved.documents[id].shapes);
     expect(data.frames.home.position).toEqual(saved.documents[id].frames.home.position);
-    expect(data.components.button.interaction?.navigateTo).toBe('details');
+    expect(data.components.button.interactions?.activate).toEqual({
+        type: 'navigate',
+        screenId: 'details'
+    });
     const document = hydrateDocument(data);
     expect(projectPreview(document, {}).screens.map((screen) => screen.id)).toEqual([
         'home',
@@ -94,7 +97,10 @@ it('keeps authored targets through demotion, nesting, rename and deletion instea
     const output = projectPreview(document, {}, warnings);
     expect(output.screens.map((screen) => screen.id)).toEqual(['home']);
     expect(warnings[0]).toContain('unavailable page');
-    expect(document.components.button.interaction?.navigateTo).toBe('details');
+    expect(document.components.button.interactions?.activate).toEqual({
+        type: 'navigate',
+        screenId: 'details'
+    });
     document.frames.details.kind = 'screen';
     document.frames.details.parentFrameId = 'home';
     expect(screenFrames(document).map((frame) => frame.id)).toEqual(['home']);
@@ -106,7 +112,10 @@ it('keeps authored targets through demotion, nesting, rename and deletion instea
         name: 'Renamed'
     });
     delete document.frames.details;
-    expect(document.components.button.interaction?.navigateTo).toBe('details');
+    expect(document.components.button.interactions?.activate).toEqual({
+        type: 'navigate',
+        screenId: 'details'
+    });
 });
 
 it('shares conversion independently of geometry edits and undoes only the local designation', async () => {

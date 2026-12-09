@@ -5,7 +5,6 @@ import {
     createLayer,
     createGuide,
     createShape,
-    getAnonymousUser,
     getCurrentUserName,
     newApplicationName,
     newDocumentName,
@@ -52,20 +51,6 @@ describe('factories', () => {
             const actual = newGuideName();
 
             expect(actual).toBe('guide-1');
-        });
-    });
-
-    describe('getAnonymousUser()', () => {
-        it('returns user object with default values', () => {
-            const actual = getAnonymousUser();
-
-            expect(actual).toEqual(
-                expect.objectContaining({
-                    id: '1',
-                    isAuthenticated: true,
-                    name: 'Anonymous'
-                })
-            );
         });
     });
 

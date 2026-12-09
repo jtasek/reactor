@@ -59,12 +59,10 @@ describe.each(shapes)('cloning a $type', (shape) => {
         expect(clone()).toMatchObject({
             type: shape.type,
             id: cloneId,
-            key: `${shape.type}-${cloneId}`,
             // The next in its type's sequence, not its original's name.
             name: `${shape.type}-1`,
             rotation: 30,
-            selected: true,
-            children: []
+            selected: true
         });
     });
 

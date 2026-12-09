@@ -171,9 +171,6 @@ function withoutNavigation<
         delete record.prototypeVisibleWhen;
         delete record.stateBindings;
     }
-    if ('interaction' in record && record.interaction) {
-        delete record.interaction.navigateTo;
-    }
 
     if ('interactions' in record && record.interactions?.activate) {
         record.interactions.activate = null;

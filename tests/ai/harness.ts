@@ -61,7 +61,6 @@ export function fixtureDocument({
         Object.fromEntries(Object.entries(records).map(([id, record]) => [id, { ...record, id }]));
 
     let order: string | null = null;
-    const now = new Date().toISOString();
 
     return hydrateDocument({
         ...createDocument({ id: DOCUMENT_ID, name: 'Fixture' }),
@@ -83,10 +82,6 @@ export function fixtureDocument({
                     {
                         ...entity,
                         name: id,
-                        created: now,
-                        modified: now,
-                        createdBy: '',
-                        modifiedBy: '',
                         ...shape,
                         id,
                         order

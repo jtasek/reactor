@@ -152,24 +152,17 @@ export interface ShapeBase {
     /** The variable each property follows, by property key, while it holds its value. */
     bindings?: Record<string, string>;
     bounds?: Box;
-    children?: Shape[];
-    created: Date;
-    createdBy: string;
     description?: string;
     /** The color it is filled with, as `#rrggbb`; unfilled when unset. */
     fill?: string;
     /** A text's color for its letters, as `#rrggbb`; the default when unset. */
     fontColor?: string;
     id: string;
-    key: string;
     locked: boolean;
-    modified: Date;
-    modifiedBy: string;
     name: string;
     /** How opaque it is drawn, from 0, clear, to 1, the default. */
     opacity?: number;
     order: string;
-    parentShapeId?: string;
     /** Explicit membership; geometry stays in canvas coordinates. */
     parentFrameId?: string;
     layoutOrder?: number;
@@ -349,18 +342,13 @@ export type ComponentRole = 'text' | 'input' | 'button' | 'list' | 'image';
 export interface RoleSettings {
     role: ComponentRole | 'none';
     props: Record<string, string>;
-    /** Legacy Button navigation, adapted by screenInteractions. New edits use interactions. */
-    navigateTo?: string;
     /** Explicit input identity shared by compatible instances across screen layouts. */
     controlId?: string;
 }
 
 export type Shape = Rectangle | Image | Ellipse | Line | Path | Text | InstanceShape;
 
-type ShapeMetadata = Exclude<
-    keyof ShapeBase,
-    'bounds' | 'children' | 'description' | 'order' | 'parentShapeId' | 'rotation'
->;
+type ShapeMetadata = Exclude<keyof ShapeBase, 'bounds' | 'description' | 'order' | 'rotation'>;
 
 /**
  * What a caller supplies to create a shape: its type and geometry, plus any
@@ -626,33 +614,6 @@ export interface Command {
     shouldDeactivate?: ActionGuard;
 }
 
-export interface User {
-    id: string;
-    avatar?: string;
-    email?: string;
-    isAuthenticated: boolean;
-    lastLoggedIn: Date;
-    loggedIn: Date;
-    name?: string;
-}
-
-export interface Event {
-    action: string;
-    category: string;
-    data: unknown;
-    occurred: Date;
-    user: string;
-}
-
-export type Device = Shape;
-
-export interface Provider {
-    id: string;
-    name: string;
-    description?: string;
-    data?: unknown;
-}
-
 /** What a notification tells: each kind is shown in a color of its own. */
 export type NotificationType = 'info' | 'success' | 'warning' | 'error';
 
@@ -781,7 +742,6 @@ export type Application = {
     /** Where that chat is shown: its docked panel, or the bar over the canvas. */
     aiEditView: 'panel' | 'bar';
     guideDragActive: boolean;
-    devices: HashTable<Device>;
     documents: HashTable<Document>;
     documentsIds: string[];
     /** Saved documents are still loading, so the pages wait. */
@@ -789,8 +749,6 @@ export type Application = {
     /** Local readiness invalidates geometry computed before the editor loaded. */
     editorReady: boolean;
     notifications: Notification[];
-    providers: HashTable<Provider>;
     saveStatus: SaveStatus;
     started: Date;
-    user: User;
 };

@@ -79,7 +79,6 @@ describe('real persisted documents', () => {
         const document = store.state.currentDocument;
         const [restoredId, addedId] = document.shapesIds;
 
-        expect(document.shapes[restoredId].created).toBeInstanceOf(Date);
         expect(document.selectedShapesIds).toEqual([addedId]);
 
         store.actions.selectShape(restoredId);
