@@ -1,0 +1,235 @@
+import { containerStatesOf } from 'src/app/containerState';
+import { renderedFrame, renderedShape } from 'src/app/frameLayout';
+import { frameVisibility } from 'src/app/frameState';
+import { viewLayoutRoot } from 'src/app/screenLayouts';
+import { screenSourceShapes } from 'src/app/screenViews';
+import { documentSpatialIndex } from 'src/app/spatialIndex';
+import type { Box, Document, Frame, VariableContext } from 'src/app/types';
+import { isShapeVisible, overlaps, rectToBox } from 'src/app/utils';
+import {
+    renderFrameBackground,
+    renderShape,
+    traceRoundedRect,
+    type ImageDrawSource
+} from './renderShape';
+
+export interface CanvasRendererOptions {
+    getDocument: () => Document;
+    getContext?: () => VariableContext;
+    resolveImage?: (source: string) => (CanvasImageSource & ImageDrawSource) | undefined;
+    defaultStroke?: string;
+    defaultTextColor?: string;
+    /** Extra world-space padding around the viewport when culling (in canvas units). */
+    cullPadding?: number;
+}
+
+/**
+ * Imperative high-DPI Canvas 2D renderer with R-tree viewport culling and
+ * `requestAnimationFrame` dirty-flag coalescing.
+ */
+export class CanvasRenderer {
+    private canvas: HTMLCanvasElement;
+    private ctx: CanvasRenderingContext2D | null;
+    private options: CanvasRendererOptions;
+    private rafId: number | null = null;
+    private disposed = false;
+    private resizeObserver: ResizeObserver | null = null;
+    private cssWidth = 0;
+    private cssHeight = 0;
+    private dpr = 1;
+    /** Number of shapes drawn in the most recent frame (useful for telemetry & tests). */
+    lastDrawnCount = 0;
+
+    constructor(canvas: HTMLCanvasElement, options: CanvasRendererOptions) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.options = options;
+
+        this.syncSize();
+
+        if (typeof ResizeObserver !== 'undefined') {
+            this.resizeObserver = new ResizeObserver(() => {
+                this.syncSize();
+                this.scheduleRender();
+            });
+            this.resizeObserver.observe(canvas);
+        }
+    }
+
+    /** Updates backing store dimensions to match CSS size × devicePixelRatio. */
+    syncSize(): void {
+        const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+        const width = this.canvas.clientWidth || this.canvas.width || 0;
+        const height = this.canvas.clientHeight || this.canvas.height || 0;
+
+        this.dpr = dpr;
+        this.cssWidth = width;
+        this.cssHeight = height;
+
+        const targetW = Math.max(1, Math.round(width * dpr));
+        const targetH = Math.max(1, Math.round(height * dpr));
+
+        if (this.canvas.width !== targetW) {
+            this.canvas.width = targetW;
+        }
+        if (this.canvas.height !== targetH) {
+            this.canvas.height = targetH;
+        }
+    }
+
+    /** Coalesces multiple mutations into a single repaint on the next animation frame. */
+    scheduleRender(): void {
+        if (this.disposed || this.rafId !== null) {
+            return;
+        }
+        this.rafId = requestAnimationFrame(() => {
+            this.rafId = null;
+            if (!this.disposed) {
+                this.renderNow();
+            }
+        });
+    }
+
+    /** Computes the world-space viewport box currently visible on the canvas. */
+    viewportBox(document: Document): Box {
+        const { position, scale } = document.camera;
+        const safeScale = scale || 1;
+        const left = -position.x / safeScale;
+        const top = -position.y / safeScale;
+        const width = this.cssWidth / safeScale;
+        const height = this.cssHeight / safeScale;
+
+        return {
+            topLeft: { x: left, y: top },
+            bottomRight: { x: left + width, y: top + height },
+            width,
+            height
+        };
+    }
+
+    /** Synchronously paints the visible viewport. */
+    renderNow(): void {
+        const ctx = this.ctx;
+        if (!ctx || this.disposed) {
+            return;
+        }
+
+        const document = this.options.getDocument();
+        const { position, scale } = document.camera;
+        const dpr = this.dpr;
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+        // Apply DPR + camera transform in a single matrix call.
+        ctx.setTransform(scale * dpr, 0, 0, scale * dpr, position.x * dpr, position.y * dpr);
+
+        const viewport = this.viewportBox(document);
+        const visibleFrame = frameVisibility(document);
+
+        // 1. Paint visible styled Frame backgrounds under shapes (culled to viewport).
+        const cullPadding = this.options.cullPadding ?? 16 / (scale || 1);
+        const paddedViewport = {
+            topLeft: { x: viewport.topLeft.x - cullPadding, y: viewport.topLeft.y - cullPadding },
+            bottomRight: {
+                x: viewport.bottomRight.x + cullPadding,
+                y: viewport.bottomRight.y + cullPadding
+            }
+        };
+
+        for (const frameId of document.framesIds) {
+            if (!visibleFrame(frameId)) continue;
+            const frame = renderedFrame(document, frameId);
+            if (!frame) continue;
+            if (
+                !overlaps(
+                    paddedViewport,
+                    rectToBox({
+                        x: frame.position.x,
+                        y: frame.position.y,
+                        width: frame.size.width,
+                        height: frame.size.height
+                    })
+                )
+            ) {
+                continue;
+            }
+            const styleFrame =
+                frame.kind === 'view' ? (viewLayoutRoot(document, frame) ?? frame) : frame;
+            renderFrameBackground(ctx, frame, styleFrame);
+        }
+
+        // 2. Query R-tree spatial index for viewport-culled shapes in drawing order.
+        const index = documentSpatialIndex(document);
+        const candidateIds = index.queryRect(viewport, cullPadding);
+        const states = containerStatesOf(document);
+        const sourceShapes = screenSourceShapes(document);
+        const context = this.options.getContext?.() ?? {};
+        const renderOptions = {
+            defaultStroke: this.options.defaultStroke ?? '#111827',
+            defaultTextColor: this.options.defaultTextColor ?? '#111827',
+            resolveImage: this.options.resolveImage,
+            context
+        };
+
+        let drawn = 0;
+
+        for (const id of candidateIds) {
+            if (sourceShapes.has(id)) continue;
+            if (!isShapeVisible(document, id, states)) continue;
+            const shape = renderedShape(document, id) ?? document.shapes[id];
+            if (!shape) continue;
+
+            const clipFrames = this.clippingAncestors(document, shape.parentFrameId);
+            if (clipFrames.length > 0) {
+                ctx.save();
+                for (const clipFrame of clipFrames) {
+                    traceRoundedRect(
+                        ctx,
+                        clipFrame.position.x,
+                        clipFrame.position.y,
+                        clipFrame.size.width,
+                        clipFrame.size.height,
+                        clipFrame.cornerRadius
+                    );
+                    ctx.clip();
+                }
+                renderShape(ctx, document, shape, renderOptions);
+                ctx.restore();
+            } else {
+                renderShape(ctx, document, shape, renderOptions);
+            }
+            drawn += 1;
+        }
+
+        this.lastDrawnCount = drawn;
+    }
+
+    private clippingAncestors(document: Document, frameId: string | undefined): Frame[] {
+        const result: Frame[] = [];
+        let current = frameId;
+        const visited = new Set<string>();
+
+        while (current && !visited.has(current)) {
+            visited.add(current);
+            const frame = renderedFrame(document, current);
+            if (!frame) break;
+            if (frame.clipContent) {
+                result.push(frame);
+            }
+            current = frame.parentFrameId;
+        }
+
+        return result;
+    }
+
+    dispose(): void {
+        this.disposed = true;
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+            this.rafId = null;
+        }
+        this.resizeObserver?.disconnect();
+        this.resizeObserver = null;
+    }
+}

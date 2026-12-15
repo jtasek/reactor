@@ -1,0 +1,300 @@
+import { CanvasRenderer } from 'src/canvas/CanvasRenderer';
+import {
+    borderDashArray,
+    computeImageDrawRects,
+    renderFrameBackground,
+    renderShape
+} from 'src/canvas/renderShape';
+import { readEntity } from 'src/app/services/documentStorage';
+import type { Frame } from 'src/app/types';
+import { createTestStore } from './support/store';
+
+function createMockContext() {
+    const calls: { method: string; args: unknown[] }[] = [];
+    const record =
+        (method: string) =>
+        (...args: unknown[]) => {
+            calls.push({ method, args });
+        };
+
+    const ctx = {
+        calls,
+        globalAlpha: 1,
+        fillStyle: '',
+        strokeStyle: '',
+        lineWidth: 1,
+        font: '',
+        textAlign: 'left' as CanvasTextAlign,
+        textBaseline: 'alphabetic' as CanvasTextBaseline,
+        save: record('save'),
+        restore: record('restore'),
+        setTransform: record('setTransform'),
+        clearRect: record('clearRect'),
+        translate: record('translate'),
+        rotate: record('rotate'),
+        scale: record('scale'),
+        beginPath: record('beginPath'),
+        closePath: record('closePath'),
+        rect: record('rect'),
+        roundRect: record('roundRect'),
+        ellipse: record('ellipse'),
+        moveTo: record('moveTo'),
+        lineTo: record('lineTo'),
+        bezierCurveTo: record('bezierCurveTo'),
+        quadraticCurveTo: record('quadraticCurveTo'),
+        fill: record('fill'),
+        stroke: record('stroke'),
+        clip: record('clip'),
+        setLineDash: record('setLineDash'),
+        fillText: record('fillText'),
+        drawImage: record('drawImage'),
+        measureText: (text: string) => ({ width: text.length * 8 })
+    };
+
+    return ctx as unknown as CanvasRenderingContext2D & {
+        calls: { method: string; args: unknown[] }[];
+    };
+}
+
+describe('Canvas 2D renderer', () => {
+    it('computes image source/dest rects for contain, cover, and fill', () => {
+        // Wide 200x100 image in a 100x100 square box.
+        expect(computeImageDrawRects(200, 100, 10, 20, 100, 100, 'fill')).toEqual({
+            sx: 0,
+            sy: 0,
+            sw: 200,
+            sh: 100,
+            dx: 10,
+            dy: 20,
+            dw: 100,
+            dh: 100
+        });
+        expect(computeImageDrawRects(200, 100, 10, 20, 100, 100, 'contain')).toEqual({
+            sx: 0,
+            sy: 0,
+            sw: 200,
+            sh: 100,
+            dx: 10,
+            dy: 45,
+            dw: 100,
+            dh: 50
+        });
+        expect(computeImageDrawRects(200, 100, 10, 20, 100, 100, 'cover')).toEqual({
+            sx: 50,
+            sy: 0,
+            sw: 100,
+            sh: 100,
+            dx: 10,
+            dy: 20,
+            dw: 100,
+            dh: 100
+        });
+    });
+
+    it('maps borderStyle to canvas dash arrays', () => {
+        expect(borderDashArray('solid', 2)).toEqual([]);
+        expect(borderDashArray(undefined, 2)).toEqual([]);
+        expect(borderDashArray('dashed', 2)).toEqual([6, 4]);
+        expect(borderDashArray('dotted', 3)).toEqual([3, 3]);
+    });
+
+    it('renders rectangle, ellipse, line+arrow, path, text, and image primitives', () => {
+        const { store } = createTestStore();
+        const doc = store.state.currentDocument;
+        const ctx = createMockContext();
+        const opts = {
+            defaultStroke: '#000000',
+            defaultTextColor: '#111111',
+            resolveImage: () =>
+                ({
+                    complete: true,
+                    naturalWidth: 200,
+                    naturalHeight: 100
+                }) as unknown as CanvasImageSource & {
+                    complete: boolean;
+                    naturalWidth: number;
+                    naturalHeight: number;
+                }
+        };
+
+        renderShape(
+            ctx,
+            doc,
+            {
+                id: 'r1',
+                type: 'rectangle',
+                name: 'Rect',
+                order: 'a0',
+                locked: false,
+                visible: true,
+                selected: false,
+                position: { x: 10, y: 20 },
+                size: { width: 80, height: 40 },
+                cornerRadius: 8,
+                fill: '#ff0000',
+                stroke: '#00ff00',
+                borderWidth: 2,
+                borderStyle: 'dashed',
+                rotation: 45,
+                opacity: 0.5
+            },
+            opts
+        );
+        expect(ctx.calls.some((c) => c.method === 'roundRect')).toBe(true);
+        expect(ctx.calls.some((c) => c.method === 'rotate')).toBe(true);
+        expect(
+            ctx.calls.some(
+                (c) => c.method === 'setLineDash' && JSON.stringify(c.args) === '[[6,4]]'
+            )
+        ).toBe(true);
+
+        ctx.calls.length = 0;
+        renderShape(
+            ctx,
+            doc,
+            {
+                id: 'p1',
+                type: 'path',
+                name: 'Curve',
+                order: 'a1',
+                locked: false,
+                visible: true,
+                selected: false,
+                position: { x: 50, y: 60 },
+                points: [
+                    { x: 0, y: 0, out: { x: 10, y: 0 } },
+                    { x: 20, y: 20, in: { x: 10, y: 20 } }
+                ],
+                closed: true,
+                fill: '#123456'
+            },
+            opts
+        );
+        expect(ctx.calls.some((c) => c.method === 'translate' && c.args[0] === 50)).toBe(true);
+        expect(ctx.calls.some((c) => c.method === 'bezierCurveTo')).toBe(true);
+        expect(ctx.calls.some((c) => c.method === 'closePath')).toBe(true);
+
+        ctx.calls.length = 0;
+        renderShape(
+            ctx,
+            doc,
+            {
+                id: 't1',
+                type: 'text',
+                name: 'Label',
+                order: 'a2',
+                locked: false,
+                visible: true,
+                selected: false,
+                position: { x: 100, y: 50 },
+                value: 'Hi',
+                fontSize: 16,
+                fontFamily: 'Inter, sans-serif',
+                textAlign: 'center',
+                letterSpacing: 2
+            },
+            opts
+        );
+        // Tracking draws character by character ('H', 'i').
+        expect(ctx.calls.filter((c) => c.method === 'fillText')).toHaveLength(2);
+
+        ctx.calls.length = 0;
+        renderShape(
+            ctx,
+            doc,
+            {
+                id: 'i1',
+                type: 'image',
+                name: 'Photo',
+                order: 'a3',
+                locked: false,
+                visible: true,
+                selected: false,
+                position: { x: 0, y: 0 },
+                size: { width: 100, height: 100 },
+                source: 'https://example.com/a.png',
+                fit: 'cover',
+                cornerRadius: 12
+            },
+            opts
+        );
+        expect(ctx.calls.some((c) => c.method === 'clip')).toBe(true);
+        expect(ctx.calls.some((c) => c.method === 'drawImage')).toBe(true);
+    });
+
+    it('renders styled frame backgrounds and skips unstyled frames', () => {
+        const ctx = createMockContext();
+        const frame = { position: { x: 0, y: 0 }, size: { width: 200, height: 100 } };
+
+        renderFrameBackground(ctx, frame, {});
+        expect(ctx.calls).toHaveLength(0);
+
+        renderFrameBackground(ctx, frame, {
+            fill: '#ffffff',
+            stroke: '#cccccc',
+            borderWidth: 2,
+            cornerRadius: 10
+        });
+        expect(ctx.calls.some((c) => c.method === 'roundRect')).toBe(true);
+        expect(ctx.calls.some((c) => c.method === 'fill')).toBe(true);
+        expect(ctx.calls.some((c) => c.method === 'stroke')).toBe(true);
+    });
+
+    it('culls off-screen shapes via R-tree and clips shapes inside clipContent frames', () => {
+        const { store } = createTestStore();
+        const doc = store.state.currentDocument;
+        doc.camera = { position: { x: 0, y: 0 }, scale: 1 };
+
+        const frame: Frame = readEntity('frames', {
+            id: 'clip-frame',
+            name: 'Card',
+            kind: 'frame',
+            position: { x: 0, y: 0 },
+            size: { width: 200, height: 200 },
+            locked: false,
+            visible: true,
+            fill: '#ffffff',
+            clipContent: true
+        });
+        doc.frames[frame.id] = frame;
+
+        // 2 shapes inside viewport (0..400, 0..300), 10 shapes far off-screen.
+        for (let i = 0; i < 12; i++) {
+            const id = `s-${i}`;
+            doc.shapes[id] = {
+                id,
+                type: 'rectangle',
+                name: id,
+                order: String(i).padStart(4, '0'),
+                parentFrameId: i === 0 ? frame.id : undefined,
+                locked: false,
+                visible: true,
+                selected: false,
+                position: i < 2 ? { x: i * 50, y: 20 } : { x: 5000 + i * 100, y: 5000 },
+                size: { width: 40, height: 40 }
+            };
+            doc.shapesIds.push(id);
+        }
+
+        const ctx = createMockContext();
+        const canvas = {
+            width: 400,
+            height: 300,
+            clientWidth: 400,
+            clientHeight: 300,
+            getContext: () => ctx
+        } as unknown as HTMLCanvasElement;
+
+        const renderer = new CanvasRenderer(canvas, {
+            getDocument: () => doc
+        });
+
+        renderer.renderNow();
+
+        expect(renderer.lastDrawnCount).toBe(2);
+        expect(ctx.calls.some((c) => c.method === 'clip')).toBe(true);
+        expect(ctx.calls.some((c) => c.method === 'setTransform')).toBe(true);
+
+        renderer.dispose();
+    });
+});
