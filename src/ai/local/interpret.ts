@@ -39,8 +39,8 @@ const LAYOUT = { origin: 40, gap: 24 };
 const NEW_SHAPE = {
     rectangle: { width: 160, height: 48 },
     square: { width: 80, height: 80 },
-    circle: { x: 32, y: 32 },
-    ellipse: { x: 48, y: 32 },
+    circle: { width: 64, height: 64 },
+    ellipse: { width: 96, height: 64 },
     line: 120,
     fontSize: 24,
     fill: '#3366ff',
@@ -759,7 +759,7 @@ function add(request: Request, noun: Match<Kind>, context: Context): Reading {
                 ? {
                       type: 'ellipse',
                       position: { x: 0, y: 0 },
-                      radius: NEW_SHAPE[kind],
+                      size: NEW_SHAPE[kind],
                       fill: NEW_SHAPE.fill
                   }
                 : kind === 'line'

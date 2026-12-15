@@ -3,14 +3,15 @@ import {
     insidePolygon,
     mapPathPoints,
     pathData,
+    pathFromWorldPoints,
     pathOutline
 } from 'src/app/pathGeometry';
 import { getPathBoundingBox } from 'src/app/utils';
-import { hitTestShape } from 'src/app/geometry';
+import { hitTestShape, translateShape } from 'src/app/geometry';
 import { createShape } from 'src/app/factories';
 import { isClosedShape } from 'src/app/utils';
 import { SHAPE_PROPERTIES } from 'src/app/properties';
-import type { Shape } from 'src/app/types';
+import type { Path, Shape } from 'src/app/types';
 
 const corner = { x: 0, y: 0 };
 const curve = [
@@ -28,7 +29,7 @@ describe('paths', () => {
     });
 
     it('measure the curve, not the handles', () => {
-        const box = getPathBoundingBox({ points: curve });
+        const box = getPathBoundingBox({ position: { x: 0, y: 0 }, points: curve });
 
         expect(pathOutline({ points: curve })).toHaveLength(CURVE_STEPS + 1);
         expect(box.topLeft.y).toBeCloseTo(-30);
@@ -47,6 +48,7 @@ describe('paths', () => {
         const shape = (closed: boolean) =>
             createShape({
                 type: 'path',
+                position: { x: 0, y: 0 },
                 points: square,
                 ...(closed && { closed: true as const }),
                 order: 'a0',
@@ -68,5 +70,42 @@ describe('paths', () => {
         expect(isClosedShape(closed)).toBe(true);
         expect(fill.read(open, undefined!)).toBeUndefined();
         expect(fill.read(closed, undefined!)).toBe('#ff0000');
+    });
+
+    it('normalizes world points into local coordinates relative to position and translates in O(1)', () => {
+        const worldCurve = [
+            { x: 100, y: 200, out: { x: 100, y: 160 } },
+            { x: 200, y: 200, in: { x: 200, y: 160 } }
+        ];
+        const normalized = pathFromWorldPoints(worldCurve);
+
+        expect(normalized.position.x).toBe(100);
+        expect(normalized.position.y).toBeCloseTo(170);
+        expect(normalized.points[0].x).toBe(0);
+        expect(normalized.points[0].y).toBeCloseTo(30);
+        expect(normalized.points[0].out?.y).toBeCloseTo(-10);
+
+        const shape = createShape({
+            type: 'path',
+            ...normalized,
+            order: 'a0',
+            name: 'curve'
+        }) as Path;
+        const pointsBefore = shape.points;
+        const boxBefore = getPathBoundingBox(shape);
+
+        expect(boxBefore.topLeft.x).toBeCloseTo(100);
+        expect(boxBefore.topLeft.y).toBeCloseTo(170);
+
+        translateShape(shape, { x: 25, y: -15 });
+        // Moving a path updates only position; local points keep their exact reference and values.
+        expect(shape.points).toBe(pointsBefore);
+        expect(shape.position).toEqual({
+            x: normalized.position.x + 25,
+            y: normalized.position.y - 15
+        });
+        const boxAfter = getPathBoundingBox(shape);
+        expect(boxAfter.topLeft.x).toBeCloseTo(125);
+        expect(boxAfter.topLeft.y).toBeCloseTo(155);
     });
 });

@@ -70,5 +70,6 @@ test('Backspace takes back the last point, not the selected shape', async ({ pag
     await click(page, { x: 350, y: 450 });
     await page.keyboard.press('Enter');
     await expect(paths).toHaveCount(2);
-    expect(await paths.last().getAttribute('d')).toBe('M300 400L350 450');
+    expect(await paths.last().getAttribute('transform')).toBe('translate(300 400)');
+    expect(await paths.last().getAttribute('d')).toBe('M0 0L50 50');
 });

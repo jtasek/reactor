@@ -17,8 +17,8 @@ async function openShapes(page: Page, screen = false) {
         type: 'ellipse',
         name: 'circle',
         order: 'a1',
-        position: { x: 400, y: 500 },
-        radius: { x: 50, y: 50 },
+        position: { x: 350, y: 450 },
+        size: { width: 100, height: 100 },
         locked: true
     });
     const hidden = createShape({

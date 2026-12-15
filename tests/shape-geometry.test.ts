@@ -41,13 +41,13 @@ const cases = [
         name: 'ellipse',
         shape: {
             type: 'ellipse' as const,
-            position: { x: 50, y: 50 },
-            radius: { x: 20, y: 10 }
+            position: { x: 30, y: 40 },
+            size: { width: 40, height: 20 }
         },
         bounds: { topLeft: { x: 30, y: 40 }, bottomRight: { x: 70, y: 60 } },
-        moved: { position: { x: 55, y: 45 } },
+        moved: { position: { x: 35, y: 35 } },
         resizeTo: { x: 90, y: 80 },
-        resized: { position: { x: 60, y: 60 }, radius: { x: 30, y: 20 } }
+        resized: { position: { x: 30, y: 40 }, size: { width: 60, height: 40 } }
     },
     {
         name: 'line',
@@ -61,6 +61,7 @@ const cases = [
         name: 'path',
         shape: {
             type: 'path' as const,
+            position: { x: 0, y: 0 },
             points: [
                 { x: 0, y: 0 },
                 { x: 10, y: 20 },
@@ -69,14 +70,16 @@ const cases = [
         },
         bounds: { topLeft: { x: 0, y: 0 }, bottomRight: { x: 40, y: 30 } },
         moved: {
+            position: { x: 5, y: -5 },
             points: [
-                { x: 5, y: -5 },
-                { x: 15, y: 15 },
-                { x: 45, y: 25 }
+                { x: 0, y: 0 },
+                { x: 10, y: 20 },
+                { x: 40, y: 30 }
             ]
         },
         resizeTo: { x: 80, y: 60 },
         resized: {
+            position: { x: 0, y: 0 },
             points: [
                 { x: 0, y: 0 },
                 { x: 20, y: 40 },
@@ -285,6 +288,7 @@ it('lets a selected pencil shape move from its box without enlarging unselected 
     const { store } = createTestStore();
     store.actions.addShape({
         type: 'path',
+        position: { x: 0, y: 0 },
         points: [
             { x: 0, y: 0 },
             { x: 50, y: 100 },

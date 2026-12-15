@@ -104,14 +104,20 @@ export function creationOperation(
         };
     }
 
-    // A circle is an ellipse with equal radii.
+    // A circle is an ellipse with equal width and height.
     if (type === 'circle') {
         const radius = number('radius', 24, true);
+        const diameter = radius * 2;
 
         return {
             op: 'addShape',
             key: 'created',
-            shape: { ...common, type: 'ellipse', position, radius: { x: radius, y: radius } }
+            shape: {
+                ...common,
+                type: 'ellipse',
+                position: { x: position.x - radius, y: position.y - radius },
+                size: { width: diameter, height: diameter }
+            }
         };
     }
 

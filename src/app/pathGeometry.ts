@@ -14,6 +14,38 @@ export const mapPathPoints = (
         ...(after && { out: move(after) })
     }));
 
+/**
+ * Normalizes world-space path points into a `{ position, points }` pair whose
+ * points and handles are local to `position` (the flattened outline's top-left).
+ */
+export function pathFromWorldPoints(
+    worldPoints: readonly PathPoint[],
+    closed?: true
+): { position: Point; points: PathPoint[] } {
+    if (worldPoints.length === 0) {
+        return { position: { x: 0, y: 0 }, points: [] };
+    }
+
+    const outline = pathOutline({ points: [...worldPoints], closed });
+    let minX = outline[0].x;
+    let minY = outline[0].y;
+
+    for (let index = 1; index < outline.length; index++) {
+        if (outline[index].x < minX) minX = outline[index].x;
+        if (outline[index].y < minY) minY = outline[index].y;
+    }
+
+    const position = { x: minX, y: minY };
+
+    return {
+        position,
+        points: mapPathPoints(worldPoints, ({ x, y }) => ({
+            x: x - position.x,
+            y: y - position.y
+        }))
+    };
+}
+
 type Segment = [PathPoint, PathPoint];
 
 const segments = ({ points, closed }: Pick<Path, 'points' | 'closed'>): Segment[] => {

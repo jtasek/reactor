@@ -249,8 +249,8 @@ it('copies a multi-shape source once alongside other selected shapes', () => {
     const componentId = store.state.currentDocument.componentsIds[0];
     store.actions.addShape({
         type: 'ellipse',
-        position: { x: 200, y: 200 },
-        radius: { x: 15, y: 15 }
+        position: { x: 185, y: 185 },
+        size: { width: 30, height: 30 }
     });
 
     expect(readClipboard(store.actions.copySelection() ?? '').shapes).toMatchObject([

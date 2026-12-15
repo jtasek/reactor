@@ -50,6 +50,7 @@ describe('fill', () => {
         const pen = named(
             {
                 type: 'path',
+                position: { x: 0, y: 0 },
                 points: [
                     { x: 0, y: 0 },
                     { x: 10, y: 0 }

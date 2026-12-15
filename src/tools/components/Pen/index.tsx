@@ -5,7 +5,7 @@ import styles from '../../styles.css';
 import type { Command, PathPoint, Point } from 'src/app/types';
 import type { Tool } from 'src/tools/types';
 import type { Context } from 'src/app';
-import { mapPathPoints, pathData } from 'src/app/pathGeometry';
+import { mapPathPoints, pathData, pathFromWorldPoints } from 'src/app/pathGeometry';
 import { useAppState, usePointer } from 'src/app/hooks';
 import { beyondClickSlip } from 'src/events/gestures';
 import { Path } from '../Pencil';
@@ -33,11 +33,19 @@ const near = (a: Point, b: Point, scale: number) =>
 
 /** Adds the path drawn so far to the document, when it has a segment, and starts afresh. */
 export const finishPath = ({ state, actions }: Context, closed = false) => {
-    const points = mapPathPoints(draftPoints(state), ({ x, y }) => ({ x, y }));
+    const raw = mapPathPoints(draftPoints(state), ({ x, y }) => ({ x, y }));
 
     state.tools.penDraft = null;
-    if (points.length > 1) {
-        actions.drawShape({ type: 'path', points, selected: true, ...(closed && { closed }) });
+    if (raw.length > 1) {
+        const { position, points } = pathFromWorldPoints(raw, closed || undefined);
+
+        actions.drawShape({
+            type: 'path',
+            position,
+            points,
+            selected: true,
+            ...(closed && { closed })
+        });
     }
 };
 

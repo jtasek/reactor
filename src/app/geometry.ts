@@ -35,8 +35,6 @@ export function translateShape(shape: ShapeInput, delta: Point): void {
             shape.end = translatePoint(shape.end, delta);
             break;
         case 'path':
-            shape.points = mapPathPoints(shape.points, (point) => translatePoint(point, delta));
-            break;
         case 'rectangle':
         case 'image':
         case 'ellipse':
@@ -83,6 +81,7 @@ export function placeShapeFrom(
     switch (shape.type) {
         case 'rectangle':
         case 'image':
+        case 'ellipse':
             if (original.type === shape.type) {
                 shape.position = scaleAndTranslatePoint(original.position);
                 shape.size = {
@@ -99,12 +98,6 @@ export function placeShapeFrom(
                 shape.cornerRadius = original.cornerRadius * factor;
             }
             break;
-        case 'ellipse':
-            if (original.type === 'ellipse') {
-                shape.position = scaleAndTranslatePoint(original.position);
-                shape.radius = { x: original.radius.x * factor, y: original.radius.y * factor };
-            }
-            break;
         case 'line':
             if (original.type === 'line') {
                 shape.start = scaleAndTranslatePoint(original.start);
@@ -113,7 +106,11 @@ export function placeShapeFrom(
             break;
         case 'path':
             if (original.type === 'path') {
-                shape.points = mapPathPoints(original.points, scaleAndTranslatePoint);
+                shape.position = scaleAndTranslatePoint(original.position);
+                shape.points = mapPathPoints(original.points, ({ x, y }) => ({
+                    x: x * factor,
+                    y: y * factor
+                }));
             }
             break;
         case 'text':
@@ -297,13 +294,9 @@ export function resizeShapeFromHandle(
     switch (shape.type) {
         case 'image':
         case 'rectangle':
+        case 'ellipse':
             shape.position = { x: box.topLeft.x, y: box.topLeft.y };
             shape.size = { width: box.width, height: box.height };
-            break;
-
-        case 'ellipse':
-            shape.position = boxCenter(box);
-            shape.radius = { x: box.width / 2, y: box.height / 2 };
             break;
 
         case 'line':
@@ -315,9 +308,16 @@ export function resizeShapeFromHandle(
 
         case 'path':
             if (original.type === 'path') {
-                shape.points = mapPathPoints(original.points, (point) =>
-                    mapPointBetweenBoxes(point, oldBox, box)
-                );
+                shape.position = { x: box.topLeft.x, y: box.topLeft.y };
+                shape.points = mapPathPoints(original.points, (point) => {
+                    const mapped = mapPointBetweenBoxes(
+                        { x: original.position.x + point.x, y: original.position.y + point.y },
+                        oldBox,
+                        box
+                    );
+
+                    return { x: mapped.x - box.topLeft.x, y: mapped.y - box.topLeft.y };
+                });
             }
             break;
 
@@ -422,9 +422,11 @@ export function hitTestShape(shape: Shape, point: Point, tolerance: number): boo
         case 'instance':
             return distanceToBox(local, bounds) <= tolerance;
         case 'ellipse': {
+            const rx = shape.size.width / 2;
+            const ry = shape.size.height / 2;
             // Inflating the radii approximates the band around the outline.
-            const dx = (local.x - shape.position.x) / (shape.radius.x + tolerance);
-            const dy = (local.y - shape.position.y) / (shape.radius.y + tolerance);
+            const dx = (local.x - (shape.position.x + rx)) / (rx + tolerance);
+            const dy = (local.y - (shape.position.y + ry)) / (ry + tolerance);
 
             return dx * dx + dy * dy <= 1;
         }
@@ -436,11 +438,12 @@ export function hitTestShape(shape: Shape, point: Point, tolerance: number): boo
             if (outline.length === 0) {
                 return false;
             }
+            const inPath = { x: local.x - shape.position.x, y: local.y - shape.position.y };
 
             return (
-                distanceToPolyline(local, shape.closed ? [...outline, outline[0]] : outline) <=
+                distanceToPolyline(inPath, shape.closed ? [...outline, outline[0]] : outline) <=
                     tolerance ||
-                (Boolean(shape.closed) && insidePolygon(local, outline))
+                (Boolean(shape.closed) && insidePolygon(inPath, outline))
             );
         }
         default:

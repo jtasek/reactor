@@ -37,7 +37,8 @@ it('centers in a frame and interprets explicit coordinates relative to its origi
     });
     expect(create('circle r=12 x=-5 y=20')).toMatchObject({
         parentFrameId: frameId,
-        position: { x: 95, y: 100 }
+        position: { x: 83, y: 88 },
+        size: { width: 24, height: 24 }
     });
     expect(create('text text="Label" fs=18 x=12 y=30')).toMatchObject({
         parentFrameId: frameId,
@@ -76,7 +77,8 @@ it('centers in a view narrower than its Screen on the visible part', () => {
     });
     expect(create('circle r=10')).toMatchObject({
         parentFrameId: frameId,
-        position: { x: 200, y: 130 }
+        position: { x: 190, y: 120 },
+        size: { width: 20, height: 20 }
     });
 });
 

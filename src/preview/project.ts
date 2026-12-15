@@ -542,15 +542,19 @@ export function createArtworkProjector(
                     ...paint
                 });
                 break;
-            case 'ellipse':
+            case 'ellipse': {
+                const rx = shape.size.width / 2;
+                const ry = shape.size.height / 2;
+
                 primitive('ellipse', {
-                    cx: shape.position.x,
-                    cy: shape.position.y,
-                    rx: shape.radius.x,
-                    ry: shape.radius.y,
+                    cx: shape.position.x + rx,
+                    cy: shape.position.y + ry,
+                    rx,
+                    ry,
                     ...paint
                 });
                 break;
+            }
             case 'line':
                 primitive('line', {
                     x1: shape.start.x,
@@ -573,7 +577,13 @@ export function createArtworkProjector(
                 }
                 break;
             case 'path':
-                primitive('path', { d: pathData(shape), ...paint });
+                primitive('path', {
+                    d: pathData(shape),
+                    ...(shape.position.x || shape.position.y
+                        ? { transform: `translate(${shape.position.x} ${shape.position.y})` }
+                        : {}),
+                    ...paint
+                });
                 break;
             case 'text': {
                 const lines = shape.textLayout?.lines ?? [shape.value];

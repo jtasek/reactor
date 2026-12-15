@@ -10,6 +10,7 @@ export default defineCase({
                 shape: {
                     name: 'Card',
                     type: 'path',
+                    position: { x: 0, y: 0 },
                     points: [
                         { x: 0, y: 0 },
                         { x: 20, y: 40 },
@@ -25,6 +26,7 @@ export default defineCase({
         shapes: {
             Card: {
                 type: 'path',
+                position: { x: 0, y: 0 },
                 points: [
                     { x: 0, y: 0 },
                     { x: 20, y: 40 },

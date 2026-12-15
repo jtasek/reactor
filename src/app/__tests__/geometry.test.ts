@@ -62,13 +62,21 @@ describe('geometry', () => {
         it('hits a single-point pen near that point and never an empty pen', () => {
             const single = createShape({
                 type: 'path',
-                points: [{ x: 10, y: 10 }],
+                position: { x: 10, y: 10 },
+                points: [{ x: 0, y: 0 }],
                 order: 'a0',
                 name: 'shape'
             });
-            const empty = createShape({ type: 'path', points: [], order: 'a0', name: 'shape' });
+            const empty = createShape({
+                type: 'path',
+                position: { x: 0, y: 0 },
+                points: [],
+                order: 'a0',
+                name: 'shape'
+            });
             const emptyClosed = createShape({
                 type: 'path',
+                position: { x: 0, y: 0 },
                 points: [],
                 closed: true,
                 order: 'a0',
@@ -83,8 +91,8 @@ describe('geometry', () => {
         it('hits a flat ellipse along its stroke', () => {
             const flat = createShape({
                 type: 'ellipse',
-                position: { x: 50, y: 50 },
-                radius: { x: 40, y: 0 },
+                position: { x: 10, y: 50 },
+                size: { width: 80, height: 0 },
                 order: 'a0',
                 name: 'shape'
             });
