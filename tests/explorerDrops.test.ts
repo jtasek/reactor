@@ -35,7 +35,8 @@ function scene(actions: Actions, state: Copy['store']['state']) {
     });
     const [title, loose] = state.currentDocument.shapesIds.slice(-2);
 
-    actions.addLayer({ id: 'shared', name: 'Shared layer', shapesIds: [title, loose] });
+    actions.addLayer({ id: 'shared', name: 'Shared layer' });
+    actions.moveShapesToLayer({ shapeIds: [title, loose], layerId: 'shared' });
 }
 
 async function setup() {
@@ -45,7 +46,9 @@ async function setup() {
     const frameNamed = (name: string) =>
         Object.values(document.frames).find((frame) => frame.name === name)!.id;
     const home = frameNamed('Home');
-    const [title, loose] = document.layers.shared.shapesIds;
+    const [title, loose] = document.shapesIds.filter(
+        (id) => document.shapes[id].layerId === 'shared'
+    );
 
     first.store.actions.editFrame({
         kind: 'reparentShapes',
@@ -61,7 +64,7 @@ describe('dropping on a layer row in the explorer', () => {
     it('moves the shape into the frame whose branch lists the layer, as one undo step', async () => {
         const { copies, first, document, home, title, loose } = await setup();
 
-        first.store.actions.addLayer({ id: 'other', name: 'Other layer', shapesIds: [] });
+        first.store.actions.addLayer({ id: 'other', name: 'Other layer' });
         settle(copies);
         first.store.actions.moveShapesToLayer({
             shapeIds: [loose],
@@ -75,21 +78,20 @@ describe('dropping on a layer row in the explorer', () => {
         expect(
             explorerTree(document, '').frames.find((frame) => frame.id === home)?.contents.shapesIds
         ).toEqual(expect.arrayContaining([title, loose]));
-        expect(document.layers.other.shapesIds).toContain(loose);
+        expect(document.shapes[loose].layerId).toBe('other');
 
         first.collaboration.undo(DOCUMENT_ID);
         settle(copies);
 
         expect(document.shapes[loose].parentFrameId).toBeUndefined();
-        expect(document.layers.shared.shapesIds).toContain(loose);
-        expect(document.layers.other.shapesIds).not.toContain(loose);
+        expect(document.shapes[loose].layerId).toBe('shared');
         copies.forEach((copy) => copy.collaboration.dispose());
     });
 
     it('moves a shape onto Canvas from a layer row under Canvas, and on to another layer', async () => {
         const { copies, first, document, title } = await setup();
 
-        first.store.actions.addLayer({ id: 'other', name: 'Other layer', shapesIds: [] });
+        first.store.actions.addLayer({ id: 'other', name: 'Other layer' });
         first.store.actions.moveShapesToLayer({
             shapeIds: [title],
             layerId: 'other',
@@ -98,7 +100,7 @@ describe('dropping on a layer row in the explorer', () => {
         settle(copies);
 
         expect(document.shapes[title].parentFrameId).toBeUndefined();
-        expect(document.layers.other.shapesIds).toEqual([title]);
+        expect(document.shapes[title].layerId).toBe('other');
         copies.forEach((copy) => copy.collaboration.dispose());
     });
 
@@ -106,7 +108,7 @@ describe('dropping on a layer row in the explorer', () => {
         const { copies, first, document, loose, settings } = await setup();
 
         first.store.actions.editFrame({ kind: 'toggle', id: settings, flag: 'locked' });
-        first.store.actions.addLayer({ id: 'other', name: 'Other layer', shapesIds: [] });
+        first.store.actions.addLayer({ id: 'other', name: 'Other layer' });
         first.store.actions.moveShapesToLayer({
             shapeIds: [loose],
             layerId: 'other',
@@ -114,7 +116,7 @@ describe('dropping on a layer row in the explorer', () => {
         });
 
         expect(document.shapes[loose].parentFrameId).toBeUndefined();
-        expect(document.layers.shared.shapesIds).toContain(loose);
+        expect(document.shapes[loose].layerId).toBe('shared');
         copies.forEach((copy) => copy.collaboration.dispose());
     });
 
@@ -124,7 +126,7 @@ describe('dropping on a layer row in the explorer', () => {
         first.store.actions.moveShapesToLayer({ shapeIds: [title], layerId: null });
 
         expect(document.shapes[title].parentFrameId).toBeDefined();
-        expect(document.layers.shared.shapesIds).not.toContain(title);
+        expect(document.shapes[title].layerId).toBeUndefined();
         copies.forEach((copy) => copy.collaboration.dispose());
     });
 });

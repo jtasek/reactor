@@ -178,11 +178,24 @@ describe('document storage', () => {
         const [shapeId] = Object.keys(saved.documents.d.shapes);
         const onRepair = vi.fn();
 
-        saved.documents.d.layers.l = createGroup({ id: 'l', shapesIds: [shapeId, shapeId] });
+        saved.documents.d.groups.g = createGroup({ id: 'g', shapesIds: [shapeId, shapeId] });
 
         const document = migratePersistedState(saved, onRepair)?.documents.d;
 
-        expect(document?.layers.l.shapesIds).toEqual([shapeId]);
+        expect(document?.groups.g.shapesIds).toEqual([shapeId]);
+        expect(onRepair).toHaveBeenCalled();
+    });
+
+    it('drops a shape reference to a missing layer', () => {
+        const saved = fixture();
+        const [shapeId] = Object.keys(saved.documents.d.shapes);
+        const onRepair = vi.fn();
+
+        saved.documents.d.shapes[shapeId].layerId = 'missing-layer';
+
+        const document = migratePersistedState(saved, onRepair)?.documents.d;
+
+        expect(document?.shapes[shapeId].layerId).toBeUndefined();
         expect(onRepair).toHaveBeenCalled();
     });
 

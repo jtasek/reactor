@@ -94,7 +94,8 @@ describe('document ownership', () => {
         const [shapeId] = store.state.currentDocument.shapesIds;
 
         store.actions.addGroup({ id: 'group', shapesIds: [shapeId] });
-        store.actions.addLayer({ id: 'layer', shapesIds: [shapeId] });
+        store.actions.addLayer({ id: 'layer' });
+        store.actions.moveShapesToLayer({ shapeIds: [shapeId], layerId: 'layer' });
         store.actions.addGuide({ id: 'guide' });
         store.actions.updateDocument({
             id: originalId,
@@ -120,7 +121,7 @@ describe('document ownership', () => {
         const copy = store.state.currentDocument;
 
         expect(copy.groups.group.shapesIds).toEqual([]);
-        expect(copy.layers.layer.shapesIds).toEqual([]);
+        expect(copy.layers.layer).toBeDefined();
         expect(copy.components.component.shapesIds).toEqual([]);
         expect(serializePersistedState(store.state).documents[originalId]).toEqual(before);
     });
@@ -143,7 +144,8 @@ describe('document ownership', () => {
         const [deletedId, remainingId] = document.shapesIds;
 
         store.actions.addGroup({ id: 'group', shapesIds: [deletedId, remainingId] });
-        store.actions.addLayer({ id: 'layer', shapesIds: [deletedId, remainingId] });
+        store.actions.addLayer({ id: 'layer' });
+        store.actions.moveShapesToLayer({ shapeIds: [deletedId, remainingId], layerId: 'layer' });
         store.actions.unselectShapes();
         store.actions.selectShape(deletedId);
         store.actions.runCommand(DeleteCommand);
@@ -151,7 +153,7 @@ describe('document ownership', () => {
         expect(document.shapesIds).toEqual([remainingId]);
         expect(document.selectedShapesIds).toEqual([]);
         expect(document.groups.group.shapesIds).toEqual([remainingId]);
-        expect(document.layers.layer.shapesIds).toEqual([remainingId]);
+        expect(document.shapes[remainingId].layerId).toBe('layer');
         expect(() => serializePersistedState(store.state)).not.toThrow();
     });
 

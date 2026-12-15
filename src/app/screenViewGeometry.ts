@@ -109,7 +109,7 @@ export function resolveScreenViewGeometry(document: Document, simulation?: Varia
         ),
         variables: snapshot(document.variables),
         dimensions: snapshot(document.dimensions),
-        shownLayerId: document.shownLayerId
+        isolatedLayerId: document.isolatedLayerId
     };
 
     // Adding/removing a local document field invalidates Overmind's parent path.
@@ -130,7 +130,7 @@ export function resolveScreenViewGeometry(document: Document, simulation?: Varia
             inputs.layers,
             inputs.variables,
             inputs.dimensions,
-            inputs.shownLayerId,
+            inputs.isolatedLayerId,
             modes,
             hasNumericLayout(source),
             Object.values(frames).map((frame) => [

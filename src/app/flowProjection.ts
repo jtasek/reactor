@@ -150,7 +150,7 @@ export function projectFlow(document: Document) {
         }
     };
     // Preview's own visibility rule, without the editor's one-layer focus.
-    const shown = shownShapesIds({ ...document, shownLayerId: undefined }, null);
+    const shown = shownShapesIds(document, null, undefined, null);
     const isTarget = prototypeTargetCheck(document);
     for (const shape of Object.values(document.shapes)) {
         const owner = owners.get(shape.parentFrameId ?? '');

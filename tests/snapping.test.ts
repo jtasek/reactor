@@ -249,8 +249,10 @@ describe('the shapes shown, taken at once', () => {
                 ids.filter((id) => isShapeVisible(document(), id))
             );
 
-        store.actions.addLayer({ id: 'walls', shapesIds: [ids[0], ids[1]] });
-        store.actions.addLayer({ id: 'pipes', shapesIds: [ids[2]] });
+        store.actions.addLayer({ id: 'walls' });
+        store.actions.addLayer({ id: 'pipes' });
+        store.actions.moveShapesToLayer({ shapeIds: [ids[0], ids[1]], layerId: 'walls' });
+        store.actions.moveShapesToLayer({ shapeIds: [ids[2]], layerId: 'pipes' });
         store.actions.addGroup({ id: 'pair', shapesIds: [ids[3], ids[4]] });
         agree();
 

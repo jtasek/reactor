@@ -9,7 +9,7 @@ import { instanceSource, instanceBox } from 'src/app/componentSource';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { themeColors } from 'src/app/themeColors';
 import { artworkModes } from 'src/app/modeHooks';
-import { boxCenter, getShapeBounds } from 'src/app/utils';
+import { boxCenter, effectiveShapeOpacity, getShapeBounds } from 'src/app/utils';
 import { useAppState, useGesture, useCameraScale } from 'src/app/hooks';
 import { useShapesInSelectedGroupsIds } from 'src/app/selectionHooks';
 import {
@@ -155,7 +155,10 @@ const ProjectedShape = memo(
                 }
             >
                 {/* The field drawn over it shows the words while they change. */}
-                <g opacity={editingText ? 0 : painted.opacity} data-guide-outline="">
+                <g
+                    opacity={editingText ? 0 : effectiveShapeOpacity(document, painted)}
+                    data-guide-outline=""
+                >
                     {painted.type === 'instance' ? (
                         <>
                             <Instance

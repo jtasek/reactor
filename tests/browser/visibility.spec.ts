@@ -48,6 +48,7 @@ function layeredDocument(): PersistedState {
                         locked: false,
                         visible: true,
                         order: 'a0',
+                        layerId: 'layer',
                         rotation: 0,
                         position: { x: 100, y: 100 },
                         size: { width: 50, height: 50 }
@@ -58,9 +59,9 @@ function layeredDocument(): PersistedState {
                     layer: {
                         id: 'layer',
                         name: 'Layer',
+                        order: 'a0',
                         locked: false,
-                        visible: true,
-                        shapesIds: ['box']
+                        visible: true
                     }
                 },
                 components: {},

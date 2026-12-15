@@ -11,13 +11,13 @@ test('creating a component leaves an instance in Layers and opens its source in 
         type: 'rectangle',
         name: 'Artwork',
         order: 'a0',
+        layerId: 'artwork-layer',
         position: { x: 300, y: 200 },
         size: { width: 40, height: 30 }
     });
     const layer = createLayer({
         id: 'artwork-layer',
-        name: 'Artwork layer',
-        shapesIds: [shape.id]
+        name: 'Artwork layer'
     });
     const document = createDocument({
         shapes: { [shape.id]: shape },

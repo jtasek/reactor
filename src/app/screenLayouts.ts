@@ -198,7 +198,7 @@ export function screenLayoutDocument(
         dataRecords: document.dataRecords,
         dataRules: document.dataRules,
         prototypeBooleans: document.prototypeBooleans,
-        shownLayerId: document.shownLayerId,
+        isolatedLayerId: document.isolatedLayerId,
         frames: {
             ...document.frames,
             [screenId]: resize(screen),

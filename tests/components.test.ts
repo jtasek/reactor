@@ -66,7 +66,8 @@ it('replaces selected artwork with a first instance in the same layer', () => {
     });
     const document = store.state.currentDocument;
     const sourceId = document.shapesIds[0];
-    store.actions.addLayer({ id: 'artwork', name: 'Artwork', shapesIds: [sourceId] });
+    store.actions.addLayer({ id: 'artwork', name: 'Artwork' });
+    store.actions.moveShapesToLayer({ shapeIds: [sourceId], layerId: 'artwork' });
 
     store.actions.createComponentFromSelection();
 
@@ -82,7 +83,8 @@ it('replaces selected artwork with a first instance in the same layer', () => {
         position: { x: 10, y: 20 },
         selected: true
     });
-    expect(document.layers.artwork.shapesIds).toEqual([instanceId]);
+    expect(document.shapes[instanceId].layerId).toBe('artwork');
+    expect(document.shapes[sourceId].layerId).toBeUndefined();
     expect(isShapeVisible(document, sourceId)).toBe(false);
     expect(isShapeVisible(document, instanceId)).toBe(true);
 
@@ -97,7 +99,8 @@ it('replaces selected artwork with a first instance in the same layer', () => {
 
     const restored = restoreDocuments(serializePersistedState(store.state))[document.id];
     expect(restored.components[componentId].sourceOnly).toBe(true);
-    expect(restored.layers.artwork.shapesIds).toEqual([instanceId]);
+    expect(restored.shapes[instanceId].layerId).toBe('artwork');
+    expect(restored.shapes[sourceId].layerId).toBeUndefined();
     expect(isShapeVisible(restored, sourceId)).toBe(false);
 });
 
@@ -185,7 +188,8 @@ it('adds a newly drawn shape to the focused definition', () => {
     const document = store.state.currentDocument;
     const componentId = document.componentsIds[0];
     store.actions.selectComponentSource(componentId);
-    store.actions.addLayer({ id: 'scene', selected: true });
+    store.actions.addLayer({ id: 'scene' });
+    store.actions.toggleLayerSelected('scene');
     store.actions.drawShape({
         type: 'rectangle',
         position: { x: 50, y: 20 },
@@ -194,7 +198,7 @@ it('adds a newly drawn shape to the focused definition', () => {
     const newId = document.shapesIds.at(-1) ?? '';
 
     expect(document.components[componentId].shapesIds).toContain(newId);
-    expect(document.layers.scene.shapesIds).toEqual([]);
+    expect(document.shapes[newId].layerId).toBeUndefined();
     expect(isShapeVisible(document, newId)).toBe(true);
     expect(componentSource(document, componentId)?.shapes).toHaveLength(2);
     const shapeCount = document.shapesIds.length;

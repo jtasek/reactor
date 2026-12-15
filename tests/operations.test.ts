@@ -178,9 +178,11 @@ describe('applying operations', () => {
             apply([rectangle(), rectangle(40)]);
             const [first, second] = document().shapesIds;
 
-            store.actions.addLayer({ id: 'first-layer', shapesIds: [first] });
+            store.actions.addLayer({ id: 'first-layer' });
+            store.actions.moveShapesToLayer({ shapeIds: [first], layerId: 'first-layer' });
             if (layerSecond) {
-                store.actions.addLayer({ id: 'second-layer', shapesIds: [second] });
+                store.actions.addLayer({ id: 'second-layer' });
+                store.actions.moveShapesToLayer({ shapeIds: [second], layerId: 'second-layer' });
             }
             const before = content();
             const result = apply([
@@ -202,7 +204,8 @@ describe('applying operations', () => {
         apply([rectangle(), rectangle(40)]);
         const shapesIds = [...document().shapesIds];
 
-        store.actions.addLayer({ id: 'layer', shapesIds });
+        store.actions.addLayer({ id: 'layer' });
+        store.actions.moveShapesToLayer({ shapeIds: shapesIds, layerId: 'layer' });
 
         expect(
             apply([{ op: 'addGroup', name: 'Pair', rotation: 0, shapes: shapesIds }])
@@ -210,7 +213,7 @@ describe('applying operations', () => {
             applied: true
         });
         expect(Object.values(document().groups)[0].shapesIds).toEqual(shapesIds);
-        expect(document().layers.layer.shapesIds).toEqual(shapesIds);
+        expect(shapesIds.every((id) => document().shapes[id].layerId === 'layer')).toBe(true);
     });
 
     it('names the operation that failed', () => {

@@ -23,6 +23,7 @@ import {
     groupFrames,
     groupsIds,
     selectedLayersIds,
+    isolatedLayerId,
     layersIds,
     guidesIds,
     selectedShapes,
@@ -34,7 +35,7 @@ import {
     editableSelectedShapesIds,
     variablesIds
 } from './computed/shapes';
-import { inDrawingOrder } from './drawOrder';
+import { inDrawingOrder, orderAbove } from './drawOrder';
 import { v4 as newId } from 'uuid';
 import { Sequence } from './sequence';
 import { DEFAULT_PANEL_LAYOUT, readPanelLayout } from './panelLayout';
@@ -203,8 +204,7 @@ export function createLayer(options: Partial<Layer> = {}): Layer {
         id: newId(),
         locked: false,
         name: newLayerName(),
-        selected: false,
-        shapesIds: [],
+        order: orderAbove(null),
         visible: true,
         ...options
     };
@@ -256,6 +256,7 @@ export function createDocument(options: Partial<Document> = {}): Document {
         groupFrames,
         groupsIds,
         selectedLayersIds,
+        isolatedLayerId,
         layersIds,
         guidesIds,
         selectedShapesIds,

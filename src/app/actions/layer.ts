@@ -1,6 +1,8 @@
 import { Action, ActionWithParam, Application, Layer } from '../types';
 import { createLayer } from '../factories';
+import { inDrawingOrder, orderAbove } from '../drawOrder';
 import { LAYER_MINIMUM, putShapesOnLayer, selectionLayerId } from '../membership';
+import { clearSelectedLayers } from '../session';
 import { isShapeLocked } from '../utils';
 import { editorHelpers } from '../editorHelpers';
 import { isFrameLocked } from '../frameState';
@@ -25,8 +27,18 @@ const setLayer = ({ currentDocument }: Application, layer: Layer) => {
 const deleteLayer = ({ currentDocument }: Application, layerId: string) =>
     delete currentDocument.layers[layerId];
 
+const nextLayerOrder = (layers: Application['currentDocument']['layers']) => {
+    const ordered = inDrawingOrder(layers);
+    const highest = ordered.length > 0 ? layers[ordered[ordered.length - 1]].order : null;
+
+    return orderAbove(highest);
+};
+
 export const addLayer: ActionWithParam<Partial<Layer>> = ({ state }, options) => {
-    const layer = createLayer(options);
+    const layer = createLayer({
+        ...options,
+        order: options.order ?? nextLayerOrder(state.currentDocument.layers)
+    });
 
     setLayer(state, layer);
 };
@@ -38,9 +50,18 @@ export const removeLayer: ActionWithParam<string> = ({ state }, layerId) => {
     if (!layer || layer.locked || document.locked) {
         return;
     }
-    if (document.shownLayerId === layerId) {
-        delete document.shownLayerId;
+    for (const shape of Object.values(document.shapes)) {
+        if (shape.layerId === layerId) {
+            delete shape.layerId;
+        }
     }
+    if (state.session.isolatedLayerId === layerId) {
+        state.session.isolatedLayerId = null;
+    }
+    if (state.session.activeLayerId === layerId) {
+        state.session.activeLayerId = null;
+    }
+    delete state.session.selectedLayerIds[layerId];
     deleteLayer(state, layerId);
 };
 
@@ -60,7 +81,7 @@ const selectionWithGroups = ({ currentDocument }: Application): string[] => {
 
 /**
  * Moves the selected shapes the commands may change into a new layer, out of
- * their layers, as a shape is on one layer at most. Layers left empty are removed.
+ * their previous layers. Empty layers stay until explicitly deleted.
  */
 export const layerSelection: Action = ({ state }) => {
     const shapesIds = selectionWithGroups(state);
@@ -69,13 +90,13 @@ export const layerSelection: Action = ({ state }) => {
         return;
     }
 
-    const layer = createLayer();
+    const layer = createLayer({ order: nextLayerOrder(state.currentDocument.layers) });
 
     setLayer(state, layer);
     putShapesOnLayer(state.currentDocument, shapesIds, layer.id);
 };
 
-/** Takes the selected shapes the commands may change off their layers, removing layers left empty. */
+/** Takes the selected shapes the commands may change off their layers; empty layers remain. */
 export const unlayerSelection: Action = ({ state }) => {
     putShapesOnLayer(state.currentDocument, selectionWithGroups(state), null);
 };
@@ -93,7 +114,10 @@ export const moveShapesToLayer: ActionWithParam<{
 }> = ({ state, effects }, { shapeIds, layerId, parentFrameId }) => {
     const { currentDocument } = state;
 
-    if (layerId !== null && !currentDocument.layers[layerId]) {
+    if (
+        layerId !== null &&
+        (!currentDocument.layers[layerId] || currentDocument.layers[layerId].locked)
+    ) {
         return;
     }
 
@@ -139,29 +163,33 @@ export const moveShapesToLayer: ActionWithParam<{
     effects.collaboration.flush();
 };
 
+/** Sets the per-tab active layer that newly drawn shapes land on (`null`: unlayered). */
+export const setActiveLayer: ActionWithParam<string | null> = ({ state }, layerId) => {
+    state.session.activeLayerId =
+        layerId !== null && state.currentDocument.layers[layerId] ? layerId : null;
+};
+
 /**
- * Shows one layer only on this screen, with the shapes on no layer, or every
- * layer again when it is the one shown. Layers keep their own visibility.
+ * Isolates one layer on this screen (with unlayered shapes), or shows every
+ * layer again when it is already isolated. Layers keep their own visibility.
  */
 export const showOnlyLayer: ActionWithParam<string> = ({ state }, layerId) => {
-    const { currentDocument } = state;
-
-    if (currentDocument.shownLayerId === layerId) {
-        delete currentDocument.shownLayerId;
+    if (state.session.isolatedLayerId === layerId) {
+        state.session.isolatedLayerId = null;
 
         return;
     }
 
-    currentDocument.shownLayerId = layerId;
+    state.session.isolatedLayerId = state.currentDocument.layers[layerId] ? layerId : null;
 };
 
 export const showAllLayers: Action = ({ state }) => {
-    delete state.currentDocument.shownLayerId;
+    state.session.isolatedLayerId = null;
 };
 
 /**
- * Shows only the layer the selected shapes are on, or every layer again when
- * that is the one shown already or no one layer is selected.
+ * Isolates the layer the selected shapes are on, or shows every layer again when
+ * that is already isolated or no single layer is selected.
  */
 export const highlightSelectionLayer: Action = ({ state, actions }) => {
     const layerId = selectionLayerId(state.currentDocument);
@@ -176,9 +204,13 @@ export const highlightSelectionLayer: Action = ({ state, actions }) => {
 };
 
 export const toggleLayerSelected: ActionWithParam<string> = ({ state }, layerId) => {
-    const layer = getLayer(state, layerId);
+    getLayer(state, layerId);
 
-    layer.selected = !layer.selected;
+    if (state.session.selectedLayerIds[layerId]) {
+        delete state.session.selectedLayerIds[layerId];
+    } else {
+        state.session.selectedLayerIds[layerId] = true;
+    }
 };
 
 /** A row press selects this layer; isolation stays on its separate star action. */
@@ -192,13 +224,14 @@ export const selectExplorerLayer: ActionWithParam<string | null> = (
         return;
     }
     actions.unselectShapes();
+    clearSelectedLayers(state.session);
 
     if (layerId === null) {
         state.session.surfaceSelected = true;
 
         return;
     }
-    document.layers[layerId].selected = true;
+    state.session.selectedLayerIds[layerId] = true;
 };
 
 export const toggleLayerLocked: ActionWithParam<string> = ({ state }, layerId) => {
@@ -235,7 +268,18 @@ export const updateLayer: ActionWithParam<Partial<Layer> & { id: string }> = (
     { state },
     options
 ) => {
+    if (state.currentDocument.locked) {
+        return;
+    }
     const layer = getLayer(state, options.id);
+    const updated: Layer = { ...layer, ...options };
 
-    setLayer(state, { ...layer, ...options });
+    if (updated.color === undefined) {
+        delete updated.color;
+    }
+    if (updated.opacity === undefined) {
+        delete updated.opacity;
+    }
+
+    setLayer(state, updated);
 };

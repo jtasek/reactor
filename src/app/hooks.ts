@@ -304,13 +304,15 @@ export const useContainerStates = () =>
     useAppState((state) => containerStatesOf(state.currentDocument));
 
 /** The one layer this screen shows, if it shows only one. */
-export const useShownLayerId = () => {
-    return useAppState((state) => {
-        const { layers, shownLayerId } = state.currentDocument;
+export const useShownLayerId = () =>
+    useAppState((state) => state.currentDocument.isolatedLayerId ?? undefined);
 
-        return shownLayerId && layers[shownLayerId] ? shownLayerId : undefined;
+export const useActiveLayerId = () =>
+    useAppState((state) => {
+        const id = state.session.activeLayerId;
+
+        return id && state.currentDocument.layers[id] ? id : null;
     });
-};
 
 export const useLayer = (id: string) => {
     return useCurrentDocument()?.layers[id];

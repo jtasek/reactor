@@ -39,10 +39,16 @@ function storeWith(...xs: number[]) {
                 ])
                 .filter(([, shapesIds]) => shapesIds.length > 0)
         );
-    const layer = (name: string, ...shapesIds: string[]) =>
-        store.actions.addLayer({ id: name, name, shapesIds });
+    const layer = (name: string, ...shapesIds: string[]) => {
+        store.actions.addLayer({ id: name, name });
+        if (shapesIds.length > 0) {
+            store.actions.moveShapesToLayer({ shapeIds: shapesIds, layerId: name });
+        }
+    };
+    const onLayer = (layerId: string) =>
+        document().shapesIds.filter((id) => document().shapes[id].layerId === layerId);
 
-    return { store, document, ids, select, run, layers, layer };
+    return { store, document, ids, select, run, layers, layer, onLayer };
 }
 
 describe('a group is on one layer', () => {
@@ -58,7 +64,7 @@ describe('a group is on one layer', () => {
     });
 
     it('Layer moves a selected group whole, hidden shapes too', () => {
-        const { store, ids, select, run, document, layer } = storeWith(0, 20, 40);
+        const { store, ids, select, run, document, layer, onLayer } = storeWith(0, 20, 40);
 
         layer('walls', ...ids);
         select(ids[0], ids[1]);
@@ -68,8 +74,8 @@ describe('a group is on one layer', () => {
 
         const created = Object.values(document().layers).find(({ id }) => id !== 'walls')!;
 
-        expect(created.shapesIds).toEqual([ids[0], ids[1]]);
-        expect(document().layers.walls.shapesIds).toEqual([ids[2]]);
+        expect(onLayer(created.id)).toEqual([ids[0], ids[1]]);
+        expect(onLayer('walls')).toEqual([ids[2]]);
         expect(Object.values(document().groups)[0].shapesIds).toEqual([ids[0], ids[1]]);
     });
 
@@ -135,7 +141,7 @@ it('keeps the shapes on no layer as an entry while there are layers, to drop sha
 });
 
 it('draws consecutive shapes into the selected layer until Surface is selected', () => {
-    const { store, document, layer } = storeWith();
+    const { store, document, layer, onLayer } = storeWith();
     layer('walls');
     layer('pipes');
 
@@ -143,25 +149,25 @@ it('draws consecutive shapes into the selected layer until Surface is selected',
     store.actions.drawShape(square(0));
     store.actions.drawShape(square(20));
     const [first, second] = document().shapesIds;
-    expect(document().layers.walls.shapesIds).toEqual([first, second]);
+    expect(onLayer('walls')).toEqual([first, second]);
     expect(document().selectedShapesIds).toEqual([second]);
-    expect(document().layers.walls.selected).toBe(true);
+    expect(store.state.session.selectedLayerIds.walls).toBe(true);
 
     store.actions.selectExplorerLayer('pipes');
     store.actions.drawShape(square(40));
     const third = document().shapesIds[2];
-    expect(document().layers.pipes.shapesIds).toEqual([third]);
-    expect(document().layers.walls.shapesIds).toEqual([first, second]);
+    expect(onLayer('pipes')).toEqual([third]);
+    expect(onLayer('walls')).toEqual([first, second]);
 
     store.actions.selectExplorerLayer(null);
     store.actions.drawShape(square(60));
     const fourth = document().shapesIds[3];
     expect(outline(document())[0].shapesIds).toEqual([fourth]);
-    expect(document().layers.pipes.shapesIds).toEqual([third]);
+    expect(onLayer('pipes')).toEqual([third]);
 });
 
 it('does not draw into a locked selected layer', () => {
-    const { store, document, layer } = storeWith();
+    const { store, document, layer, onLayer } = storeWith();
     layer('walls');
     store.actions.selectExplorerLayer('walls');
     store.actions.lockLayer('walls');
@@ -169,7 +175,7 @@ it('does not draw into a locked selected layer', () => {
     store.actions.drawShape(square(0));
 
     expect(document().shapesIds).toEqual([]);
-    expect(document().layers.walls.shapesIds).toEqual([]);
+    expect(onLayer('walls')).toEqual([]);
 });
 
 describe('filtering the outline', () => {
@@ -285,7 +291,7 @@ describe('showing only one layer', () => {
 
         select(ids[1]);
         expect(run('highlightLayer')).toBeUndefined();
-        expect(document().shownLayerId).toBe('pipes');
+        expect(document().isolatedLayerId).toBe('pipes');
         expect(shown()).toEqual([ids[1], ids[2]]);
 
         // Again, with or without a selection, it shows every layer.
@@ -305,15 +311,16 @@ describe('showing only one layer', () => {
 
         select(ids[0], ids[1]);
         expect(run('highlightLayer')).toBe(refused);
-        expect(document().shownLayerId).toBeUndefined();
+        expect(document().isolatedLayerId).toBeNull();
     });
 
     it('is this screen’s own: it is neither saved nor shown to other copies', async () => {
         const copies = await createCopies(2, (store) => {
             store.actions.addShape(square(0));
-            store.actions.addLayer({
-                id: 'walls',
-                shapesIds: [...store.state.currentDocument.shapesIds]
+            store.actions.addLayer({ id: 'walls' });
+            store.actions.moveShapesToLayer({
+                shapeIds: [...store.state.currentDocument.shapesIds],
+                layerId: 'walls'
             });
             store.actions.addLayer({ id: 'pipes' });
         });
@@ -322,9 +329,9 @@ describe('showing only one layer', () => {
         edit(a, (actions) => actions.showOnlyLayer('pipes'));
         deliver(b);
 
-        expect(shownDocument(b).shownLayerId).toBeUndefined();
+        expect(shownDocument(b).isolatedLayerId).toBeNull();
         expect(JSON.stringify(serializePersistedState(a.store.state))).not.toContain(
-            'shownLayerId'
+            'isolatedLayerId'
         );
     });
 });

@@ -263,6 +263,17 @@ export const applyRemoteChanges: ActionWithParam<RemoteChanges> = ({ state }, ch
         if (state.session.hoveredShapeId && !document.shapes[state.session.hoveredShapeId]) {
             state.session.hoveredShapeId = null;
         }
+        if (state.session.activeLayerId && !document.layers[state.session.activeLayerId]) {
+            state.session.activeLayerId = null;
+        }
+        if (state.session.isolatedLayerId && !document.layers[state.session.isolatedLayerId]) {
+            state.session.isolatedLayerId = null;
+        }
+        for (const layerId of Object.keys(state.session.selectedLayerIds)) {
+            if (!document.layers[layerId]) {
+                delete state.session.selectedLayerIds[layerId];
+            }
+        }
         for (const guideId of Object.keys(state.session.selectedGuideIds)) {
             if (!document.guides[guideId]) {
                 delete state.session.selectedGuideIds[guideId];

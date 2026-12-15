@@ -90,11 +90,7 @@ export function projectFrameLayout(
             shapeChildren.set(shape.parentFrameId, members);
         }
     });
-    const containers = [
-        ...Object.values(document.groups),
-        ...Object.values(document.layers),
-        ...Object.values(document.components)
-    ];
+    const containers = [...Object.values(document.groups), ...Object.values(document.components)];
     const hidden = new Set([
         ...containers
             .filter((container) => !container.visible)
@@ -104,7 +100,14 @@ export function projectFrameLayout(
             .flatMap((component) => component.shapesIds)
     ]);
     const shown = (shape: Shape) =>
-        shape.visible && !hidden.has(shape.id) && !states[shape.parentFrameId ?? '']?.hiddenBy;
+        shape.visible &&
+        !hidden.has(shape.id) &&
+        !(
+            shape.layerId &&
+            document.layers[shape.layerId] &&
+            !document.layers[shape.layerId].visible
+        ) &&
+        !states[shape.parentFrameId ?? '']?.hiddenBy;
     const append = (parent: string | undefined, item: Item) => {
         if (parent !== undefined && Object.hasOwn(document.frames, parent)) {
             const members = items.get(parent) ?? [];

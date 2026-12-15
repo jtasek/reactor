@@ -164,7 +164,6 @@ export const resetDocument: Action = ({ state }) => {
     document.components = {};
     document.camera = createCamera();
     document.grid = createGrid();
-    delete document.shownLayerId;
     resetDocumentSession(state.session);
     state.enteredGroupId = null;
     state.enteredComponentId = null;

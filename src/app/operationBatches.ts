@@ -204,15 +204,19 @@ function stage(
     const deleted = new Map<string, number>();
     const record = (collection: Changeable, id: string) => `${collection} ${id}`;
     /** Whether a shape is locked, by itself or what holds it; read on the store's plain values. */
-    const shapeLocked = (id: string) =>
-        document.locked ||
-        document.shapes[id].locked ||
-        frameStates[document.shapes[id].parentFrameId ?? '']?.lockedBy !== undefined ||
-        [
-            ...Object.values(document.groups),
-            ...Object.values(document.layers),
-            ...Object.values(document.components)
-        ].some((container) => container.locked && container.shapesIds.includes(id));
+    const shapeLocked = (id: string) => {
+        const shape = document.shapes[id];
+
+        return (
+            document.locked ||
+            shape.locked ||
+            Boolean(shape.layerId && document.layers[shape.layerId]?.locked) ||
+            frameStates[shape.parentFrameId ?? '']?.lockedBy !== undefined ||
+            [...Object.values(document.groups), ...Object.values(document.components)].some(
+                (container) => container.locked && container.shapesIds.includes(id)
+            )
+        );
+    };
 
     const retained = new Map<string, Set<string>>();
     const stagedGroupIndices = new Map<string, number>();

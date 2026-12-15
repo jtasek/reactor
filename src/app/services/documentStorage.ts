@@ -25,6 +25,7 @@ import type {
     Point,
     Size,
     Group,
+    Layer,
     Component,
     Guide,
     Variable,
@@ -56,7 +57,6 @@ export const RUNTIME_FIELDS = new Set([
     'componentMembersIds',
     'containerStates',
     'hasHiddenItems',
-    'shownLayerId',
     'shapeSelection'
 ]);
 export const COLLECTIONS = [
@@ -82,6 +82,7 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 /** A shape's durable fields: runtime-only state is omitted. */
 type ShapeData = DistributiveOmit<Shape, 'selected' | 'bounds'>;
 type MemberData = Group & { parentId?: string };
+type LayerData = Layer;
 type ComponentData = Omit<Component, 'sourceShapes'> & {
     sourceShapes?: Record<string, ShapeData | Shape>;
 };
@@ -117,7 +118,7 @@ export interface SavedEntities {
     frames: Frame;
     shapes: ShapeData;
     groups: MemberData;
-    layers: MemberData;
+    layers: LayerData;
     components: ComponentData;
     guides: GuideData;
     variables: Variable;
@@ -129,7 +130,7 @@ type DocumentData = DocumentFields &
 
 /** Whether an entity exists, for dropping references to ones that do not. */
 export type Exists = (
-    collection: 'shapes' | 'components' | 'variables' | 'frames',
+    collection: 'shapes' | 'components' | 'variables' | 'frames' | 'layers',
     id: string
 ) => boolean;
 export interface PersistedState {
@@ -287,6 +288,54 @@ function entity(value: unknown) {
     return { id: id(e.id), name: text(e.name), locked: bool(e.locked), visible: bool(e.visible) };
 }
 
+function readLayer(value: unknown): LayerData {
+    const l = record(value);
+
+    return {
+        ...entity(value),
+        order: validDrawOrder(l.order) ?? '',
+        ...(l.color === undefined ? {} : { color: color(l.color) }),
+        ...(l.opacity === undefined ? {} : { opacity: fraction(l.opacity) })
+    };
+}
+
+function readOrderedLayer(value: unknown): LayerData {
+    const layer = readLayer(value);
+
+    if (!layer.order) {
+        throw new Error('Expected a layer order');
+    }
+
+    return layer;
+}
+
+function readLayers(value: unknown): Record<string, LayerData> {
+    const unordered: LayerData[] = [];
+    const layers = table(value, (item) => {
+        const layer = readLayer(item);
+
+        if (!layer.order) {
+            unordered.push(layer);
+        }
+
+        return layer;
+    });
+    const ordered = Object.values(layers).filter(({ order }) => order);
+    let above = ordered.reduce<string | null>(
+        (highest, { order }) => (highest === null || order > highest ? order : highest),
+        null
+    );
+
+    unordered.forEach((layer) => {
+        above = orderAbove(above);
+        layer.order = above;
+    });
+
+    resolveDrawOrderTies(Object.values(layers));
+
+    return layers;
+}
+
 function readMember(value: unknown): MemberData {
     const m = record(value);
 
@@ -361,6 +410,7 @@ function readShape(value: unknown): ShapeData {
         order: validDrawOrder(s.order) ?? '',
         rotation: s.rotation === undefined ? 0 : number(s.rotation),
         ...(s.description === undefined ? {} : { description: text(s.description) }),
+        ...(s.layerId === undefined ? {} : { layerId: id(s.layerId) }),
         ...(s.parentFrameId === undefined ? {} : { parentFrameId: id(s.parentFrameId) }),
         ...(s.sizing === undefined ? {} : { sizing: readSizing(s.sizing) }),
         ...(s.layoutOrder === undefined ? {} : { layoutOrder: number(s.layoutOrder) }),
@@ -1056,7 +1106,7 @@ const entityReaders: { [C in Collection]: (value: unknown) => SavedEntities[C] }
     frames: readFrame,
     shapes: readOrderedShape,
     groups: readMember,
-    layers: readMember,
+    layers: readOrderedLayer,
     components: readComponent,
     guides: readGuide,
     prototypeBooleans: readPrototypeValue,
@@ -1090,6 +1140,27 @@ const withoutMissingFrame = <T extends { parentFrameId?: string }>(item: T, exis
     return copy;
 };
 
+const withoutMissingShapeRefs = (shape: ShapeData, exists: Exists): ShapeData => {
+    const missingFrame =
+        shape.parentFrameId !== undefined && !exists('frames', shape.parentFrameId);
+    const missingLayer = shape.layerId !== undefined && !exists('layers', shape.layerId);
+
+    if (!missingFrame && !missingLayer) {
+        return shape;
+    }
+
+    const copy = { ...shape };
+
+    if (missingFrame) {
+        delete copy.parentFrameId;
+    }
+    if (missingLayer) {
+        delete copy.layerId;
+    }
+
+    return copy;
+};
+
 const referenceRepairs: {
     [C in Collection]: (entity: SavedEntities[C], exists: Exists) => SavedEntities[C];
 } = {
@@ -1098,10 +1169,10 @@ const referenceRepairs: {
     dataFields: (field) => field,
     dataRecords: (record) => record,
     dataRules: (rule) => rule,
-    shapes: withoutMissingFrame,
+    shapes: withoutMissingShapeRefs,
     frames: withoutMissingFrame,
     groups: withoutMissingMembers,
-    layers: withoutMissingMembers,
+    layers: (layer) => layer,
     components: (component, exists) => {
         const sourceShapes = component.sourceShapes;
         const kept = sourceShapes
@@ -1332,10 +1403,11 @@ function readDocument(value: unknown, onRepair = () => {}, legacyScreens = false
                 ? { theme: legacyTheme() }
                 : {}
             : table(d.dimensions, readDimension);
+    const layers = readLayers(d.layers);
     const exists: Exists = (collection, entityId) =>
         collection === 'frames'
             ? Object.hasOwn(frames, entityId) && frames[entityId].kind !== 'view'
-            : Object.hasOwn({ shapes, components, variables }[collection], entityId);
+            : Object.hasOwn({ shapes, components, variables, layers }[collection], entityId);
     const repair = <C extends Collection>(collection: C, items: Record<string, SavedEntities[C]>) =>
         repairReferences(collection, items, exists, onRepair);
 
@@ -1345,7 +1417,7 @@ function readDocument(value: unknown, onRepair = () => {}, legacyScreens = false
         shapes: repair('shapes', shapes),
         frames: repair('frames', frames),
         groups: repair('groups', table(d.groups, readMember)),
-        layers: repair('layers', table(d.layers, readMember)),
+        layers,
         components: repair('components', components),
         guides: table(d.guides, readGuide),
         prototypeBooleans:
@@ -1375,7 +1447,7 @@ export function serializePersistedState(
  * they did now that hiding a group or layer hides its shapes.
  */
 function showContainers(document: DocumentData): DocumentData {
-    const show = <T extends MemberData>(items: Record<string, T>) =>
+    const show = <T extends { visible: boolean }>(items: Record<string, T>) =>
         Object.fromEntries(
             Object.entries(items).map(([key, item]) => [key, { ...item, visible: true }])
         );
@@ -1481,11 +1553,7 @@ export const hydrateGroup = (group: MemberData): Group => ({
     shapesIds: [...group.shapesIds]
 });
 
-export const hydrateMember = (member: MemberData) => ({
-    ...member,
-    shapesIds: [...member.shapesIds],
-    selected: false
-});
+export const hydrateLayer = (layer: LayerData): Layer => structuredClone(layer);
 
 export const hydrateComponent = (component: ComponentData): Component => ({
     ...hydrateGroup(component),
@@ -1514,7 +1582,7 @@ const entityHydrators: {
     frames: (frame) => structuredClone(frame),
     shapes: hydrateShape,
     groups: hydrateGroup,
-    layers: hydrateMember,
+    layers: hydrateLayer,
     components: hydrateComponent,
     guides: hydrateGuide,
     dimensions: (dimension) => structuredClone(dimension),
@@ -1548,8 +1616,8 @@ export function hydrateDocument(data: DocumentData): Document {
         deleted: undefined,
         ...hydrateDocumentFields(data),
         shapes: hydrateTable(data.shapes, hydrateShape),
-        groups: hydrateTable(data.groups, hydrateMember),
-        layers: hydrateTable(data.layers, hydrateMember),
+        groups: hydrateTable(data.groups, hydrateGroup),
+        layers: hydrateTable(data.layers, hydrateLayer),
         components: hydrateTable(data.components, hydrateComponent),
         guides: hydrateTable(data.guides, hydrateGuide),
         variables: hydrateTable(data.variables, hydrateVariable)

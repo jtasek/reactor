@@ -1,3 +1,4 @@
+import { inDrawingOrder } from './drawOrder';
 import { renderedShape, hasLayoutOffset } from './frameLayout';
 import { frameStatesOf } from './frameState';
 import type { Box, CommandScope, Document, Group, Layer, Point, Shape } from './types';
@@ -8,11 +9,11 @@ import { type ContainerStates, containerStatesOf } from './containerState';
 /** A group has two shapes at least; one left alone is no longer grouped. */
 export const GROUP_MINIMUM = 2;
 
-/** A layer has a shape at least; an empty one is removed. */
+/** `layerSelection` requires at least one shape; empty layers remain until explicitly deleted. */
 export const LAYER_MINIMUM = 1;
 
 /** The containers in `table` holding any of `shapeIds`. */
-export function containersHolding<T extends Group | Layer>(
+export function containersHolding<T extends { id: string; shapesIds: string[] }>(
     table: Record<string, T>,
     shapeIds: Iterable<string>
 ): T[] {
@@ -28,7 +29,7 @@ export function containersHolding<T extends Group | Layer>(
  * left with fewer than `minimum` shapes.
  */
 export function removeFromContainers(
-    table: Record<string, Group | Layer>,
+    table: Record<string, Group>,
     shapeIds: Iterable<string>,
     minimum: number
 ) {
@@ -247,11 +248,17 @@ export function hoveredGroupsIds(
 /** The layer every selected shape is on, when they are all on one. */
 export function selectionLayerId(document: Document): string | undefined {
     const selected = document.selectedShapesIds;
-    const [layer, another] = containersHolding(document.layers, selected);
 
-    return layer && !another && selected.every((id) => layer.shapesIds.includes(id))
-        ? layer.id
-        : undefined;
+    if (selected.length === 0) {
+        return undefined;
+    }
+    const first = document.shapes[selected[0]]?.layerId;
+
+    if (!first || !document.layers[first]) {
+        return undefined;
+    }
+
+    return selected.every((id) => document.shapes[id]?.layerId === first) ? first : undefined;
 }
 
 /** The upright box around a shape as drawn, turned by its rotation. */
@@ -311,7 +318,8 @@ export function drawnExtent(document: Document, shapeIds: string[]): Box | null 
 export function shownShapesIds(
     document: Document,
     editingComponentId: string | null,
-    resolvedFrameStates?: ReturnType<typeof frameStatesOf>
+    resolvedFrameStates?: ReturnType<typeof frameStatesOf>,
+    isolatedLayerId: string | null = document.isolatedLayerId ?? null
 ): Set<string> {
     if (editingComponentId) {
         const members = new Set(document.components[editingComponentId]?.shapesIds ?? []);
@@ -322,9 +330,7 @@ export function shownShapesIds(
     }
 
     const frameStates = resolvedFrameStates ?? frameStatesOf(document);
-    const shownLayer = document.shownLayerId ? document.layers[document.shownLayerId] : undefined;
-    const onShownLayer = new Set(shownLayer?.shapesIds ?? []);
-    const onLayers = new Set(Object.values(document.layers).flatMap((layer) => layer.shapesIds));
+    const isolated = isolatedLayerId && document.layers[isolatedLayerId] ? isolatedLayerId : null;
     const components = Object.values(document.components);
     const sourceOnly = new Set(
         components
@@ -332,20 +338,31 @@ export function shownShapesIds(
             .flatMap((component) => component.shapesIds)
     );
     const inHiddenContainer = new Set(
-        [...Object.values(document.groups), ...Object.values(document.layers), ...components]
-            .filter((container) => !container.visible && container !== shownLayer)
+        [...Object.values(document.groups), ...components]
+            .filter((container) => !container.visible)
             .flatMap((container) => container.shapesIds)
     );
 
     return new Set(
-        document.shapesIds.filter(
-            (id) =>
-                document.shapes[id]?.visible &&
-                frameStates[document.shapes[id].parentFrameId ?? '']?.hiddenBy === undefined &&
-                !sourceOnly.has(id) &&
-                !inHiddenContainer.has(id) &&
-                !(shownLayer && onLayers.has(id) && !onShownLayer.has(id))
-        )
+        document.shapesIds.filter((id) => {
+            const shape = document.shapes[id];
+
+            if (
+                !shape?.visible ||
+                frameStates[shape.parentFrameId ?? '']?.hiddenBy !== undefined ||
+                sourceOnly.has(id) ||
+                inHiddenContainer.has(id)
+            ) {
+                return false;
+            }
+            const layer = shape.layerId ? document.layers[shape.layerId] : undefined;
+
+            if (!layer) {
+                return true;
+            }
+
+            return isolated !== null ? layer.id === isolated : layer.visible;
+        })
     );
 }
 
@@ -393,37 +410,46 @@ export function groupedShapesSelectedAlone(document: Document): string[] {
 
 /** The layer a shape is on, if any. */
 export function shapeLayer(document: Document, shapeId: string): Layer | undefined {
-    return containersHolding(document.layers, [shapeId])[0];
+    const layerId = document.shapes[shapeId]?.layerId;
+
+    return layerId ? document.layers[layerId] : undefined;
 }
 
 /**
- * Puts shapes on a layer, or on none, out of any other, removing layers left
- * empty. A group is on one layer: a group moved whole stays a group, and a shape
- * moved without the rest of its group leaves it.
+ * Puts shapes on a layer, or on none, out of any other. Empty layers remain
+ * in the document until explicitly deleted. A group stays on one layer: a shape
+ * moved without the rest of its group leaves the group.
  */
 export function putShapesOnLayer(
     document: Document,
     shapeIds: Iterable<string>,
     layerId: string | null
 ) {
-    const ids = new Set(shapeIds);
+    const ids = new Set(
+        [...shapeIds].filter((id) => {
+            const shape = document.shapes[id];
+
+            return shape !== undefined && (shape.layerId ?? null) !== layerId;
+        })
+    );
+
+    if (ids.size === 0) {
+        return;
+    }
+
     const leavingGroups = containersHolding(document.groups, ids)
         .filter((group) => !group.shapesIds.every((id) => ids.has(id)))
         .flatMap((group) => group.shapesIds.filter((id) => ids.has(id)));
 
     removeFromContainers(document.groups, leavingGroups, GROUP_MINIMUM);
 
-    for (const layer of Object.values(document.layers)) {
-        if (layer.id === layerId) {
-            const held = new Set(layer.shapesIds);
+    for (const id of ids) {
+        const shape = document.shapes[id];
 
-            layer.shapesIds = [...layer.shapesIds, ...[...ids].filter((id) => !held.has(id))];
-        } else if (layer.shapesIds.some((id) => ids.has(id))) {
-            layer.shapesIds = layer.shapesIds.filter((id) => !ids.has(id));
-
-            if (layer.shapesIds.length < LAYER_MINIMUM) {
-                delete document.layers[layer.id];
-            }
+        if (layerId === null) {
+            delete shape.layerId;
+        } else {
+            shape.layerId = layerId;
         }
     }
 }
@@ -480,12 +506,13 @@ export interface OutlineLayer {
  * A group is listed under the layer of its first shape.
  */
 export function outline(document: Document): OutlineLayer[] {
-    const layerOf = new Map<string, string>();
     const groupOf = new Map<string, string>();
+    const layerOf = (shapeId: string): string | null => {
+        const layerId = document.shapes[shapeId]?.layerId;
 
-    Object.values(document.layers).forEach((layer) =>
-        layer.shapesIds.forEach((id) => layerOf.set(id, layer.id))
-    );
+        return layerId && Object.hasOwn(document.layers, layerId) ? layerId : null;
+    };
+
     Object.values(document.groups).forEach((group) =>
         group.shapesIds.forEach((id) => groupOf.set(id, group.id))
     );
@@ -494,16 +521,12 @@ export function outline(document: Document): OutlineLayer[] {
         layerId,
         groups: Object.values(document.groups)
             .filter(
-                (group) =>
-                    group.shapesIds.length > 0 &&
-                    (layerOf.get(group.shapesIds[0]) ?? null) === layerId
+                (group) => group.shapesIds.length > 0 && layerOf(group.shapesIds[0]) === layerId
             )
             .map((group) => ({ groupId: group.id, shapesIds: [...group.shapesIds] })),
-        shapesIds: document.shapesIds.filter(
-            (id) => !groupOf.has(id) && (layerOf.get(id) ?? null) === layerId
-        )
+        shapesIds: document.shapesIds.filter((id) => !groupOf.has(id) && layerOf(id) === layerId)
     });
-    const layersIds = Object.keys(document.layers);
+    const layersIds = inDrawingOrder(document.layers);
     const unlayered = entry(null);
     // With layers, the entry stays when empty, as where a shape is dropped to leave its layer.
     const listed =
@@ -589,7 +612,9 @@ export const hasHidden = (document: Document) =>
 
 /** `hasHidden` worked out, as the document's derived `hasHiddenItems` does. */
 export const anyHidden = (document: Document) =>
-    (document.shownLayerId !== undefined && document.layers[document.shownLayerId] !== undefined) ||
+    (document.isolatedLayerId !== null &&
+        document.isolatedLayerId !== undefined &&
+        document.layers[document.isolatedLayerId] !== undefined) ||
     [document.shapes, document.groups, document.layers, document.frames].some((table) =>
         Object.values(table).some((item) => !item.visible)
     );

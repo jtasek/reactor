@@ -138,9 +138,9 @@ const isLocalOnly = (field: string) =>
 /** Document fields whose changes are shared and saved but do not date the document. */
 const UNDATED_FIELDS = new Set(['tagTones', 'deleted']);
 /** Collections whose shared form can differ from what this copy wrote, as by members it hides. */
-const REFERRING = new Set<Collection>(['groups', 'layers', 'components']);
+const REFERRING = new Set<Collection>(['groups', 'components']);
 /** Collections other entities refer to. */
-const REFERABLE = new Set<Collection>(['shapes', 'components', 'variables', 'frames']);
+const REFERABLE = new Set<Collection>(['shapes', 'components', 'variables', 'frames', 'layers']);
 
 const isCollection = (value: string): value is Collection =>
     COLLECTIONS.some((collection) => collection === value);
@@ -1116,11 +1116,11 @@ export class Collaboration {
             return Array.isArray(list) && list.some(refers);
         };
         const tests: Partial<Record<Collection, (entity: YEntity) => boolean>> = {
-            shapes: (entity) => refers(entity.get('parentFrameId')),
+            shapes: (entity) =>
+                refers(entity.get('parentFrameId')) || refers(entity.get('layerId')),
             frames: (entity) => refers(entity.get('parentFrameId')),
             variables: (entity) => refers(entity.get('alias')),
             groups: members,
-            layers: members,
             components: (entity) => members(entity) || refers(entity.get('parentId'))
         };
         const found: Array<[Collection, string]> = [];

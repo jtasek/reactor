@@ -515,6 +515,7 @@ export const cloneShapes: ActionWithParam<string[]> = (context, shapeIds) => {
             name,
             description: original.description,
             parentFrameId: original.parentFrameId,
+            ...(original.layerId === undefined ? {} : { layerId: original.layerId }),
             rotation: original.rotation,
             locked: original.locked,
             visible: original.visible,
@@ -536,10 +537,6 @@ export const cloneShapes: ActionWithParam<string[]> = (context, shapeIds) => {
 
     const clonesOf = (ids: string[]) =>
         ids.map((id) => clonesIds.get(id)).filter((id) => id !== undefined);
-
-    for (const layer of containersHolding(currentDocument.layers, clonesIds.keys())) {
-        layer.shapesIds = [...layer.shapesIds, ...clonesOf(layer.shapesIds)];
-    }
 
     for (const group of containersHolding(currentDocument.groups, clonesIds.keys())) {
         const copies = clonesOf(group.shapesIds);

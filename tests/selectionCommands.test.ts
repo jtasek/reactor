@@ -90,7 +90,8 @@ describe('Hide and Show all', () => {
     it('show hidden layers too', () => {
         const { store, ids, run, shown } = storeWith(0);
 
-        store.actions.addLayer({ id: 'walls', shapesIds: ids });
+        store.actions.addLayer({ id: 'walls' });
+        store.actions.moveShapesToLayer({ shapeIds: ids, layerId: 'walls' });
         store.actions.hideLayer('walls');
         expect(run('Show all')).toBeUndefined();
         expect(shown()).toEqual(ids);
@@ -99,14 +100,16 @@ describe('Hide and Show all', () => {
     it('show the layers a highlighted layer left out', () => {
         const { store, ids, run, shown, document } = storeWith(0, 20);
 
-        store.actions.addLayer({ id: 'walls', shapesIds: [ids[0]] });
-        store.actions.addLayer({ id: 'pipes', shapesIds: [ids[1]] });
+        store.actions.addLayer({ id: 'walls' });
+        store.actions.addLayer({ id: 'pipes' });
+        store.actions.moveShapesToLayer({ shapeIds: [ids[0]], layerId: 'walls' });
+        store.actions.moveShapesToLayer({ shapeIds: [ids[1]], layerId: 'pipes' });
         store.actions.showOnlyLayer('walls');
         expect(shown()).toEqual([ids[0]]);
 
         expect(run('Show all')).toBeUndefined();
         expect(shown()).toEqual(ids);
-        expect(document().shownLayerId).toBeUndefined();
+        expect(document().isolatedLayerId).toBeNull();
     });
 
     it('are available only with something to hide or to show', () => {

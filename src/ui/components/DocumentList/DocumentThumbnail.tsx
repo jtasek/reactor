@@ -16,6 +16,7 @@ import {
     assertNever,
     boxCenter,
     DEFAULT_TEXT_FONT_SIZE,
+    effectiveShapeOpacity,
     getShapeBounds,
     rectToBox,
     stringifyPath
@@ -294,7 +295,7 @@ const PreviewShape: FC<{
         : undefined;
 
     return (
-        <g opacity={shape.opacity} transform={transform}>
+        <g opacity={effectiveShapeOpacity(document, shape)} transform={transform}>
             {geometry(document, painted, ancestors, theme)}
         </g>
     );
@@ -325,7 +326,7 @@ export const DocumentThumbnail: FC<{
     const fitChangesRef = useRef(fitChanges);
     fitChangesRef.current = fitChanges;
     const changed = (id: string) => changes?.ids.has(id) ?? false;
-    const shown = shownShapesIds({ ...document, shownLayerId: undefined }, null);
+    const shown = shownShapesIds(document, null, undefined, null);
     const sourceShapes = screenSourceShapes(document);
     const shapes = document.shapesIds
         .filter((id) => shown.has(id) && !sourceShapes.has(id))

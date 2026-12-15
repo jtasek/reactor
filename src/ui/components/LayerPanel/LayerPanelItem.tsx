@@ -2,7 +2,8 @@ import React, { FC } from 'react';
 import { Eye, EyeOff, Lock, LockOpen } from 'lucide-react';
 import styles from './styles.css';
 import { Icon } from '../Icon';
-import { useActions, useLayer } from 'src/app/hooks';
+import { useActions, useAppState, useLayer } from 'src/app/hooks';
+import { isLayerSelected } from 'src/app/session';
 
 const LAYER_ICON_SIZE = 16;
 
@@ -31,7 +32,8 @@ interface Props {
 }
 
 export const LayerPanelItem: FC<Props> = ({ layerId }) => {
-    const { name, locked, selected, visible } = useLayer(layerId);
+    const { name, locked, visible } = useLayer(layerId);
+    const selected = useAppState((state) => isLayerSelected(state.session, layerId));
     const { toggleLayerLocked, toggleLayerSelected, toggleLayerVisible } = useActions();
 
     return (

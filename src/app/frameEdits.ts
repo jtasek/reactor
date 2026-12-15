@@ -1008,18 +1008,26 @@ export function rebaseGesture(
                 (draggedShapes.has(id) ||
                     (change !== null && draggedFrames.has(change.view.parentFrameId ?? ''))) &&
                 (change === null ||
-                    change.changed.some((key) => key === 'parentFrameId' || key === 'locked'))
+                    change.changed.some(
+                        (key) => key === 'parentFrameId' || key === 'layerId' || key === 'locked'
+                    ))
         );
 
-    const containersChanged = [entities.groups, entities.layers, entities.components].some(
-        (table) =>
+    const containersChanged =
+        [entities.groups, entities.components].some((table) =>
             Object.values(table).some(
                 (change) =>
                     change !== null &&
                     change.changed.some((key) => key === 'locked' || key === 'shapesIds') &&
                     change.view.shapesIds.some((id) => draggedShapes.has(id))
             )
-    );
+        ) ||
+        Object.entries(entities.layers).some(
+            ([layerId, change]) =>
+                change !== null &&
+                change.changed.includes('locked') &&
+                Object.values(gesture.shapes).some((shape) => shape.layerId === layerId)
+        );
 
     if (membershipChanged || containersChanged) {
         // Cancel on the next local pointer event, outside the remote-apply guard.
