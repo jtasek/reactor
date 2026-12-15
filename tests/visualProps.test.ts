@@ -156,6 +156,9 @@ describe('Frame, Text, Image visual props & Constraints', () => {
         expect(() => readEntity('shapes', { ...baseText, textAlign: 'justify' })).toThrow();
         expect(() => readEntity('shapes', { ...baseText, lineHeight: 0 })).toThrow();
         expect(() => readEntity('shapes', { ...baseText, fontFamily: '   ' })).toThrow();
+        expect(() =>
+            readEntity('shapes', { ...baseText, fontFamily: 'Arial; background: red' })
+        ).toThrow();
         expect(() => readEntity('shapes', { ...baseImage, fit: 'stretch' })).toThrow();
         expect(() => readEntity('shapes', { ...baseImage, cornerRadius: -1 })).toThrow();
         expect(() =>
@@ -403,7 +406,31 @@ describe('Frame, Text, Image visual props & Constraints', () => {
             fit: 'cover'
         });
 
+        const hiddenParent: Frame = readEntity('frames', {
+            id: 'hidden-parent',
+            name: 'Hidden',
+            kind: 'frame',
+            parentFrameId: screen.id,
+            position: { x: 0, y: 0 },
+            size: { width: 100, height: 100 },
+            locked: false,
+            visible: false
+        });
+        const hiddenChild: Frame = readEntity('frames', {
+            id: 'hidden-child',
+            name: 'Child',
+            kind: 'frame',
+            parentFrameId: hiddenParent.id,
+            position: { x: 10, y: 10 },
+            size: { width: 80, height: 80 },
+            locked: false,
+            visible: true,
+            fill: '#ff0000'
+        });
+
         doc.frames[screen.id] = screen;
+        doc.frames[hiddenParent.id] = hiddenParent;
+        doc.frames[hiddenChild.id] = hiddenChild;
         doc.shapes[text.id] = { ...text, selected: false };
         doc.shapes[image.id] = { ...image, selected: false };
         doc.shapesIds.push(text.id, image.id);
@@ -415,6 +442,7 @@ describe('Frame, Text, Image visual props & Constraints', () => {
         });
 
         const nodes = validated.screens[0].nodes;
+        expect(nodes.some((node) => node.key.includes('hidden-child'))).toBe(false);
         expect(nodes[0]).toMatchObject({
             tag: 'rect',
             attrs: {

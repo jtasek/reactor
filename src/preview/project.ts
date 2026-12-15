@@ -31,6 +31,7 @@ import {
     visibilityProblems
 } from '../app/prototypeState';
 import { layoutDocument } from '../app/frameLayout';
+import { frameVisibility } from '../app/frameState';
 import { projectContextualLayout } from '../app/contextualLayout';
 import { screenFrames } from '../app/screens';
 import { shownShapesIds } from '../app/membership';
@@ -209,6 +210,7 @@ export function projectPreview(
         (a, b) => Number(b.id === session?.screenId) - Number(a.id === session?.screenId)
     );
     const screenIds = new Set(roots.map((frame) => frame.id));
+    const visibleFrame = frameVisibility(document);
     const shown = shownShapesIds(document, null, undefined, null);
     const root = (screenId: string) =>
         screenLayoutRoot(document, screenId, choices.get(screenId)?.layoutId)!;
@@ -253,7 +255,8 @@ export function projectPreview(
                 ...[...members.get(frame.id)!].flatMap((memberId): PreviewNode[] => {
                     const member = document.frames[memberId];
                     if (
-                        !member?.visible ||
+                        !member ||
+                        !visibleFrame(memberId) ||
                         (member.fill === undefined && member.stroke === undefined)
                     ) {
                         return [];

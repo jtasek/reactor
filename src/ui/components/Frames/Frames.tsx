@@ -1,4 +1,5 @@
 import { screenViewName } from 'src/app/screenViews';
+import { viewLayoutRoot } from 'src/app/screenLayouts';
 import {
     renderedFrame,
     frameHasLayoutOffset,
@@ -25,13 +26,22 @@ const HANDLES: [ResizeHandlerType, number, number][] = [
 ];
 
 const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive }) => {
-    const { frame, name, selected, editable, drawing } = useAppState((state) => ({
-        frame: renderedFrame(state.currentDocument, id),
-        name: screenViewName(state.currentDocument, state.currentDocument.frames[id]),
-        selected: state.currentDocument.selectedFrameId === id,
-        editable: !isReadOnly(state) && !state.currentDocument.locked,
-        drawing: state.tools.activeToolsIds[0] !== 'select'
-    }));
+    const { frame, styleFrame, name, selected, editable, drawing } = useAppState((state) => {
+        const rendered = renderedFrame(state.currentDocument, id);
+        const authored = state.currentDocument.frames[id];
+
+        return {
+            frame: rendered,
+            styleFrame:
+                rendered?.kind === 'view'
+                    ? (viewLayoutRoot(state.currentDocument, rendered) ?? rendered)
+                    : rendered,
+            name: screenViewName(state.currentDocument, authored),
+            selected: state.currentDocument.selectedFrameId === id,
+            editable: !isReadOnly(state) && !state.currentDocument.locked,
+            drawing: state.tools.activeToolsIds[0] !== 'select'
+        };
+    });
     const locked = useFrameLocked(id);
     const inLayout = useAppState(
         (state) =>
@@ -48,7 +58,9 @@ const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive
     }
 
     const { position, size } = frame;
-    const radius = frame.cornerRadius ? clampCornerRadius(size, frame.cornerRadius) : undefined;
+    const radius = styleFrame?.cornerRadius
+        ? clampCornerRadius(size, styleFrame.cornerRadius)
+        : undefined;
     const handles = interactive && selected && editable && !locked && !inLayout && !drawing;
     const active =
         gesture.kind === 'editingFrame' && gesture.frameId === id ? gesture.handle : null;
@@ -124,16 +136,26 @@ const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive
  * a shape on the edge, and its handles, take the press. Interiors take none.
  */
 const FrameGrip: FC<{ id: string }> = ({ id }) => {
-    const frame = useAppState((state) => renderedFrame(state.currentDocument, id));
+    const { frame, styleFrame } = useAppState((state) => {
+        const rendered = renderedFrame(state.currentDocument, id);
+
+        return {
+            frame: rendered,
+            styleFrame:
+                rendered?.kind === 'view'
+                    ? (viewLayoutRoot(state.currentDocument, rendered) ?? rendered)
+                    : rendered
+        };
+    });
 
     if (!frame?.visible) {
         return null;
     }
 
-    const radius = frame.cornerRadius
-        ? clampCornerRadius(frame.size, frame.cornerRadius)
+    const radius = styleFrame?.cornerRadius
+        ? clampCornerRadius(frame.size, styleFrame.cornerRadius)
         : undefined;
-    const hasVisualStyle = frame.fill !== undefined || frame.stroke !== undefined;
+    const hasVisualStyle = styleFrame?.fill !== undefined || styleFrame?.stroke !== undefined;
 
     return (
         <>
@@ -145,9 +167,9 @@ const FrameGrip: FC<{ id: string }> = ({ id }) => {
                     width={frame.size.width}
                     height={frame.size.height}
                     rx={radius}
-                    fill={frame.fill ?? 'none'}
-                    stroke={frame.stroke ?? 'none'}
-                    strokeWidth={frame.stroke ? (frame.borderWidth ?? 1) : undefined}
+                    fill={styleFrame?.fill ?? 'none'}
+                    stroke={styleFrame?.stroke ?? 'none'}
+                    strokeWidth={styleFrame?.stroke ? (styleFrame.borderWidth ?? 1) : undefined}
                 />
             )}
             <rect

@@ -869,10 +869,12 @@ function readImageFit(value: unknown): ImageFit {
     return value as ImageFit;
 }
 
+const SAFE_FONT_FAMILY = /^[\w\s,'"-]{1,200}$/;
+
 function readFontFamily(value: unknown): string {
     const family = text(value).trim();
 
-    if (!family || family.length > 200) {
+    if (!SAFE_FONT_FAMILY.test(family)) {
         throw new Error('Invalid font family');
     }
 

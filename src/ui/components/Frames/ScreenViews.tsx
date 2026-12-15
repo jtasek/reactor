@@ -9,7 +9,7 @@ import { instanceSource, instanceBox } from 'src/app/componentSource';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { themeColors } from 'src/app/themeColors';
 import { artworkModes } from 'src/app/modeHooks';
-import { boxCenter, effectiveShapeOpacity, getShapeBounds } from 'src/app/utils';
+import { boxCenter, clampCornerRadius, effectiveShapeOpacity, getShapeBounds } from 'src/app/utils';
 import { useAppState, useGesture, useCameraScale } from 'src/app/hooks';
 import { useShapesInSelectedGroupsIds } from 'src/app/selectionHooks';
 import {
@@ -242,20 +242,44 @@ const ScreenView: FC<{
 
     const frameOutlines = useMemo(
         () =>
-            projection?.frames.map((frame) => (
-                <g key={frame.id} pointerEvents="none">
-                    <rect
-                        className={styles.edge}
-                        x={frame.position.x}
-                        y={frame.position.y}
-                        width={frame.size.width}
-                        height={frame.size.height}
-                    />
-                    <text className={styles.label} x={frame.position.x} y={frame.position.y - 8}>
-                        {frame.name}
-                    </text>
-                </g>
-            )),
+            projection?.frames.map((frame) => {
+                const radius = frame.cornerRadius
+                    ? clampCornerRadius(frame.size, frame.cornerRadius)
+                    : undefined;
+                const hasVisualStyle = frame.fill !== undefined || frame.stroke !== undefined;
+
+                return (
+                    <g key={frame.id} pointerEvents="none">
+                        {hasVisualStyle && (
+                            <rect
+                                x={frame.position.x}
+                                y={frame.position.y}
+                                width={frame.size.width}
+                                height={frame.size.height}
+                                rx={radius}
+                                fill={frame.fill ?? 'none'}
+                                stroke={frame.stroke ?? 'none'}
+                                strokeWidth={frame.stroke ? (frame.borderWidth ?? 1) : undefined}
+                            />
+                        )}
+                        <rect
+                            className={styles.edge}
+                            x={frame.position.x}
+                            y={frame.position.y}
+                            width={frame.size.width}
+                            height={frame.size.height}
+                            rx={radius}
+                        />
+                        <text
+                            className={styles.label}
+                            x={frame.position.x}
+                            y={frame.position.y - 8}
+                        >
+                            {frame.name}
+                        </text>
+                    </g>
+                );
+            }),
         [projection?.frames]
     );
 
@@ -282,12 +306,38 @@ const ScreenView: FC<{
             {editable && <ViewHitArea view={view} position={position} />}
             {focused && (
                 <g pointerEvents="none">
+                    {(projection.screen.fill !== undefined ||
+                        projection.screen.stroke !== undefined) && (
+                        <rect
+                            x={position.x}
+                            y={position.y}
+                            width={view.size.width}
+                            height={view.size.height}
+                            rx={
+                                projection.screen.cornerRadius
+                                    ? clampCornerRadius(view.size, projection.screen.cornerRadius)
+                                    : undefined
+                            }
+                            fill={projection.screen.fill ?? 'none'}
+                            stroke={projection.screen.stroke ?? 'none'}
+                            strokeWidth={
+                                projection.screen.stroke
+                                    ? (projection.screen.borderWidth ?? 1)
+                                    : undefined
+                            }
+                        />
+                    )}
                     <rect
                         className={styles.edge}
                         x={position.x}
                         y={position.y}
                         width={view.size.width}
                         height={view.size.height}
+                        rx={
+                            projection.screen.cornerRadius
+                                ? clampCornerRadius(view.size, projection.screen.cornerRadius)
+                                : undefined
+                        }
                     />
                     <text className={styles.label} x={position.x} y={position.y - 8}>
                         {name}

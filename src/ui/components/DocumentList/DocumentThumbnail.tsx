@@ -1,4 +1,5 @@
 import { screenOwners, screenSourceShapes, screenViewName } from 'src/app/screenViews';
+import { viewLayoutRoot } from 'src/app/screenLayouts';
 import { layoutDocument } from 'src/app/frameLayout';
 import { projectContextualLayout } from 'src/app/contextualLayout';
 import { projectScreen, projectScreenViews } from 'src/app/screenProjection';
@@ -486,33 +487,40 @@ export const DocumentThumbnail: FC<{
             preserveAspectRatio="xMidYMid meet"
         >
             <g ref={contentRef}>
-                {frames.map((frame) => (
-                    <g key={frame.id} {...(changed(frame.id) ? { 'data-changed': '' } : {})}>
-                        <rect
-                            x={frame.position.x}
-                            y={frame.position.y}
-                            width={frame.size.width}
-                            height={frame.size.height}
-                            rx={
-                                frame.cornerRadius
-                                    ? clampCornerRadius(frame.size, frame.cornerRadius)
-                                    : undefined
-                            }
-                            fill={frame.fill ?? 'none'}
-                            stroke={frame.stroke ?? 'var(--text-secondary-color)'}
-                            strokeWidth={frame.stroke ? (frame.borderWidth ?? 1) : undefined}
-                            vectorEffect="non-scaling-stroke"
-                        />
-                        <text
-                            x={frame.position.x}
-                            y={frame.position.y - FRAME_LABEL_OFFSET}
-                            fill="var(--text-secondary-color)"
-                            fontSize="var(--canvas-label-size)"
-                        >
-                            {screenViewName(document, frame)}
-                        </text>
-                    </g>
-                ))}
+                {frames.map((frame) => {
+                    const styleFrame =
+                        frame.kind === 'view' ? (viewLayoutRoot(document, frame) ?? frame) : frame;
+
+                    return (
+                        <g key={frame.id} {...(changed(frame.id) ? { 'data-changed': '' } : {})}>
+                            <rect
+                                x={frame.position.x}
+                                y={frame.position.y}
+                                width={frame.size.width}
+                                height={frame.size.height}
+                                rx={
+                                    styleFrame.cornerRadius
+                                        ? clampCornerRadius(frame.size, styleFrame.cornerRadius)
+                                        : undefined
+                                }
+                                fill={styleFrame.fill ?? 'none'}
+                                stroke={styleFrame.stroke ?? 'var(--text-secondary-color)'}
+                                strokeWidth={
+                                    styleFrame.stroke ? (styleFrame.borderWidth ?? 1) : undefined
+                                }
+                                vectorEffect="non-scaling-stroke"
+                            />
+                            <text
+                                x={frame.position.x}
+                                y={frame.position.y - FRAME_LABEL_OFFSET}
+                                fill="var(--text-secondary-color)"
+                                fontSize="var(--canvas-label-size)"
+                            >
+                                {screenViewName(document, frame)}
+                            </text>
+                        </g>
+                    );
+                })}
                 {shapes.map((shape) => (
                     <Marked key={shape.id} changed={changed(shape.id)}>
                         <PreviewShape
