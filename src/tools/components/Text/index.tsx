@@ -2,10 +2,10 @@ import { Type } from 'lucide-react';
 import React, { ChangeEvent, FC, KeyboardEvent, SubmitEvent, useEffect, useRef } from 'react';
 
 import styles from './styles.css';
-import type { Command, Point } from 'src/app/types';
+import type { Command, Point, TextAlign } from 'src/app/types';
 import type { Keyboard, Pointer } from 'src/events/types';
 import type { Tool } from 'src/tools/types';
-import { DEFAULT_TEXT_FONT_SIZE } from 'src/app/utils';
+import { DEFAULT_TEXT_FONT_SIZE, textAnchor } from 'src/app/utils';
 import { useActions, useAppState, useKeyboard, usePointer } from 'src/app/hooks';
 import { editableScreenView } from 'src/app/screenViewEditing';
 import { componentSourcePoint, componentViewPoint } from 'src/app/componentViewTransform';
@@ -28,6 +28,9 @@ import { componentSourcePoint, componentViewPoint } from 'src/app/componentViewT
 interface Props {
     fontSize: number;
     fontWeight?: number;
+    fontFamily?: string;
+    textAlign?: TextAlign;
+    letterSpacing?: number;
     fill?: string;
     name?: string;
     position: Point;
@@ -57,6 +60,9 @@ export const createTextProps = (
 export const Text: FC<Props> = ({
     fontSize,
     fontWeight,
+    fontFamily,
+    textAlign,
+    letterSpacing,
     fill,
     name,
     position,
@@ -65,12 +71,15 @@ export const Text: FC<Props> = ({
     textLayout
 }) => {
     const className = selected ? `${styles.shape} ${styles.selected}` : styles.shape;
+    const anchor = textAlign && textAlign !== 'left' ? textAnchor(textAlign) : undefined;
 
     return (
         <text
             className={className}
             data-cy={name}
-            style={{ fontSize, fontWeight, fill }}
+            style={{ fontSize, fontWeight, fontFamily, fill }}
+            letterSpacing={letterSpacing}
+            textAnchor={anchor}
             x={position.x}
             y={position.y}
         >

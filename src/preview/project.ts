@@ -31,6 +31,7 @@ import {
     visibilityProblems
 } from '../app/prototypeState';
 import { layoutDocument } from '../app/frameLayout';
+import { frameVisibility } from '../app/frameState';
 import { projectContextualLayout } from '../app/contextualLayout';
 import { screenFrames } from '../app/screens';
 import { shownShapesIds } from '../app/membership';
@@ -47,9 +48,12 @@ import { instanceModes, resolveModes } from '../app/inheritedModes';
 import {
     assertNever,
     boxCenter,
+    clampCornerRadius,
     effectiveShapeOpacity,
     getShapeBounds,
+    imagePreserveAspectRatio,
     stringifyPath,
+    textAnchor,
     DEFAULT_TEXT_FONT_SIZE
 } from '../app/utils';
 import { arrowHeadPoints } from '../app/lineGeometry';
@@ -206,6 +210,7 @@ export function projectPreview(
         (a, b) => Number(b.id === session?.screenId) - Number(a.id === session?.screenId)
     );
     const screenIds = new Set(roots.map((frame) => frame.id));
+    const visibleFrame = frameVisibility(document);
     const shown = shownShapesIds(document, null, undefined, null);
     const root = (screenId: string) =>
         screenLayoutRoot(document, screenId, choices.get(screenId)?.layoutId)!;
@@ -246,34 +251,70 @@ export function projectPreview(
                 ...screenLayouts(document, frame.id)
             ].map(({ id, name }) => ({ id, name })),
             layoutChoice: choices.get(frame.id)!.choice,
-            nodes: document.shapesIds
-                .filter(
-                    (id) =>
-                        shown.has(id) &&
-                        members.get(frame.id)!.has(document.shapes[id].parentFrameId ?? '')
-                )
-                .map((id) => {
-                    const shape = document.shapes[id];
-                    const resolved = resolveModes(document, {
-                        simulation: context,
-                        screenId: frame.id,
-                        frameId: shape.parentFrameId,
-                        // The launch snapshot belongs to its own Screen; others keep their choices.
-                        session:
-                            session?.scope === 'all-screens' || frame.id === session?.screenId
-                                ? session?.modes
-                                : undefined
-                    });
-                    warnings.push(...resolved.problems);
+            nodes: [
+                ...[...members.get(frame.id)!].flatMap((memberId): PreviewNode[] => {
+                    const member = document.frames[memberId];
+                    if (
+                        !member ||
+                        !visibleFrame(memberId) ||
+                        (member.fill === undefined && member.stroke === undefined)
+                    ) {
+                        return [];
+                    }
+                    const radius = member.cornerRadius
+                        ? clampCornerRadius(member.size, member.cornerRadius)
+                        : 0;
 
-                    return draw(
-                        themeColors(shape, document, resolved.modes),
-                        frame.id,
-                        new Set(),
-                        resolved.modes,
-                        frame.id
-                    );
-                })
+                    return [
+                        {
+                            key: `${frame.id}/frame:${member.id}`,
+                            tag: 'rect',
+                            attrs: {
+                                x: member.position.x,
+                                y: member.position.y,
+                                width: member.size.width,
+                                height: member.size.height,
+                                ...(radius > 0 ? { rx: radius } : {}),
+                                fill: member.fill ?? 'none',
+                                ...(member.stroke
+                                    ? {
+                                          stroke: member.stroke,
+                                          'stroke-width': member.borderWidth ?? 1
+                                      }
+                                    : {})
+                            }
+                        }
+                    ];
+                }),
+                ...document.shapesIds
+                    .filter(
+                        (id) =>
+                            shown.has(id) &&
+                            members.get(frame.id)!.has(document.shapes[id].parentFrameId ?? '')
+                    )
+                    .map((id) => {
+                        const shape = document.shapes[id];
+                        const resolved = resolveModes(document, {
+                            simulation: context,
+                            screenId: frame.id,
+                            frameId: shape.parentFrameId,
+                            // The launch snapshot belongs to its own Screen; others keep their choices.
+                            session:
+                                session?.scope === 'all-screens' || frame.id === session?.screenId
+                                    ? session?.modes
+                                    : undefined
+                        });
+                        warnings.push(...resolved.problems);
+
+                        return draw(
+                            themeColors(shape, document, resolved.modes),
+                            frame.id,
+                            new Set(),
+                            resolved.modes,
+                            frame.id
+                        );
+                    })
+            ]
         }))
     };
     const duplicateInputKeys = new Set<string>();
@@ -603,6 +644,15 @@ export function createArtworkProjector(
                             ...(shape.fontWeight === undefined
                                 ? {}
                                 : { 'font-weight': shape.fontWeight }),
+                            ...(shape.fontFamily === undefined
+                                ? {}
+                                : { 'font-family': shape.fontFamily }),
+                            ...(shape.letterSpacing === undefined
+                                ? {}
+                                : { 'letter-spacing': shape.letterSpacing }),
+                            ...(shape.textAlign && shape.textAlign !== 'left'
+                                ? { 'text-anchor': textAnchor(shape.textAlign) }
+                                : {}),
                             ...(shape.fill === undefined ? {} : { fill: shape.fill })
                         },
                         text: line
@@ -625,7 +675,7 @@ export function createArtworkProjector(
                         x: shape.position.x,
                         y: shape.position.y,
                         ...shape.size,
-                        preserveAspectRatio: 'xMidYMid meet'
+                        preserveAspectRatio: imagePreserveAspectRatio(shape.fit)
                     }
                 });
                 break;

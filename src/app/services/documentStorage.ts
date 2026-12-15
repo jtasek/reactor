@@ -20,7 +20,11 @@ import type {
     Camera,
     Document,
     Shape,
+    TextAlign,
     TextSizingMode,
+    ImageFit,
+    ConstraintAxis,
+    Constraints,
     Path,
     PathPoint,
     Point,
@@ -416,7 +420,8 @@ function readShape(value: unknown): ShapeData {
         ...(s.sizing === undefined ? {} : { sizing: readSizing(s.sizing) }),
         ...(s.layoutOrder === undefined ? {} : { layoutOrder: number(s.layoutOrder) }),
         ...(s.bindings === undefined ? {} : { bindings: readBindings(s.bindings) }),
-        ...(s.margin === undefined ? {} : { margin: readSides(s.margin) })
+        ...(s.margin === undefined ? {} : { margin: readSides(s.margin) }),
+        ...(s.constraints === undefined ? {} : { constraints: readConstraints(s.constraints) })
     };
 
     const geometry = readShapeGeometry(value);
@@ -475,7 +480,9 @@ export function readShapeGeometry(value: unknown) {
                 type: s.type,
                 position: point(s.position),
                 size: size(s.size),
-                source: text(s.source)
+                source: text(s.source),
+                ...(s.fit === undefined ? {} : { fit: readImageFit(s.fit) }),
+                ...(s.cornerRadius === undefined ? {} : { cornerRadius: number(s.cornerRadius, 0) })
             };
         case 'ellipse':
             return {
@@ -515,6 +522,12 @@ export function readShapeGeometry(value: unknown) {
                 ...(s.template === undefined ? {} : { template: text(s.template) }),
                 ...(s.fontSize === undefined ? {} : { fontSize: positive(s.fontSize) }),
                 ...(s.fontWeight === undefined ? {} : { fontWeight: readFontWeight(s.fontWeight) }),
+                ...(s.textAlign === undefined ? {} : { textAlign: readTextAlign(s.textAlign) }),
+                ...(s.lineHeight === undefined ? {} : { lineHeight: positive(s.lineHeight) }),
+                ...(s.letterSpacing === undefined
+                    ? {}
+                    : { letterSpacing: number(s.letterSpacing) }),
+                ...(s.fontFamily === undefined ? {} : { fontFamily: readFontFamily(s.fontFamily) }),
                 ...(s.wrapWidth === undefined ? {} : { wrapWidth: number(s.wrapWidth, 0) }),
                 ...(s.sizingMode === undefined
                     ? {}
@@ -819,6 +832,55 @@ export function readSides(value: unknown): import('../types').Sides {
     };
 }
 
+const CONSTRAINT_AXES: readonly ConstraintAxis[] = ['start', 'end', 'center', 'scale', 'both'];
+const TEXT_ALIGNS: readonly TextAlign[] = ['left', 'center', 'right'];
+const IMAGE_FITS: readonly ImageFit[] = ['cover', 'contain', 'fill'];
+
+export function readConstraints(value: unknown): Constraints {
+    const c = record(value);
+
+    if (
+        !CONSTRAINT_AXES.includes(c.horizontal as ConstraintAxis) ||
+        !CONSTRAINT_AXES.includes(c.vertical as ConstraintAxis) ||
+        Object.keys(c).some((key) => key !== 'horizontal' && key !== 'vertical')
+    ) {
+        throw new Error('Invalid constraints');
+    }
+
+    return {
+        horizontal: c.horizontal as ConstraintAxis,
+        vertical: c.vertical as ConstraintAxis
+    };
+}
+
+function readTextAlign(value: unknown): TextAlign {
+    if (!TEXT_ALIGNS.includes(value as TextAlign)) {
+        throw new Error('Invalid text alignment');
+    }
+
+    return value as TextAlign;
+}
+
+function readImageFit(value: unknown): ImageFit {
+    if (!IMAGE_FITS.includes(value as ImageFit)) {
+        throw new Error('Invalid image fit');
+    }
+
+    return value as ImageFit;
+}
+
+const SAFE_FONT_FAMILY = /^[\w\s,'"-]{1,200}$/;
+
+function readFontFamily(value: unknown): string {
+    const family = text(value).trim();
+
+    if (!SAFE_FONT_FAMILY.test(family)) {
+        throw new Error('Invalid font family');
+    }
+
+    return family;
+}
+
 function readBorderStyle(value: unknown): import('../types').BorderStyle {
     if (!BORDER_STYLES.includes(value as import('../types').BorderStyle)) {
         throw new Error('Invalid border style');
@@ -866,7 +928,8 @@ function readFrame(value: unknown): Frame {
             f.stack !== undefined ||
             f.sizing !== undefined ||
             f.layoutOrder !== undefined ||
-            f.margin !== undefined)
+            f.margin !== undefined ||
+            f.constraints !== undefined)
     ) {
         throw new Error('A screen view cannot hold layout children');
     }
@@ -889,6 +952,12 @@ function readFrame(value: unknown): Frame {
         ...(f.parentFrameId === undefined ? {} : { parentFrameId: id(f.parentFrameId) }),
         ...(f.stack === undefined ? {} : { stack: readStack(f.stack) }),
         ...(f.margin === undefined ? {} : { margin: readSides(f.margin) }),
+        ...(f.fill === undefined ? {} : { fill: color(f.fill) }),
+        ...(f.stroke === undefined ? {} : { stroke: color(f.stroke) }),
+        ...(f.borderWidth === undefined ? {} : { borderWidth: number(f.borderWidth, 0) }),
+        ...(f.cornerRadius === undefined ? {} : { cornerRadius: number(f.cornerRadius, 0) }),
+        ...(f.clipContent === undefined ? {} : { clipContent: bool(f.clipContent) }),
+        ...(f.constraints === undefined ? {} : { constraints: readConstraints(f.constraints) }),
         ...(f.sizing === undefined ? {} : { sizing: readSizing(f.sizing) }),
         ...(f.layoutOrder === undefined ? {} : { layoutOrder: number(f.layoutOrder) }),
         position: point(f.position),

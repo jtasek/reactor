@@ -24,7 +24,10 @@ function mapMemberToInstanceBox(shape: Shape, fromBox: Box, toBox: Box): void {
         case 'ellipse':
             shape.position = mapPointBetweenBoxes(shape.position, fromBox, toBox);
             shape.size = { width: shape.size.width * sx, height: shape.size.height * sy };
-            if (shape.type === 'rectangle' && shape.cornerRadius !== undefined) {
+            if (
+                (shape.type === 'rectangle' || shape.type === 'image') &&
+                shape.cornerRadius !== undefined
+            ) {
                 shape.cornerRadius = shape.cornerRadius * Math.min(sx, sy);
             }
             break;

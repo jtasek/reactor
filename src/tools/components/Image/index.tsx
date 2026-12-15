@@ -1,11 +1,12 @@
 import { Label } from 'src/ui/components/Label';
 import { Image as ImageIcon } from 'lucide-react';
-import React, { FC } from 'react';
+import React, { FC, useId } from 'react';
 
 import styles from '../../styles.css';
-import type { Command, Point, Size } from 'src/app/types';
+import type { Command, ImageFit, Point, Size } from 'src/app/types';
 import type { Pointer } from 'src/events/types';
 import type { Tool } from 'src/tools/types';
+import { clampCornerRadius, imagePreserveAspectRatio } from 'src/app/utils';
 import { useCurrentDocumentId, useImageToPlace, usePointer } from 'src/app/hooks';
 import { useImageUrl } from 'src/app/imageHooks';
 import type { ImageToPlace } from 'src/app/services/assets';
@@ -32,6 +33,8 @@ interface Props {
     selected: boolean;
     size: Size;
     source: string;
+    fit?: ImageFit;
+    cornerRadius?: number;
     type: 'image';
 }
 
@@ -83,21 +86,52 @@ export const createImageProps = (
     };
 };
 
-export const Image: FC<Props> = ({ name, position, size, source, selected }) => {
+export const Image: FC<Props> = ({
+    name,
+    position,
+    size,
+    source,
+    fit,
+    cornerRadius = 0,
+    selected
+}) => {
     const className = selected ? `${styles.shape} ${styles.selected}` : styles.shape;
     const url = useImageUrl(source, useCurrentDocumentId());
-
-    return (
+    const clipId = useId();
+    const radius = clampCornerRadius(size, cornerRadius);
+    const image = (
         <image
             className={className}
             data-cy={name}
             height={size.height}
-            preserveAspectRatio="xMidYMid meet"
+            preserveAspectRatio={imagePreserveAspectRatio(fit)}
             width={size.width}
             x={position.x}
             href={url}
             y={position.y}
+            clipPath={radius > 0 ? `url(#${clipId})` : undefined}
         />
+    );
+
+    if (radius <= 0) {
+        return image;
+    }
+
+    return (
+        <g>
+            <defs>
+                <clipPath id={clipId}>
+                    <rect
+                        x={position.x}
+                        y={position.y}
+                        width={size.width}
+                        height={size.height}
+                        rx={radius}
+                    />
+                </clipPath>
+            </defs>
+            {image}
+        </g>
     );
 };
 

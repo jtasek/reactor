@@ -1,4 +1,5 @@
 import { screenViewName } from 'src/app/screenViews';
+import { viewLayoutRoot } from 'src/app/screenLayouts';
 import {
     renderedFrame,
     frameHasLayoutOffset,
@@ -12,6 +13,7 @@ import { useFramesIds, useFrameLocked } from 'src/app/frameHooks';
 import type { ResizeHandlerType } from 'src/app/types';
 import styles from './styles.css';
 import { stackPadding } from 'src/app/boxModel';
+import { clampCornerRadius } from 'src/app/utils';
 import { SpacingBands } from '../Handle/SpacingBands';
 
 const HANDLE_RADIUS = 5;
@@ -24,13 +26,22 @@ const HANDLES: [ResizeHandlerType, number, number][] = [
 ];
 
 const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive }) => {
-    const { frame, name, selected, editable, drawing } = useAppState((state) => ({
-        frame: renderedFrame(state.currentDocument, id),
-        name: screenViewName(state.currentDocument, state.currentDocument.frames[id]),
-        selected: state.currentDocument.selectedFrameId === id,
-        editable: !isReadOnly(state) && !state.currentDocument.locked,
-        drawing: state.tools.activeToolsIds[0] !== 'select'
-    }));
+    const { frame, styleFrame, name, selected, editable, drawing } = useAppState((state) => {
+        const rendered = renderedFrame(state.currentDocument, id);
+        const authored = state.currentDocument.frames[id];
+
+        return {
+            frame: rendered,
+            styleFrame:
+                rendered?.kind === 'view'
+                    ? (viewLayoutRoot(state.currentDocument, rendered) ?? rendered)
+                    : rendered,
+            name: screenViewName(state.currentDocument, authored),
+            selected: state.currentDocument.selectedFrameId === id,
+            editable: !isReadOnly(state) && !state.currentDocument.locked,
+            drawing: state.tools.activeToolsIds[0] !== 'select'
+        };
+    });
     const locked = useFrameLocked(id);
     const inLayout = useAppState(
         (state) =>
@@ -47,6 +58,9 @@ const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive
     }
 
     const { position, size } = frame;
+    const radius = styleFrame?.cornerRadius
+        ? clampCornerRadius(size, styleFrame.cornerRadius)
+        : undefined;
     const handles = interactive && selected && editable && !locked && !inLayout && !drawing;
     const active =
         gesture.kind === 'editingFrame' && gesture.frameId === id ? gesture.handle : null;
@@ -81,6 +95,7 @@ const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive
                     y={position.y}
                     width={size.width}
                     height={size.height}
+                    rx={radius}
                 />
                 <text
                     className={styles.label}
@@ -121,23 +136,54 @@ const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive
  * a shape on the edge, and its handles, take the press. Interiors take none.
  */
 const FrameGrip: FC<{ id: string }> = ({ id }) => {
-    const frame = useAppState((state) => renderedFrame(state.currentDocument, id));
+    const { frame, styleFrame } = useAppState((state) => {
+        const rendered = renderedFrame(state.currentDocument, id);
+
+        return {
+            frame: rendered,
+            styleFrame:
+                rendered?.kind === 'view'
+                    ? (viewLayoutRoot(state.currentDocument, rendered) ?? rendered)
+                    : rendered
+        };
+    });
 
     if (!frame?.visible) {
         return null;
     }
 
+    const radius = styleFrame?.cornerRadius
+        ? clampCornerRadius(frame.size, styleFrame.cornerRadius)
+        : undefined;
+    const hasVisualStyle = styleFrame?.fill !== undefined || styleFrame?.stroke !== undefined;
+
     return (
-        <rect
-            className={styles.hit}
-            data-handle
-            data-frame-id={id}
-            data-type="move"
-            x={frame.position.x}
-            y={frame.position.y}
-            width={frame.size.width}
-            height={frame.size.height}
-        />
+        <>
+            {hasVisualStyle && (
+                <rect
+                    pointerEvents="none"
+                    x={frame.position.x}
+                    y={frame.position.y}
+                    width={frame.size.width}
+                    height={frame.size.height}
+                    rx={radius}
+                    fill={styleFrame?.fill ?? 'none'}
+                    stroke={styleFrame?.stroke ?? 'none'}
+                    strokeWidth={styleFrame?.stroke ? (styleFrame.borderWidth ?? 1) : undefined}
+                />
+            )}
+            <rect
+                className={styles.hit}
+                data-handle
+                data-frame-id={id}
+                data-type="move"
+                x={frame.position.x}
+                y={frame.position.y}
+                width={frame.size.width}
+                height={frame.size.height}
+                rx={radius}
+            />
+        </>
     );
 };
 
