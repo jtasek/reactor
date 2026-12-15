@@ -258,25 +258,28 @@ it('cancel restores bindings rebased on another copy’s edits', async () => {
     copies.forEach((copy) => copy.collaboration.dispose());
 });
 
-it('an ellipse radius operation detaches its indirectly changed coordinates even for the same radius', () => {
+it('an ellipse size operation detaches width and height bindings while preserving top-left coordinates', () => {
     const { store } = createTestStore();
     store.actions.addShape({
         type: 'ellipse',
-        position: { x: 10, y: 10 },
-        radius: { x: 10, y: 10 }
+        position: { x: 0, y: 0 },
+        size: { width: 20, height: 20 }
     });
     const document = store.state.currentDocument;
     const id = document.shapesIds[0];
     const zero = store.actions.createVariable({ name: 'Zero', type: 'number', value: 0 })!;
+    const twenty = store.actions.createVariable({ name: 'Twenty', type: 'number', value: 20 })!;
     for (const key of ['x', 'y'])
         store.actions.bindProperty({ shapeIds: [id], key, variableId: zero });
+    for (const key of ['width', 'height'])
+        store.actions.bindProperty({ shapeIds: [id], key, variableId: twenty });
     const result = store.actions.applyOperations({
         documentId: document.id,
         by: { kind: 'person' },
-        operations: [{ op: 'updateShape', shape: id, changes: { radius: { x: 10, y: 10 } } }]
+        operations: [{ op: 'updateShape', shape: id, changes: { size: { width: 30, height: 20 } } }]
     });
     expect(result.applied).toBe(true);
-    expect(document.shapes[id].bindings).toBeUndefined();
+    expect(document.shapes[id].bindings).toEqual({ x: zero, y: zero });
 });
 
 it('an inspector font-size edit detaches the text baseline coordinate but preserves X', () => {

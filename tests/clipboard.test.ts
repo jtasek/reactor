@@ -12,11 +12,12 @@ const shapes: ShapeInput[] = [
         size: { width: 40, height: 20 },
         source: 'image.png'
     },
-    { type: 'ellipse', position: { x: 50, y: 50 }, radius: { x: 10, y: 10 } },
-    { type: 'ellipse', position: { x: 50, y: 50 }, radius: { x: 20, y: 10 } },
+    { type: 'ellipse', position: { x: 40, y: 40 }, size: { width: 20, height: 20 } },
+    { type: 'ellipse', position: { x: 30, y: 40 }, size: { width: 40, height: 20 } },
     { type: 'line', start: { x: 0, y: 0 }, end: { x: 40, y: 30 } },
     {
         type: 'path',
+        position: { x: 0, y: 0 },
         points: [
             { x: 0, y: 0 },
             { x: 10, y: 20 },
@@ -89,9 +90,9 @@ it('pastes into the same document offset from the copies already there', () => {
     expect(pasted).toHaveLength(4);
     expect(pasted.map((shape) => 'position' in shape && shape.position)).toEqual([
         { x: 20, y: 30 },
-        { x: 60, y: 60 },
+        { x: 50, y: 50 },
         { x: 30, y: 40 },
-        { x: 70, y: 70 }
+        { x: 60, y: 60 }
     ]);
     expect(new Set(document().shapesIds).size).toBe(6);
     expect([rectangle.selected, circle.selected]).toEqual([false, false]);
@@ -106,7 +107,7 @@ describe('pasting where the canvas was last pressed', () => {
     };
 
     it('centers the pasted shapes there, keeping their layout', () => {
-        // A 40 by 30 rectangle at (10, 20) and an ellipse of radius 10 at (50, 50): x 10 to 60, y 20 to 60.
+        // A 40 by 30 rectangle at (10, 20) and a 20 by 20 ellipse at (40, 40): x 10 to 60, y 20 to 60.
         const { store, ordered } = storeWith(shapes[0], shapes[2]);
         const copied = store.actions.copySelection()!;
 
@@ -115,7 +116,7 @@ describe('pasting where the canvas was last pressed', () => {
 
         expect(ordered().slice(2)).toMatchObject([
             { type: 'rectangle', position: { x: 210, y: 120 } },
-            { type: 'ellipse', position: { x: 250, y: 150 } }
+            { type: 'ellipse', position: { x: 240, y: 140 } }
         ]);
     });
 
@@ -420,7 +421,7 @@ it('cuts the selected shapes it can delete, and keeps locked ones', () => {
 
     expect(ordered().map((shape) => shape.type)).toEqual(['rectangle', 'ellipse']);
     expect(ordered()[1]).not.toMatchObject({ id: circle });
-    expect(ordered()[1]).toMatchObject({ position: { x: 50, y: 50 } });
+    expect(ordered()[1]).toMatchObject({ position: { x: 40, y: 40 } });
 });
 
 it('copies and cuts nothing without a selection, and cuts nothing that is all locked', () => {

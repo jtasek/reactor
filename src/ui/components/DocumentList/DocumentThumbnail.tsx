@@ -205,16 +205,20 @@ function geometry(
                     {...outline}
                 />
             );
-        case 'ellipse':
+        case 'ellipse': {
+            const rx = shape.size.width / 2;
+            const ry = shape.size.height / 2;
+
             return (
                 <ellipse
-                    cx={shape.position.x}
-                    cy={shape.position.y}
-                    rx={shape.radius.x}
-                    ry={shape.radius.y}
+                    cx={shape.position.x + rx}
+                    cy={shape.position.y + ry}
+                    rx={rx}
+                    ry={ry}
                     {...outline}
                 />
             );
+        }
         case 'line':
             return (
                 <>
@@ -235,7 +239,17 @@ function geometry(
                 </>
             );
         case 'path':
-            return <path d={pathData(shape)} {...outline} />;
+            return (
+                <path
+                    d={pathData(shape)}
+                    transform={
+                        shape.position.x || shape.position.y
+                            ? `translate(${shape.position.x} ${shape.position.y})`
+                            : undefined
+                    }
+                    {...outline}
+                />
+            );
         case 'text':
             return (
                 <text

@@ -463,8 +463,7 @@ export function readShapeStyle(
 export function readShapeGeometry(value: unknown) {
     const s = record(value);
 
-    // Lines and pens are placed by their points; earlier versions also stored an
-    // unused `position` for them, which is dropped here.
+    // Lines are placed by their endpoints; paths use position + local points.
     switch (s.type) {
         case 'rectangle':
             return {
@@ -480,13 +479,12 @@ export function readShapeGeometry(value: unknown) {
                 size: size(s.size),
                 source: text(s.source)
             };
-        case 'ellipse': {
-            const radius = point(s.radius);
-            number(radius.x, 0);
-            number(radius.y, 0);
-
-            return { type: s.type, position: point(s.position), radius };
-        }
+        case 'ellipse':
+            return {
+                type: s.type,
+                position: point(s.position),
+                size: size(s.size)
+            };
 
         case 'line':
             return {
@@ -498,6 +496,7 @@ export function readShapeGeometry(value: unknown) {
         case 'path':
             return {
                 type: s.type,
+                position: point(s.position),
                 points: list(s.points, pathPoint),
                 ...(s.closed === true && { closed: true as const })
             };

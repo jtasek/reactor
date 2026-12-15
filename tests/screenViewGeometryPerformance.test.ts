@@ -407,15 +407,16 @@ it('keeps screen geometry cached while an unrelated canvas shape is resized or r
 it.each([
     { type: 'rectangle', position: { x: 9000, y: 0 }, size: { width: 100, height: 100 } },
     { type: 'image', position: { x: 9000, y: 0 }, size: { width: 100, height: 100 }, source: '' },
-    { type: 'ellipse', position: { x: 9050, y: 50 }, radius: { x: 50, y: 50 } },
-    { type: 'ellipse', position: { x: 9050, y: 50 }, radius: { x: 50, y: 30 } },
+    { type: 'ellipse', position: { x: 9000, y: 0 }, size: { width: 100, height: 100 } },
+    { type: 'ellipse', position: { x: 9000, y: 20 }, size: { width: 100, height: 60 } },
     { type: 'line', start: { x: 9000, y: 0 }, end: { x: 9100, y: 100 } },
     {
         type: 'path',
+        position: { x: 9000, y: 0 },
         points: [
-            { x: 9000, y: 0 },
-            { x: 9050, y: 80 },
-            { x: 9100, y: 100 }
+            { x: 0, y: 0 },
+            { x: 50, y: 80 },
+            { x: 100, y: 100 }
         ]
     },
     { type: 'text', position: { x: 9000, y: 20 }, value: 'Free label', fontSize: 16 }

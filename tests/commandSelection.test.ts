@@ -59,8 +59,8 @@ it('rejects rectangle-only edits on an ellipse', () => {
     const { store, run } = setup();
     store.actions.addShape({
         type: 'ellipse',
-        position: { x: 40, y: 40 },
-        radius: { x: 10, y: 10 }
+        position: { x: 30, y: 30 },
+        size: { width: 20, height: 20 }
     });
     const id = store.state.currentDocument.shapesIds.at(-1)!;
     store.actions.unselectShapes();
@@ -73,8 +73,8 @@ it('validates every selected shape before applying any edit', () => {
     const { store, run, id, shape } = setup();
     store.actions.addShape({
         type: 'ellipse',
-        position: { x: 40, y: 40 },
-        radius: { x: 10, y: 10 }
+        position: { x: 30, y: 30 },
+        size: { width: 20, height: 20 }
     });
     store.actions.selectShape(store.state.currentDocument.shapesIds.at(-1)!);
     store.actions.selectShape(id);

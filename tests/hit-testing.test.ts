@@ -43,8 +43,8 @@ describe('pressing shapes where they are drawn', () => {
     it('hits circles and ellipses inside their outline, not their bounding box corners', () => {
         const circle = setup({
             type: 'ellipse',
-            position: { x: 50, y: 50 },
-            radius: { x: 50, y: 50 }
+            position: { x: 0, y: 0 },
+            size: { width: 100, height: 100 }
         });
 
         expect(circle.pressAt(50, 95)).toBe(true);
@@ -52,8 +52,8 @@ describe('pressing shapes where they are drawn', () => {
 
         const ellipse = setup({
             type: 'ellipse',
-            position: { x: 100, y: 50 },
-            radius: { x: 100, y: 50 }
+            position: { x: 0, y: 0 },
+            size: { width: 200, height: 100 }
         });
 
         expect(ellipse.pressAt(190, 50)).toBe(true);
@@ -71,6 +71,7 @@ describe('pressing shapes where they are drawn', () => {
 
         const pen = setup({
             type: 'path',
+            position: { x: 0, y: 0 },
             points: [
                 { x: 0, y: 0 },
                 { x: 100, y: 0 },

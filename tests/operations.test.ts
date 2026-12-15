@@ -116,7 +116,7 @@ describe('applying operations', () => {
                     shape: {
                         type: 'ellipse',
                         position: { x: 0, y: 0 },
-                        radius: { x: 5, y: 5 },
+                        size: { width: 10, height: 10 },
                         fill: 'red'
                     }
                 }
@@ -132,7 +132,7 @@ describe('applying operations', () => {
                     shape: {
                         type: 'ellipse',
                         position: { x: 0, y: 0 },
-                        radius: { x: 5, y: 5 },
+                        size: { width: 10, height: 10 },
                         bindings: { fill: 'size' }
                     }
                 }

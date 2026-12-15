@@ -94,7 +94,6 @@ const CHANGEABLE_FIELDS = new Set([
     'position',
     'size',
     'cornerRadius',
-    'radius',
     'start',
     'end',
     'points',

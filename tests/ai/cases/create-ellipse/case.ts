@@ -10,8 +10,8 @@ export default defineCase({
                 shape: {
                     name: 'Card',
                     type: 'ellipse',
-                    position: { x: 100, y: 70 },
-                    radius: { x: 40, y: 20 },
+                    position: { x: 60, y: 50 },
+                    size: { width: 80, height: 40 },
                     fill: '#22aa88'
                 }
             }
@@ -22,8 +22,8 @@ export default defineCase({
         shapes: {
             Card: {
                 type: 'ellipse',
-                position: { x: 100, y: 70 },
-                radius: { x: 40, y: 20 },
+                position: { x: 60, y: 50 },
+                size: { width: 80, height: 40 },
                 fill: '#22aa88'
             }
         }

@@ -3,10 +3,10 @@ import { Pencil as PencilIcon } from 'lucide-react';
 import React, { FC } from 'react';
 
 import styles from '../../styles.css';
-import type { Command, PathPoint } from 'src/app/types';
+import type { Command, PathPoint, Point } from 'src/app/types';
 import type { Pointer } from 'src/events/types';
 import type { Tool } from 'src/tools/types';
-import { pathData } from 'src/app/pathGeometry';
+import { pathData, pathFromWorldPoints } from 'src/app/pathGeometry';
 import { smoothStroke } from 'src/app/pathSmoothing';
 import { usePointer } from 'src/app/hooks';
 import { Context } from 'src/app';
@@ -16,6 +16,7 @@ import { Context } from 'src/app';
 interface Props {
     closed?: true;
     name?: string;
+    position: Point;
     points: PathPoint[];
     selected: boolean;
     type: 'path';
@@ -23,20 +24,30 @@ interface Props {
 
 export const createPencilProps = ({ path }: Pointer, designMode = false): Props => {
     const name = designMode ? 'Pencil x' : undefined;
-    const points = path.map(({ x, y }) => ({ x, y }));
+    const { position, points } = pathFromWorldPoints(path.map(({ x, y }) => ({ x, y })));
 
     return {
         name,
+        position,
         points,
         selected: true,
         type: 'path'
     };
 };
 
-export const Path: FC<Props> = ({ closed, name, points, selected }) => {
+export const Path: FC<Props> = ({ closed, name, position, points, selected }) => {
     const className = selected ? `${styles.shape} ${styles.selected}` : styles.shape;
+    const transform =
+        position.x || position.y ? `translate(${position.x} ${position.y})` : undefined;
 
-    return <path className={className} data-cy={name} d={pathData({ points, closed })} />;
+    return (
+        <path
+            className={className}
+            data-cy={name}
+            transform={transform}
+            d={pathData({ points, closed })}
+        />
+    );
 };
 
 export const DesignPencil: FC = () => {
@@ -70,14 +81,14 @@ export const PencilCommand: Command = {
     canExecute: ({ state }) =>
         state.events.pointer.size.width > 0 || state.events.pointer.size.height > 0,
     execute: ({ actions, state }) => {
-        const shape = createPencilProps(state.events.pointer);
-        const points = smoothStroke(
-            shape.points,
+        const smoothed = smoothStroke(
+            state.events.pointer.path.map(({ x, y }) => ({ x, y })),
             state.tools.pencilSmoothing,
             state.currentDocument.camera.scale
         );
+        const { position, points } = pathFromWorldPoints(smoothed);
 
-        actions.drawShape({ ...shape, points });
+        actions.drawShape({ type: 'path', position, points, selected: true });
     },
     shouldDeactivate: function (context: Context): boolean {
         return !context.state.events.pointer.dragging;

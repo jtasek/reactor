@@ -12,7 +12,11 @@ const square = (x: number): ShapeInput => ({
     size: { width: 10, height: 10 }
 });
 
-const circle: ShapeInput = { type: 'ellipse', position: { x: 0, y: 0 }, radius: { x: 5, y: 5 } };
+const circle: ShapeInput = {
+    type: 'ellipse',
+    position: { x: 0, y: 0 },
+    size: { width: 10, height: 10 }
+};
 
 function setup() {
     const { store } = createTestStore();

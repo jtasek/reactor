@@ -40,16 +40,6 @@ export function box(shape: ShapeFields): Box | undefined {
     const position = xy(shape.position);
 
     switch (shape.type) {
-        case 'ellipse': {
-            const radius = xy(shape.radius);
-
-            return {
-                left: position.x - radius.x,
-                top: position.y - radius.y,
-                width: radius.x * 2,
-                height: radius.y * 2
-            };
-        }
         case 'line': {
             const start = xy(shape.start);
             const end = xy(shape.end);
@@ -59,6 +49,23 @@ export function box(shape: ShapeFields): Box | undefined {
                 top: Math.min(start.y, end.y),
                 width: Math.abs(end.x - start.x),
                 height: Math.abs(end.y - start.y)
+            };
+        }
+        case 'path': {
+            if (!Array.isArray(shape.points) || shape.points.length === 0) {
+                return undefined;
+            }
+            const points = shape.points.map(xy);
+            const left = Math.min(...points.map((point) => point.x));
+            const top = Math.min(...points.map((point) => point.y));
+            const right = Math.max(...points.map((point) => point.x));
+            const bottom = Math.max(...points.map((point) => point.y));
+
+            return {
+                left: position.x + left,
+                top: position.y + top,
+                width: right - left,
+                height: bottom - top
             };
         }
         case 'text': {
@@ -140,7 +147,7 @@ export interface Property extends Term<PropertyId> {
     show?: (value: string | number) => string;
 }
 
-const sized = new Set(['rectangle', 'image', 'instance']);
+const sized = new Set(['rectangle', 'ellipse', 'image', 'instance']);
 const stroked = new Set(['rectangle', 'ellipse', 'path', 'line']);
 const positive = (value: string | number) => (typeof value === 'number' && value > 0 ? value : 0);
 
@@ -164,20 +171,12 @@ const dimension = (axis: 'width' | 'height', phrases: string[]): Property => ({
     phrases,
     kind: 'number',
     step: STEPS.size,
-    read: (shape) =>
-        sized.has(String(shape.type)) || shape.type === 'ellipse'
-            ? round(box(shape)?.[axis] ?? 0)
-            : undefined,
+    read: (shape) => (sized.has(String(shape.type)) ? round(box(shape)?.[axis] ?? 0) : undefined),
     write: (shape, value) => {
         const length = positive(value);
 
         if (!length) {
             return undefined;
-        }
-        if (shape.type === 'ellipse') {
-            return {
-                radius: { ...xy(shape.radius), [axis === 'width' ? 'x' : 'y']: length / 2 }
-            };
         }
 
         return sized.has(String(shape.type)) && shape.size

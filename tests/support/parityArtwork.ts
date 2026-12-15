@@ -78,8 +78,8 @@ export function parityArtworkDocument() {
     add('ellipse', {
         type: 'ellipse',
         parentFrameId: 'art',
-        position: { x: 320, y: 60 },
-        radius: { x: 40, y: 20 },
+        position: { x: 280, y: 40 },
+        size: { width: 80, height: 40 },
         rotation: 45,
         fill: '#00aa00'
     });
@@ -100,11 +100,12 @@ export function parityArtworkDocument() {
     add('path', {
         type: 'path',
         parentFrameId: 'art',
+        position: { x: 20, y: 160 },
         points: [
-            { x: 20, y: 160 },
-            { x: 60, y: 200 },
-            { x: 100, y: 170 },
-            { x: 140, y: 210 }
+            { x: 0, y: 0 },
+            { x: 40, y: 40 },
+            { x: 80, y: 10 },
+            { x: 120, y: 50 }
         ],
         stroke: '#5500aa',
         opacity: 0.7
@@ -112,10 +113,11 @@ export function parityArtworkDocument() {
     add('curve', {
         type: 'path',
         parentFrameId: 'art',
+        position: { x: 200, y: 160 },
         points: [
-            { x: 200, y: 160, out: { x: 220, y: 130 } },
-            { x: 260, y: 200, in: { x: 240, y: 220 } },
-            { x: 300, y: 160 }
+            { x: 0, y: 0, out: { x: 20, y: -30 } },
+            { x: 60, y: 40, in: { x: 40, y: 60 } },
+            { x: 100, y: 0 }
         ],
         closed: true,
         fill: '#ffcc00',

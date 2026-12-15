@@ -11,11 +11,12 @@ const shapes: ShapeInput[] = [
         size: { width: 40, height: 20 },
         source: 'image.png'
     },
-    { type: 'ellipse', position: { x: 50, y: 50 }, radius: { x: 10, y: 10 } },
-    { type: 'ellipse', position: { x: 50, y: 50 }, radius: { x: 20, y: 10 } },
+    { type: 'ellipse', position: { x: 40, y: 40 }, size: { width: 20, height: 20 } },
+    { type: 'ellipse', position: { x: 30, y: 40 }, size: { width: 40, height: 20 } },
     { type: 'line', start: { x: 0, y: 0 }, end: { x: 40, y: 30 } },
     {
         type: 'path',
+        position: { x: 0, y: 0 },
         points: [
             { x: 0, y: 0 },
             { x: 10, y: 20 },

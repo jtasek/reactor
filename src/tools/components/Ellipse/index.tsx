@@ -3,7 +3,7 @@ import { Ellipse as EllipseIcon } from 'lucide-react';
 import React, { FC } from 'react';
 
 import styles from '../../styles.css';
-import type { Command, Point } from 'src/app/types';
+import type { Command, Point, Size } from 'src/app/types';
 import type { Tool } from 'src/tools/types';
 import { Pointer } from 'src/events/types';
 import { useAppState, usePointer } from 'src/app/hooks';
@@ -24,17 +24,17 @@ import { Context } from 'src/app';
 interface Props {
     name?: string;
     position: Point;
-    radius: Point;
+    size: Size;
     selected: boolean;
     type: 'ellipse';
 }
 
-export const createEllipseProps = ({ center, size }: Pointer, designMode = false): Props => {
+export const createEllipseProps = ({ topLeft, size }: Pointer, designMode = false): Props => {
     const name = designMode ? 'Ellipse x' : undefined;
 
     return {
-        position: center,
-        radius: { x: size.width / 2, y: size.height / 2 },
+        position: topLeft,
+        size,
         name,
         selected: true,
         type: 'ellipse'
@@ -58,17 +58,19 @@ export const DesignEllipse: FC = () => {
     );
 };
 
-export const Ellipse: FC<Props> = ({ name, position, radius, selected }) => {
+export const Ellipse: FC<Props> = ({ name, position, size, selected }) => {
     const className = selected ? `${styles.shape} ${styles.selected}` : styles.shape;
+    const rx = size.width / 2;
+    const ry = size.height / 2;
 
     return (
         <ellipse
             className={className}
-            cx={position.x}
-            cy={position.y}
+            cx={position.x + rx}
+            cy={position.y + ry}
             data-cy={name}
-            rx={radius.x}
-            ry={radius.y}
+            rx={rx}
+            ry={ry}
         />
     );
 };

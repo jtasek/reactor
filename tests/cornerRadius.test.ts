@@ -75,7 +75,7 @@ describe('corner radius', () => {
         const circle = createShape({
             type: 'ellipse',
             position: { x: 0, y: 0 },
-            radius: { x: 5, y: 5 },
+            size: { width: 10, height: 10 },
             order: 'a0',
             name: 'shape'
         });

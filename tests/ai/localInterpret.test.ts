@@ -20,8 +20,8 @@ const shapes = {
     dot: {
         type: 'ellipse',
         name: 'Dot',
-        position: { x: 300, y: 100 },
-        radius: { x: 20, y: 20 },
+        position: { x: 280, y: 80 },
+        size: { width: 40, height: 40 },
         fill: '#e5484d'
     },
     title: {
@@ -103,9 +103,9 @@ describe('properties of the selection', () => {
             card: { fill: '#8e4ec6' },
             title: { fontColor: '#8e4ec6' }
         });
-        expect(changes('width 80', ['dot'])).toEqual({ dot: { radius: { x: 40, y: 20 } } });
-        // X and Y are the box's corner, as in the Inspector.
-        expect(changes('x 100 y 200', ['dot'])).toEqual({ dot: { position: { x: 120, y: 220 } } });
+        expect(changes('width 80', ['dot'])).toEqual({ dot: { size: { width: 80, height: 40 } } });
+        // X and Y are the box's top-left corner, as in the Inspector.
+        expect(changes('x 100 y 200', ['dot'])).toEqual({ dot: { position: { x: 100, y: 200 } } });
     });
 
     it('takes percent for opacity and words for weights', () => {
@@ -120,7 +120,7 @@ describe('properties of the selection', () => {
         });
         expect(changes('make it bigger', ['card', 'dot', 'title'])).toEqual({
             card: { size: { width: 125, height: 50 } },
-            dot: { radius: { x: 25, y: 25 } },
+            dot: { size: { width: 50, height: 50 } },
             title: { fontSize: 30 }
         });
         expect(changes('increase font size by 4', ['title'])).toEqual({ title: { fontSize: 28 } });
@@ -178,10 +178,10 @@ describe('what a request is about', () => {
 describe('arranging', () => {
     it('aligns to an edge of the selection', () => {
         expect(changes('align top', ['card', 'dot'])).toEqual({
-            dot: { position: { x: 300, y: 30 } }
+            dot: { position: { x: 280, y: 10 } }
         });
         expect(changes('algin left', ['card', 'dot'])).toEqual({
-            dot: { position: { x: 30, y: 100 } }
+            dot: { position: { x: 10, y: 80 } }
         });
         expect(read('align', ['card', 'dot']).text).toContain('Say which edge');
         expect(read('align top', ['card']).text).toContain('two or more');
@@ -190,7 +190,7 @@ describe('arranging', () => {
     it('spaces three or more shapes equally', () => {
         // Card ends at 110 and rectangle-1 starts at 500: the dot, 40 wide, goes in the middle.
         expect(changes('distribute horizontally', ['card', 'dot', 'plain'])).toEqual({
-            dot: { position: { x: 305, y: 100 } }
+            dot: { position: { x: 285, y: 80 } }
         });
     });
 
@@ -201,6 +201,29 @@ describe('arranging', () => {
         expect(changes('move to 100, 200', ['card'])).toEqual({
             card: { position: { x: 100, y: 200 } }
         });
+        expect(
+            interpret('align right', {
+                selection: ['card', 'stroke'],
+                shapes: {
+                    card: shapes.card,
+                    stroke: {
+                        type: 'path',
+                        name: 'Stroke',
+                        position: { x: 200, y: 40 },
+                        points: [
+                            { x: 0, y: 0 },
+                            { x: 50, y: 20 }
+                        ]
+                    }
+                }
+            }).operations
+        ).toEqual([
+            {
+                op: 'updateShape',
+                shape: 'card',
+                changes: { position: { x: 150, y: 10 } }
+            }
+        ]);
     });
 
     it('duplicates, groups and ungroups', () => {
@@ -225,7 +248,7 @@ describe('adding', () => {
         expect(read('add 3 circels opacity 50%').operations).toMatchObject(
             Array(3).fill({
                 op: 'addShape',
-                shape: { type: 'ellipse', radius: { x: 32, y: 32 }, opacity: 0.5 }
+                shape: { type: 'ellipse', size: { width: 64, height: 64 }, opacity: 0.5 }
             })
         );
         expect(read('add text "Hello" font size 32 bold').operations).toMatchObject([

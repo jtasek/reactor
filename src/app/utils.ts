@@ -48,39 +48,25 @@ export function getDistance(p1: Point, p2: Point): number {
     return Math.hypot(Math.abs(p2.x - p1.x), Math.abs(p2.y - p1.y));
 }
 
-export function getRectBoundingBox(rectangle: Pick<Rectangle | Image, 'position' | 'size'>): Box {
-    const topLeft = { ...rectangle.position };
+export function getRectBoundingBox(
+    shape: Pick<Rectangle | Image | Ellipse, 'position' | 'size'>
+): Box {
+    const topLeft = { ...shape.position };
     const bottomRight = {
-        x: rectangle.position.x + rectangle.size.width,
-        y: rectangle.position.y + rectangle.size.height
+        x: shape.position.x + shape.size.width,
+        y: shape.position.y + shape.size.height
     };
 
     return {
         topLeft,
         bottomRight,
-        width: rectangle.size.width,
-        height: rectangle.size.height
+        width: shape.size.width,
+        height: shape.size.height
     };
 }
 
-export function getEllipseBoundingBox(ellipse: Pick<Ellipse, 'position' | 'radius'>): Box {
-    const topLeft = {
-        x: ellipse.position.x - ellipse.radius.x,
-        y: ellipse.position.y - ellipse.radius.y
-    };
-    const bottomRight = {
-        x: ellipse.position.x + ellipse.radius.x,
-        y: ellipse.position.y + ellipse.radius.y
-    };
-    const width = ellipse.radius.x * 2;
-    const height = ellipse.radius.y * 2;
-
-    return {
-        topLeft,
-        bottomRight,
-        width,
-        height
-    };
+export function getEllipseBoundingBox(ellipse: Pick<Ellipse, 'position' | 'size'>): Box {
+    return getRectBoundingBox(ellipse);
 }
 
 export function getLineBoundingBox(line: Pick<Line, 'start' | 'end'>): Box {
@@ -98,13 +84,13 @@ export function getLineBoundingBox(line: Pick<Line, 'start' | 'end'>): Box {
     return { topLeft, bottomRight, height, width };
 }
 
-export function getPathBoundingBox(path: Pick<Path, 'points' | 'closed'>) {
+export function getPathBoundingBox(path: Pick<Path, 'position' | 'points' | 'closed'>) {
     const points = pathOutline(path);
 
     if (points.length === 0) {
         return {
-            topLeft: { x: 0, y: 0 },
-            bottomRight: { x: 0, y: 0 },
+            topLeft: { ...path.position },
+            bottomRight: { ...path.position },
             width: 0,
             height: 0
         };
@@ -125,8 +111,8 @@ export function getPathBoundingBox(path: Pick<Path, 'points' | 'closed'>) {
         }
     );
 
-    const topLeft = { x: minX, y: minY };
-    const bottomRight = { x: maxX, y: maxY };
+    const topLeft = { x: path.position.x + minX, y: path.position.y + minY };
+    const bottomRight = { x: path.position.x + maxX, y: path.position.y + maxY };
     const width = maxX - minX;
     const height = maxY - minY;
 
@@ -236,7 +222,7 @@ export function shapeGeometry(shape: Shape): ShapeInput {
             return {
                 type: shape.type,
                 position: { ...shape.position },
-                radius: { ...shape.radius }
+                size: { ...shape.size }
             };
         case 'line':
             return {
@@ -248,6 +234,7 @@ export function shapeGeometry(shape: Shape): ShapeInput {
         case 'path':
             return {
                 type: shape.type,
+                position: { ...shape.position },
                 points: mapPathPoints(shape.points, (point) => ({ ...point })),
                 ...(shape.closed && { closed: shape.closed })
             };

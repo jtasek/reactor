@@ -872,9 +872,10 @@ it('moves line and pen geometry without changing the snapshots used by later mov
     });
     store.actions.addShape({
         type: 'path',
+        position: { x: 130, y: 110 },
         points: [
-            { x: 130, y: 110 },
-            { x: 150, y: 140 }
+            { x: 0, y: 0 },
+            { x: 20, y: 30 }
         ],
         parentFrameId: root,
         selected: false,
@@ -905,9 +906,10 @@ it('moves line and pen geometry without changing the snapshots used by later mov
         end: { x: 220, y: 160 }
     });
     expect(document.shapes[penId]).toMatchObject({
+        position: { x: 190, y: 140 },
         points: [
-            { x: 190, y: 140 },
-            { x: 210, y: 170 }
+            { x: 0, y: 0 },
+            { x: 20, y: 30 }
         ],
         bounds: { topLeft: { x: 190, y: 140 }, bottomRight: { x: 210, y: 170 } }
     });

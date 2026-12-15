@@ -21,7 +21,8 @@ for (const template of [false, true]) {
         await pointer(page, 'pointerup', { x: 1050, y: 550 });
         const stroke = shapes(page).locator('path[data-cy]').last();
         await expect(stroke).toBeVisible();
-        const before = await stroke.getAttribute('d');
+        const beforeTransform = await stroke.getAttribute('transform');
+        const beforeD = await stroke.getAttribute('d');
         const at = await stroke.evaluate((element) => {
             const stroke = element as SVGPathElement;
             const box = stroke.getBBox();
@@ -36,7 +37,8 @@ for (const template of [false, true]) {
         await page.mouse.down();
         await page.mouse.move(at.x + 40, at.y + 30, { steps: 4 });
         await page.mouse.up();
-        await expect(stroke).not.toHaveAttribute('d', before!);
+        await expect(stroke).not.toHaveAttribute('transform', beforeTransform!);
+        await expect(stroke).toHaveAttribute('d', beforeD!);
         expect(errors).toEqual([]);
     });
 }

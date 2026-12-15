@@ -276,9 +276,16 @@ const SHAPE = {
         ),
         shapeKind(
             'ellipse',
-            { position: point, radius: point },
-            ['position', 'radius'],
-            'position is the center; radius holds the horizontal and vertical radii, equal for a circle.'
+            {
+                position: point,
+                size: {
+                    type: 'object',
+                    properties: { width: { type: 'number' }, height: { type: 'number' } },
+                    required: ['width', 'height']
+                }
+            },
+            ['position', 'size'],
+            'position is the top left corner; equal width and height make a circle.'
         ),
         shapeKind(
             'line',
@@ -289,6 +296,7 @@ const SHAPE = {
         shapeKind(
             'path',
             {
+                position: point,
                 points: {
                     type: 'array',
                     items: {
@@ -299,8 +307,8 @@ const SHAPE = {
                 },
                 closed: { type: 'boolean', enum: [true] }
             },
-            ['points'],
-            "Straight between points; a point's in/out handles curve the segments into and out of it. closed joins the last point to the first."
+            ['position', 'points'],
+            'points and their in/out handles are in local coordinates relative to position. closed joins the last point to the first.'
         ),
         shapeKind(
             'text',
@@ -382,7 +390,7 @@ SHAPE.anyOf.forEach(({ properties }) =>
 const ADD_SHAPE = {
     type: 'object',
     description:
-        'Rectangle: top-left position and size. Ellipse (also a circle): center position and radius. Line: start/end. Path: points. Text: position/value. Instance: componentId/position.',
+        'Rectangle and Ellipse (also a circle): top-left position and size. Line: start/end. Path: position and local points. Text: position/value. Instance: componentId/position.',
     properties: {
         ...SHAPE_CHANGES,
         type: {
@@ -392,7 +400,8 @@ const ADD_SHAPE = {
         componentId: { type: 'string' },
         position: {
             ...point,
-            description: 'Required for text, instance, rectangle and ellipse. Supply both x and y.'
+            description:
+                'Required for text, instance, rectangle, ellipse and path. Supply both x and y.'
         }
     },
     required: ['type']

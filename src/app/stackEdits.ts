@@ -154,13 +154,15 @@ function applyPlacement(original: Shape, shape: Shape) {
             break;
         case 'path':
             Object.assign(original, {
+                position: shape.position,
                 points: shape.points,
                 bounds: shape.bounds,
                 bindings: shape.bindings
             });
             break;
         case 'rectangle':
-            if (original.type === 'rectangle') {
+        case 'ellipse':
+            if (original.type === shape.type) {
                 unbindEditedProperties(
                     shape,
                     (['width', 'height'] as const).filter(
@@ -176,7 +178,6 @@ function applyPlacement(original: Shape, shape: Shape) {
             });
             break;
         case 'image':
-        case 'ellipse':
         case 'text':
         case 'instance':
             Object.assign(original, {

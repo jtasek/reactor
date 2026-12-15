@@ -196,11 +196,10 @@ export interface Image extends ShapeBase {
     source: string;
 }
 
-/** `position` is the center. */
 export interface Ellipse extends ShapeBase {
     type: 'ellipse';
     position: Point;
-    radius: Point;
+    size: Size;
 }
 
 export interface Line extends ShapeBase {
@@ -217,9 +216,13 @@ export interface PathPoint extends Point {
     out?: Point;
 }
 
-/** Straight between points without handles, curved where a handle bends it. */
+/**
+ * Straight between points without handles, curved where a handle bends it.
+ * `points` and their `in`/`out` handles are in local coordinates relative to `position`.
+ */
 export interface Path extends ShapeBase {
     type: 'path';
+    position: Point;
     points: PathPoint[];
     /** Joins the last point back to the first, enclosing an area a fill colors. */
     closed?: true;
