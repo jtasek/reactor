@@ -51,6 +51,23 @@ export function box(shape: ShapeFields): Box | undefined {
                 height: Math.abs(end.y - start.y)
             };
         }
+        case 'path': {
+            if (!Array.isArray(shape.points) || shape.points.length === 0) {
+                return undefined;
+            }
+            const points = shape.points.map(xy);
+            const left = Math.min(...points.map((point) => point.x));
+            const top = Math.min(...points.map((point) => point.y));
+            const right = Math.max(...points.map((point) => point.x));
+            const bottom = Math.max(...points.map((point) => point.y));
+
+            return {
+                left: position.x + left,
+                top: position.y + top,
+                width: right - left,
+                height: bottom - top
+            };
+        }
         case 'text': {
             const size = number(shape.fontSize, TEXT.fontSize);
             const lines = String(shape.value ?? '').split('\n');

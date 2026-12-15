@@ -201,6 +201,29 @@ describe('arranging', () => {
         expect(changes('move to 100, 200', ['card'])).toEqual({
             card: { position: { x: 100, y: 200 } }
         });
+        expect(
+            interpret('align right', {
+                selection: ['card', 'stroke'],
+                shapes: {
+                    card: shapes.card,
+                    stroke: {
+                        type: 'path',
+                        name: 'Stroke',
+                        position: { x: 200, y: 40 },
+                        points: [
+                            { x: 0, y: 0 },
+                            { x: 50, y: 20 }
+                        ]
+                    }
+                }
+            }).operations
+        ).toEqual([
+            {
+                op: 'updateShape',
+                shape: 'card',
+                changes: { position: { x: 150, y: 10 } }
+            }
+        ]);
     });
 
     it('duplicates, groups and ungroups', () => {
