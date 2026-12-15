@@ -47,8 +47,8 @@ export function parityArtworkDocument() {
         fontSize: 12,
         fontWeight: 700,
         rotation: 15,
-        bindings: { fontColor: 'ink' },
-        fontColor: '#112233'
+        bindings: { fill: 'ink' },
+        fill: '#112233'
     });
     add('card-back', {
         type: 'rectangle',
@@ -167,8 +167,8 @@ export function parityArtworkDocument() {
         position: { x: 40, y: 500 },
         value: 'Dark panel',
         fontSize: 16,
-        fontColor: '#112233',
-        bindings: { fontColor: 'ink', fontSize: 'font' }
+        fill: '#112233',
+        bindings: { fill: 'ink', fontSize: 'font' }
     });
     add('dark-card', {
         type: 'instance',

@@ -91,7 +91,6 @@ const FIELD_PROPERTIES: Record<string, string[]> = {
     cornerRadius: ['cornerRadius'],
     fill: ['fill'],
     stroke: ['stroke'],
-    fontColor: ['fontColor'],
     value: ['text'],
     template: ['text'],
     fontSize: ['fontSize']

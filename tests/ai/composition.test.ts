@@ -97,7 +97,7 @@ it('compiles every control with its actual public property IDs and keeps accepta
     ]);
     expect(shapes[0]).toMatchObject({ bindings: { fill: 'surface' } });
     const title = shapes.find((shape) => shape.type === 'text')!;
-    expect(title).toMatchObject({ bindings: { fontColor: 'ink' }, wrapWidth: 272 });
+    expect(title).toMatchObject({ bindings: { fill: 'ink' }, wrapWidth: 272 });
     if (title.type !== 'text') {
         throw new Error('Expected title');
     }
@@ -314,7 +314,7 @@ it('binds a palette color to the alias rather than the primitive it points at', 
     const context = documentContext({ ...document, selectedShapesIds: [] });
     const operations = readOperations(composition(), [], context);
     const title = operations.find((op) => op.op === 'addShape' && op.shape.type === 'text');
-    expect(title).toMatchObject({ shape: { bindings: { fontColor: 'text' } } });
+    expect(title).toMatchObject({ shape: { bindings: { fill: 'text' } } });
 
     // Two aliases of one primitive are still a choice for the model.
     document.variables.heading = { ...document.variables.text, id: 'heading', name: 'Heading' };

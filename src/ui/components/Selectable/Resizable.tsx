@@ -152,7 +152,7 @@ const ShapeHandles: FC<Props> = ({ shape }) => {
                 owner={{ shapeId: shape.id }}
                 activeHandle={activeHandle}
                 rotateActive={rotateActive}
-                resizeHandles={shape.type !== 'instance'}
+                resizeHandles={true}
             />
             {shape.type === 'rectangle' && (
                 <RadiusHandles rectangle={shape} activeCorner={activeCorner} />

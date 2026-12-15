@@ -111,7 +111,7 @@
                 "type": "content_block_delta",
                 "delta": {
                     "type": "input_json_delta",
-                    "partial_json": "{\"x\":92,\"y\":102},\"value\":\"Sign in\",\"fontSize\":16,\"fontColor\":\"#ffffff\"}}"
+                    "partial_json": "{\"x\":92,\"y\":102},\"value\":\"Sign in\",\"fontSize\":16,\"fill\":\"#ffffff\"}}"
                 },
                 "index": 3
             },

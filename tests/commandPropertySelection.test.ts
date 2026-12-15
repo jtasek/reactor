@@ -57,7 +57,7 @@ it('edits text and font styling and removes its old text binding', () => {
     expect(shape()).toMatchObject({
         value: 'Continue shopping',
         fontSize: 18,
-        fontColor: '#123456'
+        fill: '#123456'
     });
     expect(shape().bindings?.text).toBeUndefined();
     const editor = editorForInput('text="Continue shopping" fs=18')!;

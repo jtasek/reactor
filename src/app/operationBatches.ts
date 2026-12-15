@@ -101,7 +101,7 @@ const CHANGEABLE_FIELDS = new Set([
     'template',
     'fontSize',
     'fontWeight',
-    'fontColor',
+    'sizingMode',
     'overrides',
     'dataList'
 ]);

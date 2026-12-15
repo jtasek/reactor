@@ -2,7 +2,7 @@ import React, { CSSProperties, FC } from 'react';
 import { borderStyleVariables } from 'src/app/border';
 import type { Document, InstanceShape, Shape, VariableContext } from 'src/app/types';
 import type { ComponentSource } from 'src/app/componentSource';
-import { instanceComponent, instanceSource } from 'src/app/componentSource';
+import { instanceComponent, instanceSource, instanceTransform } from 'src/app/componentSource';
 import { applyInstanceOverrides } from 'src/app/componentProps';
 import { boxCenter, getShapeBounds } from 'src/app/utils';
 import { themeColors } from 'src/app/themeColors';
@@ -59,11 +59,9 @@ export const Instance: FC<Props> = ({
 
     const component = instanceComponent(document, instance);
     const ancestorComponentIds = new Set(ancestors).add(component?.id ?? instance.componentId);
-    const offsetX = instance.position.x - source.box.topLeft.x;
-    const offsetY = instance.position.y - source.box.topLeft.y;
 
     return (
-        <g transform={`translate(${offsetX} ${offsetY})`}>
+        <g transform={instanceTransform(instance, source)}>
             {source.shapes.map((member: Shape) => {
                 const painted = themeColors(drawnMember(member), document, theme);
                 const shape =

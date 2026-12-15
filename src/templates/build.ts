@@ -70,7 +70,7 @@ export function buildStarterTemplate(
             value,
             position: { x: INSET, y },
             fontSize,
-            fontColor: color,
+            fill: color,
             wrapWidth: CONTENT_WIDTH,
             parentFrameId
         });
@@ -90,7 +90,7 @@ export function buildStarterTemplate(
             value: name,
             position: { x: 16, y: 30 },
             fontSize: 16,
-            fontColor: role === 'button' ? WHITE : MUTED,
+            fill: role === 'button' ? WHITE : MUTED,
             // A field shows its hint; its label is drawn above it on the screen and only named here.
             ...(role === 'input' ? { visible: false } : {})
         });
@@ -102,7 +102,7 @@ export function buildStarterTemplate(
                       value: 'Placeholder',
                       position: { x: 16, y: 30 },
                       fontSize: 16,
-                      fontColor: MUTED
+                      fill: MUTED
                   })
                 : undefined;
         const id = newId();
@@ -150,7 +150,7 @@ export function buildStarterTemplate(
             position: { x: 16, y: 30 },
             fontSize: 16,
             fontWeight: 600,
-            fontColor: INK
+            fill: INK
         });
         const detail = add({
             type: 'text',
@@ -158,7 +158,7 @@ export function buildStarterTemplate(
             value: 'Detail',
             position: { x: 16, y: 54 },
             fontSize: 14,
-            fontColor: MUTED
+            fill: MUTED
         });
         const id = newId();
         components[id] = createComponent({

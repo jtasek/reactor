@@ -9,9 +9,9 @@ export function prototypeDocument() {
     for (const id of ['caption', 'field', 'title']) {
         const shape = document.shapes[id];
         if (shape.type === 'text') {
-            shape.fontColor = '#112233';
+            shape.fill = '#112233';
             shape.fontSize = 16;
-            shape.bindings = { fontColor: 'ink', fontSize: 'font' };
+            shape.bindings = { fill: 'ink', fontSize: 'font' };
         }
     }
     document.frames.view.position = { x: 400, y: 200 };

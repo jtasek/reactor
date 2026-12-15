@@ -18,7 +18,7 @@ it('editing a typed parameter preserves the remaining arguments and quoted text'
     const editor = editorForInput('text text="Welcome home" fs=20 name="Heading" fill=#3366ff')!;
     editor.values.fontSize = '24';
     expect(creationOperation(editorInput(editor), { x: 0, y: 0 })).toMatchObject({
-        shape: { value: 'Welcome home', fontSize: 24, name: 'Heading', fontColor: '#3366ff' }
+        shape: { value: 'Welcome home', fontSize: 24, name: 'Heading', fill: '#3366ff' }
     });
 });
 

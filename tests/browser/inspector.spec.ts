@@ -293,10 +293,10 @@ test('a text’s font color is picked in the text section and colors its letters
     const letters = page.locator('svg#surface text', { hasText: 'hello' });
     const fill = () => letters.evaluate((element) => getComputedStyle(element).fill);
 
-    await field(page, 'Font color').fill('#cc0000');
+    await field(page, 'Fill').fill('#cc0000');
     await expect.poll(fill).toBe('rgb(204, 0, 0)');
 
-    await page.getByRole('button', { name: 'No font color', exact: true }).click();
+    await page.getByRole('button', { name: 'No fill', exact: true }).click();
     await expect.poll(fill).toBe('rgb(0, 0, 0)');
 });
 

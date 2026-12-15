@@ -101,7 +101,7 @@ describe('properties of the selection', () => {
         expect(changes('radius 50', ['card', 'dot'])).toEqual({ card: { cornerRadius: 50 } });
         expect(changes('make them purple', ['card', 'title'])).toEqual({
             card: { fill: '#8e4ec6' },
-            title: { fontColor: '#8e4ec6' }
+            title: { fill: '#8e4ec6' }
         });
         expect(changes('width 80', ['dot'])).toEqual({ dot: { size: { width: 80, height: 40 } } });
         // X and Y are the box's top-left corner, as in the Inspector.
@@ -134,7 +134,7 @@ describe('properties of the selection', () => {
         });
         expect(changes('rename to Big card', ['card'])).toEqual({ card: { name: 'Big card' } });
         expect(changes('make the text red', ['title'])).toEqual({
-            title: { fontColor: '#e5484d' }
+            title: { fill: '#e5484d' }
         });
     });
 

@@ -120,7 +120,6 @@ export type PropertyId =
     | 'name'
     | 'value'
     | 'fill'
-    | 'fontColor'
     | 'stroke'
     | 'fontSize'
     | 'fontWeight'
@@ -152,7 +151,7 @@ const stroked = new Set(['rectangle', 'ellipse', 'path', 'line']);
 const positive = (value: string | number) => (typeof value === 'number' && value > 0 ? value : 0);
 
 const color = (
-    id: 'fill' | 'fontColor' | 'stroke',
+    id: 'fill' | 'stroke',
     label: string,
     phrases: string[],
     applies: (shape: ShapeFields) => boolean
@@ -229,18 +228,13 @@ export const PROPERTIES: Property[] = [
             shape.type === 'text' && String(value).trim() ? { value: String(value) } : undefined
     },
     color(
-        'fontColor',
-        'font color',
-        ['font color', 'text color', 'color', 'colour', 'fc'],
-        (shape) => shape.type === 'text'
-    ),
-    color(
         'fill',
         'fill',
-        ['fill', 'background', 'color', 'colour', 'bg'],
+        ['fill', 'background', 'color', 'colour', 'bg', 'font color', 'text color', 'fc'],
         (shape) =>
             shape.type === 'rectangle' ||
             shape.type === 'ellipse' ||
+            shape.type === 'text' ||
             (shape.type === 'path' && shape.closed === true)
     ),
     color('stroke', 'stroke', ['stroke', 'outline', 'border', 'line color'], (shape) =>

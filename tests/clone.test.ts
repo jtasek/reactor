@@ -128,7 +128,7 @@ it('preserves styling, borders, box model, bindings, templates, and independent 
         position: { x: 10, y: 80 },
         value: 'Hello',
         fontSize: 16,
-        fontColor: '#222222',
+        fill: '#222222',
         template: 'Hi ${Brand}',
         selected: true
     });
@@ -153,7 +153,7 @@ it('preserves styling, borders, box model, bindings, templates, and independent 
         bindings: { fill: brand }
     });
     expect(textClone).toMatchObject({
-        fontColor: '#222222',
+        fill: '#222222',
         template: 'Hi ${Brand}'
     });
 });

@@ -31,13 +31,13 @@ export function selectionOperations(
     const values = binding ? {} : readParameters(` ${input.trim().replace(/^move\s+/i, '')}`);
     const allowed = moving
         ? ['x', 'y']
-        : ['width', 'height', 'radius', 'fill', 'stroke', 'fontColor', 'value', 'fontSize'];
+        : ['width', 'height', 'radius', 'fill', 'stroke', 'value', 'fontSize'];
     const entries = Object.entries(values).map(([key, text]) => {
         if (!allowed.includes(key)) {
             throw new Error(`Unknown parameter ${key}. Available: ${allowed.join(', ')}.`);
         }
 
-        if (['fill', 'stroke', 'fontColor'].includes(key)) {
+        if (['fill', 'stroke'].includes(key)) {
             if (!isHexColor(text)) {
                 throw new Error(`${key} must be a six-digit hex color, such as #3366ff.`);
             }

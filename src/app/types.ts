@@ -152,10 +152,8 @@ export interface ShapeBase {
     bindings?: Record<string, string>;
     bounds?: Box;
     description?: string;
-    /** The color it is filled with, as `#rrggbb`; unfilled when unset. */
+    /** The color it is filled with (or text color for text shapes), as `#rrggbb`; unfilled when unset. */
     fill?: string;
-    /** A text's color for its letters, as `#rrggbb`; the default when unset. */
-    fontColor?: string;
     id: string;
     locked: boolean;
     name: string;
@@ -228,6 +226,9 @@ export interface Path extends ShapeBase {
     closed?: true;
 }
 
+/** How a text shape sizes itself horizontally and vertically. */
+export type TextSizingMode = 'auto-width' | 'auto-height' | 'fixed';
+
 /** `position` is the left end of the text baseline. */
 export interface Text extends ShapeBase {
     type: 'text';
@@ -239,6 +240,8 @@ export interface Text extends ShapeBase {
     fontWeight?: number;
     /** Optional wrapping limit in canvas units; zero/absent keeps single-line behavior. */
     wrapWidth?: number;
+    /** Explicit sizing mode; absent infers auto-height when `wrapWidth > 0`, else auto-width. */
+    sizingMode?: TextSizingMode;
     /** Local measured lines, never serialized or shared. */
     textLayout?: { lines: string[]; lineHeight: number };
 }
@@ -275,6 +278,8 @@ export interface InstanceShape extends ShapeBase {
     type: 'instance';
     componentId: string;
     position: Point;
+    /** Optional overridden size; absent uses the component source's intrinsic bounds. */
+    size?: Size;
     overrides: Record<string, PropertyValue | { variableId: string }>;
 }
 

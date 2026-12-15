@@ -36,8 +36,8 @@ export const EDIT_ACTIONS = [
     {
         id: 'edit text',
         name: 'Edit text',
-        description: 'Set text, font size and font color',
-        keys: ['value', 'fontSize', 'fontColor']
+        description: 'Set text, font size and fill color',
+        keys: ['value', 'fontSize', 'fill']
     },
     {
         id: 'bind variable',
@@ -72,7 +72,6 @@ export const parameterLabel = (key: string) =>
         fontSize: 'Font size',
         fill: 'Fill',
         stroke: 'Stroke',
-        fontColor: 'Font color',
         property: 'Property',
         variable: 'Variable',
         name: 'Name'

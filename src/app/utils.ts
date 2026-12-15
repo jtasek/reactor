@@ -165,7 +165,12 @@ export function getBoundingBox(shape: ShapeInput): Box {
         case 'image':
             return getRectBoundingBox(shape);
         case 'instance':
-            return rectToBox({ x: shape.position.x, y: shape.position.y, width: 0, height: 0 });
+            return rectToBox({
+                x: shape.position.x,
+                y: shape.position.y,
+                width: shape.size?.width ?? 0,
+                height: shape.size?.height ?? 0
+            });
         default:
             return assertNever(shape);
     }
@@ -245,7 +250,8 @@ export function shapeGeometry(shape: Shape): ShapeInput {
                 value: shape.value,
                 fontSize: shape.fontSize,
                 ...(shape.fontWeight === undefined ? {} : { fontWeight: shape.fontWeight }),
-                ...(shape.wrapWidth === undefined ? {} : { wrapWidth: shape.wrapWidth })
+                ...(shape.wrapWidth === undefined ? {} : { wrapWidth: shape.wrapWidth }),
+                ...(shape.sizingMode === undefined ? {} : { sizingMode: shape.sizingMode })
             };
         case 'instance':
             return {
@@ -264,6 +270,7 @@ export function shapeGeometry(shape: Shape): ShapeInput {
                 ...(shape.variantMode ? { variantMode: shape.variantMode } : {}),
                 ...(shape.modeOverrides ? { modeOverrides: { ...shape.modeOverrides } } : {}),
                 position: { ...shape.position },
+                ...(shape.size ? { size: { ...shape.size } } : {}),
                 overrides: Object.fromEntries(
                     Object.entries(shape.overrides).map(([key, value]) => [
                         key,
@@ -284,16 +291,13 @@ export function shapeGeometry(shape: Shape): ShapeInput {
 /** How a shape is drawn beyond its geometry, as it is copied: only what it sets. */
 export function shapeStyle(
     shape: Shape
-): Partial<
-    Pick<Shape, 'opacity' | 'fill' | 'stroke' | 'borderWidth' | 'borderStyle' | 'fontColor'>
-> {
+): Partial<Pick<Shape, 'opacity' | 'fill' | 'stroke' | 'borderWidth' | 'borderStyle'>> {
     return {
         ...(shape.opacity === undefined ? {} : { opacity: shape.opacity }),
         ...(shape.fill === undefined ? {} : { fill: shape.fill }),
         ...(shape.stroke === undefined ? {} : { stroke: shape.stroke }),
         ...(shape.borderWidth === undefined ? {} : { borderWidth: shape.borderWidth }),
-        ...(shape.borderStyle === undefined ? {} : { borderStyle: shape.borderStyle }),
-        ...(shape.fontColor === undefined ? {} : { fontColor: shape.fontColor })
+        ...(shape.borderStyle === undefined ? {} : { borderStyle: shape.borderStyle })
     };
 }
 
@@ -317,7 +321,12 @@ export function isStrokedShape(shape: Pick<Shape, 'type'>): boolean {
     }
 }
 
-/** Whether a shape encloses an area that a fill colors: a path only once it is closed. */
+/** Whether a shape takes a `fill` color: closed shapes plus text. */
+export function isFillableShape(
+    shape: Pick<Shape, 'type'> & Partial<Pick<Path, 'closed'>>
+): boolean {
+    return shape.type === 'text' || isClosedShape(shape);
+}
 export function isClosedShape(shape: Pick<Shape, 'type'> & Partial<Pick<Path, 'closed'>>): boolean {
     switch (shape.type) {
         case 'rectangle':

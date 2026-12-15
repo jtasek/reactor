@@ -13,7 +13,7 @@ const PALETTE = {
     line: '#dce1e9'
 };
 const ALTERNATE = { ...PALETTE, accent: '#7638ba', ink: '#302039', muted: '#76647b' };
-const COLOR_FIELDS = ['fill', 'stroke', 'fontColor'] as const;
+const COLOR_FIELDS = ['fill', 'stroke'] as const;
 
 interface ExpectedControl {
     label: string;

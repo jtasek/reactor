@@ -39,7 +39,7 @@ export function buildInspectorTypography(
             position: { x, y },
             fontSize,
             fontWeight,
-            fontColor: '#30343b',
+            fill: '#30343b',
             parentFrameId
         });
     const rect = (

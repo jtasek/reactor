@@ -13,7 +13,7 @@ export function themeColors(shape: Shape, document: Document, theme: VariableCon
 
     const context = variableContext(document, theme);
     let result = shape;
-    for (const key of ['fill', 'stroke', 'fontColor']) {
+    for (const key of ['fill', 'stroke']) {
         const variable = boundVariable(shape, key, document);
         const property = bindableProperty(key);
         if (!variable || variable.type !== 'color' || !property) {

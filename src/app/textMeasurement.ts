@@ -121,12 +121,16 @@ function measure(value: string, fontSize: number, width: number | undefined, fon
  * font size and width, so placements in many views share one entry.
  */
 export function measureContextualText<
-    T extends Pick<Text, 'value' | 'fontSize' | 'fontWeight' | 'wrapWidth' | 'position'>
+    T extends Pick<
+        Text,
+        'value' | 'fontSize' | 'fontWeight' | 'wrapWidth' | 'sizingMode' | 'position'
+    >
 >(shape: T, availableWidth?: number): T & Required<Pick<Text, 'textLayout' | 'bounds'>> {
     const fontSize = shape.fontSize ?? DEFAULT_TEXT_FONT_SIZE;
-    const width = shape.wrapWidth
-        ? Math.max(1, Math.min(shape.wrapWidth, availableWidth ?? shape.wrapWidth))
-        : undefined;
+    const width =
+        shape.sizingMode !== 'auto-width' && shape.wrapWidth
+            ? Math.max(1, Math.min(shape.wrapWidth, availableWidth ?? shape.wrapWidth))
+            : undefined;
     const fontWeight = shape.fontWeight ?? 400;
     const key = JSON.stringify([shape.value, fontSize, width, fontWeight]);
     const measured = measurements.get(key) ?? measure(shape.value, fontSize, width, fontWeight);

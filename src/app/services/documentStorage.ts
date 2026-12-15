@@ -20,6 +20,7 @@ import type {
     Camera,
     Document,
     Shape,
+    TextSizingMode,
     Path,
     PathPoint,
     Point,
@@ -34,7 +35,7 @@ import type {
 } from '../types';
 import { createDocument } from '../factories';
 import { orderAbove, resolveDrawOrderTies, validDrawOrder } from '../drawOrder';
-import { isClosedShape, isHexColor, isStrokedShape } from '../utils';
+import { isFillableShape, isHexColor, isStrokedShape } from '../utils';
 import { buildVariable, isVariableType } from '../variables';
 import { repairComponents } from '../componentRepair';
 import { SCHEMA_VERSION } from '../../shared/schemaVersion';
@@ -442,17 +443,14 @@ export function readShapeStyle(
 
     return {
         ...(s.opacity === undefined ? {} : { opacity: fraction(s.opacity) }),
-        ...(s.fill === undefined || !isClosedShape(shape) ? {} : { fill: color(s.fill) }),
+        ...(s.fill === undefined || !isFillableShape(shape) ? {} : { fill: color(s.fill) }),
         ...(s.stroke === undefined || !isStrokedShape(shape) ? {} : { stroke: color(s.stroke) }),
         ...(s.borderWidth === undefined || !isStrokedShape(shape)
             ? {}
             : { borderWidth: number(s.borderWidth, 0) }),
         ...(s.borderStyle === undefined || !isStrokedShape(shape)
             ? {}
-            : { borderStyle: readBorderStyle(s.borderStyle) }),
-        ...(s.fontColor === undefined || shape.type !== 'text'
-            ? {}
-            : { fontColor: color(s.fontColor) })
+            : { borderStyle: readBorderStyle(s.borderStyle) })
     };
 }
 
@@ -501,6 +499,15 @@ export function readShapeGeometry(value: unknown) {
                 ...(s.closed === true && { closed: true as const })
             };
         case 'text':
+            if (
+                s.sizingMode !== undefined &&
+                s.sizingMode !== 'auto-width' &&
+                s.sizingMode !== 'auto-height' &&
+                s.sizingMode !== 'fixed'
+            ) {
+                throw new Error('Invalid text sizing mode');
+            }
+
             return {
                 type: s.type,
                 position: point(s.position),
@@ -508,7 +515,10 @@ export function readShapeGeometry(value: unknown) {
                 ...(s.template === undefined ? {} : { template: text(s.template) }),
                 ...(s.fontSize === undefined ? {} : { fontSize: positive(s.fontSize) }),
                 ...(s.fontWeight === undefined ? {} : { fontWeight: readFontWeight(s.fontWeight) }),
-                ...(s.wrapWidth === undefined ? {} : { wrapWidth: number(s.wrapWidth, 0) })
+                ...(s.wrapWidth === undefined ? {} : { wrapWidth: number(s.wrapWidth, 0) }),
+                ...(s.sizingMode === undefined
+                    ? {}
+                    : { sizingMode: s.sizingMode as TextSizingMode })
             };
         case 'instance':
             if (s.variantMode !== undefined && s.variantMode !== 'auto') {
@@ -537,6 +547,7 @@ export function readShapeGeometry(value: unknown) {
                 ...(s.dataList === undefined ? {} : { dataList: readDataList(s.dataList) }),
                 componentId: id(s.componentId),
                 position: point(s.position),
+                ...(s.size === undefined ? {} : { size: size(s.size) }),
                 overrides: Object.fromEntries(
                     Object.entries(record(s.overrides ?? {})).map(([key, value]) => {
                         if (value && typeof value === 'object' && !Array.isArray(value)) {
