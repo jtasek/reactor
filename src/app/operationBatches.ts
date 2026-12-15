@@ -90,10 +90,12 @@ const CHANGEABLE_FIELDS = new Set([
     'borderWidth',
     'borderStyle',
     'margin',
+    'constraints',
     'bindings',
     'position',
     'size',
     'cornerRadius',
+    'fit',
     'start',
     'end',
     'points',
@@ -101,6 +103,10 @@ const CHANGEABLE_FIELDS = new Set([
     'template',
     'fontSize',
     'fontWeight',
+    'textAlign',
+    'lineHeight',
+    'letterSpacing',
+    'fontFamily',
     'sizingMode',
     'overrides',
     'dataList'
@@ -862,6 +868,9 @@ function stage(
         if (changes.margin === null) {
             delete shape.margin;
         }
+        if (changes.constraints === null) {
+            delete shape.constraints;
+        }
         if (shape.type === 'instance' && changes.dataList === null) {
             delete shape.dataList;
         } else if (changes.dataList) {
@@ -908,7 +917,8 @@ function stage(
                     'parentFrameId',
                     'interaction',
                     'dataList',
-                    'margin'
+                    'margin',
+                    'constraints'
                 ].includes(field) && !(field in read)
         );
 
@@ -925,7 +935,8 @@ function stage(
                 'layoutOrder',
                 'interaction',
                 'dataList',
-                'margin'
+                'margin',
+                'constraints'
             ])
         ].filter((field) => JSON.stringify(read[field]) !== JSON.stringify(before.get(field)));
 
@@ -1056,7 +1067,13 @@ function stage(
                         'layoutMode',
                         'responsiveLayouts',
                         'start',
-                        'margin'
+                        'margin',
+                        'fill',
+                        'stroke',
+                        'borderWidth',
+                        'cornerRadius',
+                        'clipContent',
+                        'constraints'
                     ]);
                     if (Object.keys(operation.changes).some((key) => !allowed.has(key))) {
                         throw new Error('Unsupported frame field.');
@@ -1068,6 +1085,20 @@ function stage(
                         ...(parent === null ? { parentFrameId: undefined } : {}),
                         ...(operation.changes.stack === null ? { stack: undefined } : {}),
                         ...(operation.changes.margin === null ? { margin: undefined } : {}),
+                        ...(operation.changes.fill === null ? { fill: undefined } : {}),
+                        ...(operation.changes.stroke === null ? { stroke: undefined } : {}),
+                        ...(operation.changes.borderWidth === null
+                            ? { borderWidth: undefined }
+                            : {}),
+                        ...(operation.changes.cornerRadius === null
+                            ? { cornerRadius: undefined }
+                            : {}),
+                        ...(operation.changes.clipContent === null
+                            ? { clipContent: undefined }
+                            : {}),
+                        ...(operation.changes.constraints === null
+                            ? { constraints: undefined }
+                            : {}),
                         ...(operation.changes.layoutId === null ? { layoutId: undefined } : {}),
                         ...(operation.changes.layoutMode === null ? { layoutMode: undefined } : {}),
                         ...(operation.changes.start === null ? { start: undefined } : {}),

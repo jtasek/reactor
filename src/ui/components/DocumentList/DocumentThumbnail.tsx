@@ -2,7 +2,7 @@ import { screenOwners, screenSourceShapes, screenViewName } from 'src/app/screen
 import { layoutDocument } from 'src/app/frameLayout';
 import { projectContextualLayout } from 'src/app/contextualLayout';
 import { projectScreen, projectScreenViews } from 'src/app/screenProjection';
-import React, { FC, ReactNode, memo, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { FC, ReactNode, memo, useEffect, useId, useLayoutEffect, useRef } from 'react';
 import { useVariableContext } from 'src/app/hooks';
 import { frameVisibility } from 'src/app/frameState';
 import { themeColors } from 'src/app/themeColors';
@@ -21,10 +21,13 @@ import {
     assertNever,
     boxCenter,
     DEFAULT_TEXT_FONT_SIZE,
+    clampCornerRadius,
     effectiveShapeOpacity,
     getShapeBounds,
+    imagePreserveAspectRatio,
     rectToBox,
-    stringifyPath
+    stringifyPath,
+    textAnchor
 } from 'src/app/utils';
 import { borderDash } from 'src/app/border';
 import { arrowHeadPoints } from 'src/app/lineGeometry';
@@ -80,20 +83,44 @@ const imageFallback = (shape: Image) => (
 
 const PreviewImage: FC<{ shape: Image; documentId: string }> = ({ shape, documentId }) => {
     const url = useImageUrl(shape.source, documentId);
+    const clipId = useId();
 
     if (!url) {
         return imageFallback(shape);
     }
 
-    return (
+    const radius = shape.cornerRadius ? clampCornerRadius(shape.size, shape.cornerRadius) : 0;
+    const image = (
         <image
             x={shape.position.x}
             y={shape.position.y}
             width={shape.size.width}
             height={shape.size.height}
             href={url}
-            preserveAspectRatio="xMidYMid meet"
+            preserveAspectRatio={imagePreserveAspectRatio(shape.fit)}
+            clipPath={radius > 0 ? `url(#${clipId})` : undefined}
         />
+    );
+
+    if (radius <= 0) {
+        return image;
+    }
+
+    return (
+        <g>
+            <defs>
+                <clipPath id={clipId}>
+                    <rect
+                        x={shape.position.x}
+                        y={shape.position.y}
+                        width={shape.size.width}
+                        height={shape.size.height}
+                        rx={radius}
+                    />
+                </clipPath>
+            </defs>
+            {image}
+        </g>
     );
 };
 
@@ -260,6 +287,13 @@ function geometry(
                     y={shape.position.y}
                     fontSize={shape.fontSize ?? DEFAULT_TEXT_FONT_SIZE}
                     fontWeight={shape.fontWeight}
+                    fontFamily={shape.fontFamily}
+                    letterSpacing={shape.letterSpacing}
+                    textAnchor={
+                        shape.textAlign && shape.textAlign !== 'left'
+                            ? textAnchor(shape.textAlign)
+                            : undefined
+                    }
                     fill={shape.fill ?? 'var(--text-color)'}
                 >
                     {shape.textLayout
@@ -459,8 +493,14 @@ export const DocumentThumbnail: FC<{
                             y={frame.position.y}
                             width={frame.size.width}
                             height={frame.size.height}
-                            fill="none"
-                            stroke="var(--text-secondary-color)"
+                            rx={
+                                frame.cornerRadius
+                                    ? clampCornerRadius(frame.size, frame.cornerRadius)
+                                    : undefined
+                            }
+                            fill={frame.fill ?? 'none'}
+                            stroke={frame.stroke ?? 'var(--text-secondary-color)'}
+                            strokeWidth={frame.stroke ? (frame.borderWidth ?? 1) : undefined}
                             vectorEffect="non-scaling-stroke"
                         />
                         <text
@@ -492,8 +532,14 @@ export const DocumentThumbnail: FC<{
                             y={frame.position.y}
                             width={frame.size.width}
                             height={frame.size.height}
-                            fill="none"
-                            stroke="var(--text-secondary-color)"
+                            rx={
+                                frame.cornerRadius
+                                    ? clampCornerRadius(frame.size, frame.cornerRadius)
+                                    : undefined
+                            }
+                            fill={frame.fill ?? 'none'}
+                            stroke={frame.stroke ?? 'var(--text-secondary-color)'}
+                            strokeWidth={frame.stroke ? (frame.borderWidth ?? 1) : undefined}
                             vectorEffect="non-scaling-stroke"
                         />
                     ))

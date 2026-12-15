@@ -9,6 +9,7 @@ import {
     Ellipse,
     Group,
     Image,
+    ImageFit,
     Line,
     Path,
     Point,
@@ -17,6 +18,7 @@ import {
     Shape,
     ShapeInput,
     Text,
+    TextAlign,
     Vector
 } from './types';
 
@@ -125,17 +127,48 @@ export function getPathBoundingBox(path: Pick<Path, 'position' | 'points' | 'clo
 }
 
 export const DEFAULT_TEXT_FONT_SIZE = 24; // matches .shape font-size: 1.5rem
+export const DEFAULT_TEXT_FONT_FAMILY = 'Roboto, sans-serif';
 
-export function getTextBoundingBox(text: Pick<Text, 'position' | 'value' | 'fontSize'>): Box {
+export function imagePreserveAspectRatio(fit?: ImageFit): string {
+    switch (fit) {
+        case 'cover':
+            return 'xMidYMid slice';
+        case 'fill':
+            return 'none';
+        default:
+            return 'xMidYMid meet';
+    }
+}
+
+export function textAnchor(align?: TextAlign): 'start' | 'middle' | 'end' {
+    switch (align) {
+        case 'center':
+            return 'middle';
+        case 'right':
+            return 'end';
+        default:
+            return 'start';
+    }
+}
+
+export function clampCornerRadius(size: { width: number; height: number }, radius = 0): number {
+    return Math.max(0, Math.min(radius, size.width / 2, size.height / 2));
+}
+
+export function getTextBoundingBox(
+    text: Pick<Text, 'position' | 'value' | 'fontSize' | 'textAlign' | 'letterSpacing'>
+): Box {
     const value = text.value;
     const fontSize = text.fontSize ?? DEFAULT_TEXT_FONT_SIZE;
-
-    const width = value.length * fontSize * TEXT_CHAR_WIDTH_RATIO;
+    const tracking = Math.max(0, value.length - 1) * (text.letterSpacing ?? 0);
+    const width = Math.max(0, value.length * fontSize * TEXT_CHAR_WIDTH_RATIO + tracking);
     const height = fontSize;
+    const offsetX =
+        text.textAlign === 'center' ? -width / 2 : text.textAlign === 'right' ? -width : 0;
 
-    // SVG <text> anchors at the left baseline, so the glyphs sit above the y point.
+    // SVG <text> anchors at the baseline, shifted horizontally by textAnchor.
     const topLeft = {
-        x: text.position.x,
+        x: text.position.x + offsetX,
         y: text.position.y - fontSize * TEXT_ASCENT_RATIO
     };
     const bottomRight = {
@@ -221,7 +254,9 @@ export function shapeGeometry(shape: Shape): ShapeInput {
                 type: shape.type,
                 position: { ...shape.position },
                 size: { ...shape.size },
-                source: shape.source
+                source: shape.source,
+                ...(shape.fit === undefined ? {} : { fit: shape.fit }),
+                ...(shape.cornerRadius === undefined ? {} : { cornerRadius: shape.cornerRadius })
             };
         case 'ellipse':
             return {
@@ -250,6 +285,12 @@ export function shapeGeometry(shape: Shape): ShapeInput {
                 value: shape.value,
                 fontSize: shape.fontSize,
                 ...(shape.fontWeight === undefined ? {} : { fontWeight: shape.fontWeight }),
+                ...(shape.textAlign === undefined ? {} : { textAlign: shape.textAlign }),
+                ...(shape.lineHeight === undefined ? {} : { lineHeight: shape.lineHeight }),
+                ...(shape.letterSpacing === undefined
+                    ? {}
+                    : { letterSpacing: shape.letterSpacing }),
+                ...(shape.fontFamily === undefined ? {} : { fontFamily: shape.fontFamily }),
                 ...(shape.wrapWidth === undefined ? {} : { wrapWidth: shape.wrapWidth }),
                 ...(shape.sizingMode === undefined ? {} : { sizingMode: shape.sizingMode })
             };

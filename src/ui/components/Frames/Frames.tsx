@@ -12,6 +12,7 @@ import { useFramesIds, useFrameLocked } from 'src/app/frameHooks';
 import type { ResizeHandlerType } from 'src/app/types';
 import styles from './styles.css';
 import { stackPadding } from 'src/app/boxModel';
+import { clampCornerRadius } from 'src/app/utils';
 import { SpacingBands } from '../Handle/SpacingBands';
 
 const HANDLE_RADIUS = 5;
@@ -47,6 +48,7 @@ const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive
     }
 
     const { position, size } = frame;
+    const radius = frame.cornerRadius ? clampCornerRadius(size, frame.cornerRadius) : undefined;
     const handles = interactive && selected && editable && !locked && !inLayout && !drawing;
     const active =
         gesture.kind === 'editingFrame' && gesture.frameId === id ? gesture.handle : null;
@@ -81,6 +83,7 @@ const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive
                     y={position.y}
                     width={size.width}
                     height={size.height}
+                    rx={radius}
                 />
                 <text
                     className={styles.label}
@@ -127,17 +130,38 @@ const FrameGrip: FC<{ id: string }> = ({ id }) => {
         return null;
     }
 
+    const radius = frame.cornerRadius
+        ? clampCornerRadius(frame.size, frame.cornerRadius)
+        : undefined;
+    const hasVisualStyle = frame.fill !== undefined || frame.stroke !== undefined;
+
     return (
-        <rect
-            className={styles.hit}
-            data-handle
-            data-frame-id={id}
-            data-type="move"
-            x={frame.position.x}
-            y={frame.position.y}
-            width={frame.size.width}
-            height={frame.size.height}
-        />
+        <>
+            {hasVisualStyle && (
+                <rect
+                    pointerEvents="none"
+                    x={frame.position.x}
+                    y={frame.position.y}
+                    width={frame.size.width}
+                    height={frame.size.height}
+                    rx={radius}
+                    fill={frame.fill ?? 'none'}
+                    stroke={frame.stroke ?? 'none'}
+                    strokeWidth={frame.stroke ? (frame.borderWidth ?? 1) : undefined}
+                />
+            )}
+            <rect
+                className={styles.hit}
+                data-handle
+                data-frame-id={id}
+                data-type="move"
+                x={frame.position.x}
+                y={frame.position.y}
+                width={frame.size.width}
+                height={frame.size.height}
+                rx={radius}
+            />
+        </>
     );
 };
 

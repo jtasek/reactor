@@ -109,7 +109,8 @@ const NUMBERS = new Set([
     'opacity',
     'stroke-width',
     'font-size',
-    'font-weight'
+    'font-weight',
+    'letter-spacing'
 ]);
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const object = (value: unknown): Record<string, unknown> => {
@@ -143,7 +144,11 @@ function attribute(key: string, value: unknown) {
         case 'stroke-dasharray':
             return /^[\d.]+(?: [\d.]+)*$/.test(value);
         case 'preserveAspectRatio':
-            return value === 'xMidYMid meet';
+            return value === 'xMidYMid meet' || value === 'xMidYMid slice' || value === 'none';
+        case 'text-anchor':
+            return value === 'start' || value === 'middle' || value === 'end';
+        case 'font-family':
+            return /^[\w\s,'"-]{1,200}$/.test(value);
         default:
             return false;
     }

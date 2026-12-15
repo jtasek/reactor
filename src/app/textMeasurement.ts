@@ -1,5 +1,5 @@
-import type { Text } from './types';
-import { DEFAULT_TEXT_FONT_SIZE, rectToBox } from './utils';
+import type { Text, TextAlign } from './types';
+import { DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_SIZE, rectToBox } from './utils';
 
 const MAX_CACHE_ENTRIES = 1000;
 const LINE_HEIGHT = 1.2;
@@ -9,7 +9,13 @@ const FALLBACK_DESCENT = 0.2;
 const measurements = new Map<string, ReturnType<typeof measure>>();
 let canvas: CanvasRenderingContext2D | null | undefined;
 
-function metrics(value: string, fontSize: number, fontWeight: number) {
+function metrics(
+    value: string,
+    fontSize: number,
+    fontWeight: number,
+    fontFamily: string,
+    letterSpacing: number
+) {
     if (canvas === undefined) {
         canvas =
             typeof document === 'undefined'
@@ -29,23 +35,28 @@ function metrics(value: string, fontSize: number, fontWeight: number) {
         }
     }
 
+    const tracking = Math.max(0, value.length - 1) * letterSpacing;
+
     if (!canvas) {
+        const width = Math.max(0, value.length * fontSize * FALLBACK_CHAR_WIDTH + tracking);
+
         return {
-            width: value.length * fontSize * FALLBACK_CHAR_WIDTH,
+            width,
             left: 0,
-            right: value.length * fontSize * FALLBACK_CHAR_WIDTH,
+            right: width,
             ascent: fontSize * FALLBACK_ASCENT,
             descent: fontSize * FALLBACK_DESCENT
         };
     }
 
-    canvas.font = `${fontWeight} ${fontSize}px Roboto, sans-serif`;
+    canvas.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
     const measured = canvas.measureText(value);
+    const width = Math.max(0, measured.width + tracking);
 
     return {
-        width: measured.width,
+        width,
         left: 0,
-        right: measured.width,
+        right: width,
         ascent:
             measured.fontBoundingBoxAscent > 0
                 ? measured.fontBoundingBoxAscent
@@ -61,12 +72,22 @@ function metrics(value: string, fontSize: number, fontWeight: number) {
  * Lines that fit `width`. A line that ends between words keeps one trailing space, so
  * the drawn text still reads, and copies, as words; widths leave that space out.
  */
-function wrap(value: string, fontSize: number, width: number, fontWeight: number): string[] {
+function wrap(
+    value: string,
+    fontSize: number,
+    width: number,
+    fontWeight: number,
+    fontFamily: string,
+    letterSpacing: number
+): string[] {
     const lines: string[] = [];
     let line = '';
 
     for (const word of value.trim().replace(/\s+/g, ' ').split(' ')) {
-        if (line && metrics(line + word, fontSize, fontWeight).width <= width) {
+        if (
+            line &&
+            metrics(line + word, fontSize, fontWeight, fontFamily, letterSpacing).width <= width
+        ) {
             line += `${word} `;
             continue;
         }
@@ -74,13 +95,17 @@ function wrap(value: string, fontSize: number, width: number, fontWeight: number
             lines.push(line);
             line = '';
         }
-        if (metrics(word, fontSize, fontWeight).width <= width) {
+        if (metrics(word, fontSize, fontWeight, fontFamily, letterSpacing).width <= width) {
             line = `${word} `;
             continue;
         }
 
         for (const character of word) {
-            if (line.trim() && metrics(line + character, fontSize, fontWeight).width > width) {
+            if (
+                line.trim() &&
+                metrics(line + character, fontSize, fontWeight, fontFamily, letterSpacing).width >
+                    width
+            ) {
                 lines.push(line);
                 line = '';
             }
@@ -93,17 +118,30 @@ function wrap(value: string, fontSize: number, width: number, fontWeight: number
     return lines;
 }
 
-function measure(value: string, fontSize: number, width: number | undefined, fontWeight: number) {
+function measure(
+    value: string,
+    fontSize: number,
+    width: number | undefined,
+    fontWeight: number,
+    fontFamily: string,
+    lineHeightMultiplier: number,
+    letterSpacing: number,
+    textAlign: TextAlign
+) {
     const lines = width
-        ? value.split(/\r?\n/).flatMap((line) => wrap(line, fontSize, width, fontWeight))
+        ? value
+              .split(/\r?\n/)
+              .flatMap((line) => wrap(line, fontSize, width, fontWeight, fontFamily, letterSpacing))
         : [value.trim().replace(/\s+/g, ' ')];
-    const lineHeight = fontSize * LINE_HEIGHT;
+    const lineHeight = fontSize * lineHeightMultiplier;
     const boxes = lines.map((line, index) => {
-        const size = metrics(line.trimEnd(), fontSize, fontWeight);
+        const size = metrics(line.trimEnd(), fontSize, fontWeight, fontFamily, letterSpacing);
+        const offsetX =
+            textAlign === 'center' ? -size.width / 2 : textAlign === 'right' ? -size.width : 0;
 
         return {
-            left: -size.left,
-            right: size.right,
+            left: offsetX - size.left,
+            right: offsetX + size.right,
             top: index * lineHeight - size.ascent,
             bottom: index * lineHeight + size.descent
         };
@@ -118,12 +156,21 @@ function measure(value: string, fontSize: number, width: number | undefined, fon
 
 /**
  * Measures a text in its resolved context. Metrics depend only on the resolved text,
- * font size and width, so placements in many views share one entry.
+ * font settings and width, so placements in many views share one entry.
  */
 export function measureContextualText<
     T extends Pick<
         Text,
-        'value' | 'fontSize' | 'fontWeight' | 'wrapWidth' | 'sizingMode' | 'position'
+        | 'value'
+        | 'fontSize'
+        | 'fontWeight'
+        | 'fontFamily'
+        | 'lineHeight'
+        | 'letterSpacing'
+        | 'textAlign'
+        | 'wrapWidth'
+        | 'sizingMode'
+        | 'position'
     >
 >(shape: T, availableWidth?: number): T & Required<Pick<Text, 'textLayout' | 'bounds'>> {
     const fontSize = shape.fontSize ?? DEFAULT_TEXT_FONT_SIZE;
@@ -132,8 +179,32 @@ export function measureContextualText<
             ? Math.max(1, Math.min(shape.wrapWidth, availableWidth ?? shape.wrapWidth))
             : undefined;
     const fontWeight = shape.fontWeight ?? 400;
-    const key = JSON.stringify([shape.value, fontSize, width, fontWeight]);
-    const measured = measurements.get(key) ?? measure(shape.value, fontSize, width, fontWeight);
+    const fontFamily = shape.fontFamily ?? DEFAULT_TEXT_FONT_FAMILY;
+    const lineHeightMultiplier = shape.lineHeight ?? LINE_HEIGHT;
+    const letterSpacing = shape.letterSpacing ?? 0;
+    const textAlign = shape.textAlign ?? 'left';
+    const key = JSON.stringify([
+        shape.value,
+        fontSize,
+        width,
+        fontWeight,
+        fontFamily,
+        lineHeightMultiplier,
+        letterSpacing,
+        textAlign
+    ]);
+    const measured =
+        measurements.get(key) ??
+        measure(
+            shape.value,
+            fontSize,
+            width,
+            fontWeight,
+            fontFamily,
+            lineHeightMultiplier,
+            letterSpacing,
+            textAlign
+        );
 
     // Least recently used first: a hit moves to the end, and only the oldest is dropped.
     measurements.delete(key);

@@ -82,10 +82,12 @@ export interface DeleteVariable {
  */
 type ShapeChanges = ShapeInput extends infer S
     ? S extends ShapeInput
-        ? Partial<Omit<S, 'parentFrameId' | 'interaction' | 'margin'>> & {
+        ? Partial<Omit<S, 'parentFrameId' | 'interaction' | 'margin' | 'constraints'>> & {
               parentFrameId?: string | null;
               /** Null takes the margin away. */
               margin?: import('./types').Sides | null;
+              /** Null clears the constraints. */
+              constraints?: import('./types').Constraints | null;
               interaction?: import('./types').RoleSettings | null;
               /** An instance's repeated list; null removes it. */
               dataList?: DataList | null;
@@ -145,6 +147,12 @@ export interface UpdateFrame {
     > & {
         /** `null` takes the margin away. */
         margin?: Frame['margin'] | null;
+        fill?: Frame['fill'] | null;
+        stroke?: Frame['stroke'] | null;
+        borderWidth?: Frame['borderWidth'] | null;
+        cornerRadius?: Frame['cornerRadius'] | null;
+        clipContent?: Frame['clipContent'] | null;
+        constraints?: Frame['constraints'] | null;
         parentFrameId?: string | null;
         stack?: Frame['stack'] | null;
         layoutId?: string | null;

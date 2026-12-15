@@ -146,6 +146,21 @@ export interface Sides {
 /** How a border's line is drawn. */
 export type BorderStyle = 'solid' | 'dashed' | 'dotted';
 
+/** How a shape or frame is pinned along one axis inside its parent frame. */
+export type ConstraintAxis = 'start' | 'end' | 'center' | 'scale' | 'both';
+
+/** Non-stack pinning rules inside a parent frame. */
+export interface Constraints {
+    horizontal: ConstraintAxis;
+    vertical: ConstraintAxis;
+}
+
+/** How an image fits inside its bounds. */
+export type ImageFit = 'cover' | 'contain' | 'fill';
+
+/** Horizontal text alignment. */
+export type TextAlign = 'left' | 'center' | 'right';
+
 /** Fields every shape carries, whatever its geometry. */
 export interface ShapeBase {
     /** The variable each property follows, by property key, while it holds its value. */
@@ -176,6 +191,8 @@ export interface ShapeBase {
     borderStyle?: BorderStyle;
     /** Space kept clear around it; a stack adds it to its gap and padding. */
     margin?: Sides;
+    /** Non-stack pinning rules inside a parent frame. */
+    constraints?: Constraints;
     visible: boolean;
 }
 
@@ -192,6 +209,10 @@ export interface Image extends ShapeBase {
     position: Point;
     size: Size;
     source: string;
+    /** How the image fits inside its bounds; defaults to `'contain'`. */
+    fit?: ImageFit;
+    /** How round its corners are; drawn at most half its shorter side. */
+    cornerRadius?: number;
 }
 
 export interface Ellipse extends ShapeBase {
@@ -238,6 +259,14 @@ export interface Text extends ShapeBase {
     value: string;
     fontSize?: number;
     fontWeight?: number;
+    /** Horizontal text alignment; defaults to `'left'`. */
+    textAlign?: TextAlign;
+    /** Line height as a positive multiplier of `fontSize`; defaults to 1.2. */
+    lineHeight?: number;
+    /** Extra tracking between characters in canvas units. */
+    letterSpacing?: number;
+    /** CSS font family stack; defaults to `Roboto, sans-serif`. */
+    fontFamily?: string;
     /** Optional wrapping limit in canvas units; zero/absent keeps single-line behavior. */
     wrapWidth?: number;
     /** Explicit sizing mode; absent infers auto-height when `wrapWidth > 0`, else auto-width. */
@@ -468,6 +497,18 @@ export interface Frame {
     stack?: StackRules;
     /** Space kept clear around it in its parent's stack. */
     margin?: Sides;
+    /** Visual background color (`#rrggbb`); unfilled when unset. */
+    fill?: string;
+    /** Visual border color (`#rrggbb`); unstroked when unset. */
+    stroke?: string;
+    /** Visual border thickness in canvas units. */
+    borderWidth?: number;
+    /** Corner radius in canvas units, clamped to half the shorter side when drawn. */
+    cornerRadius?: number;
+    /** Whether child shapes are clipped to the frame's bounds. */
+    clipContent?: boolean;
+    /** Non-stack pinning rules inside a parent frame. */
+    constraints?: Constraints;
     id: string;
     parentFrameId?: string;
     layoutOrder?: number;

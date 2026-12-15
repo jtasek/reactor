@@ -91,8 +91,8 @@ export function placeShapeFrom(
             }
 
             if (
-                shape.type === 'rectangle' &&
-                original.type === 'rectangle' &&
+                (shape.type === 'rectangle' || shape.type === 'image') &&
+                original.type === shape.type &&
                 original.cornerRadius !== undefined
             ) {
                 shape.cornerRadius = original.cornerRadius * factor;
