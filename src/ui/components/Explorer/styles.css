@@ -440,6 +440,57 @@ div.menuSheet button {
     outline: none;
 }
 
+.layerColor {
+    appearance: none;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    flex: 0 0 18px;
+    height: 18px;
+    padding: 0;
+    width: 18px;
+}
+
+.layerColor::-webkit-color-swatch-wrapper {
+    padding: 0;
+}
+
+.layerColor::-webkit-color-swatch {
+    border: 0;
+    border-radius: calc(var(--radius-sm) - 1px);
+}
+
+.layerOpacity {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary-color);
+    flex: 0 0 40px;
+    font: inherit;
+    font-size: var(--font-size-caption);
+    font-variant-numeric: tabular-nums;
+    padding: 2px 3px;
+    text-align: right;
+    width: 40px;
+}
+
+.layerOpacity:hover {
+    background: var(--field-background);
+}
+
+.layerOpacity:focus {
+    background: var(--control-background-active);
+    border-color: var(--focus-ring-color);
+    color: var(--text-color);
+    outline: none;
+}
+
+.layerButton[data-active='true'] {
+    background: color-mix(in srgb, var(--selection-color) 14%, transparent);
+    color: var(--selection-color);
+}
+
 .layerButton,
 .newLayer {
     align-items: center;

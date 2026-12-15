@@ -32,7 +32,7 @@ describe('reset document', () => {
         }
         expect(reset.shapesIds).toEqual([]);
         expect(reset.layersIds).toEqual([]);
-        expect(reset.shownLayerId).toBeUndefined();
+        expect(reset.isolatedLayerId).toBeNull();
         expect(store.state.resetDocumentId).toBeNull();
     });
 

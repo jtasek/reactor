@@ -28,9 +28,7 @@ export function explorerKeep(
     layerId: string | undefined,
     status: ExplorerStatusFilter
 ): ExplorerKeep {
-    // One set for the whole outline, rather than a search of every layer for each shape.
-    const layerShapes = layerId ? new Set(document.layers[layerId]?.shapesIds) : undefined;
-    const onLayer = layerShapes ? (id: string) => layerShapes.has(id) : () => true;
+    const onLayer = layerId ? (id: string) => document.shapes[id]?.layerId === layerId : () => true;
 
     if (status === 'all') {
         return layerId ? { shape: onLayer } : {};

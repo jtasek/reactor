@@ -162,6 +162,8 @@ export interface ShapeBase {
     /** How opaque it is drawn, from 0, clear, to 1, the default. */
     opacity?: number;
     order: string;
+    /** Logical overlay layer membership; orthogonal to z-order, frames, and groups. */
+    layerId?: string;
     /** Explicit membership; geometry stays in canvas coordinates. */
     parentFrameId?: string;
     layoutOrder?: number;
@@ -372,10 +374,14 @@ export interface Group {
 
 export interface Layer {
     id: string;
-    locked: boolean;
     name: string;
-    selected: boolean;
-    shapesIds: string[];
+    /** Display order in the Layers panel (fractional index, sorted ascending). */
+    order: string;
+    /** Optional badge/overlay color (`#rrggbb`) for blueprint/discipline identification. */
+    color?: string;
+    /** Layer-wide opacity multiplier in `[0, 1]` (defaults to `1` when unset). */
+    opacity?: number;
+    locked: boolean;
     visible: boolean;
 }
 
@@ -533,8 +539,8 @@ export interface Document {
     editableSelectedShapesIds: string[];
     shapes: HashTable<Shape>;
     shapesIds: string[];
-    /** The one layer this screen shows, with the shapes on no layer; all layers when unset. */
-    shownLayerId?: string;
+    /** Runtime: the layer isolated in this tab, derived from `state.session.isolatedLayerId`. */
+    isolatedLayerId: string | null;
     tags: string[];
     /**
      * The tone picked for a tag, by its `tagKey`; a tag without one, or with a value that

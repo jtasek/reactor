@@ -19,10 +19,12 @@ declare namespace StylesCssNamespace {
     itemName: string;
     label: string;
     layerButton: string;
+    layerColor: string;
     layerHint: string;
     layerManager: string;
     layerManagerTitle: string;
     layerName: string;
+    layerOpacity: string;
     layerRow: string;
     menuDetail: string;
     menuIconSpace: string;

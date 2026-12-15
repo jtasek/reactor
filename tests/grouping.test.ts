@@ -33,7 +33,10 @@ function storeWith(...xs: number[]) {
     const ids = [...document().shapesIds];
     const selected = () => document().shapesIds.filter((id) => document().shapes[id].selected);
     const groups = () => Object.values(document().groups).map((group) => [...group.shapesIds]);
-    const layers = () => Object.values(document().layers).map((layer) => [...layer.shapesIds]);
+    const layers = () =>
+        document().layersIds.map((layerId) =>
+            document().shapesIds.filter((id) => document().shapes[id].layerId === layerId)
+        );
     const select = (...chosen: string[]) => {
         store.actions.unselectShapes();
         chosen.forEach((id) => store.actions.selectShape(id));
@@ -149,7 +152,7 @@ describe('Ungroup', () => {
 });
 
 describe('Layer', () => {
-    it('moves the selected shapes into a new layer, removing layers left empty', () => {
+    it('moves the selected shapes into a new layer, keeping empty layers until deleted', () => {
         const { ids, layers, select, run } = storeWith(0, 20, 40);
 
         select(ids[0], ids[1]);
@@ -159,7 +162,7 @@ describe('Layer', () => {
         select(ids[2]);
         run('layer');
 
-        expect(layers()).toEqual([[ids[0], ids[1]], [ids[2]]]);
+        expect(layers()).toEqual([[], [ids[0], ids[1]], [ids[2]]]);
     });
 
     it('needs a shape it can edit', () => {
@@ -173,7 +176,7 @@ describe('Layer', () => {
 });
 
 describe('Unlayer', () => {
-    it('takes the selected shapes off their layers, removing layers left empty', () => {
+    it('takes the selected shapes off their layers, keeping empty layers until deleted', () => {
         const { ids, layers, select, run } = storeWith(0, 20, 40);
 
         run('layer');
@@ -183,7 +186,7 @@ describe('Unlayer', () => {
 
         select(ids[1], ids[2]);
         run('unlayer');
-        expect(layers()).toEqual([]);
+        expect(layers()).toEqual([[]]);
     });
 
     it('is unavailable without a shape on an unlocked layer selected', () => {
@@ -284,7 +287,7 @@ describe('the Layer and Unlayer shortcuts', () => {
         expect(layers()).toEqual([ids]);
 
         expect(store.actions.events.pressShortcut(press(true))).toBe(true);
-        expect(layers()).toEqual([]);
+        expect(layers()).toEqual([[]]);
     });
 });
 

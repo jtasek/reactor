@@ -9,7 +9,6 @@ import {
     Ellipse,
     Group,
     Image,
-    Layer,
     Line,
     Path,
     Point,
@@ -480,26 +479,24 @@ export function dot(u: Point, v: Point): number {
     return u.x * v.x + u.y * v.y;
 }
 
-/** Whether a group, layer or component containing `shapeId` matches `predicate`. */
+/** Whether a group or component containing `shapeId` matches `predicate`. */
 function inContainer(
     document: Document,
     shapeId: string,
-    predicate: (container: Group | Layer | Component) => boolean
+    predicate: (container: Group | Component) => boolean
 ): boolean {
-    const matches = (container: Group | Layer | Component | undefined) =>
+    const matches = (container: Group | Component | undefined) =>
         Boolean(container && predicate(container) && container.shapesIds?.includes(shapeId));
 
     return (
         Boolean(document.groupsIds?.some((id) => matches(document.groups?.[id]))) ||
-        Boolean(document.layersIds?.some((id) => matches(document.layers?.[id]))) ||
         Boolean(document.componentsIds?.some((id) => matches(document.components?.[id])))
     );
 }
 
 /**
  * A shape is immutable when it is locked itself, when the document is locked, or
- * when it belongs to any locked group or layer. Used to block moves, resizes,
- * rotations, deletions and selection of locked shapes.
+ * when it belongs to any locked group, layer, or component.
  */
 export function isShapeLocked(
     document: Document | undefined,
@@ -513,59 +510,36 @@ export function isShapeLocked(
 }
 
 /**
- * Whether a shape is locked by its document or by a group or layer containing it,
- * rather than by its own flag, so unlocking the shape itself would not help.
- * `states` are the document's container states read once by a caller asking
- * about many shapes: each read in a tracked render adds every path they depend on.
+ * Whether a shape is locked by its document or by a group, layer, or component
+ * containing it, rather than by its own flag, so unlocking the shape itself would not help.
  */
 export function isShapeLockedExternally(
     document: Document | undefined,
     shapeId: string,
     states = document && containerStatesOf(document)
 ): boolean {
-    if (!document?.shapes?.[shapeId]) {
+    const shape = document?.shapes?.[shapeId];
+
+    if (!document || !shape) {
         return false;
     }
 
+    const layerLocked = Boolean(shape.layerId && document.layers?.[shape.layerId]?.locked);
+
     return (
         document.locked ||
-        frameState(document, document.shapes[shapeId].parentFrameId)?.lockedBy !== undefined ||
+        layerLocked ||
+        frameState(document, shape.parentFrameId)?.lockedBy !== undefined ||
         (states?.locked.has(shapeId) ??
             inContainer(document, shapeId, (container) => container.locked))
     );
 }
 
 /**
- * A shape is visible only when it is visible itself and no group or layer
- * containing it is hidden: hiding a container hides all of its shapes, just as
- * locking one locks them. Hidden shapes are not rendered, hit-tested, marquee
- * selected, edited or part of the selection that commands act on.
+ * A shape is visible only when it is visible itself and no group, layer, or component
+ * containing it is hidden. When a layer is isolated in this tab, shapes on that layer
+ * stay visible even if the layer is hidden, while shapes on other layers are hidden.
  */
-/** Whether this screen shows one layer only and the shape is on another. */
-function hiddenByShownLayer(
-    document: Document,
-    shapeId: string,
-    states: ContainerStates | undefined
-): boolean {
-    const shown = document.shownLayerId ? document.layers[document.shownLayerId] : undefined;
-
-    if (shown === undefined) {
-        return false;
-    }
-
-    if (states) {
-        const on = states.layers.get(shapeId);
-
-        return on !== undefined && !on.includes(shown.id);
-    }
-
-    return (
-        !shown.shapesIds.includes(shapeId) &&
-        Object.values(document.layers).some((layer) => layer.shapesIds.includes(shapeId))
-    );
-}
-
-/** `states`: see `isShapeLockedExternally`. */
 export function isShapeVisible(
     document: Document | undefined,
     shapeId: string,
@@ -587,30 +561,45 @@ export function isShapeVisible(
         return false;
     }
 
-    if (
-        frameState(document, shape.parentFrameId)?.hiddenBy !== undefined ||
-        hiddenByShownLayer(document, shapeId, states)
-    ) {
+    if (frameState(document, shape.parentFrameId)?.hiddenBy !== undefined) {
         return false;
     }
 
-    // The one layer this screen shows is shown even when hidden by its own setting.
-    const shownLayer = document.shownLayerId ? document.layers[document.shownLayerId] : undefined;
+    const isolatedLayerId =
+        document.isolatedLayerId && document.layers?.[document.isolatedLayerId]
+            ? document.isolatedLayerId
+            : null;
+    const shapeLayer = shape.layerId ? document.layers?.[shape.layerId] : undefined;
 
-    if (states) {
-        return (
-            !states.hidden.has(shapeId) &&
-            !(states.layers.get(shapeId) ?? []).some(
-                (id) => id !== shownLayer?.id && document.layers[id] && !document.layers[id].visible
-            )
-        );
+    if (shapeLayer) {
+        if (isolatedLayerId !== null) {
+            if (shapeLayer.id !== isolatedLayerId) {
+                return false;
+            }
+        } else if (!shapeLayer.visible) {
+            return false;
+        }
     }
 
-    return !inContainer(
-        document,
-        shapeId,
-        (container) => !container.visible && container !== shownLayer
-    );
+    if (states) {
+        return !states.hidden.has(shapeId);
+    }
+
+    return !inContainer(document, shapeId, (container) => !container.visible);
+}
+
+/** Effective opacity of `shape`, combining its own opacity with its layer's opacity when set. */
+export function effectiveShapeOpacity(
+    document: Pick<Document, 'layers'>,
+    shape: Pick<Shape, 'opacity' | 'layerId'>
+): number | undefined {
+    const layerOpacity = shape.layerId ? document.layers?.[shape.layerId]?.opacity : undefined;
+
+    if (shape.opacity === undefined && layerOpacity === undefined) {
+        return undefined;
+    }
+
+    return (shape.opacity ?? 1) * (layerOpacity ?? 1);
 }
 
 /** Geometric center of a box. */

@@ -99,7 +99,9 @@ describe('sharedProperties()', () => {
     it('shows locks from layers as locked and read-only', () => {
         const { store, ids, rows } = setup(rect(10));
 
-        store.actions.addLayer({ id: 'layer', shapesIds: [ids[0]], locked: true });
+        store.actions.addLayer({ id: 'layer' });
+        store.actions.moveShapesToLayer({ shapeIds: [ids[0]], layerId: 'layer' });
+        store.actions.lockLayer('layer');
 
         expect(rows()).toMatchObject({
             name: { readOnly: false },
@@ -149,7 +151,9 @@ describe('setShapesProperty', () => {
     it('cannot unlock a shape locked by its layer, or change anything in a locked document', () => {
         const { store, ids, set, shape } = setup(rect(10, 'Box'));
 
-        store.actions.addLayer({ id: 'layer', shapesIds: [ids[0]], locked: true });
+        store.actions.addLayer({ id: 'layer' });
+        store.actions.moveShapesToLayer({ shapeIds: [ids[0]], layerId: 'layer' });
+        store.actions.lockLayer('layer');
         set('locked', true);
         set('locked', false);
 

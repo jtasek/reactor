@@ -6,6 +6,7 @@ import { initializeStackOrder } from './stackEdits';
 import { measureContextualText } from './textMeasurement';
 import { frameLayout, renderedShape, hasLayoutOffset } from './frameLayout';
 import { frameState, lockedFrameForShapes } from './frameState';
+import { clearSelectedLayers } from './session';
 import { deleteIfPresent, setIfChanged, untracked } from './untracked';
 import {
     Action,
@@ -163,13 +164,15 @@ export const drawShape: ActionWithParam<ShapeInput> = ({ state, actions }, optio
 
     const componentId = state.enteredComponentId;
     const component = componentId && document.components[componentId];
-    // A layer shown alone takes what is drawn, as anything off it would not show.
-    const layerId =
+    // Active, selected, or isolated layer receives newly drawn shapes.
+    const targetLayerId =
+        options.layerId ??
+        state.session.activeLayerId ??
         document.selectedLayersIds[0] ??
-        (document.shownLayerId && document.layers[document.shownLayerId]
-            ? document.shownLayerId
-            : undefined);
-    const layer = !component && layerId ? document.layers[layerId] : undefined;
+        document.isolatedLayerId ??
+        undefined;
+    const layer = !component && targetLayerId ? document.layers[targetLayerId] : undefined;
+    const keepSelectedLayer = Boolean(layer && state.session.selectedLayerIds[layer.id]);
 
     if (frameState(document, options.parentFrameId)?.lockedBy !== undefined) {
         return;
@@ -191,15 +194,23 @@ export const drawShape: ActionWithParam<ShapeInput> = ({ state, actions }, optio
     actions.unselectShapes();
     state.enteredGroupId = null;
     state.enteredComponentId = null;
-    actions.addShape(options);
+    let shapeOptions: ShapeInput = options;
+
+    if (layer !== undefined) {
+        shapeOptions = { ...options, layerId: layer.id };
+    } else if (options.layerId !== undefined) {
+        shapeOptions = { ...options };
+        delete shapeOptions.layerId;
+    }
+
+    actions.addShape(shapeOptions);
     const shapeId = document.shapesIds.at(-1);
 
     if (!shapeId) {
         return;
     }
-    if (layer) {
-        layer.shapesIds.push(shapeId);
-        layer.selected = true;
+    if (layer && keepSelectedLayer) {
+        state.session.selectedLayerIds[layer.id] = true;
     }
     if (!component) {
         return;
@@ -285,7 +296,6 @@ export const detachInstances: ActionWithParam<string[]> = ({ state }, instanceId
         }
         const sources = containersHolding(document.components, [id]);
         const groups = containersHolding(document.groups, [id]);
-        const layers = containersHolding(document.layers, [id]);
         const copyIds: string[] = [];
         // Merged orders can tie; separate them before inserting between neighbors.
         resolveDrawOrderTies(document.shapesIds.map((shapeId) => document.shapes[shapeId]));
@@ -308,6 +318,7 @@ export const detachInstances: ActionWithParam<string[]> = ({ state }, instanceId
                 locked: shown.locked,
                 selected: true,
                 parentFrameId: instance.parentFrameId,
+                ...(instance.layerId === undefined ? {} : { layerId: instance.layerId }),
                 ...(instance.layoutOrder === undefined ? {} : { layoutOrder: instance.layoutOrder })
             });
             const parentOffset = frameLayout(document).frames[instance.parentFrameId ?? ''];
@@ -328,9 +339,6 @@ export const detachInstances: ActionWithParam<string[]> = ({ state }, instanceId
             state.session.hoveredShapeId = null;
         }
         document.shapesIds.splice(index, 0, ...copyIds);
-        layers.forEach((layer) => {
-            layer.shapesIds.push(...copyIds);
-        });
         if (groups.length > 0) {
             groups.forEach((group) => group.shapesIds.push(...copyIds));
         } else if (copyIds.length > 1) {
@@ -914,11 +922,7 @@ export const unselectShapes: Action = ({ state, actions }) => {
     deleteIfPresent(state.currentDocument, 'selectedFrameId');
     setIfChanged(state.session, 'surfaceSelected', false);
     actions.unselectGuides();
-    Object.values(state.currentDocument.layers).forEach((layer) => {
-        if (layer.selected) {
-            layer.selected = false;
-        }
-    });
+    clearSelectedLayers(state.session);
     selectOnlyShapes(state.currentDocument, []);
 };
 

@@ -41,7 +41,8 @@ describe('shape visibility policy', () => {
         expect(isShapeVisible(document(), id)).toBe(true);
 
         store.actions.addGroup({ id: 'group', shapesIds: [id], visible: true });
-        store.actions.addLayer({ id: 'layer', shapesIds: [id], visible: false });
+        store.actions.addLayer({ id: 'layer', visible: false });
+        store.actions.moveShapesToLayer({ shapeIds: [id], layerId: 'layer' });
 
         expect(isShapeVisible(document(), id)).toBe(false);
 
@@ -73,7 +74,8 @@ describe('shape visibility policy', () => {
         const { store, addRect, pressAt, document } = setup();
         const id = addRect(0);
 
-        store.actions.addLayer({ id: 'layer', shapesIds: [id], visible: false });
+        store.actions.addLayer({ id: 'layer', visible: false });
+        store.actions.moveShapesToLayer({ shapeIds: [id], layerId: 'layer' });
 
         expect(pressAt(50, 50)).toBe(false);
 
@@ -102,7 +104,8 @@ describe('shape visibility policy', () => {
         const { store, addRect, document } = setup();
         const id = addRect(0, true);
 
-        store.actions.addLayer({ id: 'layer', shapesIds: [id], visible: false });
+        store.actions.addLayer({ id: 'layer', visible: false });
+        store.actions.moveShapesToLayer({ shapeIds: [id], layerId: 'layer' });
         store.actions.moveSelectedShapes({ x: 10, y: 10 });
         store.actions.resizeShape({
             shapeId: id,
@@ -137,7 +140,8 @@ describe('visibility migration', () => {
         const { store, addRect } = setup();
         const id = addRect(0);
 
-        store.actions.addLayer({ id: 'layer', shapesIds: [id], visible: false });
+        store.actions.addLayer({ id: 'layer', visible: false });
+        store.actions.moveShapesToLayer({ shapeIds: [id], layerId: 'layer' });
         store.actions.addGroup({ id: 'group', shapesIds: [id], visible: false });
 
         return { id, payload: { ...serializePersistedState(store.state), version } };

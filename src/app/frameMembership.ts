@@ -83,18 +83,22 @@ export function frameMoveProblem(document: Document, id: string) {
     const contents = frameContents(document, id);
 
     const lockedMembers = new Set(
-        [
-            ...Object.values(document.groups),
-            ...Object.values(document.layers),
-            ...Object.values(document.components)
-        ]
+        [...Object.values(document.groups), ...Object.values(document.components)]
             .filter((container) => container.locked)
             .flatMap((container) => container.shapesIds)
     );
 
     if (
         contents.frames.some((child) => document.frames[child].locked) ||
-        contents.shapes.some((child) => document.shapes[child].locked || lockedMembers.has(child))
+        contents.shapes.some((child) => {
+            const shape = document.shapes[child];
+
+            return (
+                shape.locked ||
+                lockedMembers.has(child) ||
+                Boolean(shape.layerId && document.layers[shape.layerId]?.locked)
+            );
+        })
     ) {
         return 'Unlock all descendants to move this frame.';
     }

@@ -13,6 +13,12 @@ export interface EditorSession {
     filter: string;
     /** Whether the built-in default canvas layer row is selected in Explorer. */
     surfaceSelected: boolean;
+    /** Layer that newly created shapes automatically land on (null = unlayered). */
+    activeLayerId: string | null;
+    /** Layer isolated in this tab (shows only this layer + unlayered, overrides layer.visible). */
+    isolatedLayerId: string | null;
+    /** Selected layer IDs in the active document (dictionary for per-layer reactivity). */
+    selectedLayerIds: Record<string, true>;
     /** Selected guide IDs in the active document (dictionary for per-guide reactivity). */
     selectedGuideIds: Record<string, true>;
     /** Undo/redo availability per document ID, maintained by Collaboration. */
@@ -24,6 +30,9 @@ export function createSession(overrides: Partial<EditorSession> = {}): EditorSes
         hoveredShapeId: null,
         filter: '',
         surfaceSelected: false,
+        activeLayerId: null,
+        isolatedLayerId: null,
+        selectedLayerIds: {},
         selectedGuideIds: {},
         historyByDocument: {},
         ...overrides
@@ -41,7 +50,26 @@ export function resetDocumentSession(session: EditorSession) {
     if (session.surfaceSelected) {
         session.surfaceSelected = false;
     }
+    if (session.activeLayerId !== null) {
+        session.activeLayerId = null;
+    }
+    if (session.isolatedLayerId !== null) {
+        session.isolatedLayerId = null;
+    }
+    clearSelectedLayers(session);
     clearSelectedGuides(session);
+}
+
+/** Unselects every layer in the current document session. */
+export function clearSelectedLayers(session: EditorSession) {
+    for (const id of Object.keys(session.selectedLayerIds)) {
+        delete session.selectedLayerIds[id];
+    }
+}
+
+/** Returns whether `layerId` is selected in the active session. */
+export function isLayerSelected(session: EditorSession, layerId: string): boolean {
+    return Boolean(session.selectedLayerIds[layerId]);
 }
 
 /** Unselects every guide in the current document session. */

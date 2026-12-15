@@ -39,7 +39,8 @@ function framedScene() {
     const loose = shape('Loose');
 
     store.actions.addGroup({ id: 'card-art', name: 'Card art', shapesIds: [artwork, button] });
-    store.actions.addLayer({ id: 'shared', name: 'Shared layer', shapesIds: [title, loose] });
+    store.actions.addLayer({ id: 'shared', name: 'Shared layer' });
+    store.actions.moveShapesToLayer({ shapeIds: [title, loose], layerId: 'shared' });
 
     return { store, document, outer, inner, other, title, artwork, button, loose };
 }
@@ -257,15 +258,16 @@ it('selecting a layer leaves layer isolation to its separate control', () => {
         size: { width: 30, height: 40 }
     });
     const document = store.state.currentDocument;
-    store.actions.addLayer({ id: 'walls', name: 'Walls', shapesIds: [...document.shapesIds] });
+    store.actions.addLayer({ id: 'walls', name: 'Walls' });
+    store.actions.moveShapesToLayer({ shapeIds: [...document.shapesIds], layerId: 'walls' });
 
     store.actions.selectExplorerLayer('walls');
-    expect(document.layers.walls.selected).toBe(true);
-    expect(document.shownLayerId).toBeUndefined();
+    expect(store.state.session.selectedLayerIds.walls).toBe(true);
+    expect(document.isolatedLayerId).toBeNull();
     store.actions.selectShape(document.shapesIds[0]);
-    expect(document.layers.walls.selected).toBe(true);
+    expect(store.state.session.selectedLayerIds.walls).toBe(true);
     store.actions.unselectShapes();
-    expect(document.layers.walls.selected).toBe(false);
+    expect(store.state.session.selectedLayerIds.walls).toBeUndefined();
 });
 
 it('a layer shown alone takes what is drawn, also with no layer selected', () => {
@@ -277,18 +279,21 @@ it('a layer shown alone takes what is drawn, also with no layer selected', () =>
     });
     store.actions.addShape(square(10));
     const document = store.state.currentDocument;
-    store.actions.addLayer({ id: 'walls', name: 'Walls', shapesIds: [...document.shapesIds] });
+    store.actions.addLayer({ id: 'walls', name: 'Walls' });
+    store.actions.moveShapesToLayer({ shapeIds: [...document.shapesIds], layerId: 'walls' });
     store.actions.unselectShapes();
 
     store.actions.showOnlyLayer('walls');
     store.actions.drawShape(square(100));
-    expect([...document.layers.walls.shapesIds].sort()).toEqual([...document.shapesIds].sort());
+    const wallShapes = () =>
+        document.shapesIds.filter((id) => document.shapes[id].layerId === 'walls');
+    expect([...wallShapes()].sort()).toEqual([...document.shapesIds].sort());
     expect(document.shapesIds).toHaveLength(2);
 
     store.actions.unselectShapes();
     store.actions.showAllLayers();
     store.actions.drawShape(square(200));
-    expect(document.layers.walls.shapesIds).toHaveLength(2);
+    expect(wallShapes()).toHaveLength(2);
 });
 
 it('selects Surface without creating or saving a layer', () => {
@@ -304,11 +309,11 @@ it('selects Surface without creating or saving a layer', () => {
     store.actions.addLayer({ id: 'walls', name: 'Walls' });
     store.actions.selectExplorerLayer('walls');
     expect(store.state.session.surfaceSelected).toBe(false);
-    expect(document.layers.walls.selected).toBe(true);
+    expect(store.state.session.selectedLayerIds.walls).toBe(true);
 
     store.actions.selectExplorerLayer(null);
     expect(store.state.session.surfaceSelected).toBe(true);
-    expect(document.layers.walls.selected).toBe(false);
+    expect(store.state.session.selectedLayerIds.walls).toBeUndefined();
     store.actions.unselectShapes();
     expect(store.state.session.surfaceSelected).toBe(false);
 });

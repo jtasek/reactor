@@ -54,23 +54,29 @@ export function selectionIdentity(
             name: layer.name,
             extent: drawnExtent(
                 document,
-                layer.shapesIds.filter((id) => shown.has(id))
+                document.shapesIds.filter(
+                    (id) => shown.has(id) && document.shapes[id]?.layerId === layer.id
+                )
             )
         };
     }
 
     if (surfaceSelected) {
         const shown = shownShapesIds(document, document.editingComponentId);
-        const onLayers = new Set(
-            Object.values(document.layers).flatMap((layer) => layer.shapesIds)
-        );
 
         return {
             type: 'surface',
             name: 'Canvas',
             extent: drawnExtent(
                 document,
-                document.shapesIds.filter((id) => shown.has(id) && !onLayers.has(id))
+                document.shapesIds.filter((id) => {
+                    if (!shown.has(id)) {
+                        return false;
+                    }
+                    const assigned = document.shapes[id]?.layerId;
+
+                    return !assigned || !document.layers[assigned];
+                })
             )
         };
     }

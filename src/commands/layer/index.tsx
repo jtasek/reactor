@@ -42,11 +42,12 @@ export const UnlayerCommand: Command = {
     menuOrder: 10,
     canExecute: ({ state }) => {
         const { currentDocument } = state;
-        const layered = new Set(
-            Object.values(currentDocument.layers).flatMap((layer) => layer.shapesIds)
-        );
 
-        return currentDocument.editableSelectedShapesIds.some((id) => layered.has(id));
+        return currentDocument.editableSelectedShapesIds.some((id) => {
+            const layerId = currentDocument.shapes[id]?.layerId;
+
+            return Boolean(layerId && currentDocument.layers[layerId]);
+        });
     },
     execute: ({ actions }) => actions.unlayerSelection()
 };
@@ -63,17 +64,12 @@ export const HighlightLayerCommand: Command = {
     shortcut: 'h',
     canExecute: ({ state }) => {
         const { currentDocument } = state;
-        const shown = currentDocument.shownLayerId;
 
         return (
             selectionLayerId(currentDocument) !== undefined ||
-            (shown !== undefined && currentDocument.layers[shown] !== undefined)
+            currentDocument.isolatedLayerId !== null
         );
     },
-    isOn: ({ state }) => {
-        const { shownLayerId, layers } = state.currentDocument;
-
-        return shownLayerId !== undefined && layers[shownLayerId] !== undefined;
-    },
+    isOn: ({ state }) => state.currentDocument.isolatedLayerId !== null,
     execute: ({ actions }) => actions.highlightSelectionLayer()
 };

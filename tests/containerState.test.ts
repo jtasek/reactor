@@ -17,8 +17,10 @@ function setup() {
     const ids = [...store.state.currentDocument.shapesIds];
 
     store.actions.addGroup({ id: 'group', shapesIds: [ids[0], ids[1]] });
-    store.actions.addLayer({ id: 'layer', shapesIds: [ids[2], ids[3]] });
-    store.actions.addLayer({ id: 'other', shapesIds: [ids[3]] });
+    store.actions.addLayer({ id: 'layer' });
+    store.actions.addLayer({ id: 'other' });
+    store.actions.moveShapesToLayer({ shapeIds: [ids[2]], layerId: 'layer' });
+    store.actions.moveShapesToLayer({ shapeIds: [ids[3]], layerId: 'other' });
     store.actions.addComponent({ id: 'component', shapesIds: [ids[4]] });
 
     return { store, ids };
@@ -32,6 +34,7 @@ function answers(document: Document, ids: string[]) {
         sourceOnlyShapesIds: document.sourceOnlyShapesIds,
         frameStates: document.frameStates,
         editingComponentId: document.editingComponentId,
+        isolatedLayerId: document.isolatedLayerId,
         containerStates: undefined
     } as Document;
 
@@ -61,7 +64,7 @@ describe('shapes hidden or locked by their containers', () => {
             [false, false],
             [false, false],
             [true, true],
-            [true, true],
+            [true, false],
             [true, false],
             [true, false]
         ]);

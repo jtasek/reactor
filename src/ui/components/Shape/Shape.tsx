@@ -34,6 +34,7 @@ import {
     isShapeLocked,
     rectToBox,
     shapeGeometryKey,
+    effectiveShapeOpacity,
     getShapeBounds,
     boxCenter
 } from 'src/app/utils';
@@ -245,7 +246,7 @@ export const Shape = memo((props: Props) => {
         return (
             <g
                 transform={transform}
-                opacity={shape.opacity}
+                opacity={effectiveShapeOpacity(document, shape)}
                 style={
                     {
                         '--shape-fill': painted.fill,
@@ -278,7 +279,7 @@ export const Shape = memo((props: Props) => {
                 ref={groupRef}
                 data-guide-outline=""
                 // The field drawn over it shows the words while they change.
-                opacity={editingText ? 0 : shape.opacity}
+                opacity={editingText ? 0 : effectiveShapeOpacity(document, shape)}
                 style={
                     {
                         pointerEvents: 'all',

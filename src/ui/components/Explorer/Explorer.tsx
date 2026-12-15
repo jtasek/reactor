@@ -72,7 +72,7 @@ import {
 } from 'src/app/hooks';
 import { useSourceSelected, useEditingComponentForShape } from 'src/app/componentHooks';
 
-type ExplorerLayer = { id: string; name: string };
+type ExplorerLayer = { id: string; name: string; locked: boolean };
 const ExplorerLayers = createContext<readonly ExplorerLayer[]>([]);
 
 /** "Move to layer" choices for a row's context menu, while the document has layers. */
@@ -89,7 +89,7 @@ const useMoveToLayerItems = (shapeIds: string[], disabled: boolean): ExplorerMen
         ...layers.map((layer) => ({
             id: `layer:${layer.id}`,
             label: layer.name,
-            disabled,
+            disabled: disabled || layer.locked,
             onRun: () => moveShapesToLayer({ shapeIds, layerId: layer.id })
         })),
         {
@@ -102,7 +102,7 @@ const useMoveToLayerItems = (shapeIds: string[], disabled: boolean): ExplorerMen
 };
 
 /**
- * The shapes their groups, layers and components lock, read once for the whole
+ * The shapes their groups and components lock, read once for the whole
  * outline: each row asking would track every container of the document.
  */
 const LockedShapes = createContext<ReadonlySet<string>>(new Set());
@@ -122,8 +122,11 @@ const ShapeItem = memo<{
     const focusedId = useEditingComponentForShape(shapeId);
     const active = useIsShapeHovered(shapeId);
     // Double-clicking an instance edits its component; the variant it shows, if it has one.
-    const { documentLocked, editedId } = useAppState((state) => {
+    const { documentLocked, editedId, layerLocked, layerHidden } = useAppState((state) => {
         const instance = state.currentDocument.shapes[shapeId];
+        const layer = instance?.layerId
+            ? state.currentDocument.layers[instance.layerId]
+            : undefined;
         let target: string | null = null;
 
         if (instance?.type === 'instance') {
@@ -137,7 +140,9 @@ const ShapeItem = memo<{
 
         return {
             documentLocked: state.currentDocument.locked,
-            editedId: target
+            editedId: target,
+            layerLocked: Boolean(layer?.locked),
+            layerHidden: layer !== undefined && !layer.visible
         };
     });
     const {
@@ -152,8 +157,12 @@ const ShapeItem = memo<{
         events
     } = useActions();
     const lockedByContainer = useContext(LockedShapes).has(shapeId);
-    const locked = shape.locked || documentLocked || inherited.locked || lockedByContainer;
-    const commands = useItemCommandActions([shapeId], locked || !shape.visible || inherited.hidden);
+    const locked =
+        shape.locked || documentLocked || inherited.locked || lockedByContainer || layerLocked;
+    const commands = useItemCommandActions(
+        [shapeId],
+        locked || !shape.visible || inherited.hidden || layerHidden
+    );
     const layerItems = useMoveToLayerItems([shapeId], locked);
 
     const handleSelect = ({ shiftKey }: MouseEvent<HTMLButtonElement>) => {
@@ -643,7 +652,11 @@ export const Explorer = memo(function Explorer() {
         (state) => containerStatesOf(state.currentDocument)?.locked ?? noShapes
     );
     const explorerLayers = useSettled<readonly ExplorerLayer[]>(
-        document.layersIds.map((id) => ({ id, name: document.layers[id]?.name ?? id }))
+        document.layersIds.map((id) => ({
+            id,
+            name: document.layers[id]?.name ?? id,
+            locked: Boolean(document.layers[id]?.locked)
+        }))
     );
     const filterButton = useRef<HTMLButtonElement>(null);
     const openRows = useOpenRows(document.id);

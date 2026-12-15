@@ -24,10 +24,10 @@ test.beforeEach(async ({ page }) => {
     };
     const shapes = Object.fromEntries(
         [
-            { id: 'title', name: 'Title', parentFrameId: 'home', order: 'a0' },
+            { id: 'title', name: 'Title', parentFrameId: 'home', layerId: 'shared', order: 'a0' },
             { id: 'artwork', name: 'Artwork', parentFrameId: 'card', order: 'a1' },
             { id: 'button', name: 'Button', parentFrameId: 'card', order: 'a2' },
-            { id: 'loose', name: 'Loose', order: 'a3' }
+            { id: 'loose', name: 'Loose', layerId: 'shared', order: 'a3' }
         ].map((options, index) => [
             options.id,
             {
@@ -54,8 +54,7 @@ test.beforeEach(async ({ page }) => {
         layers: {
             shared: createLayer({
                 id: 'shared',
-                name: 'Shared layer',
-                shapesIds: ['title', 'loose']
+                name: 'Shared layer'
             })
         }
     });

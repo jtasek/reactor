@@ -8,6 +8,7 @@ import { isShapeVisible } from '../utils';
 import { listedSelectedShapesIds } from '../shapeSelection';
 import { localComponents, selectedComponentsIdsOf } from '../componentSelection';
 import { editorHelpers, editorLoaded } from '../editorHelpers';
+import { inDrawingOrder } from '../drawOrder';
 import type { Context } from '../index';
 import {
     editableSelectedShapesIds as findEditableSelectedShapesIds,
@@ -155,15 +156,26 @@ export const groupFrames = derived((currentDocument: Document) => {
 export const hasHiddenItems = derived((currentDocument: Document) => anyHidden(currentDocument));
 
 export const layersIds = derived(
-    (currentDocument: Document) => Object.keys(currentDocument.layers),
+    (currentDocument: Document) => inDrawingOrder(currentDocument.layers),
     sameValue
 );
 
+export const isolatedLayerId = derived((currentDocument: Document, state: Application) => {
+    if (currentDocument.id !== state.currentDocumentId) {
+        return null;
+    }
+    const id = state.session.isolatedLayerId;
+
+    return id && currentDocument.layers[id] ? id : null;
+});
+
 export const selectedLayersIds = derived(
-    (currentDocument: Document) =>
-        Object.values(currentDocument.layers)
-            .filter((layer) => layer.selected)
-            .map((layer) => layer.id),
+    (currentDocument: Document, state: Application) =>
+        currentDocument.id === state.currentDocumentId
+            ? Object.keys(state.session.selectedLayerIds).filter((id) =>
+                  Boolean(currentDocument.layers[id])
+              )
+            : [],
     sameValue
 );
 

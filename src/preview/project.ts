@@ -42,6 +42,7 @@ import { instanceModes, resolveModes } from '../app/inheritedModes';
 import {
     assertNever,
     boxCenter,
+    effectiveShapeOpacity,
     getShapeBounds,
     stringifyPath,
     DEFAULT_TEXT_FONT_SIZE
@@ -200,7 +201,7 @@ export function projectPreview(
         (a, b) => Number(b.id === session?.screenId) - Number(a.id === session?.screenId)
     );
     const screenIds = new Set(roots.map((frame) => frame.id));
-    const shown = shownShapesIds({ ...document, shownLayerId: undefined }, null);
+    const shown = shownShapesIds(document, null, undefined, null);
     const root = (screenId: string) =>
         screenLayoutRoot(document, screenId, choices.get(screenId)?.layoutId)!;
     const activeInstances = new Set(
@@ -500,7 +501,9 @@ export function createArtworkProjector(
         }
         const bounds = getShapeBounds(shape);
         const center = boxCenter(bounds);
-        const attrs: PreviewNode['attrs'] = { opacity: shape.opacity ?? 1 };
+        const attrs: PreviewNode['attrs'] = {
+            opacity: effectiveShapeOpacity(document, shape) ?? 1
+        };
         const paint = {
             fill: shape.fill ?? 'none',
             stroke: shape.stroke ?? 'var(--shape-stroke-color)',

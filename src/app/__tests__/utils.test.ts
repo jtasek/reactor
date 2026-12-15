@@ -195,8 +195,9 @@ describe('utils', () => {
 
         it('returns true when the shape is in a locked layer', () => {
             const document = makeDocument({
+                shapes: { s1: { id: 's1', locked: false, layerId: 'l1' } } as never,
                 layersIds: ['l1'],
-                layers: { l1: { id: 'l1', locked: true, shapesIds: ['s1'] } } as never
+                layers: { l1: { id: 'l1', locked: true } } as never
             });
 
             expect(isShapeLocked(document, 's1')).toBe(true);

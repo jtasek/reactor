@@ -63,10 +63,7 @@ export const useSelectedFrameId = () =>
 export const useExplorerTree = (status: ExplorerStatusFilter) =>
     useAppState((state) => {
         const document = state.currentDocument;
-        const layerId =
-            document.shownLayerId && document.layers[document.shownLayerId]
-                ? document.shownLayerId
-                : undefined;
+        const layerId = document.isolatedLayerId ?? undefined;
 
         return explorerTree(
             document,
