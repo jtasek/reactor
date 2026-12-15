@@ -19,6 +19,7 @@ export interface CanvasRendererOptions {
     resolveImage?: (source: string) => (CanvasImageSource & ImageDrawSource) | undefined;
     defaultStroke?: string;
     defaultTextColor?: string;
+    getThemeColors?: () => { defaultStroke: string; defaultTextColor: string };
     /** Extra world-space padding around the viewport when culling (in canvas units). */
     cullPadding?: number;
 }
@@ -59,8 +60,14 @@ export class CanvasRenderer {
     /** Updates backing store dimensions to match CSS size × devicePixelRatio. */
     syncSize(): void {
         const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-        const width = this.canvas.clientWidth || this.canvas.width || 0;
-        const height = this.canvas.clientHeight || this.canvas.height || 0;
+        const width =
+            this.canvas.clientWidth > 0
+                ? this.canvas.clientWidth
+                : this.cssWidth || this.canvas.width / dpr;
+        const height =
+            this.canvas.clientHeight > 0
+                ? this.canvas.clientHeight
+                : this.cssHeight || this.canvas.height / dpr;
 
         this.dpr = dpr;
         this.cssWidth = width;
@@ -137,6 +144,7 @@ export class CanvasRenderer {
             }
         };
 
+        const visibleFrames: Frame[] = [];
         for (const frameId of document.framesIds) {
             if (!visibleFrame(frameId)) continue;
             const frame = renderedFrame(document, frameId);
@@ -154,9 +162,36 @@ export class CanvasRenderer {
             ) {
                 continue;
             }
+            visibleFrames.push(frame);
+        }
+
+        // Paint parent frames before their nested children so child backgrounds are never covered.
+        visibleFrames.sort(
+            (a, b) => this.frameDepth(document, a.id) - this.frameDepth(document, b.id)
+        );
+
+        for (const frame of visibleFrames) {
             const styleFrame =
                 frame.kind === 'view' ? (viewLayoutRoot(document, frame) ?? frame) : frame;
-            renderFrameBackground(ctx, frame, styleFrame);
+            const clipFrames = this.clippingAncestors(document, frame.parentFrameId);
+            if (clipFrames.length > 0) {
+                ctx.save();
+                for (const clipFrame of clipFrames) {
+                    traceRoundedRect(
+                        ctx,
+                        clipFrame.position.x,
+                        clipFrame.position.y,
+                        clipFrame.size.width,
+                        clipFrame.size.height,
+                        clipFrame.cornerRadius
+                    );
+                    ctx.clip();
+                }
+                renderFrameBackground(ctx, frame, styleFrame);
+                ctx.restore();
+            } else {
+                renderFrameBackground(ctx, frame, styleFrame);
+            }
         }
 
         // 2. Query R-tree spatial index for viewport-culled shapes in drawing order.
@@ -165,9 +200,10 @@ export class CanvasRenderer {
         const states = containerStatesOf(document);
         const sourceShapes = screenSourceShapes(document);
         const context = this.options.getContext?.() ?? {};
+        const theme = this.options.getThemeColors?.();
         const renderOptions = {
-            defaultStroke: this.options.defaultStroke ?? '#111827',
-            defaultTextColor: this.options.defaultTextColor ?? '#111827',
+            defaultStroke: theme?.defaultStroke ?? this.options.defaultStroke ?? '#111827',
+            defaultTextColor: theme?.defaultTextColor ?? this.options.defaultTextColor ?? '#111827',
             resolveImage: this.options.resolveImage,
             context
         };
@@ -203,6 +239,20 @@ export class CanvasRenderer {
         }
 
         this.lastDrawnCount = drawn;
+    }
+
+    private frameDepth(document: Document, frameId: string): number {
+        let depth = 0;
+        let current = document.frames[frameId]?.parentFrameId;
+        const visited = new Set<string>([frameId]);
+
+        while (current && !visited.has(current)) {
+            visited.add(current);
+            depth += 1;
+            current = document.frames[current]?.parentFrameId;
+        }
+
+        return depth;
     }
 
     private clippingAncestors(document: Document, frameId: string | undefined): Frame[] {

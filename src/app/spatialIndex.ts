@@ -36,6 +36,15 @@ function shapeSpatialBox(document: Document, shape: Shape): BBox {
     };
 }
 
+function isFiniteBox(box: BBox): boolean {
+    return (
+        Number.isFinite(box.minX) &&
+        Number.isFinite(box.minY) &&
+        Number.isFinite(box.maxX) &&
+        Number.isFinite(box.maxY)
+    );
+}
+
 /**
  * Incremental R-tree spatial index over a document's shapes.
  * Supports O(log N + K) viewport culling, marquee queries, and top-most point hit-testing.
@@ -71,7 +80,10 @@ export class SpatialIndex {
                 const shape = document.shapes[id];
                 if (!shape) continue;
 
-                const entry: SpatialEntry = { id, ...shapeSpatialBox(document, shape) };
+                const box = shapeSpatialBox(document, shape);
+                if (!isFiniteBox(box)) continue;
+
+                const entry: SpatialEntry = { id, ...box };
                 this.entries.set(id, entry);
                 this.order.set(id, i);
                 bulk.push(entry);
@@ -89,9 +101,11 @@ export class SpatialIndex {
             const shape = document.shapes[id];
             if (!shape) continue;
 
+            const next = shapeSpatialBox(document, shape);
+            if (!isFiniteBox(next)) continue;
+
             seen.add(id);
             this.order.set(id, i);
-            const next = shapeSpatialBox(document, shape);
             const existing = this.entries.get(id);
 
             if (!existing) {

@@ -75,13 +75,33 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
             return undefined;
         };
 
-        const computed = typeof window !== 'undefined' ? getComputedStyle(canvas) : undefined;
+        const readThemeColors = () => {
+            const computed = typeof window !== 'undefined' ? getComputedStyle(canvas) : undefined;
+            return {
+                defaultStroke:
+                    computed?.getPropertyValue('--shape-stroke-color').trim() || '#111827',
+                defaultTextColor: computed?.getPropertyValue('--text-color').trim() || '#111827'
+            };
+        };
+
+        let themeColors = readThemeColors();
         const renderer = new CanvasRenderer(canvas, {
             getDocument: () => store.state.currentDocument,
             resolveImage,
-            defaultStroke: computed?.getPropertyValue('--shape-stroke-color').trim() || '#111827',
-            defaultTextColor: computed?.getPropertyValue('--text-color').trim() || '#111827'
+            getThemeColors: () => themeColors
         });
+
+        let themeObserver: MutationObserver | null = null;
+        if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+            themeObserver = new MutationObserver(() => {
+                themeColors = readThemeColors();
+                renderer.scheduleRender();
+            });
+            themeObserver.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ['class', 'data-theme']
+            });
+        }
 
         renderer.renderNow();
 
@@ -98,6 +118,7 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
         return () => {
             disposed = true;
             stop();
+            themeObserver?.disconnect();
             renderer.dispose();
             images.clear();
             pending.clear();

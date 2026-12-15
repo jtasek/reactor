@@ -297,4 +297,81 @@ describe('Canvas 2D renderer', () => {
 
         renderer.dispose();
     });
+
+    it('avoids DPR backing-store growth when canvas is temporarily hidden (clientWidth === 0) and paints parent frames before children', () => {
+        const { store } = createTestStore();
+        const doc = store.state.currentDocument;
+        doc.camera = { position: { x: 0, y: 0 }, scale: 1 };
+
+        // Add child frame before parent frame to verify depth-ordered painting.
+        const childFrame: Frame = readEntity('frames', {
+            id: 'a-child',
+            name: 'Child',
+            kind: 'frame',
+            parentFrameId: 'z-parent',
+            position: { x: 10, y: 10 },
+            size: { width: 80, height: 80 },
+            locked: false,
+            visible: true,
+            fill: '#00ff00'
+        });
+        const parentFrame: Frame = readEntity('frames', {
+            id: 'z-parent',
+            name: 'Parent',
+            kind: 'frame',
+            position: { x: 0, y: 0 },
+            size: { width: 200, height: 200 },
+            locked: false,
+            visible: true,
+            fill: '#ff0000',
+            clipContent: true
+        });
+        doc.frames[childFrame.id] = childFrame;
+        doc.frames[parentFrame.id] = parentFrame;
+
+        vi.stubGlobal('window', { devicePixelRatio: 2 });
+
+        try {
+            const ctx = createMockContext();
+            const fills: string[] = [];
+            const origFill = ctx.fill.bind(ctx);
+            ctx.fill = () => {
+                fills.push(String(ctx.fillStyle));
+                origFill();
+            };
+
+            const canvas = {
+                width: 400,
+                height: 300,
+                clientWidth: 400,
+                clientHeight: 300,
+                getContext: () => ctx
+            };
+
+            const renderer = new CanvasRenderer(canvas as unknown as HTMLCanvasElement, {
+                getDocument: () => doc
+            });
+
+            expect(canvas.width).toBe(800);
+            expect(canvas.height).toBe(600);
+
+            // Simulate temporarily hiding canvas (clientWidth/Height = 0).
+            canvas.clientWidth = 0;
+            canvas.clientHeight = 0;
+            renderer.syncSize();
+            renderer.syncSize();
+
+            expect(canvas.width).toBe(800);
+            expect(canvas.height).toBe(600);
+
+            renderer.renderNow();
+            // Parent (#ff0000) paints before child (#00ff00), and child is clipped by parent.
+            expect(fills).toEqual(['#ff0000', '#00ff00']);
+            expect(ctx.calls.some((c) => c.method === 'clip')).toBe(true);
+
+            renderer.dispose();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
 });

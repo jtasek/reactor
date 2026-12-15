@@ -399,7 +399,7 @@ export function renderShape(
             for (let i = 0; i < lines.length; i++) {
                 drawTextWithTracking(
                     ctx,
-                    lines[i],
+                    lines[i].trimEnd(),
                     painted.position.x,
                     painted.position.y + i * lineHeight,
                     align,
