@@ -397,10 +397,10 @@ describe('review fixes', () => {
         if (hint.type !== 'text') {
             throw new Error('Expected text');
         }
-        hint.fontColor = '#bbbbbb';
+        hint.fill = '#bbbbbb';
         const issues = accessibilityIssues(document, check(document));
         // Pretend the drawn color came from elsewhere: the fix must not target the shape.
-        hint.fontColor = '#010101';
+        hint.fill = '#010101';
         const again = accessibilityIssues(document, check(document)).filter(
             ({ problem }) => problem.key === 'home/hint/line-0'
         );

@@ -71,10 +71,10 @@ it.each(['circle w=40', 'rectangle r=10', 'rectangle h=-4', 'text fs=0'])(
     }
 );
 
-it('colors text with fill through fontColor', () => {
+it('colors text directly with fill', () => {
     const shape = creationOperation('text value="Hi" fill=#ff0000', center)?.shape;
-    expect(shape).toMatchObject({ type: 'text', fontColor: '#ff0000' });
-    expect(shape).not.toHaveProperty('fill');
+    expect(shape).toMatchObject({ type: 'text', fill: '#ff0000' });
+    expect(shape).not.toHaveProperty('fontColor');
 
     const { store } = createTestStore();
     const result = store.actions.applyOperations({
@@ -84,7 +84,7 @@ it('colors text with fill through fontColor', () => {
     });
     expect(result.applied).toBe(true);
     expect(Object.values(store.state.currentDocument.shapes)[0]).toMatchObject({
-        fontColor: '#ff0000'
+        fill: '#ff0000'
     });
 });
 

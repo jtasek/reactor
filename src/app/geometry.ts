@@ -125,6 +125,12 @@ export function placeShapeFrom(
         case 'instance':
             if (original.type === 'instance') {
                 shape.position = scaleAndTranslatePoint(original.position);
+                if (original.size) {
+                    shape.size = {
+                        width: original.size.width * factor,
+                        height: original.size.height * factor
+                    };
+                }
             }
             break;
         default:
@@ -336,6 +342,8 @@ export function resizeShapeFromHandle(
             break;
 
         case 'instance':
+            shape.position = { x: box.topLeft.x, y: box.topLeft.y };
+            shape.size = { width: box.width, height: box.height };
             break;
 
         default:

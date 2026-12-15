@@ -34,7 +34,12 @@ import { layoutDocument } from '../app/frameLayout';
 import { projectContextualLayout } from '../app/contextualLayout';
 import { screenFrames } from '../app/screens';
 import { shownShapesIds } from '../app/membership';
-import { instanceComponent, instanceSource, instanceBox } from '../app/componentSource';
+import {
+    instanceComponent,
+    instanceSource,
+    instanceBox,
+    instanceTransform
+} from '../app/componentSource';
 import { applyInstanceOverrides } from '../app/componentProps';
 import { effectiveRoleSettings, resolveComponentRole } from '../app/componentRoles';
 import { themeColors } from '../app/themeColors';
@@ -598,7 +603,7 @@ export function createArtworkProjector(
                             ...(shape.fontWeight === undefined
                                 ? {}
                                 : { 'font-weight': shape.fontWeight }),
-                            ...(shape.fontColor === undefined ? {} : { fill: shape.fontColor })
+                            ...(shape.fill === undefined ? {} : { fill: shape.fill })
                         },
                         text: line
                     });
@@ -635,7 +640,7 @@ export function createArtworkProjector(
                 }
                 const box = instanceBox(shape, source);
                 const pivot = boxCenter(box);
-                attrs.transform = `${shape.rotation ? `rotate(${shape.rotation} ${pivot.x} ${pivot.y}) ` : ''}translate(${shape.position.x - source.box.topLeft.x} ${shape.position.y - source.box.topLeft.y})`;
+                attrs.transform = `${shape.rotation ? `rotate(${shape.rotation} ${pivot.x} ${pivot.y}) ` : ''}${instanceTransform(shape, source)}`;
                 const drawn = instanceComponent(document, shape) ?? component;
                 const next = new Set(ancestors).add(drawn.id);
                 const shownStates =

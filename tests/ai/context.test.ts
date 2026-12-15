@@ -187,7 +187,7 @@ describe('AI document context', () => {
                 title: {
                     ...label('Welcome Ada'),
                     template: '${greeting$Greeting}',
-                    bindings: { fontColor: 'brand' }
+                    bindings: { fill: 'brand' }
                 }
             },
             variables: {
@@ -237,7 +237,7 @@ describe('AI document context', () => {
             type: 'text',
             position: { x: 0, y: 0 },
             value: 'Source text',
-            bindings: { fontColor: 'sourceColor' }
+            bindings: { fill: 'sourceColor' }
         });
 
         document.components = {

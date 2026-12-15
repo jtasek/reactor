@@ -112,8 +112,7 @@ test('guided bindings, literal colors and text remain undoable', async ({ page }
     const colors = page
         .getByRole('option')
         .filter({ has: page.locator('strong', { hasText: /^Edit colors$/ }) });
-    await expect(colors).toHaveAttribute('aria-disabled', 'true');
-    await expect(colors).toContainText('Text color is in Edit text');
+    await expect(colors).toHaveAttribute('aria-disabled', 'false');
     await page
         .getByRole('region', { name: 'Explorer' })
         .getByRole('button', { name: 'Card', exact: true })

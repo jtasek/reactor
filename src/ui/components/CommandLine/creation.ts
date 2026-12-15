@@ -12,10 +12,10 @@ export const CREATIONS = [
 ];
 
 const PROPERTY_ALIASES = new Map([
-    ['fc', 'fontColor'],
-    ['fontcolor', 'fontColor'],
-    ['font-color', 'fontColor'],
-    ['text-color', 'fontColor'],
+    ['fc', 'fill'],
+    ['fontcolor', 'fill'],
+    ['font-color', 'fill'],
+    ['text-color', 'fill'],
     ['w', 'width'],
     ['h', 'height'],
     ['r', 'radius'],
@@ -121,15 +121,11 @@ export function creationOperation(
         };
     }
 
-    // Text takes its color from fontColor, so fill colors the text.
-    const { fill, ...named } = common;
-
     return {
         op: 'addShape',
         key: 'created',
         shape: {
-            ...named,
-            ...(fill !== undefined ? { fontColor: fill } : {}),
+            ...common,
             type: 'text',
             position,
             value: values.value ?? 'Text',

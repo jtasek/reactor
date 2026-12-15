@@ -242,11 +242,11 @@ it('paints bound text colors while leaving template content and geometry at defa
         fontSize: 20
     });
     const text = Object.values(document.shapes).find((shape) => shape.type === 'text')!;
-    store.actions.bindProperty({ shapeIds: [text.id], key: 'fontColor', variableId: id });
+    store.actions.bindProperty({ shapeIds: [text.id], key: 'fill', variableId: id });
     store.actions.setVariableModeValue({ modeId: 'dark', variableId: id, value: '#ddeeff' });
     expect(themeColors(text, document, { theme: 'dark' })).toEqual({
         ...json(text),
-        fontColor: '#ddeeff'
+        fill: '#ddeeff'
     });
 });
 

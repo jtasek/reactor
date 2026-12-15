@@ -215,7 +215,7 @@ export function composeScreen(
                     x: screen.x + item.x - measured.bounds.topLeft.x,
                     y: screen.y + item.y - measured.bounds.topLeft.y
                 },
-                ...color(item.color, 'fontColor', library)
+                ...color(item.color, 'fill', library)
             }
         };
     });

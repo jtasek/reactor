@@ -118,7 +118,7 @@ export function componentSource(
 
         boxes.push(rotatedBounds(bounds, shape.rotation ?? 0));
         keys.push(
-            `${geometryKey}:${shape.rotation}:${shape.opacity}:${shape.fill}:${shape.stroke}:${shape.fontColor}`
+            `${geometryKey}:${shape.rotation}:${shape.opacity}:${shape.fill}:${shape.stroke}`
         );
     }
 
@@ -140,13 +140,32 @@ export function componentSource(
 
 /** The instance's unrotated bounds at its independent position. */
 export function instanceBox(
-    instance: Pick<InstanceShape, 'position'>,
+    instance: Pick<InstanceShape, 'position' | 'size'>,
     source: ComponentSource
 ): Box {
     return rectToBox({
         x: instance.position.x,
         y: instance.position.y,
-        width: source.box.width,
-        height: source.box.height
+        width: instance.size?.width ?? source.box.width,
+        height: instance.size?.height ?? source.box.height
     });
+}
+
+export function instanceTransform(
+    instance: Pick<InstanceShape, 'position' | 'size'>,
+    source: ComponentSource
+): string {
+    if (
+        instance.size &&
+        source.box.width > 0 &&
+        source.box.height > 0 &&
+        (instance.size.width !== source.box.width || instance.size.height !== source.box.height)
+    ) {
+        const sx = instance.size.width / source.box.width;
+        const sy = instance.size.height / source.box.height;
+
+        return `translate(${instance.position.x} ${instance.position.y}) scale(${sx} ${sy}) translate(${-source.box.topLeft.x} ${-source.box.topLeft.y})`;
+    }
+
+    return `translate(${instance.position.x - source.box.topLeft.x} ${instance.position.y - source.box.topLeft.y})`;
 }

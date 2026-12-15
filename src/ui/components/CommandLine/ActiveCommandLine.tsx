@@ -264,7 +264,7 @@ const ActiveCommandLine: FC = () => {
                     ? 'Its design has no stack. Choose Row or Column in the Inspector first.'
                     : 'This frame has no stack. Choose Row or Column in the Inspector first.'
                 : item.id === 'edit colors' && !frame && selectedShapes.length && !colorable
-                  ? 'Some selected shapes have no fill or stroke. Text color is in Edit text.'
+                  ? 'Some selected shapes have no fill or stroke.'
                   : undefined,
         description:
             item.id === 'edit stack' && frame?.kind === 'view'

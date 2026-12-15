@@ -84,7 +84,7 @@ export function recentSuggestion(
         if (editor.prefix === 'move') {
             return 'edit position';
         }
-        if (['value', 'fontSize', 'fontColor'].some((key) => key in editor.values)) {
+        if (['value', 'fontSize'].some((key) => key in editor.values)) {
             return 'edit text';
         }
         if (['fill', 'stroke'].some((key) => key in editor.values)) {

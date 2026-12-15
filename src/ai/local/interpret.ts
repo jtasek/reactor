@@ -580,7 +580,7 @@ function assignments(request: Request, relative: 1 | -1 | undefined): Assignment
         }
         if (token.kind === 'color') {
             token.used = true;
-            result.push({ candidates: ['fontColor', 'fill'], value: token.color });
+            result.push({ candidates: ['fill'], value: token.color });
         } else if (token.kind === 'size') {
             token.used = true;
             result.push({ candidates: ['width'], value: token.width });

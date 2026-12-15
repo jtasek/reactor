@@ -169,7 +169,7 @@
                                 {
                                     "index": 1,
                                     "function": {
-                                        "arguments": "{\"x\":92,\"y\":102},\"value\":\"Sign in\",\"fontSize\":16,\"fontColor\":\"#ffffff\"}}"
+                                        "arguments": "{\"x\":92,\"y\":102},\"value\":\"Sign in\",\"fontSize\":16,\"fill\":\"#ffffff\"}}"
                                     }
                                 }
                             ]

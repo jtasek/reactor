@@ -28,7 +28,7 @@ import { componentSourcePoint, componentViewPoint } from 'src/app/componentViewT
 interface Props {
     fontSize: number;
     fontWeight?: number;
-    fontColor?: string;
+    fill?: string;
     name?: string;
     position: Point;
     selected: boolean;
@@ -57,7 +57,7 @@ export const createTextProps = (
 export const Text: FC<Props> = ({
     fontSize,
     fontWeight,
-    fontColor,
+    fill,
     name,
     position,
     value,
@@ -70,7 +70,7 @@ export const Text: FC<Props> = ({
         <text
             className={className}
             data-cy={name}
-            style={{ fontSize, fontWeight, fill: fontColor }}
+            style={{ fontSize, fontWeight, fill }}
             x={position.x}
             y={position.y}
         >

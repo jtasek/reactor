@@ -9,7 +9,7 @@ export default defineCase({
             {
                 op: 'updateShape',
                 shape: 'label',
-                changes: { value: 'Continue', fontSize: 18, fontColor: '#223344' }
+                changes: { value: 'Continue', fontSize: 18, fill: '#223344' }
             }
         ]
     ],
@@ -22,7 +22,7 @@ export default defineCase({
                     position: { x: 30, y: 40 },
                     value: 'Continue',
                     fontSize: 18,
-                    fontColor: '#223344'
+                    fill: '#223344'
                 }
             }
         }

@@ -363,10 +363,7 @@ describe.each(PROVIDERS)('proposals from $provider', (each) => {
             }
         });
         const { result, replayed } = await ask(
-            [
-                stream({ calls: [compose({ fontColor: 'missing' })] }),
-                stream({ calls: [compose({})] })
-            ],
+            [stream({ calls: [compose({ fill: 'missing' })] }), stream({ calls: [compose({})] })],
             { screenshot: true }
         );
         expect(result).toMatchObject({

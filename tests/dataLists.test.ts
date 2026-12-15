@@ -184,10 +184,10 @@ it.each([undefined, 'record'] as const)(
         document.dataRecords = data.dataRecords;
         const instance = document.shapes.button as InstanceShape;
         instance.dataList = { entityId: 'customers', fields: { label: 'name' }, gap: 8, mode };
-        document.shapes['base-text'].fontColor = '#112233';
-        document.shapes['wide-text'].fontColor = '#112233';
-        document.shapes['base-text'].bindings = { fontColor: 'ink' };
-        document.shapes['wide-text'].bindings = { fontColor: 'ink' };
+        document.shapes['base-text'].fill = '#112233';
+        document.shapes['wide-text'].fill = '#112233';
+        document.shapes['base-text'].bindings = { fill: 'ink' };
+        document.shapes['wide-text'].bindings = { fill: 'ink' };
         for (const [width, font] of [
             [360, 16],
             [800, 32]

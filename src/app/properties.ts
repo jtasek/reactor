@@ -7,7 +7,7 @@ import { limitCornerRadius, translateShape } from './geometry';
 import {
     DEFAULT_TEXT_FONT_SIZE,
     getShapeBounds,
-    isClosedShape,
+    isFillableShape,
     isHexColor,
     isStrokedShape,
     isShapeLocked,
@@ -112,7 +112,7 @@ const unlessDocumentLocked = (_shape: Shape, document: Document) => !document.lo
 
 /** A color of section `group`, for the shapes `applies` to; the empty string takes it off. */
 const colorProperty = (
-    key: 'fill' | 'stroke' | 'fontColor',
+    key: 'fill' | 'stroke',
     label: string,
     group: string,
     applies: (shape: Shape) => boolean
@@ -230,7 +230,7 @@ export const SHAPE_PROPERTIES: ShapeProperty[] = [
             shape.opacity = Math.min(OPAQUE_PERCENT, Math.max(0, value)) / OPAQUE_PERCENT;
         }
     },
-    colorProperty('fill', 'Fill', 'Appearance', isClosedShape),
+    colorProperty('fill', 'Fill', 'Appearance', isFillableShape),
     colorProperty('stroke', 'Stroke', 'Border', isStrokedShape),
     {
         key: 'borderWidth',
@@ -383,8 +383,7 @@ export const SHAPE_PROPERTIES: ShapeProperty[] = [
                 delete shape.wrapWidth;
             }
         }
-    },
-    colorProperty('fontColor', 'Font color', 'Text', (shape) => shape.type === 'text')
+    }
 ];
 
 /** Whether `property` may be changed on `shape` now. */

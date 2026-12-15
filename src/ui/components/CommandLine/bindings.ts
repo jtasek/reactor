@@ -12,7 +12,6 @@ export const SHAPE_BINDING_KEYS = [
     'cornerRadius',
     'fill',
     'stroke',
-    'fontColor',
     'text',
     'fontSize'
 ];

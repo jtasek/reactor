@@ -248,10 +248,10 @@ function colorSource(
     if (shape?.type !== 'text') {
         return undefined;
     }
-    const bound = boundVariable(shape, 'fontColor', document);
+    const bound = boundVariable(shape, 'fill', document);
     if (!bound) {
         // An instance override drew another color; changing the source wouldn't fix it.
-        return (shape.fontColor ?? '#000000').toLowerCase() === entry.color
+        return (shape.fill ?? '#000000').toLowerCase() === entry.color
             ? { kind: 'shape', shape: shape.id, name: shape.name }
             : undefined;
     }
@@ -328,7 +328,7 @@ function contrastFix(source: ColorSource, color: string): Fix {
     if (source.kind === 'shape') {
         return {
             text: `Change ${source.name}'s text color to ${color}.`,
-            operations: [{ op: 'updateShape', shape: source.shape, changes: { fontColor: color } }]
+            operations: [{ op: 'updateShape', shape: source.shape, changes: { fill: color } }]
         };
     }
 

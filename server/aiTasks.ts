@@ -320,8 +320,12 @@ const SHAPE = {
                     description: 'Text with ${ID or key} parts that show variables; sets value.'
                 },
                 wrapWidth: { type: 'number', minimum: 0 },
+                sizingMode: {
+                    type: 'string',
+                    enum: ['auto-width', 'auto-height', 'fixed']
+                },
                 fontSize: { type: 'number', exclusiveMinimum: 0 },
-                fontColor: color
+                fill: color
             },
             ['position', 'value']
         ),
@@ -330,6 +334,11 @@ const SHAPE = {
             {
                 componentId: { type: 'string' },
                 position: point,
+                size: {
+                    type: 'object',
+                    properties: { width: { type: 'number' }, height: { type: 'number' } },
+                    required: ['width', 'height']
+                },
                 overrides: {
                     type: 'object',
                     description:

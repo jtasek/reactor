@@ -135,7 +135,7 @@ function attribute(key: string, value: unknown) {
                 (key === 'stroke' && value === 'var(--shape-stroke-color)')
             );
         case 'transform':
-            return /^(?:(?:translate|rotate)\([-+\d.eE ,]+\)\s*)+$/.test(value);
+            return /^(?:(?:translate|rotate|scale)\([-+\d.eE ,]+\)\s*)+$/.test(value);
         case 'points':
             return /^[-+\d.eE ,]*$/.test(value);
         case 'd':

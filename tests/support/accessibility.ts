@@ -28,7 +28,7 @@ export function accessibilityFixture(withView = false) {
         order: 'a0',
         value: 'Sign in',
         fontSize: 16,
-        fontColor: '#ffffff',
+        fill: '#ffffff',
         position: { x: 12, y: 24 }
     });
     const backing = shape('backing', {
@@ -70,8 +70,8 @@ export function accessibilityFixture(withView = false) {
         order: 'a2',
         value: 'Help',
         fontSize: 16,
-        fontColor: '#595959',
-        bindings: { fontColor: 'muted' },
+        fill: '#595959',
+        bindings: { fill: 'muted' },
         position: { x: 0, y: 20 }
     });
     plain.shapesIds = [helpText.id];
@@ -100,8 +100,8 @@ export function accessibilityFixture(withView = false) {
         parentFrameId: 'home',
         value: 'Welcome back',
         fontSize: 16,
-        fontColor: '#595959',
-        bindings: { fontColor: 'muted' },
+        fill: '#595959',
+        bindings: { fill: 'muted' },
         position: { x: 24, y: 40 }
     });
     const submit = shape('submit', {
@@ -138,7 +138,7 @@ export function accessibilityFixture(withView = false) {
         parentFrameId: 'home',
         value: 'We never share it',
         fontSize: 14,
-        fontColor: '#bbbbbb',
+        fill: '#bbbbbb',
         position: { x: 24, y: 300 }
     });
 

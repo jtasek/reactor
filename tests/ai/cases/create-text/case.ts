@@ -13,7 +13,7 @@ export default defineCase({
                     position: { x: 20, y: 30 },
                     value: 'Welcome',
                     fontSize: 24,
-                    fontColor: '#112233'
+                    fill: '#112233'
                 }
             }
         ]
@@ -26,7 +26,7 @@ export default defineCase({
                 position: { x: 20, y: 30 },
                 value: 'Welcome',
                 fontSize: 24,
-                fontColor: '#112233'
+                fill: '#112233'
             }
         }
     }
