@@ -164,12 +164,12 @@ export const drawShape: ActionWithParam<ShapeInput> = ({ state, actions }, optio
 
     const componentId = state.enteredComponentId;
     const component = componentId && document.components[componentId];
-    // Active, selected, or isolated layer receives newly drawn shapes.
+    // Isolated layer takes priority so drawn shapes stay visible; otherwise active or selected layer.
     const targetLayerId =
         options.layerId ??
+        document.isolatedLayerId ??
         state.session.activeLayerId ??
         document.selectedLayersIds[0] ??
-        document.isolatedLayerId ??
         undefined;
     const layer = !component && targetLayerId ? document.layers[targetLayerId] : undefined;
     const keepSelectedLayer = Boolean(layer && state.session.selectedLayerIds[layer.id]);

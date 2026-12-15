@@ -36,8 +36,8 @@ const nextLayerOrder = (layers: Application['currentDocument']['layers']) => {
 
 export const addLayer: ActionWithParam<Partial<Layer>> = ({ state }, options) => {
     const layer = createLayer({
-        order: options.order ?? nextLayerOrder(state.currentDocument.layers),
-        ...options
+        ...options,
+        order: options.order ?? nextLayerOrder(state.currentDocument.layers)
     });
 
     setLayer(state, layer);
@@ -268,6 +268,9 @@ export const updateLayer: ActionWithParam<Partial<Layer> & { id: string }> = (
     { state },
     options
 ) => {
+    if (state.currentDocument.locked) {
+        return;
+    }
     const layer = getLayer(state, options.id);
     const updated: Layer = { ...layer, ...options };
 

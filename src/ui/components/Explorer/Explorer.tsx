@@ -346,7 +346,16 @@ const GroupItem = memo<GroupItemProps>(
     function GroupItem({ groupId, shapesIds, selected, viewId, lazy }) {
         const group = useGroup(groupId);
         const inherited = useShapesFrameState(group.shapesIds);
-        const documentLocked = useAppState((state) => state.currentDocument.locked);
+        const { documentLocked, layerLocked, layerHidden } = useAppState((state) => {
+            const first = state.currentDocument.shapes[group.shapesIds[0]];
+            const layer = first?.layerId ? state.currentDocument.layers[first.layerId] : undefined;
+
+            return {
+                documentLocked: state.currentDocument.locked,
+                layerLocked: Boolean(layer?.locked),
+                layerHidden: layer !== undefined && !layer.visible
+            };
+        });
         const {
             addShapesToGroup,
             unselectShapes,
@@ -356,11 +365,12 @@ const GroupItem = memo<GroupItemProps>(
             updateGroup,
             events
         } = useActions();
+        const locked = group.locked || documentLocked || inherited.locked || layerLocked;
         const commands = useItemCommandActions(
             group.shapesIds,
-            group.locked || inherited.locked || inherited.hidden
+            locked || !group.visible || inherited.hidden || layerHidden
         );
-        const layerItems = useMoveToLayerItems(group.shapesIds, group.locked || inherited.locked);
+        const layerItems = useMoveToLayerItems(group.shapesIds, locked);
 
         const handleSelect = ({ shiftKey }: MouseEvent<HTMLButtonElement>) => {
             events.setScreenView(viewId ?? null);

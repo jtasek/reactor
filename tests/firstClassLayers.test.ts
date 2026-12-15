@@ -270,4 +270,24 @@ describe('first-class logical layers', () => {
         expect(document().shapes[second].layerId).toBe('walls');
         expect(document().groups.pair.shapesIds).toEqual([first, second]);
     });
+
+    it('draws onto the isolated layer over activeLayerId, assigns order when undefined, and guards locked document updates', () => {
+        const { store } = createTestStore();
+        const document = () => store.state.currentDocument;
+
+        store.actions.addLayer({ id: 'walls', name: 'Walls', order: undefined });
+        store.actions.addLayer({ id: 'electrical', name: 'Electrical' });
+        expect(document().layers.walls.order).toBeTruthy();
+
+        store.actions.setActiveLayer('walls');
+        store.actions.showOnlyLayer('electrical');
+        store.actions.drawShape(box(0));
+        expect(document().shapes[document().shapesIds[0]].layerId).toBe('electrical');
+
+        store.actions.lockDocument(document().id);
+        store.actions.updateLayer({ id: 'walls', name: 'Renamed', color: '#ff0000', opacity: 0.2 });
+        expect(document().layers.walls).toMatchObject({ name: 'Walls' });
+        expect(document().layers.walls.color).toBeUndefined();
+        expect(document().layers.walls.opacity).toBeUndefined();
+    });
 });
