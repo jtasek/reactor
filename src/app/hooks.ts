@@ -221,7 +221,7 @@ export const useShapes = () => {
 
 /** Shape ids in draw order, copied so a render tracks the list rather than each id. */
 export const useShapesIds = () => {
-    return useAppState((state) => json(state.currentDocument.shapesIds));
+    return useAppState((state) => state.currentDocument.shapesIds.slice());
 };
 
 export const useGuides = () => {

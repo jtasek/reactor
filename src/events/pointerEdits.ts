@@ -25,7 +25,9 @@ import { screenToWorld } from 'src/app/camera';
 import { drawnBox, drawnExtent, groupFrame, shownShapesIds } from 'src/app/membership';
 import { editorHelpers } from 'src/app/editorHelpers';
 import { deleteIfPresent, setIfChanged, untracked } from 'src/app/untracked';
-import { getShapeBounds, isShapeLocked } from 'src/app/utils';
+import { getShapeBounds, isShapeLocked, isShapeVisible } from 'src/app/utils';
+import { topShapeAtPoint } from 'src/app/spatialIndex';
+import { isScreenSourceShape, screenOwners } from 'src/app/screenViews';
 import { keepsAspectRatio } from 'src/app/geometry';
 import {
     componentSourceDelta,
@@ -488,9 +490,28 @@ const takeSnapTargets = (
     );
 };
 
+function hoveredCanvasShape({ currentDocument: document }: Context['state'], position: Point) {
+    const hit = topShapeAtPoint(
+        document,
+        position,
+        0,
+        ({ id, parentFrameId }) =>
+            (!parentFrameId || !isScreenSourceShape(document, screenOwners(document.frames), id)) &&
+            isShapeVisible(document, id)
+    );
+
+    return hit?.id ?? null;
+}
+
 export const movePointer = (
     { state, actions, effects }: Context,
-    { pointerId, position, free = false, screenViewId }: PointerInput
+    {
+        pointerId,
+        position,
+        free = false,
+        screenViewId,
+        canvasBacked
+    }: PointerInput & { canvasBacked?: boolean }
 ) => {
     const pointer = state.events.pointer;
     const { gesture } = pointer;
@@ -508,6 +529,11 @@ export const movePointer = (
 
     if (gesture.kind === 'idle') {
         pointer.hoveredScreenViewId = screenViewId ?? null;
+    }
+
+    if (canvasBacked && gesture.kind === 'idle') {
+        const hovered = screenViewId ? null : hoveredCanvasShape(state, position);
+        setIfChanged(state.session, 'hoveredShapeId', hovered);
     }
 
     if (!pointer.inside) {
@@ -751,6 +777,7 @@ export const movePointer = (
 /** The pointer left the canvas, so what it was over there is no longer under it. */
 export const leaveSurface = ({ state }: Context) => {
     state.events.pointer.inside = false;
+    setIfChanged(state.session, 'hoveredShapeId', null);
 };
 
 /**

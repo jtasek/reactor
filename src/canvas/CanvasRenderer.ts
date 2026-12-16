@@ -48,6 +48,9 @@ function sortByFrameDepth(frames: Frame[], document: Document): Frame[] {
 
 export interface CanvasRendererOptions {
     getDocument: () => Document;
+    /** In the hybrid editor, SVG owns frame backgrounds and placed Screen views. */
+    shapesOnly?: boolean;
+    editingShapeId?: () => string | undefined;
     /** Projections at the local origin, cached by the editor. */
     getViews?: () => Document['screenViewGeometry'];
     getContext?: () => VariableContext;
@@ -175,9 +178,6 @@ export class CanvasRenderer {
         const viewport = this.viewportBox(document);
         const cullPadding = this.options.cullPadding ?? DEFAULT_CULL_PADDING_PX / safeScale;
         const owners = screenOwners(document.frames);
-        const visibleFrames = this.collectVisibleFrames(document, owners, viewport, cullPadding);
-
-        this.paintFrameBackgrounds(ctx, document, visibleFrames);
 
         const simulation = this.options.getContext?.();
         const theme = this.options.getThemeColors?.();
@@ -204,7 +204,17 @@ export class CanvasRenderer {
             drawn += 1;
         };
 
-        this.paintScreenViews(ctx, document, visibleFrames, simulation, paint);
+        if (!this.options.shapesOnly) {
+            const visibleFrames = this.collectVisibleFrames(
+                document,
+                owners,
+                viewport,
+                cullPadding
+            );
+            this.paintFrameBackgrounds(ctx, document, visibleFrames);
+            this.paintScreenViews(ctx, document, visibleFrames, simulation, paint);
+        }
+
         this.paintCanvasShapes(ctx, document, owners, viewport, cullPadding, paint);
 
         this.lastDrawnCount = drawn;
@@ -325,8 +335,11 @@ export class CanvasRenderer {
         const states = containerStatesOf(document);
         const canvasFrame = (id: string) => renderedFrame(document, id);
 
+        const editingId = this.options.editingShapeId?.();
+
         for (const id of candidateIds) {
             if (
+                id === editingId ||
                 isScreenSourceShape(document, owners, id) ||
                 !isShapeVisible(document, id, states)
             ) {

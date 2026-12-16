@@ -1,13 +1,12 @@
 import type { Context } from './index';
 import type { Box, Document } from './types';
-import { frameLayout, renderedShape } from './frameLayout';
-import { hitTestShape, hitTolerance } from './geometry';
+import { hitTolerance } from './geometry';
 import { drawnBox, drawnExtent } from './membership';
 import { componentScreenView, pointerDocument } from './screenViewEditing';
-import { screenOwners } from './screenViews';
+import { isScreenSourceShape, screenOwners } from './screenViews';
 import { placeSelectionMenu } from './selectionMenu';
+import { topShapeAtPoint } from './spatialIndex';
 import { isShapeVisible } from './utils';
-import { untracked } from './untracked';
 
 type State = Context['state'];
 
@@ -89,21 +88,17 @@ export function measuredBoxes(state: State, overlay = selectionOverlay(state)) {
     }
 
     const { document, extent: selection, viewId } = overlay;
-    const plain = untracked(document);
-    const layout = frameLayout(document);
     const owners = viewId ? null : screenOwners(document.frames);
     const tolerance = hitTolerance(state.currentDocument.camera.scale);
-    const target = [...document.shapesIds]
-        .reverse()
-        .filter((id) => !owners?.get(plain.shapes[id]?.parentFrameId ?? ''))
-        .map((id) => plain.shapes[id] && renderedShape(plain, id, layout))
-        .find(
-            (shape) =>
-                shape &&
-                !shape.selected &&
-                hitTestShape(shape, pointer.current, tolerance) &&
-                isShapeVisible(document, shape.id)
-        );
+    const target = topShapeAtPoint(
+        document,
+        pointer.current,
+        tolerance,
+        (shape) =>
+            !shape.selected &&
+            !(owners && isScreenSourceShape(document, owners, shape.id)) &&
+            isShapeVisible(document, shape.id)
+    );
 
     return target ? { selection, target: drawnBox(target) } : null;
 }

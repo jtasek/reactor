@@ -94,6 +94,7 @@ interface Props {
     shapeId: string;
     minimap?: boolean;
     measurementOnly?: boolean;
+    overlayOnly?: boolean;
     /** The document's container states, read once for all shapes so none subscribes to every group. */
     states: ContainerStates | undefined;
 }
@@ -279,10 +280,12 @@ export const Shape = memo((props: Props) => {
                 ref={groupRef}
                 data-guide-outline=""
                 // The field drawn over it shows the words while they change.
-                opacity={editingText ? 0 : effectiveShapeOpacity(document, shape)}
+                opacity={
+                    editingText || props.overlayOnly ? 0 : effectiveShapeOpacity(document, shape)
+                }
                 style={
                     {
-                        pointerEvents: 'all',
+                        pointerEvents: props.overlayOnly ? 'none' : 'all',
                         '--shape-fill': painted.fill,
                         '--shape-stroke': painted.stroke,
                         ...borderStyleVariables(shape)

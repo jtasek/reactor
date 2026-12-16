@@ -1,5 +1,5 @@
 import { useSelectionOverlay } from 'src/app/selectionHooks';
-import React, { FC } from 'react';
+import React, { FC, useMemo } from 'react';
 import { FrameGrips, Frames } from '../Frames/Frames';
 import { ScreenViews } from '../Frames/ScreenViews';
 import { Camera } from './Camera';
@@ -18,13 +18,23 @@ import { Presence } from '../Presence';
 import { Stack } from 'src/tools/components/Stack';
 import { LargeSelectionBox, LargeSelectionProvider } from '../Selectable/LargeSelection';
 import { Surface } from './Surface';
+import { CanvasLayer } from 'src/canvas/CanvasLayer';
+
+function isCanvasRendererEnabled(): boolean {
+    if (typeof window === 'undefined') {
+        return false;
+    }
+
+    return new URLSearchParams(window.location.search).get('renderer') === 'canvas';
+}
 
 export const Canvas: FC = () => {
     const overlay = useSelectionOverlay();
+    const canvasBacked = useMemo(isCanvasRendererEnabled, []);
 
     return (
         <>
-            <Surface>
+            <Surface canvasBacked={canvasBacked}>
                 <Grid />
                 <GuideGrips />
                 <Camera>
@@ -33,7 +43,8 @@ export const Canvas: FC = () => {
                             fallback={<h1>Something went wrong while rendering shapes</h1>}
                         >
                             <FrameGrips />
-                            <Shapes />
+                            {canvasBacked && <CanvasLayer />}
+                            <Shapes canvasBacked={canvasBacked} />
                             <ScreenViews />
                             <Frames />
                             <SnapLines />

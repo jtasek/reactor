@@ -46,13 +46,13 @@ import { PropertyValue, SHAPE_PROPERTIES, applyProperty, canEdit } from './prope
 import type { Cut } from './services/clipboard';
 import type { PasteResult } from './clipboard';
 import { editorHelpers } from './editorHelpers';
+import { documentSpatialIndex, editingSpatialIndex, topShapeAtPoint } from './spatialIndex';
 import { takesEditorInput } from 'src/events/input';
 import {
     CORNER_INWARD,
     limitCornerRadius,
     hitTestShape,
     hitTolerance,
-    hitsSelectedBox,
     keepsAspectRatio,
     resizeShapeFromHandle,
     shapeIntersectsBox,
@@ -436,22 +436,19 @@ export const selectShape: ActionWithParam<string> = ({ state, actions }, shapeId
 };
 
 export const selectShapeByPoint: Action = ({ state }) => {
+    const document = state.currentDocument;
     const { current } = state.events.pointer;
-    const tolerance = hitTolerance(state.currentDocument.camera.scale);
+    const tolerance = hitTolerance(document.camera.scale);
+    const candidates = documentSpatialIndex(document).queryPoint(current, tolerance);
 
-    const shapes = Object.values(state.currentDocument.shapes);
     setShapesSelected(
-        state.currentDocument,
-        shapes
-            .filter(
-                (shape) =>
-                    hitTestShape(
-                        renderedShape(state.currentDocument, shape.id),
-                        current,
-                        tolerance
-                    ) && isInteractive(state, shape.id)
-            )
-            .map((shape) => shape.id),
+        document,
+        candidates.filter(
+            (id) =>
+                document.shapes[id] &&
+                hitTestShape(renderedShape(document, id), current, tolerance) &&
+                isInteractive(state, id)
+        ),
         true
     );
 };
@@ -463,40 +460,10 @@ const shapeAtPointer = (
 ): string | null => {
     const { current } = state.events.pointer;
     const placed = pointerDocument(state);
-    const document = untracked(placed);
-    const layout = frameLayout(placed);
-    const { shapesIds, shapes, camera } = document;
-    const tolerance = hitTolerance(camera.scale);
+    const tolerance = hitTolerance(placed.camera.scale);
+    const hit = topShapeAtPoint(placed, current, tolerance, (shape) => canPress(shape.id));
 
-    // From the top down, so the first hit is the one drawn over the others.
-    for (let index = shapesIds.length - 1; index >= 0; index--) {
-        const id = shapesIds[index];
-        const shape = shapes[id];
-
-        if (
-            shape &&
-            hitTestShape(renderedShape(document, shape.id, layout), current, tolerance) &&
-            canPress(id)
-        ) {
-            return id;
-        }
-    }
-
-    // Nothing drawn there: a selected line or pen can still be dragged from its box.
-    for (let index = shapesIds.length - 1; index >= 0; index--) {
-        const id = shapesIds[index];
-        const shape = shapes[id];
-
-        if (
-            shape?.selected &&
-            hitsSelectedBox(renderedShape(document, shape.id, layout), current, tolerance) &&
-            canPress(id)
-        ) {
-            return id;
-        }
-    }
-
-    return null;
+    return hit?.id ?? null;
 };
 
 /** Leaves the group double-clicked into when a shape in `shapeIds` is outside it. */
@@ -808,8 +775,15 @@ const shapesInMarquee = (
     state: Context['state'],
     source: { topLeft: Point; bottomRight: Point }
 ) => {
-    // Read without the store's tracking: thousands of shapes are only looked at here.
     const placed = pointerDocument(state);
+    const index = editingSpatialIndex(placed);
+    if (index) {
+        return index
+            .queryMarquee(placed, source, (shape) => isInteractive(state, shape.id))
+            .map((shape) => shape.id);
+    }
+
+    // Read without the store's tracking: thousands of shapes are only looked at here.
     const plain = untracked(placed);
     const layout = frameLayout(placed);
 

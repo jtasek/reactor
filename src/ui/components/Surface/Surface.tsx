@@ -5,9 +5,10 @@ import styles from './styles.css';
 
 interface Props {
     children?: ReactNode;
+    canvasBacked?: boolean;
 }
 
-export const Surface: FC<Props> = ({ children }) => {
+export const Surface: FC<Props> = ({ children, canvasBacked = false }) => {
     const svgRef = React.useRef<SVGSVGElement>(null);
 
     const {
@@ -24,7 +25,7 @@ export const Surface: FC<Props> = ({ children }) => {
         handleTouchEnd,
         handleTouchMove,
         handleTouchStart
-    } = usePointerAdapter(svgRef);
+    } = usePointerAdapter(svgRef, canvasBacked);
 
     return (
         <svg

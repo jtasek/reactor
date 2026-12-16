@@ -27,7 +27,10 @@ const screenViewTarget = (target: EventTarget) =>
         ? (target.closest('[data-screen-view]')?.getAttribute('data-screen-view') ?? undefined)
         : undefined;
 
-export const usePointerAdapter = (svgRef: RefObject<SVGSVGElement | null> | undefined) => {
+export const usePointerAdapter = (
+    svgRef: RefObject<SVGSVGElement | null> | undefined,
+    canvasBacked = false
+) => {
     const log = useLog();
     const actions = useActions();
     const { contextMenu } = useControls();
@@ -235,7 +238,13 @@ export const usePointerAdapter = (svgRef: RefObject<SVGSVGElement | null> | unde
             const position = screenToCanvas({ clientX, clientY }, svgEl, cameraRef.current);
 
             if (position) {
-                actions.events.movePointer({ pointerId, position, screenViewId, free });
+                actions.events.movePointer({
+                    pointerId,
+                    position,
+                    screenViewId,
+                    free,
+                    canvasBacked
+                });
             }
         };
 
