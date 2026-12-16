@@ -543,7 +543,9 @@ export class CanvasRenderer {
                 continue;
             }
             const frame = renderedFrame(document, frameId);
-            if (!frame) continue;
+            if (!frame) {
+                continue;
+            }
             const box = rectToBox({
                 x: frame.position.x,
                 y: frame.position.y,
