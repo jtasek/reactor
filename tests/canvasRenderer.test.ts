@@ -1,11 +1,7 @@
 import { responsiveDocument } from './support/responsiveModes';
 import { CanvasRenderer } from 'src/canvas/CanvasRenderer';
-import {
-    borderDashArray,
-    computeImageDrawRects,
-    renderFrameBackground,
-    renderShape
-} from 'src/canvas/renderShape';
+import { borderDashArray } from 'src/app/border';
+import { computeImageDrawRects, renderFrameBackground, renderShape } from 'src/canvas/renderShape';
 import { readEntity } from 'src/app/services/documentStorage';
 import type { Frame } from 'src/app/types';
 import { createTestStore } from './support/store';
@@ -90,6 +86,53 @@ describe('Canvas 2D renderer', () => {
             dw: 100,
             dh: 100
         });
+    });
+
+    it('centers a portrait image when fitting or cropping at an offset', () => {
+        expect(computeImageDrawRects(100, 200, 15, 25, 80, 80, 'contain')).toEqual({
+            sx: 0,
+            sy: 0,
+            sw: 100,
+            sh: 200,
+            dx: 35,
+            dy: 25,
+            dw: 40,
+            dh: 80
+        });
+        expect(computeImageDrawRects(100, 200, 15, 25, 80, 80, 'cover')).toEqual({
+            sx: 0,
+            sy: 50,
+            sw: 100,
+            sh: 100,
+            dx: 15,
+            dy: 25,
+            dw: 80,
+            dh: 80
+        });
+    });
+
+    it('does not stroke a previous canvas path when a shape has no points', () => {
+        const { store } = createTestStore();
+        const ctx = createMockContext();
+        ctx.beginPath();
+        ctx.rect(0, 0, 50, 50);
+        renderShape(
+            ctx,
+            store.state.currentDocument,
+            {
+                id: 'empty',
+                type: 'path',
+                name: 'Empty',
+                order: 'a0',
+                locked: false,
+                visible: true,
+                selected: false,
+                position: { x: 0, y: 0 },
+                points: []
+            },
+            { defaultStroke: '#111', defaultTextColor: '#111' }
+        );
+        expect(ctx.calls.some((call) => call.method === 'stroke')).toBe(false);
     });
 
     it('maps borderStyle to canvas dash arrays', () => {

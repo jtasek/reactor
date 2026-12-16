@@ -3,16 +3,24 @@ import type { BorderStyle } from './types';
 /** Matches the canvas's `.shape` stroke width, which outlines have always had. */
 export const DEFAULT_BORDER_WIDTH = 2;
 
-/** The SVG dash pattern of a border's style, scaled by its width; none for solid. */
-export function borderDash(style: BorderStyle | undefined, width: number): string | undefined {
+/** Shared dash lengths in drawing units. Solid strokes have no dash pattern. */
+export function borderDashArray(style: BorderStyle | undefined, width: number): number[] {
     switch (style) {
         case 'dashed':
-            return `${3 * width} ${2 * width}`;
+            return [3 * width, 2 * width];
         case 'dotted':
-            return `${width} ${width}`;
+            return [width, width];
         default:
-            return undefined;
+            return [];
     }
+}
+
+export function borderDash(style: BorderStyle | undefined, width: number): string | undefined {
+    if (!style || style === 'solid') {
+        return undefined;
+    }
+
+    return borderDashArray(style, width).join(' ');
 }
 
 /** The CSS properties that draw a shape's border on the canvas: see `.shape`. */

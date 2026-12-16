@@ -89,6 +89,30 @@ describe('SpatialIndex (R-tree)', () => {
         );
     });
 
+    it('prefers a direct hit beneath a selected line before falling back to its box', () => {
+        const { store } = createTestStore();
+        const doc = store.state.currentDocument;
+        store.actions.addShape({
+            type: 'rectangle',
+            position: { x: 0, y: 70 },
+            size: { width: 20, height: 20 }
+        });
+        store.actions.addShape({
+            type: 'line',
+            start: { x: 0, y: 0 },
+            end: { x: 100, y: 100 },
+            selected: true
+        });
+        const [rectangle, line] = doc.shapesIds;
+        const index = documentSpatialIndex(doc);
+
+        expect(index.hitTest(doc, { x: 10, y: 80 }, 1)?.id).toBe(rectangle);
+        expect(index.hitTest(doc, { x: 30, y: 80 }, 1)?.id).toBe(line);
+        expect(
+            index.hitTest(doc, { x: 30, y: 80 }, 1, (shape) => shape.id !== line)
+        ).toBeUndefined();
+    });
+
     it('uses rotated bounds for marquee queries with SAT precision', () => {
         const { store } = createTestStore();
         const doc = store.state.currentDocument;

@@ -48,7 +48,7 @@ export function pathFromWorldPoints(
 
 type Segment = [PathPoint, PathPoint];
 
-const segments = ({ points, closed }: Pick<Path, 'points' | 'closed'>): Segment[] => {
+export const pathSegments = ({ points, closed }: Pick<Path, 'points' | 'closed'>): Segment[] => {
     const pairs = points.slice(1).map((point, index): Segment => [points[index], point]);
 
     return closed && points.length > 2 ? [...pairs, [points.at(-1)!, points[0]]] : pairs;
@@ -64,7 +64,7 @@ export function pathData(path: Pick<Path, 'points' | 'closed'>): string {
         return '';
     }
 
-    const drawn = segments(path).map((segment) => {
+    const drawn = pathSegments(path).map((segment) => {
         const [from, to] = segment;
 
         if (!curved(segment)) {
@@ -98,7 +98,7 @@ export function pathOutline(path: Pick<Path, 'points' | 'closed'>): Point[] {
 
     return [
         { x: first.x, y: first.y },
-        ...segments(path).flatMap((segment) => {
+        ...pathSegments(path).flatMap((segment) => {
             const [from, to] = segment;
 
             if (!curved(segment)) {

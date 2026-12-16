@@ -54,7 +54,7 @@ function sameBox(a: BBox, b: BBox): boolean {
 
 /**
  * Incremental R-tree spatial index over a document's shapes.
- * Supports O(log N + K) viewport culling, marquee queries, and top-most point hit-testing.
+ * Queries sort only the matching entries into drawing order.
  */
 export class SpatialIndex {
     private readonly tree = new RBush<SpatialEntry>();
@@ -164,16 +164,7 @@ export class SpatialIndex {
 
     /** Returns candidate shape IDs near `point`, sorted top-most first (reverse drawing order). */
     queryPoint(point: Point, tolerance = 0): string[] {
-        const hits = this.tree.search({
-            minX: point.x - tolerance,
-            minY: point.y - tolerance,
-            maxX: point.x + tolerance,
-            maxY: point.y + tolerance
-        });
-
-        hits.sort((a, b) => (this.order.get(b.id) ?? 0) - (this.order.get(a.id) ?? 0));
-
-        return hits.map((entry) => entry.id);
+        return this.queryRect({ topLeft: point, bottomRight: point }, tolerance).reverse();
     }
 
     /**
@@ -213,7 +204,7 @@ export class SpatialIndex {
         predicate?: (shape: Shape) => boolean
     ): Shape | undefined {
         const candidates = this.queryPoint(point, tolerance);
-        const eligible: Shape[] = [];
+        let fallback: Shape | undefined;
 
         for (const id of candidates) {
             const shape = spatialShape(document, id);
@@ -221,13 +212,16 @@ export class SpatialIndex {
                 continue;
             }
 
-            eligible.push(shape);
             if (hitTestShape(shape, point, tolerance)) {
                 return shape;
             }
+
+            if (!fallback && hitsSelectedBox(shape, point, tolerance)) {
+                fallback = shape;
+            }
         }
 
-        return eligible.find((shape) => hitsSelectedBox(shape, point, tolerance));
+        return fallback;
     }
 }
 

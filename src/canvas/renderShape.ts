@@ -1,11 +1,11 @@
-import { DEFAULT_BORDER_WIDTH } from 'src/app/border';
+import { borderDashArray, DEFAULT_BORDER_WIDTH } from 'src/app/border';
 import { applyInstanceOverrides } from 'src/app/componentProps';
 import { instanceBox, instanceComponent, instanceSource } from 'src/app/componentSource';
 import { instanceModes } from 'src/app/inheritedModes';
 import { arrowHeadPoints } from 'src/app/lineGeometry';
+import { pathSegments } from 'src/app/pathGeometry';
 import { themeColors } from 'src/app/themeColors';
 import type {
-    BorderStyle,
     Box,
     Document,
     Frame,
@@ -83,17 +83,6 @@ export function traceRoundedRect(
     ctx.closePath();
 }
 
-export function borderDashArray(style: BorderStyle | undefined, width: number): number[] {
-    switch (style) {
-        case 'dashed':
-            return [3 * width, 2 * width];
-        case 'dotted':
-            return [width, width];
-        default:
-            return [];
-    }
-}
-
 /**
  * Computes source and destination rectangles for `ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh)`
  * matching SVG `preserveAspectRatio` for `contain`, `cover`, and `fill`.
@@ -106,84 +95,38 @@ export function computeImageDrawRects(
     destW: number,
     destH: number,
     fit: ImageFit = 'contain'
-): {
-    sx: number;
-    sy: number;
-    sw: number;
-    sh: number;
-    dx: number;
-    dy: number;
-    dw: number;
-    dh: number;
-} {
-    if (fit === 'fill' || imageWidth <= 0 || imageHeight <= 0 || destW <= 0 || destH <= 0) {
-        return {
-            sx: 0,
-            sy: 0,
-            sw: imageWidth,
-            sh: imageHeight,
-            dx: destX,
-            dy: destY,
-            dw: destW,
-            dh: destH
-        };
-    }
-
-    const imageRatio = imageWidth / imageHeight;
-    const destRatio = destW / destH;
-
-    if (fit === 'cover') {
-        if (imageRatio > destRatio) {
-            const sw = imageHeight * destRatio;
-            return {
-                sx: (imageWidth - sw) / 2,
-                sy: 0,
-                sw,
-                sh: imageHeight,
-                dx: destX,
-                dy: destY,
-                dw: destW,
-                dh: destH
-            };
-        }
-        const sh = imageWidth / destRatio;
-        return {
-            sx: 0,
-            sy: (imageHeight - sh) / 2,
-            sw: imageWidth,
-            sh,
-            dx: destX,
-            dy: destY,
-            dw: destW,
-            dh: destH
-        };
-    }
-
-    // 'contain': letterbox centered inside destination bounds.
-    if (imageRatio > destRatio) {
-        const dh = destW / imageRatio;
-        return {
-            sx: 0,
-            sy: 0,
-            sw: imageWidth,
-            sh: imageHeight,
-            dx: destX,
-            dy: destY + (destH - dh) / 2,
-            dw: destW,
-            dh
-        };
-    }
-    const dw = destH * imageRatio;
-    return {
+) {
+    const full = {
         sx: 0,
         sy: 0,
         sw: imageWidth,
         sh: imageHeight,
-        dx: destX + (destW - dw) / 2,
+        dx: destX,
         dy: destY,
-        dw,
+        dw: destW,
         dh: destH
     };
+    if (fit === 'fill' || imageWidth <= 0 || imageHeight <= 0 || destW <= 0 || destH <= 0) {
+        return full;
+    }
+
+    const scaleX = destW / imageWidth;
+    const scaleY = destH / imageHeight;
+
+    // Cover crops the source. Contain centers the scaled image in the destination.
+    if (fit === 'cover') {
+        const scale = Math.max(scaleX, scaleY);
+        const sw = destW / scale;
+        const sh = destH / scale;
+
+        return { ...full, sx: (imageWidth - sw) / 2, sy: (imageHeight - sh) / 2, sw, sh };
+    }
+
+    const scale = Math.min(scaleX, scaleY);
+    const dw = imageWidth * scale;
+    const dh = imageHeight * scale;
+
+    return { ...full, dx: destX + (destW - dw) / 2, dy: destY + (destH - dh) / 2, dw, dh };
 }
 
 /** Draws a styled Frame's background `fill`, `stroke`, `borderWidth`, and `cornerRadius`. */
@@ -209,47 +152,43 @@ export function renderFrameBackground(
         ctx.fillStyle = styleFrame.fill;
         ctx.fill();
     }
-    if (styleFrame.stroke !== undefined) {
-        const borderWidth = styleFrame.borderWidth ?? 1;
-        if (borderWidth > 0) {
-            ctx.strokeStyle = styleFrame.stroke;
-            ctx.lineWidth = borderWidth;
-            ctx.stroke();
-        }
+    const borderWidth = styleFrame.borderWidth ?? 1;
+    if (styleFrame.stroke !== undefined && borderWidth > 0) {
+        ctx.strokeStyle = styleFrame.stroke;
+        ctx.lineWidth = borderWidth;
+        ctx.stroke();
     }
     ctx.restore();
 }
 
-function tracePath(ctx: CanvasRenderingContext2D, shape: Path): void {
-    const { points, closed } = shape;
-    if (points.length === 0) {
+function renderPath(ctx: CanvasRenderingContext2D, shape: Path, defaultStroke: string): void {
+    const [first] = shape.points;
+    if (!first) {
         return;
     }
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
 
-    for (let i = 1; i < points.length; i++) {
-        const prev = points[i - 1];
-        const curr = points[i];
-        if (prev.out || curr.in) {
-            const c1 = prev.out ?? prev;
-            const c2 = curr.in ?? curr;
-            ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, curr.x, curr.y);
-        } else {
-            ctx.lineTo(curr.x, curr.y);
-        }
+    if (shape.position.x || shape.position.y) {
+        ctx.translate(shape.position.x, shape.position.y);
     }
 
-    if (closed && points.length > 1) {
-        const last = points[points.length - 1];
-        const first = points[0];
-        if (last.out || first.in) {
-            const c1 = last.out ?? last;
-            const c2 = first.in ?? first;
-            ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, first.x, first.y);
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    for (const [from, to] of pathSegments(shape)) {
+        if (!from.out && !to.in) {
+            ctx.lineTo(to.x, to.y);
+            continue;
         }
+
+        const a = from.out ?? from;
+        const b = to.in ?? to;
+        ctx.bezierCurveTo(a.x, a.y, b.x, b.y, to.x, to.y);
+    }
+
+    if (shape.closed) {
         ctx.closePath();
     }
+
+    paintFillAndStroke(ctx, shape, defaultStroke, Boolean(shape.closed));
 }
 
 function paintFillAndStroke(
@@ -266,10 +205,7 @@ function paintFillAndStroke(
     if (borderWidth > 0) {
         ctx.strokeStyle = shape.stroke ?? defaultStroke;
         ctx.lineWidth = borderWidth;
-        const dash = borderDashArray(shape.borderStyle, borderWidth);
-        if (typeof ctx.setLineDash === 'function') {
-            ctx.setLineDash(dash);
-        }
+        ctx.setLineDash(borderDashArray(shape.borderStyle, borderWidth));
         ctx.stroke();
     }
 }
@@ -476,11 +412,7 @@ export function renderShape(
             break;
 
         case 'path':
-            if (painted.position.x || painted.position.y) {
-                ctx.translate(painted.position.x, painted.position.y);
-            }
-            tracePath(ctx, painted);
-            paintFillAndStroke(ctx, painted, options.defaultStroke, Boolean(painted.closed));
+            renderPath(ctx, painted, options.defaultStroke);
             break;
 
         case 'text':
