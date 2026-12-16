@@ -12,6 +12,8 @@ export interface SpatialEntry extends BBox {
     id: string;
 }
 
+const ARROW_HEAD_PADDING = 12;
+
 function spatialShape(document: Document, id: string): Shape {
     const shape = renderedShape(document, id) ?? document.shapes[id];
     if (shape?.type !== 'instance' || shape.bounds) {
@@ -28,7 +30,7 @@ function shapeSpatialBox(document: Document, shape: Shape): BBox {
     const box = drawnBox(rendered);
     const strokePad =
         (rendered.borderWidth ?? DEFAULT_BORDER_WIDTH) / 2 +
-        (rendered.type === 'line' && rendered.arrow ? 12 : 0);
+        (rendered.type === 'line' && rendered.arrow ? ARROW_HEAD_PADDING : 0);
 
     return {
         minX: box.topLeft.x - strokePad,
@@ -45,6 +47,10 @@ function isFiniteBox(box: BBox): boolean {
         Number.isFinite(box.maxX) &&
         Number.isFinite(box.maxY)
     );
+}
+
+function sameBox(a: BBox, b: BBox): boolean {
+    return a.minX === b.minX && a.minY === b.minY && a.maxX === b.maxX && a.maxY === b.maxY;
 }
 
 /**
@@ -128,21 +134,15 @@ export class SpatialIndex {
             this.order.set(id, i);
             const existing = this.entries.get(id);
 
-            if (!existing) {
-                const entry: SpatialEntry = { id, ...next };
-                this.entries.set(id, entry);
-                this.tree.insert(entry);
-            } else if (
-                existing.minX !== next.minX ||
-                existing.minY !== next.minY ||
-                existing.maxX !== next.maxX ||
-                existing.maxY !== next.maxY
-            ) {
-                this.tree.remove(existing);
-                const entry: SpatialEntry = { id, ...next };
-                this.entries.set(id, entry);
-                this.tree.insert(entry);
+            if (existing && sameBox(existing, next)) {
+                continue;
             }
+            if (existing) {
+                this.tree.remove(existing);
+            }
+            const entry: SpatialEntry = { id, ...next };
+            this.entries.set(id, entry);
+            this.tree.insert(entry);
         }
 
         for (const [id, entry] of this.entries) {

@@ -1,19 +1,50 @@
 import { containerStatesOf } from 'src/app/containerState';
 import { renderedFrame, renderedShape } from 'src/app/frameLayout';
 import { frameVisibility } from 'src/app/frameState';
-import { viewLayoutRoot } from 'src/app/screenLayouts';
-import { isScreenSourceShape, screenOwners } from 'src/app/screenViews';
-import { projectScreenViews } from 'src/app/screenProjection';
 import { resolveModes } from 'src/app/inheritedModes';
+import { viewLayoutRoot } from 'src/app/screenLayouts';
+import { projectScreenViews } from 'src/app/screenProjection';
+import { isScreenSourceShape, screenOwners } from 'src/app/screenViews';
 import { documentSpatialIndex } from 'src/app/spatialIndex';
 import type { Box, Document, Frame, Shape, VariableContext } from 'src/app/types';
 import { isShapeVisible, overlaps, rectToBox } from 'src/app/utils';
 import {
+    DEFAULT_CANVAS_COLOR,
     renderFrameBackground,
     renderShape,
     traceRoundedRect,
     type ImageDrawSource
 } from './renderShape';
+
+const DEFAULT_CULL_PADDING_PX = 16;
+
+function safeCameraScale(scale: number): number {
+    return Number.isFinite(scale) && scale > 0 ? scale : 1;
+}
+
+function computeFrameDepth(document: Document, frameId: string): number {
+    let depth = 0;
+    let current = document.frames[frameId]?.parentFrameId;
+    const visited = new Set<string>([frameId]);
+
+    while (current && !visited.has(current)) {
+        visited.add(current);
+        depth += 1;
+        current = document.frames[current]?.parentFrameId;
+    }
+
+    return depth;
+}
+
+/** Returns a new array of `frames` ordered parents-before-children with O(F) depth precomputation. */
+function sortByFrameDepth(frames: Frame[], document: Document): Frame[] {
+    const depths = new Map<string, number>();
+    for (const frame of frames) {
+        depths.set(frame.id, computeFrameDepth(document, frame.id));
+    }
+
+    return [...frames].sort((a, b) => (depths.get(a.id) ?? 0) - (depths.get(b.id) ?? 0));
+}
 
 export interface CanvasRendererOptions {
     getDocument: () => Document;
@@ -104,7 +135,7 @@ export class CanvasRenderer {
     /** Computes the world-space viewport box currently visible on the canvas. */
     viewportBox(document: Document): Box {
         const { position, scale } = document.camera;
-        const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+        const safeScale = safeCameraScale(scale);
         const left = -position.x / safeScale;
         const top = -position.y / safeScale;
         const width = this.cssWidth / safeScale;
@@ -127,13 +158,11 @@ export class CanvasRenderer {
 
         const document = this.options.getDocument();
         const { position, scale } = document.camera;
-        const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
+        const safeScale = safeCameraScale(scale);
         const dpr = this.dpr;
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-        // Apply DPR + camera transform in a single matrix call.
         ctx.setTransform(
             safeScale * dpr,
             0,
@@ -144,70 +173,23 @@ export class CanvasRenderer {
         );
 
         const viewport = this.viewportBox(document);
-        const visibleFrame = frameVisibility(document);
-
-        // 1. Paint visible styled Frame backgrounds under shapes (culled to viewport).
-        const cullPadding = this.options.cullPadding ?? 16 / safeScale;
-        const paddedViewport = {
-            topLeft: { x: viewport.topLeft.x - cullPadding, y: viewport.topLeft.y - cullPadding },
-            bottomRight: {
-                x: viewport.bottomRight.x + cullPadding,
-                y: viewport.bottomRight.y + cullPadding
-            }
-        };
-
+        const cullPadding = this.options.cullPadding ?? DEFAULT_CULL_PADDING_PX / safeScale;
         const owners = screenOwners(document.frames);
-        const visibleFrames: Frame[] = [];
-        for (const frameId of document.framesIds) {
-            if (owners.get(frameId) || !visibleFrame(frameId)) {
-                continue;
-            }
-            const frame = renderedFrame(document, frameId);
-            if (!frame) continue;
-            if (
-                !overlaps(
-                    paddedViewport,
-                    rectToBox({
-                        x: frame.position.x,
-                        y: frame.position.y,
-                        width: frame.size.width,
-                        height: frame.size.height
-                    })
-                )
-            ) {
-                continue;
-            }
-            visibleFrames.push(frame);
-        }
+        const visibleFrames = this.collectVisibleFrames(document, owners, viewport, cullPadding);
 
-        // Paint parent frames before their nested children so child backgrounds are never covered.
-        visibleFrames.sort(
-            (a, b) => this.frameDepth(document, a.id) - this.frameDepth(document, b.id)
-        );
+        this.paintFrameBackgrounds(ctx, document, visibleFrames);
 
-        const canvasFrame = (id: string) => renderedFrame(document, id);
-        for (const frame of visibleFrames) {
-            const styleFrame =
-                frame.kind === 'view' ? (viewLayoutRoot(document, frame) ?? frame) : frame;
-            withClipping(ctx, frame.parentFrameId, canvasFrame, () => {
-                renderFrameBackground(ctx, frame, styleFrame);
-            });
-        }
-
-        // 2. Query R-tree spatial index for viewport-culled shapes in drawing order.
-        const index = documentSpatialIndex(document);
-        const candidateIds = index.queryRect(viewport, cullPadding);
-        const states = containerStatesOf(document);
         const simulation = this.options.getContext?.();
         const theme = this.options.getThemeColors?.();
         const renderOptions = {
-            defaultStroke: theme?.defaultStroke ?? this.options.defaultStroke ?? '#111827',
-            defaultTextColor: theme?.defaultTextColor ?? this.options.defaultTextColor ?? '#111827',
+            defaultStroke:
+                theme?.defaultStroke ?? this.options.defaultStroke ?? DEFAULT_CANVAS_COLOR,
+            defaultTextColor:
+                theme?.defaultTextColor ?? this.options.defaultTextColor ?? DEFAULT_CANVAS_COLOR,
             resolveImage: this.options.resolveImage
         };
 
         let drawn = 0;
-
         const paint = (shape: Shape, viewId?: string) => {
             const context =
                 shape.bindings || shape.type === 'instance'
@@ -222,40 +204,120 @@ export class CanvasRenderer {
             drawn += 1;
         };
 
-        // Views use local geometry. Translate once per placement, never mutate source shapes.
-        if (visibleFrames.some((frame) => frame.kind === 'view')) {
-            const views =
-                this.options.getViews?.() ??
-                projectScreenViews(document, simulation, { x: 0, y: 0 });
-            const visibleIds = new Set(visibleFrames.map((frame) => frame.id));
-            for (const { view, projection } of views) {
-                if (!projection || !visibleIds.has(view.id)) {
-                    continue;
-                }
+        this.paintScreenViews(ctx, document, visibleFrames, simulation, paint);
+        this.paintCanvasShapes(ctx, document, owners, viewport, cullPadding, paint);
 
-                const { position } = document.frames[view.id];
-                ctx.save();
-                ctx.translate(position.x, position.y);
-                const local = new Map(projection.frames.map((frame) => [frame.id, frame]));
-                local.set(projection.screen.id, projection.screen);
-                const localFrame = (id: string) => local.get(id);
-                const frames = [...projection.frames].sort(
-                    (a, b) => this.frameDepth(document, a.id) - this.frameDepth(document, b.id)
-                );
-                for (const frame of frames) {
-                    if (frame.fill === undefined && frame.stroke === undefined) {
-                        continue;
-                    }
-                    withClipping(ctx, frame.parentFrameId, localFrame, () => {
-                        renderFrameBackground(ctx, frame, frame);
-                    });
-                }
-                for (const shape of projection.shapes) {
-                    withClipping(ctx, shape.parentFrameId, localFrame, () => paint(shape, view.id));
-                }
-                ctx.restore();
+        this.lastDrawnCount = drawn;
+    }
+
+    private collectVisibleFrames(
+        document: Document,
+        owners: Map<string, string | undefined>,
+        viewport: Box,
+        cullPadding: number
+    ): Frame[] {
+        const visibleFrame = frameVisibility(document);
+        const paddedViewport = {
+            topLeft: { x: viewport.topLeft.x - cullPadding, y: viewport.topLeft.y - cullPadding },
+            bottomRight: {
+                x: viewport.bottomRight.x + cullPadding,
+                y: viewport.bottomRight.y + cullPadding
+            }
+        };
+
+        const visible: Frame[] = [];
+        for (const frameId of document.framesIds) {
+            if (owners.get(frameId) || !visibleFrame(frameId)) {
+                continue;
+            }
+            const frame = renderedFrame(document, frameId);
+            if (!frame) continue;
+            const box = rectToBox({
+                x: frame.position.x,
+                y: frame.position.y,
+                width: frame.size.width,
+                height: frame.size.height
+            });
+            if (overlaps(paddedViewport, box)) {
+                visible.push(frame);
             }
         }
+
+        return sortByFrameDepth(visible, document);
+    }
+
+    private paintFrameBackgrounds(
+        ctx: CanvasRenderingContext2D,
+        document: Document,
+        visibleFrames: Frame[]
+    ): void {
+        const canvasFrame = (id: string) => renderedFrame(document, id);
+        for (const frame of visibleFrames) {
+            const styleFrame =
+                frame.kind === 'view' ? (viewLayoutRoot(document, frame) ?? frame) : frame;
+            withClipping(ctx, frame.parentFrameId, canvasFrame, () => {
+                renderFrameBackground(ctx, frame, styleFrame);
+            });
+        }
+    }
+
+    private paintScreenViews(
+        ctx: CanvasRenderingContext2D,
+        document: Document,
+        visibleFrames: Frame[],
+        simulation: VariableContext | undefined,
+        paint: (shape: Shape, viewId?: string) => void
+    ): void {
+        if (!visibleFrames.some((frame) => frame.kind === 'view')) {
+            return;
+        }
+
+        // Views use local geometry. Translate once per placement, never mutate source shapes.
+        const views =
+            this.options.getViews?.() ?? projectScreenViews(document, simulation, { x: 0, y: 0 });
+        const visibleIds = new Set(visibleFrames.map((frame) => frame.id));
+
+        for (const { view, projection } of views) {
+            if (!projection || !visibleIds.has(view.id)) {
+                continue;
+            }
+
+            const placed = renderedFrame(document, view.id) ?? document.frames[view.id];
+            if (!placed) continue;
+
+            ctx.save();
+            ctx.translate(placed.position.x, placed.position.y);
+            const local = new Map(projection.frames.map((frame) => [frame.id, frame]));
+            local.set(projection.screen.id, projection.screen);
+            const localFrame = (id: string) => local.get(id);
+
+            for (const frame of sortByFrameDepth(projection.frames, document)) {
+                if (frame.fill === undefined && frame.stroke === undefined) {
+                    continue;
+                }
+                withClipping(ctx, frame.parentFrameId, localFrame, () => {
+                    renderFrameBackground(ctx, frame, frame);
+                });
+            }
+            for (const shape of projection.shapes) {
+                withClipping(ctx, shape.parentFrameId, localFrame, () => paint(shape, view.id));
+            }
+            ctx.restore();
+        }
+    }
+
+    private paintCanvasShapes(
+        ctx: CanvasRenderingContext2D,
+        document: Document,
+        owners: Map<string, string | undefined>,
+        viewport: Box,
+        cullPadding: number,
+        paint: (shape: Shape) => void
+    ): void {
+        const index = documentSpatialIndex(document);
+        const candidateIds = index.queryRect(viewport, cullPadding);
+        const states = containerStatesOf(document);
+        const canvasFrame = (id: string) => renderedFrame(document, id);
 
         for (const id of candidateIds) {
             if (isScreenSourceShape(document, owners, id)) {
@@ -267,22 +329,6 @@ export class CanvasRenderer {
 
             withClipping(ctx, shape.parentFrameId, canvasFrame, () => paint(shape));
         }
-
-        this.lastDrawnCount = drawn;
-    }
-
-    private frameDepth(document: Document, frameId: string): number {
-        let depth = 0;
-        let current = document.frames[frameId]?.parentFrameId;
-        const visited = new Set<string>([frameId]);
-
-        while (current && !visited.has(current)) {
-            visited.add(current);
-            depth += 1;
-            current = document.frames[current]?.parentFrameId;
-        }
-
-        return depth;
     }
 
     dispose(): void {
@@ -304,7 +350,6 @@ function withClipping(
 ) {
     if (!parentId) {
         paint();
-
         return;
     }
 
@@ -323,7 +368,6 @@ function withClipping(
 
     if (!clips.length) {
         paint();
-
         return;
     }
 
