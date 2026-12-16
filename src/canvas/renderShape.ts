@@ -1,3 +1,5 @@
+import { computed } from 'alien-signals';
+import { REACTIVE_NODE } from 'src/store';
 import { borderDashArray, DEFAULT_BORDER_WIDTH } from 'src/app/border';
 import { applyInstanceOverrides } from 'src/app/componentProps';
 import { instanceBox, instanceComponent, instanceSource } from 'src/app/componentSource';
@@ -161,6 +163,55 @@ export function renderFrameBackground(
     ctx.restore();
 }
 
+const path2DCache = new WeakMap<Path, () => Path2D>();
+
+function tracePath(path: CanvasPath, shape: Path): void {
+    const [first] = shape.points;
+    if (!first) {
+        return;
+    }
+
+    path.moveTo(first.x, first.y);
+    for (const [from, to] of pathSegments(shape)) {
+        if (!from.out && !to.in) {
+            path.lineTo(to.x, to.y);
+            continue;
+        }
+        const a = from.out ?? from;
+        const b = to.in ?? to;
+        path.bezierCurveTo(a.x, a.y, b.x, b.y, to.x, to.y);
+    }
+    if (shape.closed) {
+        path.closePath();
+    }
+}
+
+function buildPath2D(shape: Path): Path2D {
+    const path = new Path2D();
+    tracePath(path, shape);
+
+    return path;
+}
+
+function cachedPath2D(shape: Path): Path2D | null {
+    if (typeof Path2D === 'undefined') {
+        return null;
+    }
+    if (!(REACTIVE_NODE in shape)) {
+        return buildPath2D(shape);
+    }
+
+    const cached = path2DCache.get(shape);
+    if (cached) {
+        return cached();
+    }
+
+    const read = computed(() => buildPath2D(shape));
+    path2DCache.set(shape, read);
+
+    return read();
+}
+
 function renderPath(ctx: CanvasRenderingContext2D, shape: Path, defaultStroke: string): void {
     const [first] = shape.points;
     if (!first) {
@@ -171,42 +222,40 @@ function renderPath(ctx: CanvasRenderingContext2D, shape: Path, defaultStroke: s
         ctx.translate(shape.position.x, shape.position.y);
     }
 
-    ctx.beginPath();
-    ctx.moveTo(first.x, first.y);
-    for (const [from, to] of pathSegments(shape)) {
-        if (!from.out && !to.in) {
-            ctx.lineTo(to.x, to.y);
-            continue;
-        }
-
-        const a = from.out ?? from;
-        const b = to.in ?? to;
-        ctx.bezierCurveTo(a.x, a.y, b.x, b.y, to.x, to.y);
+    const path2D = cachedPath2D(shape);
+    if (!path2D) {
+        ctx.beginPath();
+        tracePath(ctx, shape);
     }
 
-    if (shape.closed) {
-        ctx.closePath();
-    }
-
-    paintFillAndStroke(ctx, shape, defaultStroke, Boolean(shape.closed));
+    paintFillAndStroke(ctx, shape, defaultStroke, Boolean(shape.closed), path2D);
 }
 
 function paintFillAndStroke(
     ctx: CanvasRenderingContext2D,
     shape: Shape,
     defaultStroke: string,
-    fillable: boolean
+    fillable: boolean,
+    path2D?: Path2D | null
 ): void {
     if (fillable && shape.fill !== undefined) {
         ctx.fillStyle = shape.fill;
-        ctx.fill();
+        if (path2D) {
+            ctx.fill(path2D);
+        } else {
+            ctx.fill();
+        }
     }
     const borderWidth = shape.borderWidth ?? DEFAULT_BORDER_WIDTH;
     if (borderWidth > 0) {
         ctx.strokeStyle = shape.stroke ?? defaultStroke;
         ctx.lineWidth = borderWidth;
         ctx.setLineDash(borderDashArray(shape.borderStyle, borderWidth));
-        ctx.stroke();
+        if (path2D) {
+            ctx.stroke(path2D);
+        } else {
+            ctx.stroke();
+        }
     }
 }
 
@@ -361,7 +410,8 @@ export function renderShape(
     options: RenderOptions
 ): void {
     const context = options.context ?? {};
-    const painted = options.themed ? shape : themeColors(shape, document, context);
+    const painted =
+        options.themed || !shape.bindings ? shape : themeColors(shape, document, context);
     const opacity = effectiveShapeOpacity(document, painted);
 
     ctx.save();

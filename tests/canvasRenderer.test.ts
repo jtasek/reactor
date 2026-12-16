@@ -516,3 +516,204 @@ it('clips projected artwork to the local view and nested frame', () => {
     );
     renderer.dispose();
 });
+
+it('reuses offscreen static layer cache during active shape drags and rebuilds on invalidateStatic', () => {
+    const { store } = createTestStore();
+    const doc = store.state.currentDocument;
+    doc.camera = { position: { x: 0, y: 0 }, scale: 1 };
+
+    for (let i = 0; i < 20; i++) {
+        const id = `r-${i}`;
+        doc.shapes[id] = {
+            id,
+            type: 'rectangle',
+            name: id,
+            order: String(i).padStart(4, '0'),
+            locked: false,
+            visible: true,
+            selected: i === 0,
+            position: { x: (i % 5) * 60, y: Math.floor(i / 5) * 60 },
+            size: { width: 40, height: 40 }
+        };
+        doc.shapesIds.push(id);
+    }
+
+    const mainCtx = createMockContext();
+    const bufferCtx = createMockContext();
+    const mainCanvas = {
+        width: 400,
+        height: 300,
+        clientWidth: 400,
+        clientHeight: 300,
+        getContext: () => mainCtx
+    } as unknown as HTMLCanvasElement;
+    const bufferCanvas = {
+        width: 0,
+        height: 0,
+        getContext: () => bufferCtx
+    } as unknown as HTMLCanvasElement;
+
+    const active = new Set<string>(['r-0']);
+    const renderer = new CanvasRenderer(mainCanvas, {
+        getDocument: () => doc,
+        shapesOnly: true,
+        getActiveShapeIds: () => active,
+        createOffscreenCanvas: () => bufferCanvas
+    });
+
+    // First drag frame: populates buffer with 19 static shapes, blits buffer, draws 1 active shape.
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('static-cache');
+    expect(renderer.lastDrawnCount).toBe(1);
+    expect(bufferCtx.calls.filter((c) => c.method === 'rect')).toHaveLength(19);
+    expect(mainCtx.calls.some((c) => c.method === 'drawImage')).toBe(true);
+
+    // Second drag frame: moving active shape does NOT repaint the offscreen buffer.
+    bufferCtx.calls.length = 0;
+    mainCtx.calls.length = 0;
+    const dragged = doc.shapes['r-0'];
+    if (dragged.type !== 'rectangle') {
+        throw new Error('Expected a rectangle');
+    }
+
+    dragged.position = { x: 15, y: 15 };
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('static-cache');
+    expect(renderer.lastDrawnCount).toBe(1);
+    expect(bufferCtx.calls).toHaveLength(0);
+    expect(mainCtx.calls.filter((c) => c.method === 'drawImage')).toHaveLength(1);
+
+    // Crossing a higher shape must preserve drawing order, then resume the same cache.
+    dragged.position = { x: 45, y: 0 };
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('full');
+
+    dragged.position = { x: 0, y: 0 };
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('static-cache');
+    expect(bufferCtx.calls).toHaveLength(0);
+
+    // Explicitly invalidating static layer forces buffer rebuild on next frame.
+    renderer.invalidateStatic();
+    renderer.renderNow();
+    expect(bufferCtx.calls.filter((c) => c.method === 'rect')).toHaveLength(19);
+
+    // Selection order differs from painting order and can change between frames.
+    active.clear();
+    active.add('r-1');
+    active.add('r-0');
+    renderer.renderNow();
+    mainCtx.calls.length = 0;
+    bufferCtx.calls.length = 0;
+    active.delete('r-1');
+    active.add('r-1');
+    renderer.renderNow();
+    expect(bufferCtx.calls).toHaveLength(0);
+    expect(mainCtx.calls.filter((c) => c.method === 'rect').map((c) => c.args[0])).toEqual([0, 60]);
+
+    renderer.dispose();
+});
+
+it('uses incremental pan-blit on integer-pixel camera pan and skips unchanged frames', () => {
+    const { store } = createTestStore();
+    const doc = store.state.currentDocument;
+    doc.camera = { position: { x: 0, y: 0 }, scale: 1 };
+
+    // 10 columns spaced 50px apart (x = 0..450); viewport is 400x300.
+    for (let i = 0; i < 10; i++) {
+        const id = `col-${i}`;
+        doc.shapes[id] = {
+            id,
+            type: 'rectangle',
+            name: id,
+            order: String(i).padStart(4, '0'),
+            locked: false,
+            visible: true,
+            selected: false,
+            position: { x: i * 50, y: 50 },
+            size: { width: 30, height: 30 }
+        };
+        doc.shapesIds.push(id);
+    }
+
+    const mainCtx = createMockContext();
+    const bufferCtx = createMockContext();
+    const mainCanvas = {
+        width: 400,
+        height: 300,
+        clientWidth: 400,
+        clientHeight: 300,
+        getContext: () => mainCtx
+    } as unknown as HTMLCanvasElement;
+    const bufferCanvas = {
+        width: 0,
+        height: 0,
+        getContext: () => bufferCtx
+    } as unknown as HTMLCanvasElement;
+
+    const renderer = new CanvasRenderer(mainCanvas, {
+        getDocument: () => doc,
+        shapesOnly: true,
+        cullPadding: 0,
+        createOffscreenCanvas: () => bufferCanvas
+    });
+
+    // Initial full render draws 9 shapes in [0..400] (col-0..col-8; col-8's stroke touches x=400).
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('full');
+    expect(renderer.lastDrawnCount).toBe(9);
+
+    // Repeating render with identical camera & scene is a cached no-op.
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('cached');
+    expect(renderer.lastDrawnCount).toBe(0);
+
+    // Pan left by 20px (camera.position.x = -20 -> exposes world x = 400..420, which has 1 shape col-8).
+    mainCtx.calls.length = 0;
+    doc.camera.position.x = -20;
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('pan-blit');
+    expect(renderer.lastDrawnCount).toBe(1);
+    expect(mainCtx.calls.some((c) => c.method === 'drawImage' && c.args[1] === -20)).toBe(true);
+    expect(mainCtx.calls.some((c) => c.method === 'clip')).toBe(true);
+
+    // Zooming falls back cleanly to a full repaint.
+    doc.camera.scale = 2;
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('full');
+
+    renderer.dispose();
+});
+
+it('repaints whole backing pixels along both exposed edges at fractional display scale', () => {
+    const { store } = createTestStore();
+    const doc = store.state.currentDocument;
+    doc.camera = { position: { x: 0, y: 0 }, scale: 1 };
+    const ctx = createMockContext();
+    const canvas = {
+        clientWidth: 401,
+        clientHeight: 303,
+        getContext: () => ctx
+    } as unknown as HTMLCanvasElement;
+    const buffer = createMockContext();
+    vi.stubGlobal('window', { devicePixelRatio: 1.25 });
+    try {
+        const renderer = new CanvasRenderer(canvas, {
+            getDocument: () => doc,
+            shapesOnly: true,
+            createOffscreenCanvas: () =>
+                ({ getContext: () => buffer }) as unknown as HTMLCanvasElement
+        });
+        renderer.renderNow();
+        doc.camera.position = { x: -4, y: -8 };
+        renderer.renderNow();
+        expect(renderer.lastRenderMode).toBe('pan-blit');
+        expect(ctx.calls.filter((c) => c.method === 'rect').map((c) => c.args)).toEqual([
+            [496, 0, 5, 379],
+            [0, 369, 496, 10]
+        ]);
+        renderer.dispose();
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});

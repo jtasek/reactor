@@ -5,7 +5,7 @@ import { resolveModes } from 'src/app/inheritedModes';
 import { viewLayoutRoot } from 'src/app/screenLayouts';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { isScreenSourceShape, screenOwners } from 'src/app/screenViews';
-import { documentSpatialIndex } from 'src/app/spatialIndex';
+import { documentSpatialIndex, type SpatialIndex } from 'src/app/spatialIndex';
 import type { Box, Document, Frame, Shape, VariableContext } from 'src/app/types';
 import { isShapeVisible, overlaps, rectToBox } from 'src/app/utils';
 import {
@@ -46,11 +46,111 @@ function sortByFrameDepth(frames: Frame[], document: Document): Frame[] {
     return [...frames].sort((a, b) => (depths.get(a.id) ?? 0) - (depths.get(b.id) ?? 0));
 }
 
+interface RenderFrame {
+    document: Document;
+    width: number;
+    height: number;
+    dpr: number;
+    x: number;
+    y: number;
+    scale: number;
+    defaultStroke: string;
+    defaultTextColor: string;
+    editingId?: string;
+    cullPadding: number;
+}
+
+interface PaintRegion {
+    region: Box;
+    excludedIds?: ReadonlySet<string>;
+    index?: SpatialIndex;
+}
+
+interface StaticLayer {
+    frame: RenderFrame;
+    orderedIds: readonly string[];
+    index: SpatialIndex;
+}
+
+interface BufferLayer {
+    canvas: HTMLCanvasElement;
+    ctx: CanvasRenderingContext2D;
+}
+
+function sameScene(a: RenderFrame, b: RenderFrame): boolean {
+    return (
+        a.document === b.document &&
+        a.width === b.width &&
+        a.height === b.height &&
+        a.dpr === b.dpr &&
+        a.scale === b.scale &&
+        a.defaultStroke === b.defaultStroke &&
+        a.defaultTextColor === b.defaultTextColor &&
+        a.editingId === b.editingId &&
+        a.cullPadding === b.cullPadding
+    );
+}
+
+function canReuseBackground(
+    layer: StaticLayer,
+    frame: RenderFrame,
+    activeIds: ReadonlySet<string>
+) {
+    return (
+        sameScene(layer.frame, frame) &&
+        layer.frame.x === frame.x &&
+        layer.frame.y === frame.y &&
+        layer.orderedIds.length === activeIds.size &&
+        layer.orderedIds.every((id) => activeIds.has(id))
+    );
+}
+
+function applyCamera(ctx: CanvasRenderingContext2D, { scale, dpr, x, y }: RenderFrame) {
+    ctx.setTransform(scale * dpr, 0, 0, scale * dpr, x * dpr, y * dpr);
+}
+
+function clearLayer(ctx: CanvasRenderingContext2D, frame: RenderFrame) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, frame.width, frame.height);
+}
+
+interface PixelStrip {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+}
+
+/** Computes the 1 or 2 non-overlapping backing-pixel strips exposed by a camera pan `(dx, dy)`. */
+function exposedPanStrips(width: number, height: number, dx: number, dy: number): PixelStrip[] {
+    const strips: PixelStrip[] = [];
+    if (dx !== 0) {
+        strips.push({ x: dx > 0 ? 0 : width + dx, y: 0, width: Math.abs(dx), height });
+    }
+
+    if (dy !== 0) {
+        strips.push({
+            x: Math.max(dx, 0),
+            y: dy > 0 ? 0 : height + dy,
+            width: width - Math.abs(dx),
+            height: Math.abs(dy)
+        });
+    }
+
+    return strips;
+}
+
+export type CanvasRenderMode = 'full' | 'static-cache' | 'pan-blit' | 'cached';
+
 export interface CanvasRendererOptions {
     getDocument: () => Document;
     /** In the hybrid editor, SVG owns frame backgrounds and placed Screen views. */
     shapesOnly?: boolean;
     editingShapeId?: () => string | undefined;
+    /** Shape IDs actively being dragged/resized/rotated; cached background skips them. */
+    getActiveShapeIds?: () => ReadonlySet<string>;
+    /** Optional offscreen canvas factory (defaults to `document.createElement('canvas')`). */
+    createOffscreenCanvas?: () => HTMLCanvasElement | null;
     /** Projections at the local origin, cached by the editor. */
     getViews?: () => Document['screenViewGeometry'];
     getContext?: () => VariableContext;
@@ -63,21 +163,27 @@ export interface CanvasRendererOptions {
 }
 
 /**
- * Imperative high-DPI Canvas 2D renderer with R-tree viewport culling and
- * `requestAnimationFrame` dirty-flag coalescing.
+ * Imperative high-DPI Canvas 2D renderer with R-tree viewport culling,
+ * offscreen static-layer caching during active edits, incremental pan blitting,
+ * and `requestAnimationFrame` dirty-flag coalescing.
  */
 export class CanvasRenderer {
     private readonly canvas: HTMLCanvasElement;
     private readonly ctx: CanvasRenderingContext2D | null;
     private readonly options: CanvasRendererOptions;
+    private buffer: BufferLayer | null = null;
     private rafId: number | null = null;
     private disposed = false;
     private resizeObserver: ResizeObserver | null = null;
     private cssWidth = 0;
     private cssHeight = 0;
     private dpr = 1;
+    private staticLayer: StaticLayer | null = null;
+    private panState: RenderFrame | null = null;
     /** Number of shapes drawn in the most recent frame (useful for telemetry & tests). */
     lastDrawnCount = 0;
+    /** Rendering strategy used by the most recent frame (useful for telemetry & tests). */
+    lastRenderMode: CanvasRenderMode = 'full';
 
     constructor(canvas: HTMLCanvasElement, options: CanvasRendererOptions) {
         this.canvas = canvas;
@@ -89,10 +195,17 @@ export class CanvasRenderer {
         if (typeof ResizeObserver !== 'undefined') {
             this.resizeObserver = new ResizeObserver(() => {
                 this.syncSize();
+                this.invalidateStatic();
                 this.scheduleRender();
             });
             this.resizeObserver.observe(canvas);
         }
+    }
+
+    /** Marks static cached artwork dirty (call on non-active scene, theme, or image changes). */
+    invalidateStatic(): void {
+        this.staticLayer = null;
+        this.panState = null;
     }
 
     /** Updates backing store dimensions to match CSS size × devicePixelRatio. */
@@ -116,9 +229,11 @@ export class CanvasRenderer {
 
         if (this.canvas.width !== targetW) {
             this.canvas.width = targetW;
+            this.invalidateStatic();
         }
         if (this.canvas.height !== targetH) {
             this.canvas.height = targetH;
+            this.invalidateStatic();
         }
     }
 
@@ -152,6 +267,29 @@ export class CanvasRenderer {
         };
     }
 
+    private currentFrame(): RenderFrame {
+        const document = this.options.getDocument();
+        const { position } = document.camera;
+        const scale = safeCameraScale(document.camera.scale);
+        const theme = this.options.getThemeColors?.();
+
+        return {
+            document,
+            width: this.canvas.width,
+            height: this.canvas.height,
+            dpr: this.dpr,
+            x: position.x,
+            y: position.y,
+            scale,
+            defaultStroke:
+                theme?.defaultStroke ?? this.options.defaultStroke ?? DEFAULT_CANVAS_COLOR,
+            defaultTextColor:
+                theme?.defaultTextColor ?? this.options.defaultTextColor ?? DEFAULT_CANVAS_COLOR,
+            editingId: this.options.editingShapeId?.(),
+            cullPadding: this.options.cullPadding ?? DEFAULT_CULL_PADDING_PX / scale
+        };
+    }
+
     /** Synchronously paints the visible viewport. */
     renderNow(): void {
         const ctx = this.ctx;
@@ -159,39 +297,175 @@ export class CanvasRenderer {
             return;
         }
 
-        const document = this.options.getDocument();
-        const { position, scale } = document.camera;
-        const safeScale = safeCameraScale(scale);
-        const dpr = this.dpr;
+        const frame = this.currentFrame();
+        const activeIds = this.options.getActiveShapeIds?.();
+        if (activeIds?.size && this.tryRenderEdit(ctx, frame, activeIds)) {
+            return;
+        }
 
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-        ctx.setTransform(
-            safeScale * dpr,
-            0,
-            0,
-            safeScale * dpr,
-            position.x * dpr,
-            position.y * dpr
-        );
+        if (!activeIds?.size && this.tryRenderPanBlit(ctx, frame)) {
+            return;
+        }
 
-        const viewport = this.viewportBox(document);
-        const cullPadding = this.options.cullPadding ?? DEFAULT_CULL_PADDING_PX / safeScale;
+        clearLayer(ctx, frame);
+        applyCamera(ctx, frame);
+        this.lastDrawnCount = this.paintScene(ctx, frame, {
+            region: this.viewportBox(frame.document)
+        });
+        this.lastRenderMode = 'full';
+        this.panState = activeIds?.size ? null : frame;
+    }
+
+    private createBuffer(): BufferLayer | null {
+        const canvas =
+            this.options.createOffscreenCanvas?.() ?? globalThis.document?.createElement('canvas');
+        const ctx = canvas?.getContext('2d');
+
+        return canvas && ctx ? { canvas, ctx } : null;
+    }
+
+    private getBuffer(): BufferLayer | null {
+        this.buffer ??= this.createBuffer();
+        if (!this.buffer) {
+            return null;
+        }
+
+        const { canvas } = this.buffer;
+        if (canvas.width !== this.canvas.width || canvas.height !== this.canvas.height) {
+            canvas.width = this.canvas.width;
+            canvas.height = this.canvas.height;
+            this.staticLayer = null;
+        }
+
+        return this.buffer;
+    }
+
+    private tryRenderEdit(
+        ctx: CanvasRenderingContext2D,
+        frame: RenderFrame,
+        activeIds: ReadonlySet<string>
+    ): boolean {
+        const buffer = this.getBuffer();
+        if (!buffer) {
+            return false;
+        }
+
+        const { document } = frame;
+        if (!this.staticLayer || !canReuseBackground(this.staticLayer, frame, activeIds)) {
+            const index = documentSpatialIndex(document);
+            clearLayer(buffer.ctx, frame);
+            applyCamera(buffer.ctx, frame);
+            this.paintScene(buffer.ctx, frame, {
+                region: this.viewportBox(document),
+                excludedIds: activeIds,
+                index
+            });
+
+            // Preserve drawing order once per edit, even when selection order differs.
+            const orderedIds =
+                activeIds.size === 1
+                    ? [...activeIds]
+                    : document.shapesIds.filter((id) => activeIds.has(id));
+            this.staticLayer = { frame, index, orderedIds };
+        }
+
+        // Compositing the active set last is only correct while nothing covers it.
+        for (const id of activeIds) {
+            if (this.staticLayer.index.overlapsHigherShape(document, id, activeIds)) {
+                return false;
+            }
+        }
+
+        clearLayer(ctx, frame);
+        ctx.drawImage(buffer.canvas, 0, 0);
+        applyCamera(ctx, frame);
+        this.lastDrawnCount = this.paintScene(ctx, frame, {
+            orderedIds: this.staticLayer.orderedIds
+        });
+        this.panState = null;
+        this.lastRenderMode = 'static-cache';
+
+        return true;
+    }
+
+    private tryRenderPanBlit(ctx: CanvasRenderingContext2D, frame: RenderFrame): boolean {
+        const prev = this.panState;
+        if (!prev || !sameScene(prev, frame)) {
+            return false;
+        }
+
+        const { x, y, dpr, scale, width, height } = frame;
+        const shiftX = (x - prev.x) * dpr;
+        const shiftY = (y - prev.y) * dpr;
+        if (shiftX === 0 && shiftY === 0) {
+            this.lastDrawnCount = 0;
+            this.lastRenderMode = 'cached';
+
+            return true;
+        }
+
+        if (
+            !Number.isInteger(shiftX) ||
+            !Number.isInteger(shiftY) ||
+            Math.abs(shiftX) >= width ||
+            Math.abs(shiftY) >= height
+        ) {
+            return false;
+        }
+
+        const buffer = this.getBuffer();
+        if (!buffer) {
+            return false;
+        }
+
+        // The pan copy overwrites any cached edit background.
+        this.staticLayer = null;
+        clearLayer(buffer.ctx, frame);
+        buffer.ctx.drawImage(this.canvas, 0, 0);
+        clearLayer(ctx, frame);
+        ctx.drawImage(buffer.canvas, shiftX, shiftY);
+
+        this.lastDrawnCount = 0;
+        for (const strip of exposedPanStrips(width, height, shiftX, shiftY)) {
+            const region = rectToBox({
+                x: (strip.x / dpr - x) / scale,
+                y: (strip.y / dpr - y) / scale,
+                width: strip.width / dpr / scale,
+                height: strip.height / dpr / scale
+            });
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(strip.x, strip.y, strip.width, strip.height);
+            ctx.clip();
+            applyCamera(ctx, frame);
+            this.lastDrawnCount += this.paintScene(ctx, frame, { region });
+            ctx.restore();
+        }
+
+        this.panState = frame;
+        this.lastRenderMode = 'pan-blit';
+
+        return true;
+    }
+
+    private paintScene(
+        ctx: CanvasRenderingContext2D,
+        frame: RenderFrame,
+        source: PaintRegion | { orderedIds: readonly string[] }
+    ): number {
+        const { document, cullPadding, editingId, defaultStroke, defaultTextColor } = frame;
         const owners = screenOwners(document.frames);
-
         const simulation = this.options.getContext?.();
-        const theme = this.options.getThemeColors?.();
-        const renderOptions = {
-            defaultStroke:
-                theme?.defaultStroke ?? this.options.defaultStroke ?? DEFAULT_CANVAS_COLOR,
-            defaultTextColor:
-                theme?.defaultTextColor ?? this.options.defaultTextColor ?? DEFAULT_CANVAS_COLOR,
+        const renderOptions: RenderOptions = {
+            defaultStroke,
+            defaultTextColor,
             resolveImage: this.options.resolveImage
         };
 
         let drawn = 0;
         const paint = (shape: Shape, viewId?: string) => {
-            const context =
+            renderOptions.context =
                 shape.bindings || shape.type === 'instance'
                     ? resolveModes(document, {
                           simulation,
@@ -200,24 +474,52 @@ export class CanvasRenderer {
                           instances: shape.type === 'instance' ? [shape] : []
                       }).modes
                     : undefined;
-            renderShape(ctx, document, shape, { ...renderOptions, context });
+            renderShape(ctx, document, shape, renderOptions);
             drawn += 1;
         };
 
-        if (!this.options.shapesOnly) {
+        if ('region' in source && !this.options.shapesOnly) {
             const visibleFrames = this.collectVisibleFrames(
                 document,
                 owners,
-                viewport,
+                source.region,
                 cullPadding
             );
             this.paintFrameBackgrounds(ctx, document, visibleFrames);
             this.paintScreenViews(ctx, document, visibleFrames, simulation, paint);
         }
 
-        this.paintCanvasShapes(ctx, document, owners, viewport, cullPadding, paint);
+        const states = containerStatesOf(document);
+        const canvasFrame = (id: string) => renderedFrame(document, id);
+        const ids = 'orderedIds' in source ? source.orderedIds : this.visibleIds(frame, source);
 
-        this.lastDrawnCount = drawn;
+        for (const id of ids) {
+            if (
+                id === editingId ||
+                isScreenSourceShape(document, owners, id) ||
+                !isShapeVisible(document, id, states)
+            ) {
+                continue;
+            }
+
+            const shape = renderedShape(document, id) ?? document.shapes[id];
+            if (!shape) {
+                continue;
+            }
+
+            withClipping(ctx, shape.parentFrameId, canvasFrame, () => paint(shape));
+        }
+
+        return drawn;
+    }
+
+    private visibleIds(
+        frame: RenderFrame,
+        { region, excludedIds, index = documentSpatialIndex(frame.document) }: PaintRegion
+    ) {
+        const ids = index.queryRect(region, frame.cullPadding);
+
+        return excludedIds ? ids.filter((id) => !excludedIds.has(id)) : ids;
     }
 
     private collectVisibleFrames(
@@ -244,7 +546,6 @@ export class CanvasRenderer {
             if (!frame) {
                 continue;
             }
-
             const box = rectToBox({
                 x: frame.position.x,
                 y: frame.position.y,
@@ -322,39 +623,6 @@ export class CanvasRenderer {
         }
     }
 
-    private paintCanvasShapes(
-        ctx: CanvasRenderingContext2D,
-        document: Document,
-        owners: Map<string, string | undefined>,
-        viewport: Box,
-        cullPadding: number,
-        paint: (shape: Shape) => void
-    ): void {
-        const index = documentSpatialIndex(document);
-        const candidateIds = index.queryRect(viewport, cullPadding);
-        const states = containerStatesOf(document);
-        const canvasFrame = (id: string) => renderedFrame(document, id);
-
-        const editingId = this.options.editingShapeId?.();
-
-        for (const id of candidateIds) {
-            if (
-                id === editingId ||
-                isScreenSourceShape(document, owners, id) ||
-                !isShapeVisible(document, id, states)
-            ) {
-                continue;
-            }
-
-            const shape = renderedShape(document, id) ?? document.shapes[id];
-            if (!shape) {
-                continue;
-            }
-
-            withClipping(ctx, shape.parentFrameId, canvasFrame, () => paint(shape));
-        }
-    }
-
     dispose(): void {
         this.disposed = true;
         if (this.rafId !== null) {
@@ -363,6 +631,9 @@ export class CanvasRenderer {
         }
         this.resizeObserver?.disconnect();
         this.resizeObserver = null;
+        this.buffer = null;
+        this.staticLayer = null;
+        this.panState = null;
     }
 }
 

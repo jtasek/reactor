@@ -105,3 +105,64 @@ test('Canvas keeps artwork above frame fills and shows hover without repainting 
     await page.mouse.move(800, 400);
     await expect(shapes(page)).toHaveCount(0);
 });
+
+test('dragging a lower shape preserves the foreground and commits even between frames', async ({
+    page
+}) => {
+    const shapes = ['#ff0000', '#0000ff'].map((fill, index) =>
+        createShape({
+            type: 'rectangle',
+            name: fill,
+            fill,
+            order: `a${index}`,
+            position: { x: 400 + index * 120, y: 240 },
+            size: { width: 100, height: 100 },
+            selected: false
+        })
+    );
+    const doc = createDocument({ shapes: Object.fromEntries(shapes.map((s) => [s.id, s])) });
+    const saved = serializePersistedState({
+        currentDocumentId: doc.id,
+        documents: { [doc.id]: doc }
+    });
+    await page.addInitScript((raw) => localStorage.setItem('reactor', raw), JSON.stringify(saved));
+    await openEditor(page, [], { canvasBacked: true });
+    const pixel = (x: number) =>
+        page.locator('canvas').evaluate((canvas: HTMLCanvasElement, x) => {
+            const dpr = canvas.width / canvas.clientWidth;
+            return Array.from(canvas.getContext('2d')!.getImageData(x * dpr, 290 * dpr, 1, 1).data);
+        }, x);
+    const red = [255, 0, 0, 255];
+    const blue = [0, 0, 255, 255];
+    await expect.poll(() => pixel(450)).toEqual(red);
+    await pointer(page, 'pointerdown', { x: 450, y: 290 });
+    await pointer(page, 'pointermove', { x: 530, y: 290 });
+    await expect.poll(() => pixel(505)).toEqual(red);
+    await expect.poll(() => pixel(550)).toEqual(blue);
+    await pointer(page, 'pointerup', { x: 530, y: 290 });
+    await expect.poll(() => pixel(550)).toEqual(blue);
+    await page.locator('svg#surface').evaluate((surface) => {
+        const rect = surface.getBoundingClientRect();
+        for (const [type, x] of [
+            ['pointerdown', 505],
+            ['pointermove', 365],
+            ['pointerup', 365]
+        ] as const) {
+            surface.dispatchEvent(
+                new PointerEvent(type, {
+                    bubbles: true,
+                    cancelable: true,
+                    pointerId: 1,
+                    pointerType: 'mouse',
+                    isPrimary: true,
+                    button: 0,
+                    buttons: type === 'pointerup' ? 0 : 1,
+                    clientX: rect.x + x,
+                    clientY: rect.y + 290
+                })
+            );
+        }
+    });
+    await expect.poll(() => pixel(365)).toEqual(red);
+    await expect.poll(() => pixel(505)).toEqual([0, 0, 0, 0]);
+});

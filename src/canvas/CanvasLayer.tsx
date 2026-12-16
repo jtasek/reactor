@@ -1,11 +1,76 @@
 import React, { type FC, useEffect, useRef } from 'react';
+import type { Context } from 'src/app';
 import { useCamera, useEffects } from 'src/app/hooks';
-import type { Application } from 'src/app/types';
-import { type ActionRecord, useStore } from 'src/store';
+import type { Gesture } from 'src/events/types';
+import { type ActionRecord, type Mutation, useStore } from 'src/store';
 import { CanvasRenderer } from './CanvasRenderer';
 import { createCanvasImageCache } from './canvasImageCache';
 import { DEFAULT_CANVAS_COLOR } from './renderShape';
 import styles from './styles.css';
+
+const EMPTY_IDS: ReadonlySet<string> = new Set();
+const REBUILD_ROOTS = new Set(['currentDocumentId', 'editorReady', 'previewModes', 'editingText']);
+const IGNORED_DOC_FIELDS = new Set(['shapeSelection', 'selectedFrameId', 'modified', 'modifiedBy']);
+
+function activeGestureShapeIds(gesture: Gesture): ReadonlySet<string> {
+    if ('shapes' in gesture && gesture.shapes) {
+        return new Set(Object.keys(gesture.shapes));
+    }
+
+    return EMPTY_IDS;
+}
+
+function changesOnlyActiveShape(state: Context['state'], id: string, field: string | undefined) {
+    const { gesture } = state.events.pointer;
+    if (
+        !field ||
+        field === 'order' ||
+        field === 'parentFrameId' ||
+        !('shapes' in gesture) ||
+        !Object.hasOwn(gesture.shapes, id)
+    ) {
+        return false;
+    }
+
+    // Component sources and layout-managed children can change other shapes' geometry.
+    const document = state.currentDocument;
+    const parentId = document.shapes[id]?.parentFrameId;
+    const parent = parentId ? document.frames[parentId] : undefined;
+
+    return !parent?.stack && !parent?.sizing && !document.componentMembersIds.has(id);
+}
+
+function repaintForMutation(
+    state: Context['state'],
+    { path, delimiter }: Mutation
+): 'ignore' | 'reuse' | 'rebuild' {
+    // Drop pre-edit pixels even if a gesture finishes before its first animation frame.
+    if (path === 'events.pointer.gesture') {
+        return 'shapes' in state.events.pointer.gesture ? 'rebuild' : 'reuse';
+    }
+
+    const [root, documentId, field, shapeId, property] = path.split(delimiter);
+    if (root !== 'documents') {
+        return REBUILD_ROOTS.has(root) ? 'rebuild' : 'ignore';
+    }
+
+    if (
+        documentId !== state.currentDocumentId ||
+        IGNORED_DOC_FIELDS.has(field) ||
+        (field === 'shapes' && property === 'selected')
+    ) {
+        return 'ignore';
+    }
+
+    if (
+        field === 'camera' ||
+        (field === 'shapes' && shapeId && changesOnlyActiveShape(state, shapeId, property))
+    ) {
+        return 'reuse';
+    }
+
+    return 'rebuild';
+}
 
 function readCanvasThemeColors(canvas: HTMLCanvasElement) {
     const computed = getComputedStyle(canvas);
@@ -43,7 +108,7 @@ interface Props {
  */
 export const CanvasLayer: FC<Props> = ({ className }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const store = useStore<Application, ActionRecord, Record<string, unknown>>();
+    const store = useStore<Context['state'], ActionRecord, Record<string, unknown>>();
     const { position, scale } = useCamera();
     const { assets } = useEffects();
 
@@ -57,11 +122,15 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
         const imageCache = createCanvasImageCache(
             assets,
             () => store.state.currentDocumentId,
-            () => renderer.scheduleRender()
+            () => {
+                renderer.invalidateStatic();
+                renderer.scheduleRender();
+            }
         );
         const renderer = new CanvasRenderer(canvas, {
             getDocument: () => store.state.currentDocument,
             shapesOnly: true,
+            getActiveShapeIds: () => activeGestureShapeIds(store.state.events.pointer.gesture),
             editingShapeId: () => {
                 const { editingText, currentDocumentId } = store.state;
 
@@ -76,21 +145,23 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
 
         const themeObserver = observeCanvasTheme(() => {
             themeColors = readCanvasThemeColors(canvas);
+            renderer.invalidateStatic();
             renderer.scheduleRender();
         });
 
         renderer.renderNow();
 
-        const stop = store.addMutationListener(({ path }) => {
-            if (
-                path.startsWith('documents') ||
-                path === 'currentDocumentId' ||
-                path === 'editorReady' ||
-                path.startsWith('previewModes') ||
-                path.startsWith('editingText')
-            ) {
-                renderer.scheduleRender();
+        const stop = store.addMutationListener((mutation) => {
+            const repaint = repaintForMutation(store.state, mutation);
+            if (repaint === 'ignore') {
+                return;
             }
+
+            if (repaint === 'rebuild') {
+                renderer.invalidateStatic();
+            }
+
+            renderer.scheduleRender();
         });
 
         return () => {
