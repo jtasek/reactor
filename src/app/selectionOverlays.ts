@@ -95,25 +95,30 @@ export function measuredBoxes(state: State, overlay = selectionOverlay(state)) {
     const layout = frameLayout(document);
     const owners = viewId ? null : screenOwners(document.frames);
     const tolerance = hitTolerance(state.currentDocument.camera.scale);
-    const candidateIds =
-        REACTIVE_NODE in document
-            ? documentSpatialIndex(document).queryPoint(pointer.current, tolerance)
-            : [...document.shapesIds].reverse();
-
-    let target = null;
-    for (const id of candidateIds) {
+    const matchesTarget = (id: string) => {
         if (owners?.get(plain.shapes[id]?.parentFrameId ?? '')) {
-            continue;
+            return null;
         }
         const shape = plain.shapes[id] && renderedShape(plain, id, layout);
-        if (
-            shape &&
+
+        return shape &&
             !shape.selected &&
             hitTestShape(shape, pointer.current, tolerance) &&
             isShapeVisible(document, shape.id)
-        ) {
-            target = shape;
-            break;
+            ? shape
+            : null;
+    };
+
+    let target = null;
+    if (REACTIVE_NODE in document) {
+        for (const id of documentSpatialIndex(document).queryPoint(pointer.current, tolerance)) {
+            target = matchesTarget(id);
+            if (target) break;
+        }
+    } else {
+        for (let i = document.shapesIds.length - 1; i >= 0; i--) {
+            target = matchesTarget(document.shapesIds[i]);
+            if (target) break;
         }
     }
 

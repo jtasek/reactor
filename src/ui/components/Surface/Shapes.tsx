@@ -26,8 +26,7 @@ const MinimapShapes = memo(() => {
 
 MinimapShapes.displayName = 'MinimapShapes';
 
-const CanvasShapes = memo(() => {
-    const shapesIds = useShapesIds();
+const ShapeList = memo(({ shapeIds }: { shapeIds: readonly string[] }) => {
     const source = useScreenSourceShapes();
     const selected = useSettled(useShapesInSelectedGroupsIds());
     const closed = useSettled(useShapesInClosedGroupsIds());
@@ -42,7 +41,7 @@ const CanvasShapes = memo(() => {
         <>
             <ShapeGroupsContext.Provider value={groups}>
                 <g id="shapes">
-                    {shapesIds.map((shapeId: string) => (
+                    {shapeIds.map((shapeId: string) => (
                         <Shape
                             key={shapeId}
                             shapeId={shapeId}
@@ -57,6 +56,10 @@ const CanvasShapes = memo(() => {
         </>
     );
 });
+
+ShapeList.displayName = 'ShapeList';
+
+const CanvasShapes = memo(() => <ShapeList shapeIds={useShapesIds()} />);
 
 CanvasShapes.displayName = 'CanvasShapes';
 
@@ -73,37 +76,16 @@ const CanvasBackedShapes = memo(() => {
             ? state.editingText.shapeId
             : null
     );
-    const source = useScreenSourceShapes();
-    const selected = useSettled(useShapesInSelectedGroupsIds());
-    const closed = useSettled(useShapesInClosedGroupsIds());
-    const [groups] = useState(() => new ShapeGroups());
 
-    groups.set(selected, closed);
-    useLayoutEffect(() => groups.notify(), [groups, selected, closed]);
-    const states = useSettled(useContainerStates());
-    const selectedSet = new Set(selectedIds);
-    const renderedIds = shapesIds.filter(
-        (id) => selectedSet.has(id) || id === hovered || id === editing
-    );
+    let renderedIds: readonly string[] = [];
+    if (selectedIds.length > 0 || hovered || editing) {
+        const selectedSet = new Set(selectedIds);
+        renderedIds = shapesIds.filter(
+            (id) => selectedSet.has(id) || id === hovered || id === editing
+        );
+    }
 
-    return (
-        <>
-            <ShapeGroupsContext.Provider value={groups}>
-                <g id="shapes">
-                    {renderedIds.map((shapeId: string) => (
-                        <Shape
-                            key={shapeId}
-                            shapeId={shapeId}
-                            measurementOnly={source.has(shapeId)}
-                            states={states}
-                        />
-                    ))}
-                </g>
-            </ShapeGroupsContext.Provider>
-            <GroupSelections />
-            <ComponentOutlines />
-        </>
-    );
+    return <ShapeList shapeIds={renderedIds} />;
 });
 
 CanvasBackedShapes.displayName = 'CanvasBackedShapes';

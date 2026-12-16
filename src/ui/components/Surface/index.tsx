@@ -1,5 +1,5 @@
 import { useSelectionOverlay } from 'src/app/selectionHooks';
-import React, { FC } from 'react';
+import React, { FC, useMemo } from 'react';
 import { FrameGrips, Frames } from '../Frames/Frames';
 import { ScreenViews } from '../Frames/ScreenViews';
 import { Camera } from './Camera';
@@ -30,7 +30,7 @@ function isCanvasRendererEnabled(): boolean {
 
 export const Canvas: FC = () => {
     const overlay = useSelectionOverlay();
-    const canvasBacked = isCanvasRendererEnabled();
+    const canvasBacked = useMemo(isCanvasRendererEnabled, []);
 
     return (
         <>
