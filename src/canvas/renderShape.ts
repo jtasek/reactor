@@ -161,6 +161,40 @@ export function renderFrameBackground(
     ctx.restore();
 }
 
+const path2DCache = new WeakMap<Path, { key: string; path: Path2D }>();
+
+function cachedPath2D(shape: Path): Path2D | null {
+    const [first] = shape.points;
+    if (typeof Path2D === 'undefined' || !first) {
+        return null;
+    }
+
+    const key = `${shape.closed ? 1 : 0}:${JSON.stringify(shape.points)}`;
+    const cached = path2DCache.get(shape);
+    if (cached && cached.key === key) {
+        return cached.path;
+    }
+
+    const path = new Path2D();
+    path.moveTo(first.x, first.y);
+    for (const [from, to] of pathSegments(shape)) {
+        if (!from.out && !to.in) {
+            path.lineTo(to.x, to.y);
+            continue;
+        }
+        const a = from.out ?? from;
+        const b = to.in ?? to;
+        path.bezierCurveTo(a.x, a.y, b.x, b.y, to.x, to.y);
+    }
+    if (shape.closed) {
+        path.closePath();
+    }
+
+    path2DCache.set(shape, { key, path });
+
+    return path;
+}
+
 function renderPath(ctx: CanvasRenderingContext2D, shape: Path, defaultStroke: string): void {
     const [first] = shape.points;
     if (!first) {
@@ -169,6 +203,12 @@ function renderPath(ctx: CanvasRenderingContext2D, shape: Path, defaultStroke: s
 
     if (shape.position.x || shape.position.y) {
         ctx.translate(shape.position.x, shape.position.y);
+    }
+
+    const path2D = cachedPath2D(shape);
+    if (path2D) {
+        paintFillAndStroke(ctx, shape, defaultStroke, Boolean(shape.closed), path2D);
+        return;
     }
 
     ctx.beginPath();
@@ -195,18 +235,27 @@ function paintFillAndStroke(
     ctx: CanvasRenderingContext2D,
     shape: Shape,
     defaultStroke: string,
-    fillable: boolean
+    fillable: boolean,
+    path2D?: Path2D | null
 ): void {
     if (fillable && shape.fill !== undefined) {
         ctx.fillStyle = shape.fill;
-        ctx.fill();
+        if (path2D) {
+            ctx.fill(path2D);
+        } else {
+            ctx.fill();
+        }
     }
     const borderWidth = shape.borderWidth ?? DEFAULT_BORDER_WIDTH;
     if (borderWidth > 0) {
         ctx.strokeStyle = shape.stroke ?? defaultStroke;
         ctx.lineWidth = borderWidth;
         ctx.setLineDash(borderDashArray(shape.borderStyle, borderWidth));
-        ctx.stroke();
+        if (path2D) {
+            ctx.stroke(path2D);
+        } else {
+            ctx.stroke();
+        }
     }
 }
 
@@ -361,7 +410,8 @@ export function renderShape(
     options: RenderOptions
 ): void {
     const context = options.context ?? {};
-    const painted = options.themed ? shape : themeColors(shape, document, context);
+    const painted =
+        options.themed || !shape.bindings ? shape : themeColors(shape, document, context);
     const opacity = effectiveShapeOpacity(document, painted);
 
     ctx.save();
