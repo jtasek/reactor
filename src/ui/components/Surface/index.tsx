@@ -34,8 +34,7 @@ export const Canvas: FC = () => {
 
     return (
         <>
-            {canvasBacked && <CanvasLayer />}
-            <Surface transparent={canvasBacked}>
+            <Surface canvasBacked={canvasBacked}>
                 <Grid />
                 <GuideGrips />
                 <Camera>
@@ -44,6 +43,7 @@ export const Canvas: FC = () => {
                             fallback={<h1>Something went wrong while rendering shapes</h1>}
                         >
                             <FrameGrips />
+                            {canvasBacked && <CanvasLayer />}
                             <Shapes canvasBacked={canvasBacked} />
                             <ScreenViews />
                             <Frames />

@@ -27,7 +27,12 @@ const MinimapShapes = memo(() => {
 
 MinimapShapes.displayName = 'MinimapShapes';
 
-const ShapeList = memo(({ shapeIds }: { shapeIds: readonly string[] }) => {
+interface ShapeListProps {
+    shapeIds: readonly string[];
+    overlayOnly?: boolean;
+}
+
+const ShapeList = memo(({ shapeIds, overlayOnly }: ShapeListProps) => {
     const source = useScreenSourceShapes(shapeIds);
     const selected = useSettled(useShapesInSelectedGroupsIds());
     const closed = useSettled(useShapesInClosedGroupsIds());
@@ -47,6 +52,7 @@ const ShapeList = memo(({ shapeIds }: { shapeIds: readonly string[] }) => {
                             key={shapeId}
                             shapeId={shapeId}
                             measurementOnly={source.has(shapeId)}
+                            overlayOnly={overlayOnly}
                             states={states}
                         />
                     ))}
@@ -83,7 +89,7 @@ const CanvasOverlays = memo(() => {
             .map((shape) => shape.id);
     });
 
-    return <ShapeList shapeIds={activeIds} />;
+    return <ShapeList shapeIds={activeIds} overlayOnly />;
 });
 
 CanvasOverlays.displayName = 'CanvasOverlays';

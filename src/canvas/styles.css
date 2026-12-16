@@ -1,5 +1,4 @@
 .canvas {
-  background-color: var(--canvas);
   position: absolute;
   inset: 0;
   width: 100%;

@@ -5,10 +5,10 @@ import styles from './styles.css';
 
 interface Props {
     children?: ReactNode;
-    transparent?: boolean;
+    canvasBacked?: boolean;
 }
 
-export const Surface: FC<Props> = ({ children, transparent = false }) => {
+export const Surface: FC<Props> = ({ children, canvasBacked = false }) => {
     const svgRef = React.useRef<SVGSVGElement>(null);
 
     const {
@@ -25,14 +25,12 @@ export const Surface: FC<Props> = ({ children, transparent = false }) => {
         handleTouchEnd,
         handleTouchMove,
         handleTouchStart
-    } = usePointerAdapter(svgRef);
+    } = usePointerAdapter(svgRef, canvasBacked);
 
     return (
         <svg
             id="surface"
-            className={
-                transparent ? `${styles.surface} ${styles['surface-transparent']}` : styles.surface
-            }
+            className={styles.surface}
             preserveAspectRatio="none"
             ref={svgRef}
             onContextMenu={handleContextMenu}

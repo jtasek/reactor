@@ -1,5 +1,5 @@
 import React, { type FC, useEffect, useRef } from 'react';
-import { useEffects } from 'src/app/hooks';
+import { useCamera, useEffects } from 'src/app/hooks';
 import type { Application } from 'src/app/types';
 import { type ActionRecord, useStore } from 'src/store';
 import { CanvasRenderer } from './CanvasRenderer';
@@ -44,6 +44,7 @@ interface Props {
 export const CanvasLayer: FC<Props> = ({ className }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const store = useStore<Application, ActionRecord, Record<string, unknown>>();
+    const { position, scale } = useCamera();
     const { assets } = useEffects();
 
     useEffect(() => {
@@ -60,7 +61,14 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
         );
         const renderer = new CanvasRenderer(canvas, {
             getDocument: () => store.state.currentDocument,
-            getViews: () => store.state.currentDocument.screenViewGeometry,
+            shapesOnly: true,
+            editingShapeId: () => {
+                const { editingText, currentDocumentId } = store.state;
+
+                return editingText?.documentId === currentDocumentId && !editingText.viewId
+                    ? editingText.shapeId
+                    : undefined;
+            },
             getContext: () => store.state.previewModes[store.state.currentDocumentId] ?? {},
             resolveImage: imageCache.resolve,
             getThemeColors: () => themeColors
@@ -79,7 +87,7 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
                 path === 'currentDocumentId' ||
                 path === 'editorReady' ||
                 path.startsWith('previewModes') ||
-                path.startsWith('session')
+                path.startsWith('editingText')
             ) {
                 renderer.scheduleRender();
             }
@@ -94,10 +102,18 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
     }, [store, assets]);
 
     return (
-        <canvas
-            ref={canvasRef}
-            className={className ? `${styles.canvas} ${className}` : styles.canvas}
-            aria-hidden="true"
-        />
+        // CanvasRenderer applies the camera itself. Cancel the enclosing SVG transform.
+        <foreignObject
+            width="100%"
+            height="100%"
+            pointerEvents="none"
+            transform={`scale(${1 / scale}) translate(${-position.x} ${-position.y})`}
+        >
+            <canvas
+                ref={canvasRef}
+                className={className ? `${styles.canvas} ${className}` : styles.canvas}
+                aria-hidden="true"
+            />
+        </foreignObject>
     );
 };
