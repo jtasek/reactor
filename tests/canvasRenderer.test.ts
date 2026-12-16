@@ -598,6 +598,19 @@ it('reuses offscreen static layer cache during active shape drags and rebuilds o
     renderer.renderNow();
     expect(bufferCtx.calls.filter((c) => c.method === 'rect')).toHaveLength(19);
 
+    // Selection order differs from painting order and can change between frames.
+    active.clear();
+    active.add('r-1');
+    active.add('r-0');
+    renderer.renderNow();
+    mainCtx.calls.length = 0;
+    bufferCtx.calls.length = 0;
+    active.delete('r-1');
+    active.add('r-1');
+    renderer.renderNow();
+    expect(bufferCtx.calls).toHaveLength(0);
+    expect(mainCtx.calls.filter((c) => c.method === 'rect').map((c) => c.args[0])).toEqual([0, 60]);
+
     renderer.dispose();
 });
 

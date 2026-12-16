@@ -163,15 +163,14 @@ export function renderFrameBackground(
     ctx.restore();
 }
 
-const path2DCache = new WeakMap<Path, () => Path2D | null>();
+const path2DCache = new WeakMap<Path, () => Path2D>();
 
-function buildPath2D(shape: Path): Path2D | null {
+function tracePath(path: CanvasPath, shape: Path): void {
     const [first] = shape.points;
-    if (typeof Path2D === 'undefined' || !first) {
-        return null;
+    if (!first) {
+        return;
     }
 
-    const path = new Path2D();
     path.moveTo(first.x, first.y);
     for (const [from, to] of pathSegments(shape)) {
         if (!from.out && !to.in) {
@@ -185,12 +184,17 @@ function buildPath2D(shape: Path): Path2D | null {
     if (shape.closed) {
         path.closePath();
     }
+}
+
+function buildPath2D(shape: Path): Path2D {
+    const path = new Path2D();
+    tracePath(path, shape);
 
     return path;
 }
 
 function cachedPath2D(shape: Path): Path2D | null {
-    if (typeof Path2D === 'undefined' || shape.points.length === 0) {
+    if (typeof Path2D === 'undefined') {
         return null;
     }
     if (!(REACTIVE_NODE in shape)) {
@@ -219,29 +223,12 @@ function renderPath(ctx: CanvasRenderingContext2D, shape: Path, defaultStroke: s
     }
 
     const path2D = cachedPath2D(shape);
-    if (path2D) {
-        paintFillAndStroke(ctx, shape, defaultStroke, Boolean(shape.closed), path2D);
-        return;
+    if (!path2D) {
+        ctx.beginPath();
+        tracePath(ctx, shape);
     }
 
-    ctx.beginPath();
-    ctx.moveTo(first.x, first.y);
-    for (const [from, to] of pathSegments(shape)) {
-        if (!from.out && !to.in) {
-            ctx.lineTo(to.x, to.y);
-            continue;
-        }
-
-        const a = from.out ?? from;
-        const b = to.in ?? to;
-        ctx.bezierCurveTo(a.x, a.y, b.x, b.y, to.x, to.y);
-    }
-
-    if (shape.closed) {
-        ctx.closePath();
-    }
-
-    paintFillAndStroke(ctx, shape, defaultStroke, Boolean(shape.closed));
+    paintFillAndStroke(ctx, shape, defaultStroke, Boolean(shape.closed), path2D);
 }
 
 function paintFillAndStroke(

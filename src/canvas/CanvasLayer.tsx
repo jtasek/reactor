@@ -2,13 +2,14 @@ import React, { type FC, useEffect, useRef } from 'react';
 import type { Context } from 'src/app';
 import { useCamera, useEffects } from 'src/app/hooks';
 import type { Gesture } from 'src/events/types';
-import { type ActionRecord, useStore } from 'src/store';
+import { type ActionRecord, type Mutation, useStore } from 'src/store';
 import { CanvasRenderer } from './CanvasRenderer';
 import { createCanvasImageCache } from './canvasImageCache';
 import { DEFAULT_CANVAS_COLOR } from './renderShape';
 import styles from './styles.css';
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();
+const REBUILD_ROOTS = new Set(['currentDocumentId', 'editorReady', 'previewModes', 'editingText']);
 const IGNORED_DOC_FIELDS = new Set(['shapeSelection', 'selectedFrameId', 'modified', 'modifiedBy']);
 
 function activeGestureShapeIds(gesture: Gesture): ReadonlySet<string> {
@@ -37,6 +38,38 @@ function changesOnlyActiveShape(state: Context['state'], id: string, field: stri
     const parent = parentId ? document.frames[parentId] : undefined;
 
     return !parent?.stack && !parent?.sizing && !document.componentMembersIds.has(id);
+}
+
+function repaintForMutation(
+    state: Context['state'],
+    { path, delimiter }: Mutation
+): 'ignore' | 'reuse' | 'rebuild' {
+    // Drop pre-edit pixels even if a gesture finishes before its first animation frame.
+    if (path === 'events.pointer.gesture') {
+        return 'shapes' in state.events.pointer.gesture ? 'rebuild' : 'reuse';
+    }
+
+    const [root, documentId, field, shapeId, property] = path.split(delimiter);
+    if (root !== 'documents') {
+        return REBUILD_ROOTS.has(root) ? 'rebuild' : 'ignore';
+    }
+
+    if (
+        documentId !== state.currentDocumentId ||
+        IGNORED_DOC_FIELDS.has(field) ||
+        (field === 'shapes' && property === 'selected')
+    ) {
+        return 'ignore';
+    }
+
+    if (
+        field === 'camera' ||
+        (field === 'shapes' && shapeId && changesOnlyActiveShape(state, shapeId, property))
+    ) {
+        return 'reuse';
+    }
+
+    return 'rebuild';
 }
 
 function readCanvasThemeColors(canvas: HTMLCanvasElement) {
@@ -118,64 +151,17 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
 
         renderer.renderNow();
 
-        const stop = store.addMutationListener(({ path, delimiter }) => {
-            const segments = path.split(delimiter);
-            const [root, second, third, fourth, fifth] = segments;
-
-            if (
-                root === 'events' &&
-                second === 'pointer' &&
-                third === 'gesture' &&
-                segments.length === 3
-            ) {
-                // A whole edit can finish before the first animation frame. Drop pre-edit pixels.
-                if ('shapes' in store.state.events.pointer.gesture) {
-                    renderer.invalidateStatic();
-                }
-
-                renderer.scheduleRender();
-
+        const stop = store.addMutationListener((mutation) => {
+            const repaint = repaintForMutation(store.state, mutation);
+            if (repaint === 'ignore') {
                 return;
             }
 
-            if (root === 'documents') {
-                const docId = store.state.currentDocumentId;
-                if (second !== docId) {
-                    return;
-                }
-                if (third === 'camera') {
-                    // Camera pan/zoom preserves static scene version so pan-blit can reuse pixels.
-                    renderer.scheduleRender();
-                    return;
-                }
-                if (
-                    (third && IGNORED_DOC_FIELDS.has(third)) ||
-                    (third === 'shapes' && fifth === 'selected')
-                ) {
-                    return;
-                }
-                const activeOnly =
-                    third === 'shapes' &&
-                    fourth &&
-                    changesOnlyActiveShape(store.state, fourth, fifth);
-
-                if (!activeOnly) {
-                    renderer.invalidateStatic();
-                }
-
-                renderer.scheduleRender();
-                return;
-            }
-
-            if (
-                root === 'currentDocumentId' ||
-                root === 'editorReady' ||
-                root === 'previewModes' ||
-                root === 'editingText'
-            ) {
+            if (repaint === 'rebuild') {
                 renderer.invalidateStatic();
-                renderer.scheduleRender();
             }
+
+            renderer.scheduleRender();
         });
 
         return () => {
