@@ -154,6 +154,29 @@ describe('Canvas 2D renderer', () => {
             ctx,
             doc,
             {
+                id: 'arrow',
+                type: 'line',
+                name: 'Arrow',
+                order: 'a1',
+                locked: false,
+                visible: true,
+                selected: false,
+                start: { x: 0, y: 10 },
+                end: { x: 80, y: 10 },
+                arrow: true
+            },
+            opts
+        );
+        const segments = ctx.calls.filter((call) => call.method === 'lineTo');
+        expect(segments).toHaveLength(3);
+        expect(segments[1].args).toEqual([80, 10]);
+        expect(ctx.calls.filter((call) => call.method === 'stroke')).toHaveLength(2);
+
+        ctx.calls.length = 0;
+        renderShape(
+            ctx,
+            doc,
+            {
                 id: 'p1',
                 type: 'path',
                 name: 'Curve',

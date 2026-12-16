@@ -12,6 +12,7 @@ import type {
     Image,
     ImageFit,
     InstanceShape,
+    Line,
     Path,
     Shape,
     Text,
@@ -278,14 +279,31 @@ function shapeRotationBounds(
     shape: Shape,
     ancestors?: ReadonlySet<string>
 ): Box {
-    if (shape.type === 'instance' && !shape.bounds) {
-        const source = instanceSource(document, shape, ancestors);
-        if (source) {
-            return instanceBox(shape, source);
-        }
+    if (shape.type !== 'instance' || shape.bounds) {
+        return getShapeBounds(shape);
     }
 
-    return getShapeBounds(shape);
+    const source = instanceSource(document, shape, ancestors);
+
+    return source ? instanceBox(shape, source) : getShapeBounds(shape);
+}
+
+function renderLine(ctx: CanvasRenderingContext2D, shape: Line, defaultStroke: string) {
+    ctx.beginPath();
+    ctx.moveTo(shape.start.x, shape.start.y);
+    ctx.lineTo(shape.end.x, shape.end.y);
+    paintFillAndStroke(ctx, shape, defaultStroke, false);
+
+    if (!shape.arrow) {
+        return;
+    }
+
+    const [left, tip, right] = arrowHeadPoints(shape.start, shape.end);
+    ctx.beginPath();
+    ctx.moveTo(left.x, left.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.lineTo(right.x, right.y);
+    paintFillAndStroke(ctx, shape, defaultStroke, false);
 }
 
 function renderText(ctx: CanvasRenderingContext2D, shape: Text, defaultTextColor: string): void {
@@ -338,6 +356,7 @@ function renderImage(ctx: CanvasRenderingContext2D, shape: Image, options: Rende
             shape.fit
         );
         ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+
         return;
     }
 
@@ -452,25 +471,9 @@ export function renderShape(
             break;
         }
 
-        case 'line': {
-            ctx.beginPath();
-            ctx.moveTo(painted.start.x, painted.start.y);
-            ctx.lineTo(painted.end.x, painted.end.y);
-            paintFillAndStroke(ctx, painted, options.defaultStroke, false);
-
-            if (painted.arrow) {
-                const head = arrowHeadPoints(painted.start, painted.end);
-                if (head.length > 0) {
-                    ctx.beginPath();
-                    ctx.moveTo(head[0].x, head[0].y);
-                    for (let i = 1; i < head.length; i++) {
-                        ctx.lineTo(head[i].x, head[i].y);
-                    }
-                    paintFillAndStroke(ctx, painted, options.defaultStroke, false);
-                }
-            }
+        case 'line':
+            renderLine(ctx, painted, options.defaultStroke);
             break;
-        }
 
         case 'path':
             if (painted.position.x || painted.position.y) {

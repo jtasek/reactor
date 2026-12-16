@@ -13,7 +13,7 @@ import {
     renderFrameBackground,
     renderShape,
     traceRoundedRect,
-    type ImageDrawSource
+    type RenderOptions
 } from './renderShape';
 
 const DEFAULT_CULL_PADDING_PX = 16;
@@ -36,7 +36,7 @@ function computeFrameDepth(document: Document, frameId: string): number {
     return depth;
 }
 
-/** Returns a new array of `frames` ordered parents-before-children with O(F) depth precomputation. */
+/** Returns a new array of `frames` ordered parents-before-children. */
 function sortByFrameDepth(frames: Frame[], document: Document): Frame[] {
     const depths = new Map<string, number>();
     for (const frame of frames) {
@@ -51,7 +51,7 @@ export interface CanvasRendererOptions {
     /** Projections at the local origin, cached by the editor. */
     getViews?: () => Document['screenViewGeometry'];
     getContext?: () => VariableContext;
-    resolveImage?: (source: string) => (CanvasImageSource & ImageDrawSource) | undefined;
+    resolveImage?: RenderOptions['resolveImage'];
     defaultStroke?: string;
     defaultTextColor?: string;
     getThemeColors?: () => { defaultStroke: string; defaultTextColor: string };
@@ -64,9 +64,9 @@ export interface CanvasRendererOptions {
  * `requestAnimationFrame` dirty-flag coalescing.
  */
 export class CanvasRenderer {
-    private canvas: HTMLCanvasElement;
-    private ctx: CanvasRenderingContext2D | null;
-    private options: CanvasRendererOptions;
+    private readonly canvas: HTMLCanvasElement;
+    private readonly ctx: CanvasRenderingContext2D | null;
+    private readonly options: CanvasRendererOptions;
     private rafId: number | null = null;
     private disposed = false;
     private resizeObserver: ResizeObserver | null = null;
@@ -231,7 +231,10 @@ export class CanvasRenderer {
                 continue;
             }
             const frame = renderedFrame(document, frameId);
-            if (!frame) continue;
+            if (!frame) {
+                continue;
+            }
+
             const box = rectToBox({
                 x: frame.position.x,
                 y: frame.position.y,
@@ -268,22 +271,25 @@ export class CanvasRenderer {
         simulation: VariableContext | undefined,
         paint: (shape: Shape, viewId?: string) => void
     ): void {
-        if (!visibleFrames.some((frame) => frame.kind === 'view')) {
+        const placements = new Map<string, Frame>();
+        for (const frame of visibleFrames) {
+            if (frame.kind === 'view') {
+                placements.set(frame.id, frame);
+            }
+        }
+
+        if (!placements.size) {
             return;
         }
 
         // Views use local geometry. Translate once per placement, never mutate source shapes.
         const views =
             this.options.getViews?.() ?? projectScreenViews(document, simulation, { x: 0, y: 0 });
-        const visibleIds = new Set(visibleFrames.map((frame) => frame.id));
-
         for (const { view, projection } of views) {
-            if (!projection || !visibleIds.has(view.id)) {
+            const placed = placements.get(view.id);
+            if (!projection || !placed) {
                 continue;
             }
-
-            const placed = renderedFrame(document, view.id) ?? document.frames[view.id];
-            if (!placed) continue;
 
             ctx.save();
             ctx.translate(placed.position.x, placed.position.y);
@@ -320,12 +326,17 @@ export class CanvasRenderer {
         const canvasFrame = (id: string) => renderedFrame(document, id);
 
         for (const id of candidateIds) {
-            if (isScreenSourceShape(document, owners, id)) {
+            if (
+                isScreenSourceShape(document, owners, id) ||
+                !isShapeVisible(document, id, states)
+            ) {
                 continue;
             }
-            if (!isShapeVisible(document, id, states)) continue;
+
             const shape = renderedShape(document, id) ?? document.shapes[id];
-            if (!shape) continue;
+            if (!shape) {
+                continue;
+            }
 
             withClipping(ctx, shape.parentFrameId, canvasFrame, () => paint(shape));
         }
@@ -350,6 +361,7 @@ function withClipping(
 ) {
     if (!parentId) {
         paint();
+
         return;
     }
 
@@ -368,6 +380,7 @@ function withClipping(
 
     if (!clips.length) {
         paint();
+
         return;
     }
 

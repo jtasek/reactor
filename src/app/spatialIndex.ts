@@ -1,18 +1,17 @@
+import { computed, signal } from 'alien-signals';
+import { REACTIVE_NODE } from 'src/store';
 import RBush, { type BBox } from 'rbush';
 import { DEFAULT_BORDER_WIDTH } from './border';
 import { instanceBox, instanceSource } from './componentSource';
 import { renderedShape } from './frameLayout';
 import { hitsSelectedBox, hitTestShape, shapeIntersectsBox } from './geometry';
+import { ARROW_HEAD } from './lineGeometry';
 import { drawnBox } from './membership';
 import type { Box, Document, Point, Shape } from './types';
-import { REACTIVE_NODE } from 'src/store';
-import { computed, signal } from 'alien-signals';
 
 export interface SpatialEntry extends BBox {
     id: string;
 }
-
-const ARROW_HEAD_PADDING = 12;
 
 function spatialShape(document: Document, id: string): Shape {
     const shape = renderedShape(document, id) ?? document.shapes[id];
@@ -30,7 +29,7 @@ function shapeSpatialBox(document: Document, shape: Shape): BBox {
     const box = drawnBox(rendered);
     const strokePad =
         (rendered.borderWidth ?? DEFAULT_BORDER_WIDTH) / 2 +
-        (rendered.type === 'line' && rendered.arrow ? ARROW_HEAD_PADDING : 0);
+        (rendered.type === 'line' && rendered.arrow ? ARROW_HEAD.length : 0);
 
     return {
         minX: box.topLeft.x - strokePad,
@@ -58,22 +57,24 @@ function sameBox(a: BBox, b: BBox): boolean {
  * Supports O(log N + K) viewport culling, marquee queries, and top-most point hit-testing.
  */
 export class SpatialIndex {
-    private tree = new RBush<SpatialEntry>();
-    private entries = new Map<string, SpatialEntry>();
-    private order = new Map<string, number>();
+    private readonly tree = new RBush<SpatialEntry>();
+    private readonly entries = new Map<string, SpatialEntry>();
+    private readonly order = new Map<string, number>();
     private readonly cleared = signal(0);
-    private bounds = new WeakMap<Shape, () => BBox>();
+    private readonly bounds = new WeakMap<Shape, () => BBox>();
 
     private box(document: Document, shape: Shape): BBox {
         if (!(REACTIVE_NODE in shape)) {
             return shapeSpatialBox(document, shape);
         }
 
-        let read = this.bounds.get(shape);
-        if (!read) {
-            read = computed(() => shapeSpatialBox(document, shape));
-            this.bounds.set(shape, read);
+        const cached = this.bounds.get(shape);
+        if (cached) {
+            return cached();
         }
+
+        const read = computed(() => shapeSpatialBox(document, shape));
+        this.bounds.set(shape, read);
 
         return read();
     }
@@ -98,55 +99,49 @@ export class SpatialIndex {
         this.cleared();
         const ids = document.shapesIds;
 
-        if (this.entries.size === 0 && ids.length > 0) {
-            const bulk: SpatialEntry[] = [];
-
-            for (let i = 0; i < ids.length; i++) {
-                const id = ids[i];
-                const shape = document.shapes[id];
-                if (!shape) continue;
-
-                const box = this.box(document, shape);
-                if (!isFiniteBox(box)) continue;
-
-                const entry: SpatialEntry = { id, ...box };
-                this.entries.set(id, entry);
-                this.order.set(id, i);
-                bulk.push(entry);
-            }
-
-            this.tree.load(bulk);
-            return;
-        }
-
-        const seen = new Set<string>();
+        const bulk: SpatialEntry[] | undefined = this.entries.size === 0 ? [] : undefined;
         this.order.clear();
 
         for (let i = 0; i < ids.length; i++) {
             const id = ids[i];
             const shape = document.shapes[id];
-            if (!shape) continue;
-
-            const next = this.box(document, shape);
-            if (!isFiniteBox(next)) continue;
-
-            seen.add(id);
-            this.order.set(id, i);
-            const existing = this.entries.get(id);
-
-            if (existing && sameBox(existing, next)) {
+            if (!shape) {
                 continue;
             }
+
+            const box = this.box(document, shape);
+            if (!isFiniteBox(box)) {
+                continue;
+            }
+
+            this.order.set(id, i);
+            const existing = this.entries.get(id);
+            if (existing && sameBox(existing, box)) {
+                continue;
+            }
+
             if (existing) {
                 this.tree.remove(existing);
             }
-            const entry: SpatialEntry = { id, ...next };
+
+            const entry = { id, ...box };
             this.entries.set(id, entry);
-            this.tree.insert(entry);
+            if (bulk) {
+                bulk.push(entry);
+            } else {
+                this.tree.insert(entry);
+            }
         }
 
+        if (bulk) {
+            this.tree.load(bulk);
+
+            return;
+        }
+
+        // The order map contains exactly the valid shapes from this pass.
         for (const [id, entry] of this.entries) {
-            if (!seen.has(id)) {
+            if (!this.order.has(id)) {
                 this.tree.remove(entry);
                 this.entries.delete(id);
             }
@@ -195,8 +190,10 @@ export class SpatialIndex {
 
         for (const id of candidates) {
             const shape = spatialShape(document, id);
-            if (!shape) continue;
-            if (predicate && !predicate(shape)) continue;
+            if (!shape || (predicate && !predicate(shape))) {
+                continue;
+            }
+
             if (shapeIntersectsBox(shape, area)) {
                 result.push(shape);
             }
@@ -220,21 +217,17 @@ export class SpatialIndex {
 
         for (const id of candidates) {
             const shape = spatialShape(document, id);
-            if (!shape) continue;
-            if (predicate && !predicate(shape)) continue;
+            if (!shape || (predicate && !predicate(shape))) {
+                continue;
+            }
+
             eligible.push(shape);
             if (hitTestShape(shape, point, tolerance)) {
                 return shape;
             }
         }
 
-        for (const shape of eligible) {
-            if (hitsSelectedBox(shape, point, tolerance)) {
-                return shape;
-            }
-        }
-
-        return undefined;
+        return eligible.find((shape) => hitsSelectedBox(shape, point, tolerance));
     }
 }
 
@@ -243,19 +236,20 @@ const documentIndices = new WeakMap<Document, () => { index: SpatialIndex }>();
 /** Track geometry reads so a camera move only queries the existing tree.
  * Plain snapshots have no signals and must always synchronize. */
 export function documentSpatialIndex(document: Document): SpatialIndex {
-    let read = documentIndices.get(document);
-
-    if (!read) {
-        const index = new SpatialIndex();
-        const sync = () => {
-            index.sync(document);
-
-            // A new result notifies reactive queries even though the tree mutates in place.
-            return { index };
-        };
-        read = REACTIVE_NODE in document ? computed(sync) : sync;
-        documentIndices.set(document, read);
+    const cached = documentIndices.get(document);
+    if (cached) {
+        return cached().index;
     }
+
+    const index = new SpatialIndex();
+    const sync = () => {
+        index.sync(document);
+
+        // A new result notifies reactive queries even though the tree mutates in place.
+        return { index };
+    };
+    const read = REACTIVE_NODE in document ? computed(sync) : sync;
+    documentIndices.set(document, read);
 
     return read().index;
 }
