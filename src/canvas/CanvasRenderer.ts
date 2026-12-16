@@ -609,8 +609,9 @@ export class CanvasRenderer {
             resolveImage: this.options.resolveImage
         };
 
+        const idsToPaint = activeIds.size === 1 ? activeIds : document.shapesIds;
         let drawn = 0;
-        for (const id of document.shapesIds) {
+        for (const id of idsToPaint) {
             if (
                 !activeIds.has(id) ||
                 id === editingId ||

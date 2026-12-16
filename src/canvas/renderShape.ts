@@ -1,3 +1,5 @@
+import { computed } from 'alien-signals';
+import { REACTIVE_NODE } from 'src/store';
 import { borderDashArray, DEFAULT_BORDER_WIDTH } from 'src/app/border';
 import { applyInstanceOverrides } from 'src/app/componentProps';
 import { instanceBox, instanceComponent, instanceSource } from 'src/app/componentSource';
@@ -161,18 +163,12 @@ export function renderFrameBackground(
     ctx.restore();
 }
 
-const path2DCache = new WeakMap<Path, { key: string; path: Path2D }>();
+const path2DCache = new WeakMap<Path, () => Path2D | null>();
 
-function cachedPath2D(shape: Path): Path2D | null {
+function buildPath2D(shape: Path): Path2D | null {
     const [first] = shape.points;
     if (typeof Path2D === 'undefined' || !first) {
         return null;
-    }
-
-    const key = `${shape.closed ? 1 : 0}:${JSON.stringify(shape.points)}`;
-    const cached = path2DCache.get(shape);
-    if (cached && cached.key === key) {
-        return cached.path;
     }
 
     const path = new Path2D();
@@ -190,9 +186,26 @@ function cachedPath2D(shape: Path): Path2D | null {
         path.closePath();
     }
 
-    path2DCache.set(shape, { key, path });
-
     return path;
+}
+
+function cachedPath2D(shape: Path): Path2D | null {
+    if (typeof Path2D === 'undefined' || shape.points.length === 0) {
+        return null;
+    }
+    if (!(REACTIVE_NODE in shape)) {
+        return buildPath2D(shape);
+    }
+
+    const cached = path2DCache.get(shape);
+    if (cached) {
+        return cached();
+    }
+
+    const read = computed(() => buildPath2D(shape));
+    path2DCache.set(shape, read);
+
+    return read();
 }
 
 function renderPath(ctx: CanvasRenderingContext2D, shape: Path, defaultStroke: string): void {

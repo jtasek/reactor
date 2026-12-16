@@ -9,6 +9,7 @@ import { DEFAULT_CANVAS_COLOR } from './renderShape';
 import styles from './styles.css';
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();
+const IGNORED_DOC_FIELDS = new Set(['shapeSelection', 'selectedFrameId', 'modified', 'modifiedBy']);
 
 function activeGestureShapeIds(gesture: Gesture): ReadonlySet<string> {
     if ('shapes' in gesture && gesture.shapes) {
@@ -16,18 +17,6 @@ function activeGestureShapeIds(gesture: Gesture): ReadonlySet<string> {
     }
 
     return EMPTY_IDS;
-}
-
-/** Extracts the shape ID from a mutation path like `documents.<docId>.shapes.<shapeId>...`. */
-function mutatedShapeId(path: string, documentId: string): string | null {
-    const prefix = `documents.${documentId}.shapes.`;
-    if (!path.startsWith(prefix)) {
-        return null;
-    }
-    const rest = path.slice(prefix.length);
-    const dot = rest.indexOf('.');
-
-    return dot === -1 ? rest : rest.slice(0, dot);
 }
 
 function readCanvasThemeColors(canvas: HTMLCanvasElement) {
@@ -109,34 +98,53 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
 
         renderer.renderNow();
 
-        const stop = store.addMutationListener(({ path }) => {
-            if (path === 'events.pointer.gesture') {
-                // Gesture start/end switches between static-cache mode and exact z-order full render.
-                renderer.scheduleRender();
+        const stop = store.addMutationListener(({ path, delimiter }) => {
+            const segments = path.split(delimiter);
+            const [root, second, third, fourth, fifth] = segments;
+
+            if (root === 'events') {
+                if (second === 'pointer' && third === 'gesture' && segments.length === 3) {
+                    // Gesture start/end switches between static-cache mode and exact z-order full render.
+                    renderer.scheduleRender();
+                }
                 return;
             }
-            const docId = store.state.currentDocumentId;
-            const cameraPrefix = `documents.${docId}.camera`;
-            if (path === cameraPrefix || path.startsWith(`${cameraPrefix}.`)) {
-                // Camera pan/zoom preserves static scene version so pan-blit can reuse pixels.
-                renderer.scheduleRender();
-                return;
-            }
-            if (
-                path.startsWith('documents') ||
-                path === 'currentDocumentId' ||
-                path === 'editorReady' ||
-                path.startsWith('previewModes') ||
-                path.startsWith('editingText')
-            ) {
+
+            if (root === 'documents') {
+                const docId = store.state.currentDocumentId;
+                if (second !== docId) {
+                    return;
+                }
+                if (third === 'camera') {
+                    // Camera pan/zoom preserves static scene version so pan-blit can reuse pixels.
+                    renderer.scheduleRender();
+                    return;
+                }
+                if (
+                    (third && IGNORED_DOC_FIELDS.has(third)) ||
+                    (third === 'shapes' && fifth === 'selected')
+                ) {
+                    return;
+                }
                 const activeIds = activeGestureShapeIds(store.state.events.pointer.gesture);
-                const shapeId = mutatedShapeId(path, docId);
+                const shapeId = third === 'shapes' && fourth ? fourth : null;
                 const isComponentSource =
                     shapeId !== null &&
                     store.state.currentDocument.componentMembersIds.has(shapeId);
                 if (!shapeId || !activeIds.has(shapeId) || isComponentSource) {
                     renderer.invalidateStatic();
                 }
+                renderer.scheduleRender();
+                return;
+            }
+
+            if (
+                root === 'currentDocumentId' ||
+                root === 'editorReady' ||
+                root === 'previewModes' ||
+                root === 'editingText'
+            ) {
+                renderer.invalidateStatic();
                 renderer.scheduleRender();
             }
         });
