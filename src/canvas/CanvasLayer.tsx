@@ -30,6 +30,8 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
         let disposed = false;
         const images = new Map<string, HTMLImageElement>();
         const pending = new Set<string>();
+        const retryAfter = new Map<string, number>();
+        const MISSING_ASSET_RETRY_MS = 5000;
 
         const loadUrl = (key: string, url: string) => {
             if (disposed || typeof Image === 'undefined') {
@@ -55,6 +57,10 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
             if (pending.has(source)) {
                 return undefined;
             }
+            const nextRetry = retryAfter.get(source);
+            if (nextRetry !== undefined && Date.now() < nextRetry) {
+                return undefined;
+            }
             if (
                 source.startsWith('data:') ||
                 source.startsWith('blob:') ||
@@ -66,12 +72,24 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
             }
             pending.add(source);
             const documentId = store.state.currentDocumentId;
-            void assets.url(source, documentId).then((url) => {
-                pending.delete(source);
-                if (url && !disposed) {
-                    loadUrl(source, url);
-                }
-            });
+            void assets
+                .url(source, documentId)
+                .then(
+                    (url) => {
+                        if (url && !disposed) {
+                            retryAfter.delete(source);
+                            loadUrl(source, url);
+                        } else {
+                            retryAfter.set(source, Date.now() + MISSING_ASSET_RETRY_MS);
+                        }
+                    },
+                    () => {
+                        retryAfter.set(source, Date.now() + MISSING_ASSET_RETRY_MS);
+                    }
+                )
+                .finally(() => {
+                    pending.delete(source);
+                });
             return undefined;
         };
 
@@ -125,6 +143,7 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
             renderer.dispose();
             images.clear();
             pending.clear();
+            retryAfter.clear();
         };
     }, [store, assets]);
 

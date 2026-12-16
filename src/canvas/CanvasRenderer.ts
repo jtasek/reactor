@@ -104,7 +104,7 @@ export class CanvasRenderer {
     /** Computes the world-space viewport box currently visible on the canvas. */
     viewportBox(document: Document): Box {
         const { position, scale } = document.camera;
-        const safeScale = scale || 1;
+        const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
         const left = -position.x / safeScale;
         const top = -position.y / safeScale;
         const width = this.cssWidth / safeScale;
@@ -127,19 +127,27 @@ export class CanvasRenderer {
 
         const document = this.options.getDocument();
         const { position, scale } = document.camera;
+        const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
         const dpr = this.dpr;
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
         // Apply DPR + camera transform in a single matrix call.
-        ctx.setTransform(scale * dpr, 0, 0, scale * dpr, position.x * dpr, position.y * dpr);
+        ctx.setTransform(
+            safeScale * dpr,
+            0,
+            0,
+            safeScale * dpr,
+            position.x * dpr,
+            position.y * dpr
+        );
 
         const viewport = this.viewportBox(document);
         const visibleFrame = frameVisibility(document);
 
         // 1. Paint visible styled Frame backgrounds under shapes (culled to viewport).
-        const cullPadding = this.options.cullPadding ?? 16 / (scale || 1);
+        const cullPadding = this.options.cullPadding ?? 16 / safeScale;
         const paddedViewport = {
             topLeft: { x: viewport.topLeft.x - cullPadding, y: viewport.topLeft.y - cullPadding },
             bottomRight: {
