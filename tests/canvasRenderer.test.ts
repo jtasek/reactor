@@ -1,3 +1,4 @@
+import { responsiveDocument } from './support/responsiveModes';
 import { CanvasRenderer } from 'src/canvas/CanvasRenderer';
 import {
     borderDashArray,
@@ -187,7 +188,7 @@ describe('Canvas 2D renderer', () => {
                 visible: true,
                 selected: false,
                 position: { x: 100, y: 50 },
-                value: 'Hi',
+                value: 'A😀B',
                 fontSize: 16,
                 fontFamily: 'Inter, sans-serif',
                 textAlign: 'center',
@@ -195,8 +196,10 @@ describe('Canvas 2D renderer', () => {
             },
             opts
         );
-        // Tracking draws character by character ('H', 'i').
-        expect(ctx.calls.filter((c) => c.method === 'fillText')).toHaveLength(2);
+        expect(ctx.letterSpacing).toBe('2px');
+        expect(ctx.calls.filter((c) => c.method === 'fillText').map((c) => c.args[0])).toEqual([
+            'A😀B'
+        ]);
 
         ctx.calls.length = 0;
         renderShape(
@@ -374,4 +377,40 @@ describe('Canvas 2D renderer', () => {
             vi.unstubAllGlobals();
         }
     });
+});
+
+it('paints each placed view once with its inherited colors and responsive layout', () => {
+    const { store } = createTestStore();
+    const { frames, shapes, shapesIds, dimensions, variables } = responsiveDocument();
+    Object.assign(store.state.currentDocument, {
+        frames,
+        shapes,
+        shapesIds,
+        dimensions,
+        variables
+    });
+    store.actions.setEditorReady();
+    const ctx = createMockContext();
+    const colors: string[] = [];
+    ctx.fill = () => {
+        colors.push(String(ctx.fillStyle));
+    };
+    const canvas = {
+        width: 1400,
+        height: 600,
+        getContext: () => ctx
+    } as unknown as HTMLCanvasElement;
+    const renderer = new CanvasRenderer(canvas, {
+        getDocument: () => store.state.currentDocument,
+        getViews: () => store.state.currentDocument.screenViewGeometry
+    });
+    renderer.renderNow();
+    expect(colors).toEqual(['#112233', '#ddeeff']);
+    expect(renderer.lastDrawnCount).toBe(4);
+    expect(ctx.calls.filter((c) => c.method === 'rect').map((c) => c.args[2])).toEqual([240, 80]);
+    expect(ctx.calls.filter((c) => c.method === 'translate').map((c) => c.args)).toEqual([
+        [500, 100],
+        [100, 100]
+    ]);
+    renderer.dispose();
 });

@@ -2,9 +2,11 @@ import { containerStatesOf } from 'src/app/containerState';
 import { renderedFrame, renderedShape } from 'src/app/frameLayout';
 import { frameVisibility } from 'src/app/frameState';
 import { viewLayoutRoot } from 'src/app/screenLayouts';
-import { screenSourceShapes } from 'src/app/screenViews';
+import { isScreenSourceShape, screenOwners } from 'src/app/screenViews';
+import { projectScreenViews } from 'src/app/screenProjection';
+import { resolveModes } from 'src/app/inheritedModes';
 import { documentSpatialIndex } from 'src/app/spatialIndex';
-import type { Box, Document, Frame, VariableContext } from 'src/app/types';
+import type { Box, Document, Frame, Shape, VariableContext } from 'src/app/types';
 import { isShapeVisible, overlaps, rectToBox } from 'src/app/utils';
 import {
     renderFrameBackground,
@@ -15,6 +17,8 @@ import {
 
 export interface CanvasRendererOptions {
     getDocument: () => Document;
+    /** Projections at the local origin, cached by the editor. */
+    getViews?: () => Document['screenViewGeometry'];
     getContext?: () => VariableContext;
     resolveImage?: (source: string) => (CanvasImageSource & ImageDrawSource) | undefined;
     defaultStroke?: string;
@@ -144,9 +148,12 @@ export class CanvasRenderer {
             }
         };
 
+        const owners = screenOwners(document.frames);
         const visibleFrames: Frame[] = [];
         for (const frameId of document.framesIds) {
-            if (!visibleFrame(frameId)) continue;
+            if (owners.get(frameId) || !visibleFrame(frameId)) {
+                continue;
+            }
             const frame = renderedFrame(document, frameId);
             if (!frame) continue;
             if (
@@ -198,20 +205,58 @@ export class CanvasRenderer {
         const index = documentSpatialIndex(document);
         const candidateIds = index.queryRect(viewport, cullPadding);
         const states = containerStatesOf(document);
-        const sourceShapes = screenSourceShapes(document);
-        const context = this.options.getContext?.() ?? {};
+        const simulation = this.options.getContext?.();
         const theme = this.options.getThemeColors?.();
         const renderOptions = {
             defaultStroke: theme?.defaultStroke ?? this.options.defaultStroke ?? '#111827',
             defaultTextColor: theme?.defaultTextColor ?? this.options.defaultTextColor ?? '#111827',
-            resolveImage: this.options.resolveImage,
-            context
+            resolveImage: this.options.resolveImage
         };
 
         let drawn = 0;
 
+        const paint = (shape: Shape, viewId?: string) => {
+            const context =
+                shape.bindings || shape.type === 'instance'
+                    ? resolveModes(document, {
+                          simulation,
+                          viewId,
+                          frameId: shape.parentFrameId,
+                          instances: shape.type === 'instance' ? [shape] : []
+                      }).modes
+                    : undefined;
+            renderShape(ctx, document, shape, { ...renderOptions, context });
+            drawn += 1;
+        };
+
+        // Views use local geometry. Translate once per placement, never mutate source shapes.
+        if (visibleFrames.some((frame) => frame.kind === 'view')) {
+            const views =
+                this.options.getViews?.() ??
+                projectScreenViews(document, simulation, { x: 0, y: 0 });
+            const visibleIds = new Set(visibleFrames.map((frame) => frame.id));
+            for (const { view, projection } of views) {
+                if (!projection || !visibleIds.has(view.id)) {
+                    continue;
+                }
+
+                const { position } = document.frames[view.id];
+                ctx.save();
+                ctx.translate(position.x, position.y);
+                for (const frame of projection.frames) {
+                    renderFrameBackground(ctx, frame, frame);
+                }
+                for (const shape of projection.shapes) {
+                    paint(shape, view.id);
+                }
+                ctx.restore();
+            }
+        }
+
         for (const id of candidateIds) {
-            if (sourceShapes.has(id)) continue;
+            if (isScreenSourceShape(document, owners, id)) {
+                continue;
+            }
             if (!isShapeVisible(document, id, states)) continue;
             const shape = renderedShape(document, id) ?? document.shapes[id];
             if (!shape) continue;
@@ -230,12 +275,11 @@ export class CanvasRenderer {
                     );
                     ctx.clip();
                 }
-                renderShape(ctx, document, shape, renderOptions);
+                paint(shape);
                 ctx.restore();
             } else {
-                renderShape(ctx, document, shape, renderOptions);
+                paint(shape);
             }
-            drawn += 1;
         }
 
         this.lastDrawnCount = drawn;

@@ -5,25 +5,27 @@ import { renderedShape } from './frameLayout';
 import { hitsSelectedBox, hitTestShape, shapeIntersectsBox } from './geometry';
 import { drawnBox } from './membership';
 import type { Box, Document, Point, Shape } from './types';
-import { untracked } from './untracked';
+import { REACTIVE_NODE } from 'src/store';
+import { computed } from 'alien-signals';
 
 export interface SpatialEntry extends BBox {
     id: string;
 }
 
-function shapeSpatialBox(document: Document, shape: Shape): BBox {
-    const rendered = renderedShape(document, shape.id) ?? shape;
-    let box: Box;
-
-    if (rendered.type === 'instance' && !rendered.bounds) {
-        const source = instanceSource(document, rendered);
-        box = source
-            ? drawnBox({ ...rendered, bounds: instanceBox(rendered, source) })
-            : drawnBox(rendered);
-    } else {
-        box = drawnBox(rendered);
+function spatialShape(document: Document, id: string): Shape {
+    const shape = renderedShape(document, id) ?? document.shapes[id];
+    if (shape?.type !== 'instance' || shape.bounds) {
+        return shape;
     }
 
+    const source = instanceSource(document, shape);
+
+    return source ? { ...shape, bounds: instanceBox(shape, source) } : shape;
+}
+
+function shapeSpatialBox(document: Document, shape: Shape): BBox {
+    const rendered = spatialShape(document, shape.id);
+    const box = drawnBox(rendered);
     const strokePad =
         (rendered.borderWidth ?? DEFAULT_BORDER_WIDTH) / 2 +
         (rendered.type === 'line' && rendered.arrow ? 12 : 0);
@@ -53,6 +55,21 @@ export class SpatialIndex {
     private tree = new RBush<SpatialEntry>();
     private entries = new Map<string, SpatialEntry>();
     private order = new Map<string, number>();
+    private bounds = new WeakMap<Shape, () => BBox>();
+
+    private box(document: Document, shape: Shape): BBox {
+        if (!(REACTIVE_NODE in shape)) {
+            return shapeSpatialBox(document, shape);
+        }
+
+        let read = this.bounds.get(shape);
+        if (!read) {
+            read = computed(() => shapeSpatialBox(document, shape));
+            this.bounds.set(shape, read);
+        }
+
+        return read();
+    }
 
     get size(): number {
         return this.entries.size;
@@ -80,7 +97,7 @@ export class SpatialIndex {
                 const shape = document.shapes[id];
                 if (!shape) continue;
 
-                const box = shapeSpatialBox(document, shape);
+                const box = this.box(document, shape);
                 if (!isFiniteBox(box)) continue;
 
                 const entry: SpatialEntry = { id, ...box };
@@ -101,7 +118,7 @@ export class SpatialIndex {
             const shape = document.shapes[id];
             if (!shape) continue;
 
-            const next = shapeSpatialBox(document, shape);
+            const next = this.box(document, shape);
             if (!isFiniteBox(next)) continue;
 
             seen.add(id);
@@ -174,7 +191,7 @@ export class SpatialIndex {
         const result: Shape[] = [];
 
         for (const id of candidates) {
-            const shape = renderedShape(document, id) ?? document.shapes[id];
+            const shape = spatialShape(document, id);
             if (!shape) continue;
             if (predicate && !predicate(shape)) continue;
             if (shapeIntersectsBox(shape, area)) {
@@ -199,7 +216,7 @@ export class SpatialIndex {
         const eligible: Shape[] = [];
 
         for (const id of candidates) {
-            const shape = renderedShape(document, id) ?? document.shapes[id];
+            const shape = spatialShape(document, id);
             if (!shape) continue;
             if (predicate && !predicate(shape)) continue;
             eligible.push(shape);
@@ -218,19 +235,23 @@ export class SpatialIndex {
     }
 }
 
-const documentIndices = new WeakMap<object, SpatialIndex>();
+const documentIndices = new WeakMap<Document, () => SpatialIndex>();
 
-/** Returns the per-document `SpatialIndex`, incrementally synced to `document`. */
+/** Track geometry reads so a camera move only queries the existing tree.
+ * Plain snapshots have no signals and must always synchronize. */
 export function documentSpatialIndex(document: Document): SpatialIndex {
-    const key = untracked(document);
-    let index = documentIndices.get(key);
+    let read = documentIndices.get(document);
 
-    if (!index) {
-        index = new SpatialIndex();
-        documentIndices.set(key, index);
+    if (!read) {
+        const index = new SpatialIndex();
+        const sync = () => {
+            index.sync(document);
+
+            return index;
+        };
+        read = REACTIVE_NODE in document ? computed(sync) : sync;
+        documentIndices.set(document, read);
     }
 
-    index.sync(document);
-
-    return index;
+    return read();
 }

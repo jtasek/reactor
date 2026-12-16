@@ -87,6 +87,8 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
         let themeColors = readThemeColors();
         const renderer = new CanvasRenderer(canvas, {
             getDocument: () => store.state.currentDocument,
+            getViews: () => store.state.currentDocument.screenViewGeometry,
+            getContext: () => store.state.previewModes[store.state.currentDocumentId] ?? {},
             resolveImage,
             getThemeColors: () => themeColors
         });
@@ -109,6 +111,7 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
             if (
                 path.startsWith('documents') ||
                 path === 'currentDocumentId' ||
+                path.startsWith('previewModes') ||
                 path.startsWith('session')
             ) {
                 renderer.scheduleRender();

@@ -146,3 +146,57 @@ describe('SpatialIndex (R-tree)', () => {
         expect(visible).toEqual(['shape-0', 'shape-1', 'shape-50', 'shape-51']);
     });
 });
+
+it('uses source bounds for point and marquee hits before instance measurement', () => {
+    const { store } = createTestStore();
+    store.actions.addShape({
+        type: 'rectangle',
+        position: { x: 0, y: 0 },
+        size: { width: 100, height: 100 }
+    });
+    const doc = store.state.currentDocument;
+    const sourceId = doc.shapesIds[0];
+    store.actions.addComponent({ id: 'component', shapesIds: [sourceId], sourceOnly: true });
+    store.actions.insertComponentAt({ componentId: 'component', position: { x: 200, y: 200 } });
+    const id = doc.selectedShapesIds[0];
+    delete doc.shapes[id].bounds;
+    const index = documentSpatialIndex(doc);
+    expect(index.queryPoint({ x: 250, y: 250 })).toContain(id);
+    expect(index.hitTest(doc, { x: 250, y: 250 }, 4, (s) => s.id === id)?.id).toBe(id);
+    expect(
+        index
+            .queryMarquee(doc, { topLeft: { x: 245, y: 245 }, bottomRight: { x: 255, y: 255 } })
+            .map((s) => s.id)
+    ).toContain(id);
+
+    const source = doc.shapes[sourceId];
+    if (source.type === 'rectangle') {
+        source.size.width = 160;
+    }
+    expect(documentSpatialIndex(doc).queryPoint({ x: 340, y: 250 })).toContain(id);
+});
+
+it('reuses the index for camera movement and updates on geometry changes', () => {
+    const { store } = createTestStore();
+    store.actions.addShape({
+        type: 'rectangle',
+        position: { x: 0, y: 0 },
+        size: { width: 20, height: 20 }
+    });
+    const doc = store.state.currentDocument;
+    const index = documentSpatialIndex(doc);
+    const sync = vi.spyOn(index, 'sync');
+    doc.camera.position.x += 20;
+    doc.camera.scale = 2;
+    expect(documentSpatialIndex(doc)).toBe(index);
+    expect(sync.mock.calls.length).toBe(0);
+    const id = doc.shapesIds[0];
+    const shape = doc.shapes[id];
+    if (shape.type === 'rectangle') {
+        shape.position.x = 200;
+    }
+    expect(documentSpatialIndex(doc).queryPoint({ x: 210, y: 10 })).toEqual([id]);
+    doc.shapesIds.splice(0, 1);
+    delete doc.shapes[id];
+    expect(documentSpatialIndex(doc).size).toBe(0);
+});

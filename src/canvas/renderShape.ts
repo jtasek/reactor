@@ -244,32 +244,6 @@ function tracePath(ctx: CanvasRenderingContext2D, shape: Path): void {
     }
 }
 
-function drawTextWithTracking(
-    ctx: CanvasRenderingContext2D,
-    line: string,
-    x: number,
-    y: number,
-    align: CanvasTextAlign,
-    letterSpacing: number
-): void {
-    if (!letterSpacing || line.length <= 1) {
-        ctx.textAlign = align;
-        ctx.fillText(line, x, y);
-        return;
-    }
-
-    const baseWidth = ctx.measureText(line).width;
-    const totalWidth = baseWidth + (line.length - 1) * letterSpacing;
-    let cursorX = align === 'center' ? x - totalWidth / 2 : align === 'right' ? x - totalWidth : x;
-
-    ctx.textAlign = 'left';
-    for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        ctx.fillText(ch, cursorX, y);
-        cursorX += ctx.measureText(ch).width + letterSpacing;
-    }
-}
-
 function paintFillAndStroke(
     ctx: CanvasRenderingContext2D,
     shape: Shape,
@@ -391,19 +365,19 @@ export function renderShape(
             ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
             ctx.fillStyle = painted.fill ?? options.defaultTextColor;
             ctx.textBaseline = 'alphabetic';
+            ctx.textAlign = align;
+            // Keep shaping, kerning and emoji intact even on engines without tracking.
+            ctx.letterSpacing = `${letterSpacing}px`;
 
             const lines = painted.textLayout?.lines ?? painted.value.split(/\r?\n/);
             const lineHeight =
                 painted.textLayout?.lineHeight ?? fontSize * (painted.lineHeight ?? 1.2);
 
             for (let i = 0; i < lines.length; i++) {
-                drawTextWithTracking(
-                    ctx,
+                ctx.fillText(
                     lines[i].trimEnd(),
                     painted.position.x,
-                    painted.position.y + i * lineHeight,
-                    align,
-                    letterSpacing
+                    painted.position.y + i * lineHeight
                 );
             }
             break;
