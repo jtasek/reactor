@@ -18,13 +18,24 @@ import { Presence } from '../Presence';
 import { Stack } from 'src/tools/components/Stack';
 import { LargeSelectionBox, LargeSelectionProvider } from '../Selectable/LargeSelection';
 import { Surface } from './Surface';
+import { CanvasLayer } from 'src/canvas/CanvasLayer';
+
+function isCanvasRendererEnabled(): boolean {
+    if (typeof window === 'undefined') {
+        return false;
+    }
+
+    return new URLSearchParams(window.location.search).get('renderer') === 'canvas';
+}
 
 export const Canvas: FC = () => {
     const overlay = useSelectionOverlay();
+    const canvasBacked = isCanvasRendererEnabled();
 
     return (
         <>
-            <Surface>
+            {canvasBacked && <CanvasLayer />}
+            <Surface transparent={canvasBacked}>
                 <Grid />
                 <GuideGrips />
                 <Camera>
@@ -33,7 +44,7 @@ export const Canvas: FC = () => {
                             fallback={<h1>Something went wrong while rendering shapes</h1>}
                         >
                             <FrameGrips />
-                            <Shapes />
+                            <Shapes canvasBacked={canvasBacked} />
                             <ScreenViews />
                             <Frames />
                             <SnapLines />

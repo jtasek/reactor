@@ -3,6 +3,7 @@ declare namespace StylesCssNamespace {
     camera: string;
     surface: string;
     "surface-black": string;
+    "surface-transparent": string;
   }
 }
 

@@ -17,6 +17,10 @@
   background-color: var(--canvas-dark);
 }
 
+.surface-transparent {
+  background-color: transparent;
+}
+
 .camera {
   height: 100%;
   width: 100%;

@@ -6,8 +6,10 @@ import { drawnBox, drawnExtent } from './membership';
 import { componentScreenView, pointerDocument } from './screenViewEditing';
 import { screenOwners } from './screenViews';
 import { placeSelectionMenu } from './selectionMenu';
+import { documentSpatialIndex } from './spatialIndex';
 import { isShapeVisible } from './utils';
 import { untracked } from './untracked';
+import { REACTIVE_NODE } from 'src/store';
 
 type State = Context['state'];
 
@@ -93,17 +95,27 @@ export function measuredBoxes(state: State, overlay = selectionOverlay(state)) {
     const layout = frameLayout(document);
     const owners = viewId ? null : screenOwners(document.frames);
     const tolerance = hitTolerance(state.currentDocument.camera.scale);
-    const target = [...document.shapesIds]
-        .reverse()
-        .filter((id) => !owners?.get(plain.shapes[id]?.parentFrameId ?? ''))
-        .map((id) => plain.shapes[id] && renderedShape(plain, id, layout))
-        .find(
-            (shape) =>
-                shape &&
-                !shape.selected &&
-                hitTestShape(shape, pointer.current, tolerance) &&
-                isShapeVisible(document, shape.id)
-        );
+    const candidateIds =
+        REACTIVE_NODE in document
+            ? documentSpatialIndex(document).queryPoint(pointer.current, tolerance)
+            : [...document.shapesIds].reverse();
+
+    let target = null;
+    for (const id of candidateIds) {
+        if (owners?.get(plain.shapes[id]?.parentFrameId ?? '')) {
+            continue;
+        }
+        const shape = plain.shapes[id] && renderedShape(plain, id, layout);
+        if (
+            shape &&
+            !shape.selected &&
+            hitTestShape(shape, pointer.current, tolerance) &&
+            isShapeVisible(document, shape.id)
+        ) {
+            target = shape;
+            break;
+        }
+    }
 
     return target ? { selection, target: drawnBox(target) } : null;
 }

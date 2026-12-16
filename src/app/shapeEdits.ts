@@ -46,6 +46,8 @@ import { PropertyValue, SHAPE_PROPERTIES, applyProperty, canEdit } from './prope
 import type { Cut } from './services/clipboard';
 import type { PasteResult } from './clipboard';
 import { editorHelpers } from './editorHelpers';
+import { documentSpatialIndex } from './spatialIndex';
+import { REACTIVE_NODE } from 'src/store';
 import { takesEditorInput } from 'src/events/input';
 import {
     CORNER_INWARD,
@@ -436,22 +438,19 @@ export const selectShape: ActionWithParam<string> = ({ state, actions }, shapeId
 };
 
 export const selectShapeByPoint: Action = ({ state }) => {
+    const document = state.currentDocument;
     const { current } = state.events.pointer;
-    const tolerance = hitTolerance(state.currentDocument.camera.scale);
+    const tolerance = hitTolerance(document.camera.scale);
+    const candidates = documentSpatialIndex(document).queryPoint(current, tolerance);
 
-    const shapes = Object.values(state.currentDocument.shapes);
     setShapesSelected(
-        state.currentDocument,
-        shapes
-            .filter(
-                (shape) =>
-                    hitTestShape(
-                        renderedShape(state.currentDocument, shape.id),
-                        current,
-                        tolerance
-                    ) && isInteractive(state, shape.id)
-            )
-            .map((shape) => shape.id),
+        document,
+        candidates.filter(
+            (id) =>
+                document.shapes[id] &&
+                hitTestShape(renderedShape(document, id), current, tolerance) &&
+                isInteractive(state, id)
+        ),
         true
     );
 };
@@ -464,9 +463,18 @@ const shapeAtPointer = (
     const { current } = state.events.pointer;
     const placed = pointerDocument(state);
     const document = untracked(placed);
+    const tolerance = hitTolerance(document.camera.scale);
+
+    if (REACTIVE_NODE in placed) {
+        const hit = documentSpatialIndex(placed).hitTest(placed, current, tolerance, (shape) =>
+            canPress(shape.id)
+        );
+
+        return hit?.id ?? null;
+    }
+
     const layout = frameLayout(placed);
-    const { shapesIds, shapes, camera } = document;
-    const tolerance = hitTolerance(camera.scale);
+    const { shapesIds, shapes } = document;
 
     // From the top down, so the first hit is the one drawn over the others.
     for (let index = shapesIds.length - 1; index >= 0; index--) {
@@ -808,8 +816,14 @@ const shapesInMarquee = (
     state: Context['state'],
     source: { topLeft: Point; bottomRight: Point }
 ) => {
-    // Read without the store's tracking: thousands of shapes are only looked at here.
     const placed = pointerDocument(state);
+    if (REACTIVE_NODE in placed) {
+        return documentSpatialIndex(placed)
+            .queryMarquee(placed, source, (shape) => isInteractive(state, shape.id))
+            .map((shape) => shape.id);
+    }
+
+    // Read without the store's tracking: thousands of shapes are only looked at here.
     const plain = untracked(placed);
     const layout = frameLayout(placed);
 

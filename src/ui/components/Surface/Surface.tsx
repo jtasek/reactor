@@ -5,9 +5,10 @@ import styles from './styles.css';
 
 interface Props {
     children?: ReactNode;
+    transparent?: boolean;
 }
 
-export const Surface: FC<Props> = ({ children }) => {
+export const Surface: FC<Props> = ({ children, transparent = false }) => {
     const svgRef = React.useRef<SVGSVGElement>(null);
 
     const {
@@ -29,7 +30,9 @@ export const Surface: FC<Props> = ({ children }) => {
     return (
         <svg
             id="surface"
-            className={styles.surface}
+            className={
+                transparent ? `${styles.surface} ${styles['surface-transparent']}` : styles.surface
+            }
             preserveAspectRatio="none"
             ref={svgRef}
             onContextMenu={handleContextMenu}
