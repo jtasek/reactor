@@ -65,10 +65,19 @@ export async function openEditor(
     controls: string[] = [],
     {
         closedExplorer = false,
+        canvasBacked = false,
         debug = controls.includes('Document Info') || controls.includes('Stats')
     } = {}
 ) {
-    await page.goto(debug ? '/?debug=on' : '/');
+    const query = new URLSearchParams();
+    if (debug) {
+        query.set('debug', 'on');
+    }
+    if (canvasBacked) {
+        query.set('renderer', 'canvas');
+    }
+
+    await page.goto(query.size ? `/?${query}` : '/');
     const surface = page.locator('svg#surface');
     // Below the phone width the editor opens behind a notice; tests editing there choose to edit.
     const editAnyway = page.getByRole('button', { name: 'Edit anyway', exact: true });

@@ -1,15 +1,12 @@
 import type { Context } from './index';
 import type { Box, Document } from './types';
-import { frameLayout, renderedShape } from './frameLayout';
-import { hitTestShape, hitTolerance } from './geometry';
+import { hitTolerance } from './geometry';
 import { drawnBox, drawnExtent } from './membership';
 import { componentScreenView, pointerDocument } from './screenViewEditing';
-import { screenOwners } from './screenViews';
+import { isScreenSourceShape, screenOwners } from './screenViews';
 import { placeSelectionMenu } from './selectionMenu';
-import { documentSpatialIndex } from './spatialIndex';
+import { topShapeAtPoint } from './spatialIndex';
 import { isShapeVisible } from './utils';
-import { untracked } from './untracked';
-import { REACTIVE_NODE } from 'src/store';
 
 type State = Context['state'];
 
@@ -91,36 +88,17 @@ export function measuredBoxes(state: State, overlay = selectionOverlay(state)) {
     }
 
     const { document, extent: selection, viewId } = overlay;
-    const plain = untracked(document);
-    const layout = frameLayout(document);
     const owners = viewId ? null : screenOwners(document.frames);
     const tolerance = hitTolerance(state.currentDocument.camera.scale);
-    const matchesTarget = (id: string) => {
-        if (owners?.get(plain.shapes[id]?.parentFrameId ?? '')) {
-            return null;
-        }
-        const shape = plain.shapes[id] && renderedShape(plain, id, layout);
-
-        return shape &&
+    const target = topShapeAtPoint(
+        document,
+        pointer.current,
+        tolerance,
+        (shape) =>
             !shape.selected &&
-            hitTestShape(shape, pointer.current, tolerance) &&
+            !(owners && isScreenSourceShape(document, owners, shape.id)) &&
             isShapeVisible(document, shape.id)
-            ? shape
-            : null;
-    };
-
-    let target = null;
-    if (REACTIVE_NODE in document) {
-        for (const id of documentSpatialIndex(document).queryPoint(pointer.current, tolerance)) {
-            target = matchesTarget(id);
-            if (target) break;
-        }
-    } else {
-        for (let i = document.shapesIds.length - 1; i >= 0; i--) {
-            target = matchesTarget(document.shapesIds[i]);
-            if (target) break;
-        }
-    }
+    );
 
     return target ? { selection, target: drawnBox(target) } : null;
 }

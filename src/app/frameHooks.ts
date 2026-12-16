@@ -6,12 +6,7 @@ import {
     componentScreenView,
     type ScreenViewContainer
 } from './screenViewEditing';
-import {
-    isScreenSourceShape,
-    screenOwners,
-    screenSourceShapes,
-    screenViewName
-} from './screenViews';
+import { isScreenSourceShape, screenOwners, screenViewName } from './screenViews';
 import { groupFrame, withTheirGroups } from './membership';
 import type { ScreenProjection } from './screenProjection';
 import { hasSizingRules } from './stackSizing';
@@ -303,13 +298,15 @@ function stackSlot(document: Document, frame: Frame | undefined, shapeIds: strin
 }
 
 /** Source geometry is measured but never painted as another canvas placement. */
-export const useScreenSourceShapes = () =>
+export const useScreenSourceShapes = (shapeIds: readonly string[]) =>
     useAppState((state) => {
         const document = state.currentDocument;
         if (document.editingComponentId && !componentScreenView(state)) {
             return new Set<string>();
         }
-        const ids = screenSourceShapes(document);
+        const owners = screenOwners(document.frames);
+        const ids = new Set(shapeIds.filter((id) => isScreenSourceShape(document, owners, id)));
+
         if (document.editingComponentId) {
             document.components[document.editingComponentId]?.shapesIds.forEach((id) =>
                 ids.add(id)

@@ -1,22 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { drawRect, pointer, shapes } from './support/editor';
+import { drawRect, openEditor, pointer, shapes } from './support/editor';
 
 test('hybrid canvas renderer paints unselected shapes on <canvas> while R-tree hit-testing and marquee selection work', async ({
     page
 }) => {
-    await page.goto('/?renderer=canvas');
-    const surface = page.locator('svg#surface');
+    await openEditor(page, [], { canvasBacked: true });
     const canvas = page.locator('canvas');
-
-    await expect(surface).toBeVisible();
     await expect(canvas).toBeVisible();
 
-    await page.getByRole('button', { name: 'More panels' }).click();
-    await page.getByRole('checkbox', { name: 'Inspector', exact: true }).uncheck();
-    await page.getByRole('checkbox', { name: 'Explorer', exact: true }).uncheck();
-    await page.getByRole('checkbox', { name: 'Toolbar', exact: true }).check();
-
-    // Draw two rectangles on the canvas.
     await drawRect(page, { x: 180, y: 180 }, { x: 260, y: 260 });
     await drawRect(page, { x: 320, y: 180 }, { x: 400, y: 260 });
 
@@ -24,6 +15,20 @@ test('hybrid canvas renderer paints unselected shapes on <canvas> while R-tree h
     await pointer(page, 'pointerdown', { x: 50, y: 50 });
     await pointer(page, 'pointerup', { x: 50, y: 50 });
     await expect(shapes(page)).toHaveCount(0);
+
+    // A visible canvas element alone does not prove that the artwork was painted.
+    await expect
+        .poll(() =>
+            canvas.evaluate((element: HTMLCanvasElement) => {
+                const scale = element.width / element.clientWidth;
+                const ctx = element.getContext('2d')!;
+
+                return [180, 320].every(
+                    (x) => ctx.getImageData(x * scale, 220 * scale, 1, 1).data[3] > 0
+                );
+            })
+        )
+        .toBe(true);
 
     // Click the first rectangle (R-tree hit-test with no SVG DOM node) -> selects it.
     await pointer(page, 'pointerdown', { x: 220, y: 220 });
@@ -35,4 +40,6 @@ test('hybrid canvas renderer paints unselected shapes on <canvas> while R-tree h
     await pointer(page, 'pointermove', { x: 430, y: 290 });
     await pointer(page, 'pointerup', { x: 430, y: 290 });
     await expect(shapes(page)).toHaveCount(2);
+    await expect(shapes(page).first().locator('rect').first()).toHaveAttribute('x', '180');
+    await expect(shapes(page).last().locator('rect').first()).toHaveAttribute('x', '320');
 });

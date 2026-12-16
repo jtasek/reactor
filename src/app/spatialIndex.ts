@@ -3,7 +3,7 @@ import { REACTIVE_NODE } from 'src/store';
 import RBush, { type BBox } from 'rbush';
 import { DEFAULT_BORDER_WIDTH } from './border';
 import { instanceBox, instanceSource } from './componentSource';
-import { renderedShape } from './frameLayout';
+import { frameLayout, renderedShape } from './frameLayout';
 import { hitsSelectedBox, hitTestShape, shapeIntersectsBox } from './geometry';
 import { ARROW_HEAD } from './lineGeometry';
 import { drawnBox } from './membership';
@@ -13,8 +13,8 @@ export interface SpatialEntry extends BBox {
     id: string;
 }
 
-function spatialShape(document: Document, id: string): Shape {
-    const shape = renderedShape(document, id) ?? document.shapes[id];
+function spatialShape(document: Document, id: string, layout = frameLayout(document)): Shape {
+    const shape = renderedShape(document, id, layout) ?? document.shapes[id];
     if (shape?.type !== 'instance' || shape.bounds) {
         return shape;
     }
@@ -203,26 +203,52 @@ export class SpatialIndex {
         tolerance: number,
         predicate?: (shape: Shape) => boolean
     ): Shape | undefined {
-        const candidates = this.queryPoint(point, tolerance);
-        let fallback: Shape | undefined;
+        return topShapeAtPoint(document, point, tolerance, predicate, this);
+    }
+}
 
-        for (const id of candidates) {
-            const shape = spatialShape(document, id);
-            if (!shape || (predicate && !predicate(shape))) {
-                continue;
-            }
+/** A placed Screen view is a short-lived snapshot. Building a tree for one
+ * pointer event costs more than walking its local drawing order directly. */
+export function editingSpatialIndex(document: Document) {
+    return REACTIVE_NODE in document ? documentSpatialIndex(document) : undefined;
+}
 
-            if (hitTestShape(shape, point, tolerance)) {
-                return shape;
-            }
+/** Look through selection boxes for a direct hit before accepting a box drag. */
+export function topShapeAtPoint(
+    document: Document,
+    point: Point,
+    tolerance: number,
+    predicate?: (shape: Shape) => boolean,
+    index = editingSpatialIndex(document)
+): Shape | undefined {
+    const ids =
+        index?.queryRect({ topLeft: point, bottomRight: point }, tolerance) ?? document.shapesIds;
+    const layout = frameLayout(document);
+    let fallback: Shape | undefined;
 
-            if (!fallback && hitsSelectedBox(shape, point, tolerance)) {
-                fallback = shape;
-            }
+    for (let i = ids.length - 1; i >= 0; i--) {
+        const shape = spatialShape(document, ids[i], layout);
+        if (!shape) {
+            continue;
         }
 
-        return fallback;
+        const direct = hitTestShape(shape, point, tolerance);
+        if (!direct && (fallback || !hitsSelectedBox(shape, point, tolerance))) {
+            continue;
+        }
+
+        if (predicate && !predicate(shape)) {
+            continue;
+        }
+
+        if (direct) {
+            return shape;
+        }
+
+        fallback = shape;
     }
+
+    return fallback;
 }
 
 const documentIndices = new WeakMap<Document, () => { index: SpatialIndex }>();

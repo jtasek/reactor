@@ -1,3 +1,4 @@
+import { byDrawingOrder } from 'src/app/drawOrder';
 import { useScreenSourceShapes } from 'src/app/frameHooks';
 import React, { memo, useLayoutEffect, useState } from 'react';
 import { useAppState, useContainerStates, useShapesIds } from 'src/app/hooks';
@@ -9,7 +10,7 @@ import { GroupSelections } from '../GroupSelection';
 
 const MinimapShapes = memo(() => {
     const shapesIds = useShapesIds();
-    const source = useScreenSourceShapes();
+    const source = useScreenSourceShapes(shapesIds);
     const states = useSettled(useContainerStates());
 
     return (
@@ -27,7 +28,7 @@ const MinimapShapes = memo(() => {
 MinimapShapes.displayName = 'MinimapShapes';
 
 const ShapeList = memo(({ shapeIds }: { shapeIds: readonly string[] }) => {
-    const source = useScreenSourceShapes();
+    const source = useScreenSourceShapes(shapeIds);
     const selected = useSettled(useShapesInSelectedGroupsIds());
     const closed = useSettled(useShapesInClosedGroupsIds());
     const [groups] = useState(() => new ShapeGroups());
@@ -59,40 +60,45 @@ const ShapeList = memo(({ shapeIds }: { shapeIds: readonly string[] }) => {
 
 ShapeList.displayName = 'ShapeList';
 
-const CanvasShapes = memo(() => <ShapeList shapeIds={useShapesIds()} />);
+const SvgShapes = memo(() => <ShapeList shapeIds={useShapesIds()} />);
 
-CanvasShapes.displayName = 'CanvasShapes';
+SvgShapes.displayName = 'SvgShapes';
 
-/**
- * In hybrid Canvas 2D mode, unselected shapes paint imperatively on `<CanvasLayer />`;
- * SVG only mounts interactive overlays for selected, hovered, or text-edited shapes.
- */
-const CanvasBackedShapes = memo(() => {
-    const shapesIds = useShapesIds();
-    const selectedIds = useAppState((state) => state.currentDocument.selectedShapesIds);
-    const hovered = useAppState((state) => state.session.hoveredShapeId);
-    const editing = useAppState((state) =>
-        state.editingText?.documentId === state.currentDocumentId && !state.editingText.viewId
-            ? state.editingText.shapeId
-            : null
-    );
+/** Only the active shapes need SVG overlays. Avoid scanning the entire scene on hover. */
+const CanvasOverlays = memo(() => {
+    const activeIds = useAppState(({ currentDocument, session, editingText }) => {
+        const ids = new Set(currentDocument.selectedShapesIds);
+        if (session.hoveredShapeId) {
+            ids.add(session.hoveredShapeId);
+        }
 
-    let renderedIds: readonly string[] = [];
-    if (selectedIds.length > 0 || hovered || editing) {
-        const selectedSet = new Set(selectedIds);
-        renderedIds = shapesIds.filter(
-            (id) => selectedSet.has(id) || id === hovered || id === editing
-        );
-    }
+        if (editingText?.documentId === currentDocument.id && !editingText.viewId) {
+            ids.add(editingText.shapeId);
+        }
 
-    return <ShapeList shapeIds={renderedIds} />;
+        return [...ids]
+            .map((id) => currentDocument.shapes[id])
+            .filter(Boolean)
+            .sort(byDrawingOrder)
+            .map((shape) => shape.id);
+    });
+
+    return <ShapeList shapeIds={activeIds} />;
 });
 
-CanvasBackedShapes.displayName = 'CanvasBackedShapes';
+CanvasOverlays.displayName = 'CanvasOverlays';
 
-export const Shapes = memo(
-    ({ minimap = false, canvasBacked = false }: { minimap?: boolean; canvasBacked?: boolean }) =>
-        minimap ? <MinimapShapes /> : canvasBacked ? <CanvasBackedShapes /> : <CanvasShapes />
-);
+interface ShapesProps {
+    minimap?: boolean;
+    canvasBacked?: boolean;
+}
+
+export const Shapes = memo(({ minimap = false, canvasBacked = false }: ShapesProps) => {
+    if (minimap) {
+        return <MinimapShapes />;
+    }
+
+    return canvasBacked ? <CanvasOverlays /> : <SvgShapes />;
+});
 
 Shapes.displayName = 'Shapes';

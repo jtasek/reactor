@@ -46,15 +46,13 @@ import { PropertyValue, SHAPE_PROPERTIES, applyProperty, canEdit } from './prope
 import type { Cut } from './services/clipboard';
 import type { PasteResult } from './clipboard';
 import { editorHelpers } from './editorHelpers';
-import { documentSpatialIndex } from './spatialIndex';
-import { REACTIVE_NODE } from 'src/store';
+import { documentSpatialIndex, editingSpatialIndex, topShapeAtPoint } from './spatialIndex';
 import { takesEditorInput } from 'src/events/input';
 import {
     CORNER_INWARD,
     limitCornerRadius,
     hitTestShape,
     hitTolerance,
-    hitsSelectedBox,
     keepsAspectRatio,
     resizeShapeFromHandle,
     shapeIntersectsBox,
@@ -462,49 +460,10 @@ const shapeAtPointer = (
 ): string | null => {
     const { current } = state.events.pointer;
     const placed = pointerDocument(state);
-    const document = untracked(placed);
-    const tolerance = hitTolerance(document.camera.scale);
+    const tolerance = hitTolerance(placed.camera.scale);
+    const hit = topShapeAtPoint(placed, current, tolerance, (shape) => canPress(shape.id));
 
-    if (REACTIVE_NODE in placed) {
-        const hit = documentSpatialIndex(placed).hitTest(placed, current, tolerance, (shape) =>
-            canPress(shape.id)
-        );
-
-        return hit?.id ?? null;
-    }
-
-    const layout = frameLayout(placed);
-    const { shapesIds, shapes } = document;
-
-    // From the top down, so the first hit is the one drawn over the others.
-    for (let index = shapesIds.length - 1; index >= 0; index--) {
-        const id = shapesIds[index];
-        const shape = shapes[id];
-
-        if (
-            shape &&
-            hitTestShape(renderedShape(document, shape.id, layout), current, tolerance) &&
-            canPress(id)
-        ) {
-            return id;
-        }
-    }
-
-    // Nothing drawn there: a selected line or pen can still be dragged from its box.
-    for (let index = shapesIds.length - 1; index >= 0; index--) {
-        const id = shapesIds[index];
-        const shape = shapes[id];
-
-        if (
-            shape?.selected &&
-            hitsSelectedBox(renderedShape(document, shape.id, layout), current, tolerance) &&
-            canPress(id)
-        ) {
-            return id;
-        }
-    }
-
-    return null;
+    return hit?.id ?? null;
 };
 
 /** Leaves the group double-clicked into when a shape in `shapeIds` is outside it. */
@@ -817,8 +776,9 @@ const shapesInMarquee = (
     source: { topLeft: Point; bottomRight: Point }
 ) => {
     const placed = pointerDocument(state);
-    if (REACTIVE_NODE in placed) {
-        return documentSpatialIndex(placed)
+    const index = editingSpatialIndex(placed);
+    if (index) {
+        return index
             .queryMarquee(placed, source, (shape) => isInteractive(state, shape.id))
             .map((shape) => shape.id);
     }
