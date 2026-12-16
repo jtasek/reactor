@@ -6,7 +6,7 @@ import { hitsSelectedBox, hitTestShape, shapeIntersectsBox } from './geometry';
 import { drawnBox } from './membership';
 import type { Box, Document, Point, Shape } from './types';
 import { REACTIVE_NODE } from 'src/store';
-import { computed } from 'alien-signals';
+import { computed, signal } from 'alien-signals';
 
 export interface SpatialEntry extends BBox {
     id: string;
@@ -55,6 +55,7 @@ export class SpatialIndex {
     private tree = new RBush<SpatialEntry>();
     private entries = new Map<string, SpatialEntry>();
     private order = new Map<string, number>();
+    private readonly cleared = signal(0);
     private bounds = new WeakMap<Shape, () => BBox>();
 
     private box(document: Document, shape: Shape): BBox {
@@ -79,6 +80,7 @@ export class SpatialIndex {
         this.tree.clear();
         this.entries.clear();
         this.order.clear();
+        this.cleared(this.cleared() + 1);
     }
 
     /**
@@ -87,6 +89,7 @@ export class SpatialIndex {
      * - Afterwards only inserts added shapes, removes deleted shapes, and updates moved/resized ones.
      */
     sync(document: Document): void {
+        this.cleared();
         const ids = document.shapesIds;
 
         if (this.entries.size === 0 && ids.length > 0) {
@@ -235,7 +238,7 @@ export class SpatialIndex {
     }
 }
 
-const documentIndices = new WeakMap<Document, () => SpatialIndex>();
+const documentIndices = new WeakMap<Document, () => { index: SpatialIndex }>();
 
 /** Track geometry reads so a camera move only queries the existing tree.
  * Plain snapshots have no signals and must always synchronize. */
@@ -247,11 +250,12 @@ export function documentSpatialIndex(document: Document): SpatialIndex {
         const sync = () => {
             index.sync(document);
 
-            return index;
+            // A new result notifies reactive queries even though the tree mutates in place.
+            return { index };
         };
         read = REACTIVE_NODE in document ? computed(sync) : sync;
         documentIndices.set(document, read);
     }
 
-    return read();
+    return read().index;
 }

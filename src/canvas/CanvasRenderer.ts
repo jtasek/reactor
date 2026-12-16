@@ -185,28 +185,13 @@ export class CanvasRenderer {
             (a, b) => this.frameDepth(document, a.id) - this.frameDepth(document, b.id)
         );
 
+        const canvasFrame = (id: string) => renderedFrame(document, id);
         for (const frame of visibleFrames) {
             const styleFrame =
                 frame.kind === 'view' ? (viewLayoutRoot(document, frame) ?? frame) : frame;
-            const clipFrames = this.clippingAncestors(document, frame.parentFrameId);
-            if (clipFrames.length > 0) {
-                ctx.save();
-                for (const clipFrame of clipFrames) {
-                    traceRoundedRect(
-                        ctx,
-                        clipFrame.position.x,
-                        clipFrame.position.y,
-                        clipFrame.size.width,
-                        clipFrame.size.height,
-                        clipFrame.cornerRadius
-                    );
-                    ctx.clip();
-                }
+            withClipping(ctx, frame.parentFrameId, canvasFrame, () => {
                 renderFrameBackground(ctx, frame, styleFrame);
-                ctx.restore();
-            } else {
-                renderFrameBackground(ctx, frame, styleFrame);
-            }
+            });
         }
 
         // 2. Query R-tree spatial index for viewport-culled shapes in drawing order.
@@ -251,11 +236,22 @@ export class CanvasRenderer {
                 const { position } = document.frames[view.id];
                 ctx.save();
                 ctx.translate(position.x, position.y);
-                for (const frame of projection.frames) {
-                    renderFrameBackground(ctx, frame, frame);
+                const local = new Map(projection.frames.map((frame) => [frame.id, frame]));
+                local.set(projection.screen.id, projection.screen);
+                const localFrame = (id: string) => local.get(id);
+                const frames = [...projection.frames].sort(
+                    (a, b) => this.frameDepth(document, a.id) - this.frameDepth(document, b.id)
+                );
+                for (const frame of frames) {
+                    if (frame.fill === undefined && frame.stroke === undefined) {
+                        continue;
+                    }
+                    withClipping(ctx, frame.parentFrameId, localFrame, () => {
+                        renderFrameBackground(ctx, frame, frame);
+                    });
                 }
                 for (const shape of projection.shapes) {
-                    paint(shape, view.id);
+                    withClipping(ctx, shape.parentFrameId, localFrame, () => paint(shape, view.id));
                 }
                 ctx.restore();
             }
@@ -269,25 +265,7 @@ export class CanvasRenderer {
             const shape = renderedShape(document, id) ?? document.shapes[id];
             if (!shape) continue;
 
-            const clipFrames = this.clippingAncestors(document, shape.parentFrameId);
-            if (clipFrames.length > 0) {
-                ctx.save();
-                for (const clipFrame of clipFrames) {
-                    traceRoundedRect(
-                        ctx,
-                        clipFrame.position.x,
-                        clipFrame.position.y,
-                        clipFrame.size.width,
-                        clipFrame.size.height,
-                        clipFrame.cornerRadius
-                    );
-                    ctx.clip();
-                }
-                paint(shape);
-                ctx.restore();
-            } else {
-                paint(shape);
-            }
+            withClipping(ctx, shape.parentFrameId, canvasFrame, () => paint(shape));
         }
 
         this.lastDrawnCount = drawn;
@@ -307,24 +285,6 @@ export class CanvasRenderer {
         return depth;
     }
 
-    private clippingAncestors(document: Document, frameId: string | undefined): Frame[] {
-        const result: Frame[] = [];
-        let current = frameId;
-        const visited = new Set<string>();
-
-        while (current && !visited.has(current)) {
-            visited.add(current);
-            const frame = renderedFrame(document, current);
-            if (!frame) break;
-            if (frame.clipContent) {
-                result.push(frame);
-            }
-            current = frame.parentFrameId;
-        }
-
-        return result;
-    }
-
     dispose(): void {
         this.disposed = true;
         if (this.rafId !== null) {
@@ -334,4 +294,44 @@ export class CanvasRenderer {
         this.resizeObserver?.disconnect();
         this.resizeObserver = null;
     }
+}
+
+function withClipping(
+    ctx: CanvasRenderingContext2D,
+    parentId: string | undefined,
+    frameAt: (id: string) => Frame | undefined,
+    paint: () => void
+) {
+    if (!parentId) {
+        paint();
+
+        return;
+    }
+
+    const visited = new Set<string>();
+    const clips: Frame[] = [];
+    for (
+        let frame = frameAt(parentId);
+        frame && !visited.has(frame.id);
+        frame = frame.parentFrameId ? frameAt(frame.parentFrameId) : undefined
+    ) {
+        visited.add(frame.id);
+        if (frame.clipContent) {
+            clips.push(frame);
+        }
+    }
+
+    if (!clips.length) {
+        paint();
+
+        return;
+    }
+
+    ctx.save();
+    for (const { position, size, cornerRadius } of clips) {
+        traceRoundedRect(ctx, position.x, position.y, size.width, size.height, cornerRadius);
+        ctx.clip();
+    }
+    paint();
+    ctx.restore();
 }

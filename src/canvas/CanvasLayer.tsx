@@ -33,6 +33,25 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
         const retryAfter = new Map<string, number>();
         const MISSING_ASSET_RETRY_MS = 5000;
 
+        const retryTimers = new Set<number>();
+
+        // Wake an idle surface once. Further failures wait for a normal repaint
+        // so a permanently missing asset cannot keep the editor polling.
+        const missing = (source: string) => {
+            if (disposed) {
+                return;
+            }
+
+            if (!retryAfter.has(source)) {
+                const timer = window.setTimeout(() => {
+                    retryTimers.delete(timer);
+                    renderer.scheduleRender();
+                }, MISSING_ASSET_RETRY_MS);
+                retryTimers.add(timer);
+            }
+            retryAfter.set(source, Date.now() + MISSING_ASSET_RETRY_MS);
+        };
+
         const loadUrl = (key: string, url: string) => {
             if (disposed || typeof Image === 'undefined') {
                 return;
@@ -40,8 +59,13 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
             const img = new Image();
             img.onload = () => {
                 if (!disposed) {
+                    retryAfter.delete(key);
                     renderer.scheduleRender();
                 }
+            };
+            img.onerror = () => {
+                images.delete(key);
+                missing(key);
             };
             img.src = url;
             images.set(key, img);
@@ -77,15 +101,12 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
                 .then(
                     (url) => {
                         if (url && !disposed) {
-                            retryAfter.delete(source);
                             loadUrl(source, url);
                         } else {
-                            retryAfter.set(source, Date.now() + MISSING_ASSET_RETRY_MS);
+                            missing(source);
                         }
                     },
-                    () => {
-                        retryAfter.set(source, Date.now() + MISSING_ASSET_RETRY_MS);
-                    }
+                    () => missing(source)
                 )
                 .finally(() => {
                     pending.delete(source);
@@ -129,6 +150,7 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
             if (
                 path.startsWith('documents') ||
                 path === 'currentDocumentId' ||
+                path === 'editorReady' ||
                 path.startsWith('previewModes') ||
                 path.startsWith('session')
             ) {
@@ -143,6 +165,7 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
             renderer.dispose();
             images.clear();
             pending.clear();
+            retryTimers.forEach((timer) => window.clearTimeout(timer));
             retryAfter.clear();
         };
     }, [store, assets]);

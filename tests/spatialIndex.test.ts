@@ -1,3 +1,4 @@
+import { effect } from 'alien-signals';
 import { documentSpatialIndex, SpatialIndex } from 'src/app/spatialIndex';
 import { rectToBox } from 'src/app/utils';
 import { createTestStore } from './support/store';
@@ -199,4 +200,27 @@ it('reuses the index for camera movement and updates on geometry changes', () =>
     doc.shapesIds.splice(0, 1);
     delete doc.shapes[id];
     expect(documentSpatialIndex(doc).size).toBe(0);
+});
+
+it('refreshes subscribed query results and rebuilds after a manual clear', () => {
+    const { store } = createTestStore();
+    store.actions.addShape({
+        type: 'rectangle',
+        position: { x: 0, y: 0 },
+        size: { width: 20, height: 20 }
+    });
+    const doc = store.state.currentDocument;
+    const id = doc.shapesIds[0];
+    const shape = doc.shapes[id];
+    const hits: string[][] = [];
+    const stop = effect(() => {
+        hits.push(documentSpatialIndex(doc).queryPoint({ x: 10, y: 10 }));
+    });
+    if (shape.type === 'rectangle') {
+        shape.position.x = 200;
+    }
+    stop();
+    expect.soft(hits).toEqual([[id], []]);
+    documentSpatialIndex(doc).clear();
+    expect(documentSpatialIndex(doc).queryPoint({ x: 210, y: 10 })).toEqual([id]);
 });

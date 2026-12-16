@@ -414,3 +414,39 @@ it('paints each placed view once with its inherited colors and responsive layout
     ]);
     renderer.dispose();
 });
+
+it('clips projected artwork to the local view and nested frame', () => {
+    const { store } = createTestStore();
+    const { frames, shapes, shapesIds, dimensions, variables } = responsiveDocument();
+    frames.screen.clipContent = true;
+    frames.content.clipContent = true;
+    frames.desktop.visible = false;
+    Object.assign(store.state.currentDocument, {
+        frames,
+        shapes,
+        shapesIds,
+        dimensions,
+        variables
+    });
+    store.actions.setEditorReady();
+    const ctx = createMockContext();
+    const canvas = {
+        width: 800,
+        height: 600,
+        getContext: () => ctx
+    } as unknown as HTMLCanvasElement;
+    const renderer = new CanvasRenderer(canvas, { getDocument: () => store.state.currentDocument });
+    renderer.renderNow();
+    const beforeFill = ctx.calls.slice(
+        0,
+        ctx.calls.findIndex((c) => c.method === 'fill')
+    );
+    expect(beforeFill.filter((c) => c.method === 'clip')).toHaveLength(2);
+    expect(beforeFill.filter((c) => c.method === 'rect').map((c) => c.args)).toEqual(
+        expect.arrayContaining([
+            [0, 0, 360, 240],
+            [0, 0, 260, 240]
+        ])
+    );
+    renderer.dispose();
+});
