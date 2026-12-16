@@ -1,0 +1,435 @@
+import { borderDashArray, DEFAULT_BORDER_WIDTH } from 'src/app/border';
+import { applyInstanceOverrides } from 'src/app/componentProps';
+import { instanceBox, instanceComponent, instanceSource } from 'src/app/componentSource';
+import { instanceModes } from 'src/app/inheritedModes';
+import { arrowHeadPoints } from 'src/app/lineGeometry';
+import { pathSegments } from 'src/app/pathGeometry';
+import { themeColors } from 'src/app/themeColors';
+import type {
+    Box,
+    Document,
+    Frame,
+    Image,
+    ImageFit,
+    InstanceShape,
+    Line,
+    Path,
+    Shape,
+    Text,
+    VariableContext
+} from 'src/app/types';
+import {
+    assertNever,
+    boxCenter,
+    clampCornerRadius,
+    DEFAULT_TEXT_FONT_FAMILY,
+    DEFAULT_TEXT_FONT_SIZE,
+    effectiveShapeOpacity,
+    getShapeBounds
+} from 'src/app/utils';
+
+export const DEFAULT_CANVAS_COLOR = '#111827';
+const DEFAULT_LINE_HEIGHT = 1.2;
+
+export interface ImageDrawSource {
+    naturalWidth: number;
+    naturalHeight: number;
+    complete: boolean;
+}
+
+export interface RenderOptions {
+    /** Default stroke color when a shape has no explicit `stroke`. */
+    defaultStroke: string;
+    /** Default text color when a text shape has no explicit `fill`. */
+    defaultTextColor: string;
+    /** Optional image lookup returning a loaded `CanvasImageSource` + natural dimensions. */
+    resolveImage?: (source: string) => (CanvasImageSource & ImageDrawSource) | undefined;
+    /** Active variable mode context. */
+    context?: VariableContext;
+    /** Already-themed flag (avoids double-theming nested instances). */
+    themed?: boolean;
+    /** Cycle guard for nested component instances. */
+    ancestors?: ReadonlySet<string>;
+}
+
+/** Traces a rectangle (rounded when `radius > 0`) on `ctx`. */
+export function traceRoundedRect(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    radius = 0
+): void {
+    const r = clampCornerRadius({ width, height }, radius);
+    ctx.beginPath();
+    if (r <= 0) {
+        ctx.rect(x, y, width, height);
+        return;
+    }
+    if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, width, height, r);
+        return;
+    }
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+}
+
+/**
+ * Computes source and destination rectangles for `ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh)`
+ * matching SVG `preserveAspectRatio` for `contain`, `cover`, and `fill`.
+ */
+export function computeImageDrawRects(
+    imageWidth: number,
+    imageHeight: number,
+    destX: number,
+    destY: number,
+    destW: number,
+    destH: number,
+    fit: ImageFit = 'contain'
+) {
+    const full = {
+        sx: 0,
+        sy: 0,
+        sw: imageWidth,
+        sh: imageHeight,
+        dx: destX,
+        dy: destY,
+        dw: destW,
+        dh: destH
+    };
+    if (fit === 'fill' || imageWidth <= 0 || imageHeight <= 0 || destW <= 0 || destH <= 0) {
+        return full;
+    }
+
+    const scaleX = destW / imageWidth;
+    const scaleY = destH / imageHeight;
+
+    // Cover crops the source. Contain centers the scaled image in the destination.
+    if (fit === 'cover') {
+        const scale = Math.max(scaleX, scaleY);
+        const sw = destW / scale;
+        const sh = destH / scale;
+
+        return { ...full, sx: (imageWidth - sw) / 2, sy: (imageHeight - sh) / 2, sw, sh };
+    }
+
+    const scale = Math.min(scaleX, scaleY);
+    const dw = imageWidth * scale;
+    const dh = imageHeight * scale;
+
+    return { ...full, dx: destX + (destW - dw) / 2, dy: destY + (destH - dh) / 2, dw, dh };
+}
+
+/** Draws a styled Frame's background `fill`, `stroke`, `borderWidth`, and `cornerRadius`. */
+export function renderFrameBackground(
+    ctx: CanvasRenderingContext2D,
+    frame: Pick<Frame, 'position' | 'size'>,
+    styleFrame: Pick<Frame, 'fill' | 'stroke' | 'borderWidth' | 'cornerRadius'>
+): void {
+    if (styleFrame.fill === undefined && styleFrame.stroke === undefined) {
+        return;
+    }
+
+    ctx.save();
+    traceRoundedRect(
+        ctx,
+        frame.position.x,
+        frame.position.y,
+        frame.size.width,
+        frame.size.height,
+        styleFrame.cornerRadius
+    );
+    if (styleFrame.fill !== undefined) {
+        ctx.fillStyle = styleFrame.fill;
+        ctx.fill();
+    }
+    const borderWidth = styleFrame.borderWidth ?? 1;
+    if (styleFrame.stroke !== undefined && borderWidth > 0) {
+        ctx.strokeStyle = styleFrame.stroke;
+        ctx.lineWidth = borderWidth;
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function renderPath(ctx: CanvasRenderingContext2D, shape: Path, defaultStroke: string): void {
+    const [first] = shape.points;
+    if (!first) {
+        return;
+    }
+
+    if (shape.position.x || shape.position.y) {
+        ctx.translate(shape.position.x, shape.position.y);
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(first.x, first.y);
+    for (const [from, to] of pathSegments(shape)) {
+        if (!from.out && !to.in) {
+            ctx.lineTo(to.x, to.y);
+            continue;
+        }
+
+        const a = from.out ?? from;
+        const b = to.in ?? to;
+        ctx.bezierCurveTo(a.x, a.y, b.x, b.y, to.x, to.y);
+    }
+
+    if (shape.closed) {
+        ctx.closePath();
+    }
+
+    paintFillAndStroke(ctx, shape, defaultStroke, Boolean(shape.closed));
+}
+
+function paintFillAndStroke(
+    ctx: CanvasRenderingContext2D,
+    shape: Shape,
+    defaultStroke: string,
+    fillable: boolean
+): void {
+    if (fillable && shape.fill !== undefined) {
+        ctx.fillStyle = shape.fill;
+        ctx.fill();
+    }
+    const borderWidth = shape.borderWidth ?? DEFAULT_BORDER_WIDTH;
+    if (borderWidth > 0) {
+        ctx.strokeStyle = shape.stroke ?? defaultStroke;
+        ctx.lineWidth = borderWidth;
+        ctx.setLineDash(borderDashArray(shape.borderStyle, borderWidth));
+        ctx.stroke();
+    }
+}
+
+function shapeRotationBounds(
+    document: Document,
+    shape: Shape,
+    ancestors?: ReadonlySet<string>
+): Box {
+    if (shape.type !== 'instance' || shape.bounds) {
+        return getShapeBounds(shape);
+    }
+
+    const source = instanceSource(document, shape, ancestors);
+
+    return source ? instanceBox(shape, source) : getShapeBounds(shape);
+}
+
+function renderLine(ctx: CanvasRenderingContext2D, shape: Line, defaultStroke: string) {
+    ctx.beginPath();
+    ctx.moveTo(shape.start.x, shape.start.y);
+    ctx.lineTo(shape.end.x, shape.end.y);
+    paintFillAndStroke(ctx, shape, defaultStroke, false);
+
+    if (!shape.arrow) {
+        return;
+    }
+
+    const [left, tip, right] = arrowHeadPoints(shape.start, shape.end);
+    ctx.beginPath();
+    ctx.moveTo(left.x, left.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.lineTo(right.x, right.y);
+    paintFillAndStroke(ctx, shape, defaultStroke, false);
+}
+
+function renderText(ctx: CanvasRenderingContext2D, shape: Text, defaultTextColor: string): void {
+    const fontSize = shape.fontSize ?? DEFAULT_TEXT_FONT_SIZE;
+    const fontWeight = shape.fontWeight ?? 400;
+    const fontFamily = shape.fontFamily ?? DEFAULT_TEXT_FONT_FAMILY;
+    const align: CanvasTextAlign = shape.textAlign ?? 'left';
+    const letterSpacing = shape.letterSpacing ?? 0;
+
+    ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+    ctx.fillStyle = shape.fill ?? defaultTextColor;
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = align;
+    // Keep shaping, kerning and emoji intact even on engines without tracking.
+    ctx.letterSpacing = `${letterSpacing}px`;
+
+    const lines = shape.textLayout?.lines ?? shape.value.split(/\r?\n/);
+    const lineHeight =
+        shape.textLayout?.lineHeight ?? fontSize * (shape.lineHeight ?? DEFAULT_LINE_HEIGHT);
+
+    for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i].trimEnd(), shape.position.x, shape.position.y + i * lineHeight);
+    }
+}
+
+function renderImage(ctx: CanvasRenderingContext2D, shape: Image, options: RenderOptions): void {
+    const img = options.resolveImage?.(shape.source);
+    const radius = shape.cornerRadius ? clampCornerRadius(shape.size, shape.cornerRadius) : 0;
+
+    if (radius > 0) {
+        traceRoundedRect(
+            ctx,
+            shape.position.x,
+            shape.position.y,
+            shape.size.width,
+            shape.size.height,
+            radius
+        );
+        ctx.clip();
+    }
+
+    if (img && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        const { sx, sy, sw, sh, dx, dy, dw, dh } = computeImageDrawRects(
+            img.naturalWidth,
+            img.naturalHeight,
+            shape.position.x,
+            shape.position.y,
+            shape.size.width,
+            shape.size.height,
+            shape.fit
+        );
+        ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+
+        return;
+    }
+
+    traceRoundedRect(
+        ctx,
+        shape.position.x,
+        shape.position.y,
+        shape.size.width,
+        shape.size.height,
+        radius
+    );
+    ctx.strokeStyle = options.defaultStroke;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+}
+
+function renderInstance(
+    ctx: CanvasRenderingContext2D,
+    document: Document,
+    shape: InstanceShape,
+    context: VariableContext,
+    options: RenderOptions
+): void {
+    const source = instanceSource(document, shape, options.ancestors);
+    if (!source) {
+        return;
+    }
+    const component = instanceComponent(document, shape);
+    const nextAncestors = new Set(options.ancestors ?? []).add(component?.id ?? shape.componentId);
+    const instanceContext = instanceModes(document, context, shape);
+    const box = instanceBox(shape, source);
+    const sx = source.box.width > 0 ? box.width / source.box.width : 1;
+    const sy = source.box.height > 0 ? box.height / source.box.height : 1;
+
+    ctx.translate(
+        shape.position.x - source.box.topLeft.x * sx,
+        shape.position.y - source.box.topLeft.y * sy
+    );
+    if (sx !== 1 || sy !== 1) {
+        ctx.scale(sx, sy);
+    }
+
+    for (const member of source.shapes) {
+        const memberPainted = themeColors(member, document, instanceContext);
+        const resolved =
+            component && !shape.projectedSource
+                ? applyInstanceOverrides(memberPainted, shape, component, document, instanceContext)
+                : memberPainted;
+        if (!resolved.visible) {
+            continue;
+        }
+        renderShape(ctx, document, resolved, {
+            ...options,
+            context: instanceContext,
+            themed: true,
+            ancestors: nextAncestors
+        });
+    }
+}
+
+/** Draws a single `shape` onto `ctx` in canvas world coordinates. */
+export function renderShape(
+    ctx: CanvasRenderingContext2D,
+    document: Document,
+    shape: Shape,
+    options: RenderOptions
+): void {
+    const context = options.context ?? {};
+    const painted = options.themed ? shape : themeColors(shape, document, context);
+    const opacity = effectiveShapeOpacity(document, painted);
+
+    ctx.save();
+
+    if (opacity !== undefined && opacity < 1) {
+        ctx.globalAlpha *= opacity;
+    }
+
+    if (painted.rotation) {
+        const center = boxCenter(shapeRotationBounds(document, painted, options.ancestors));
+        ctx.translate(center.x, center.y);
+        ctx.rotate((painted.rotation * Math.PI) / 180);
+        ctx.translate(-center.x, -center.y);
+    }
+
+    switch (painted.type) {
+        case 'rectangle':
+            traceRoundedRect(
+                ctx,
+                painted.position.x,
+                painted.position.y,
+                painted.size.width,
+                painted.size.height,
+                painted.cornerRadius
+            );
+            paintFillAndStroke(ctx, painted, options.defaultStroke, true);
+            break;
+
+        case 'ellipse': {
+            const rx = painted.size.width / 2;
+            const ry = painted.size.height / 2;
+            ctx.beginPath();
+            ctx.ellipse(
+                painted.position.x + rx,
+                painted.position.y + ry,
+                Math.max(0, rx),
+                Math.max(0, ry),
+                0,
+                0,
+                Math.PI * 2
+            );
+            paintFillAndStroke(ctx, painted, options.defaultStroke, true);
+            break;
+        }
+
+        case 'line':
+            renderLine(ctx, painted, options.defaultStroke);
+            break;
+
+        case 'path':
+            renderPath(ctx, painted, options.defaultStroke);
+            break;
+
+        case 'text':
+            renderText(ctx, painted, options.defaultTextColor);
+            break;
+
+        case 'image':
+            renderImage(ctx, painted, options);
+            break;
+
+        case 'instance':
+            renderInstance(ctx, document, painted, context, options);
+            break;
+
+        default:
+            assertNever(painted);
+    }
+
+    ctx.restore();
+}
