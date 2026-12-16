@@ -148,6 +148,19 @@ export class SpatialIndex {
         }
     }
 
+    /** Test live gesture bounds against indexed stationary shapes without resyncing the tree. */
+    overlapsHigherShape(document: Document, id: string, activeIds: ReadonlySet<string>): boolean {
+        const shape = document.shapes[id];
+        const order = this.order.get(id);
+        if (!shape || order === undefined) {
+            return true;
+        }
+
+        return this.tree
+            .search(shapeSpatialBox(document, shape))
+            .some((entry) => !activeIds.has(entry.id) && this.order.get(entry.id)! > order);
+    }
+
     /** Returns shape IDs intersecting `box` (expanded by `padding`), sorted in painter's order. */
     queryRect(box: Pick<Box, 'topLeft' | 'bottomRight'>, padding = 0): string[] {
         const hits = this.tree.search({

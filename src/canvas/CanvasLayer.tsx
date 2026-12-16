@@ -19,6 +19,26 @@ function activeGestureShapeIds(gesture: Gesture): ReadonlySet<string> {
     return EMPTY_IDS;
 }
 
+function changesOnlyActiveShape(state: Context['state'], id: string, field: string | undefined) {
+    const { gesture } = state.events.pointer;
+    if (
+        !field ||
+        field === 'order' ||
+        field === 'parentFrameId' ||
+        !('shapes' in gesture) ||
+        !Object.hasOwn(gesture.shapes, id)
+    ) {
+        return false;
+    }
+
+    // Component sources and layout-managed children can change other shapes' geometry.
+    const document = state.currentDocument;
+    const parentId = document.shapes[id]?.parentFrameId;
+    const parent = parentId ? document.frames[parentId] : undefined;
+
+    return !parent?.stack && !parent?.sizing && !document.componentMembersIds.has(id);
+}
+
 function readCanvasThemeColors(canvas: HTMLCanvasElement) {
     const computed = getComputedStyle(canvas);
 
@@ -102,11 +122,19 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
             const segments = path.split(delimiter);
             const [root, second, third, fourth, fifth] = segments;
 
-            if (root === 'events') {
-                if (second === 'pointer' && third === 'gesture' && segments.length === 3) {
-                    // Gesture start/end switches between static-cache mode and exact z-order full render.
-                    renderer.scheduleRender();
+            if (
+                root === 'events' &&
+                second === 'pointer' &&
+                third === 'gesture' &&
+                segments.length === 3
+            ) {
+                // A whole edit can finish before the first animation frame. Drop pre-edit pixels.
+                if ('shapes' in store.state.events.pointer.gesture) {
+                    renderer.invalidateStatic();
                 }
+
+                renderer.scheduleRender();
+
                 return;
             }
 
@@ -126,14 +154,15 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
                 ) {
                     return;
                 }
-                const activeIds = activeGestureShapeIds(store.state.events.pointer.gesture);
-                const shapeId = third === 'shapes' && fourth ? fourth : null;
-                const isComponentSource =
-                    shapeId !== null &&
-                    store.state.currentDocument.componentMembersIds.has(shapeId);
-                if (!shapeId || !activeIds.has(shapeId) || isComponentSource) {
+                const activeOnly =
+                    third === 'shapes' &&
+                    fourth &&
+                    changesOnlyActiveShape(store.state, fourth, fifth);
+
+                if (!activeOnly) {
                     renderer.invalidateStatic();
                 }
+
                 renderer.scheduleRender();
                 return;
             }

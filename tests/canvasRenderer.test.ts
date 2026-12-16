@@ -572,14 +572,26 @@ it('reuses offscreen static layer cache during active shape drags and rebuilds o
     bufferCtx.calls.length = 0;
     mainCtx.calls.length = 0;
     const dragged = doc.shapes['r-0'];
-    if (dragged.type === 'rectangle') {
-        dragged.position = { x: 15, y: 15 };
+    if (dragged.type !== 'rectangle') {
+        throw new Error('Expected a rectangle');
     }
+
+    dragged.position = { x: 15, y: 15 };
     renderer.renderNow();
     expect(renderer.lastRenderMode).toBe('static-cache');
     expect(renderer.lastDrawnCount).toBe(1);
     expect(bufferCtx.calls).toHaveLength(0);
     expect(mainCtx.calls.filter((c) => c.method === 'drawImage')).toHaveLength(1);
+
+    // Crossing a higher shape must preserve drawing order, then resume the same cache.
+    dragged.position = { x: 45, y: 0 };
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('full');
+
+    dragged.position = { x: 0, y: 0 };
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('static-cache');
+    expect(bufferCtx.calls).toHaveLength(0);
 
     // Explicitly invalidating static layer forces buffer rebuild on next frame.
     renderer.invalidateStatic();
@@ -658,4 +670,37 @@ it('uses incremental pan-blit on integer-pixel camera pan and skips unchanged fr
     expect(renderer.lastRenderMode).toBe('full');
 
     renderer.dispose();
+});
+
+it('repaints whole backing pixels along both exposed edges at fractional display scale', () => {
+    const { store } = createTestStore();
+    const doc = store.state.currentDocument;
+    doc.camera = { position: { x: 0, y: 0 }, scale: 1 };
+    const ctx = createMockContext();
+    const canvas = {
+        clientWidth: 401,
+        clientHeight: 303,
+        getContext: () => ctx
+    } as unknown as HTMLCanvasElement;
+    const buffer = createMockContext();
+    vi.stubGlobal('window', { devicePixelRatio: 1.25 });
+    try {
+        const renderer = new CanvasRenderer(canvas, {
+            getDocument: () => doc,
+            shapesOnly: true,
+            createOffscreenCanvas: () =>
+                ({ getContext: () => buffer }) as unknown as HTMLCanvasElement
+        });
+        renderer.renderNow();
+        doc.camera.position = { x: -4, y: -8 };
+        renderer.renderNow();
+        expect(renderer.lastRenderMode).toBe('pan-blit');
+        expect(ctx.calls.filter((c) => c.method === 'rect').map((c) => c.args)).toEqual([
+            [496, 0, 5, 379],
+            [0, 369, 496, 10]
+        ]);
+        renderer.dispose();
+    } finally {
+        vi.unstubAllGlobals();
+    }
 });

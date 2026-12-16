@@ -5,7 +5,7 @@ import { resolveModes } from 'src/app/inheritedModes';
 import { viewLayoutRoot } from 'src/app/screenLayouts';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { isScreenSourceShape, screenOwners } from 'src/app/screenViews';
-import { documentSpatialIndex } from 'src/app/spatialIndex';
+import { documentSpatialIndex, type SpatialIndex } from 'src/app/spatialIndex';
 import type { Box, Document, Frame, Shape, VariableContext } from 'src/app/types';
 import { isShapeVisible, overlaps, rectToBox } from 'src/app/utils';
 import {
@@ -59,36 +59,27 @@ interface PanSnapshot {
     editingId?: string;
 }
 
-interface CssStrip {
+interface PixelStrip {
     x: number;
     y: number;
     width: number;
     height: number;
 }
 
-/** Computes the 1 or 2 non-overlapping CSS-pixel strips exposed by a camera pan `(dx, dy)`. */
-function exposedPanStrips(cssWidth: number, cssHeight: number, dx: number, dy: number): CssStrip[] {
-    const strips: CssStrip[] = [];
-    let hX = 0;
-    let hWidth = cssWidth;
-
-    if (dx > 0) {
-        strips.push({ x: 0, y: 0, width: dx, height: cssHeight });
-        hX = dx;
-        hWidth = cssWidth - dx;
-    } else if (dx < 0) {
-        const w = -dx;
-        strips.push({ x: cssWidth - w, y: 0, width: w, height: cssHeight });
-        hWidth = cssWidth - w;
+/** Computes the 1 or 2 non-overlapping backing-pixel strips exposed by a camera pan `(dx, dy)`. */
+function exposedPanStrips(width: number, height: number, dx: number, dy: number): PixelStrip[] {
+    const strips: PixelStrip[] = [];
+    if (dx !== 0) {
+        strips.push({ x: dx > 0 ? 0 : width + dx, y: 0, width: Math.abs(dx), height });
     }
 
-    if (hWidth > 0) {
-        if (dy > 0) {
-            strips.push({ x: hX, y: 0, width: hWidth, height: dy });
-        } else if (dy < 0) {
-            const h = -dy;
-            strips.push({ x: hX, y: cssHeight - h, width: hWidth, height: h });
-        }
+    if (dy !== 0) {
+        strips.push({
+            x: Math.max(dx, 0),
+            y: dy > 0 ? 0 : height + dy,
+            width: width - Math.abs(dx),
+            height: Math.abs(dy)
+        });
     }
 
     return strips;
@@ -134,7 +125,7 @@ export class CanvasRenderer {
     private cssHeight = 0;
     private dpr = 1;
     private sceneVersion = 0;
-    private staticKey: string | null = null;
+    private staticLayer: { key: string; index: SpatialIndex } | null = null;
     private panState: PanSnapshot | null = null;
     /** Number of shapes drawn in the most recent frame (useful for telemetry & tests). */
     lastDrawnCount = 0;
@@ -161,7 +152,7 @@ export class CanvasRenderer {
     /** Marks static cached artwork dirty (call on non-active scene, theme, or image changes). */
     invalidateStatic(): void {
         this.sceneVersion += 1;
-        this.staticKey = null;
+        this.staticLayer = null;
         this.panState = null;
     }
 
@@ -186,12 +177,12 @@ export class CanvasRenderer {
 
         if (this.canvas.width !== targetW) {
             this.canvas.width = targetW;
-            this.staticKey = null;
+            this.staticLayer = null;
             this.panState = null;
         }
         if (this.canvas.height !== targetH) {
             this.canvas.height = targetH;
-            this.staticKey = null;
+            this.staticLayer = null;
             this.panState = null;
         }
     }
@@ -249,7 +240,9 @@ export class CanvasRenderer {
         const activeIds = this.options.getActiveShapeIds?.();
 
         // Fast path 1: During active drag/resize/rotate, blit cached static layer and paint only active shapes.
-        if (activeIds && activeIds.size > 0 && this.ensureBuffer()) {
+        if (
+            activeIds?.size &&
+            this.ensureBuffer() &&
             this.renderWithStaticCache(
                 ctx,
                 document,
@@ -263,12 +256,14 @@ export class CanvasRenderer {
                 themeKey,
                 editingId,
                 activeIds
-            );
+            )
+        ) {
             return;
         }
 
         // Fast path 2: On pure integer-pixel camera pan, shift existing bitmap and repaint only exposed strips.
         if (
+            !activeIds?.size &&
             this.tryRenderPanBlit(
                 ctx,
                 document,
@@ -309,18 +304,20 @@ export class CanvasRenderer {
 
         this.lastDrawnCount = drawn;
         this.lastRenderMode = 'full';
-        this.panState = {
-            docId: document.id,
-            width: this.canvas.width,
-            height: this.canvas.height,
-            dpr,
-            x: position.x,
-            y: position.y,
-            scale: safeScale,
-            sceneVersion: this.sceneVersion,
-            themeKey,
-            editingId
-        };
+        this.panState = activeIds?.size
+            ? null
+            : {
+                  docId: document.id,
+                  width: this.canvas.width,
+                  height: this.canvas.height,
+                  dpr,
+                  x: position.x,
+                  y: position.y,
+                  scale: safeScale,
+                  sceneVersion: this.sceneVersion,
+                  themeKey,
+                  editingId
+              };
     }
 
     private ensureBuffer(): boolean {
@@ -343,11 +340,11 @@ export class CanvasRenderer {
 
         if (this.bufferCanvas.width !== this.canvas.width) {
             this.bufferCanvas.width = this.canvas.width;
-            this.staticKey = null;
+            this.staticLayer = null;
         }
         if (this.bufferCanvas.height !== this.canvas.height) {
             this.bufferCanvas.height = this.canvas.height;
-            this.staticKey = null;
+            this.staticLayer = null;
         }
 
         return this.bufferCtx !== null;
@@ -366,11 +363,10 @@ export class CanvasRenderer {
         themeKey: string,
         editingId: string | undefined,
         activeIds: ReadonlySet<string>
-    ): void {
+    ): boolean {
         const bufferCanvas = this.bufferCanvas!;
         const bufferCtx = this.bufferCtx!;
-        const activeSignature = [...activeIds].sort().join(',');
-        const key = [
+        const key = JSON.stringify([
             document.id,
             this.canvas.width,
             this.canvas.height,
@@ -381,10 +377,10 @@ export class CanvasRenderer {
             themeKey,
             editingId ?? '',
             this.sceneVersion,
-            activeSignature
-        ].join('|');
+            [...activeIds].sort()
+        ]);
 
-        if (this.staticKey !== key) {
+        if (this.staticLayer?.key !== key) {
             bufferCtx.setTransform(1, 0, 0, 1, 0, 0);
             bufferCtx.clearRect(0, 0, bufferCanvas.width, bufferCanvas.height);
             bufferCtx.setTransform(
@@ -405,7 +401,14 @@ export class CanvasRenderer {
                 editingId,
                 activeIds
             );
-            this.staticKey = key;
+            this.staticLayer = { key, index: documentSpatialIndex(document) };
+        }
+
+        // Compositing the active set last is only correct while nothing covers it.
+        for (const id of activeIds) {
+            if (this.staticLayer.index.overlapsHigherShape(document, id, activeIds)) {
+                return false;
+            }
         }
 
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -432,6 +435,8 @@ export class CanvasRenderer {
         this.panState = null;
         this.lastDrawnCount = drawn;
         this.lastRenderMode = 'static-cache';
+
+        return true;
     }
 
     private tryRenderPanBlit(
@@ -492,21 +497,21 @@ export class CanvasRenderer {
         ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
         ctx.drawImage(bufferCanvas, shiftX, shiftY);
 
-        const strips = exposedPanStrips(this.cssWidth, this.cssHeight, dx, dy);
+        const strips = exposedPanStrips(this.canvas.width, this.canvas.height, shiftX, shiftY);
         let drawn = 0;
 
         for (const strip of strips) {
             const worldStrip = rectToBox({
-                x: (strip.x - position.x) / safeScale,
-                y: (strip.y - position.y) / safeScale,
-                width: strip.width / safeScale,
-                height: strip.height / safeScale
+                x: (strip.x / dpr - position.x) / safeScale,
+                y: (strip.y / dpr - position.y) / safeScale,
+                width: strip.width / dpr / safeScale,
+                height: strip.height / dpr / safeScale
             });
 
             ctx.save();
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.beginPath();
-            ctx.rect(strip.x * dpr, strip.y * dpr, strip.width * dpr, strip.height * dpr);
+            ctx.rect(strip.x, strip.y, strip.width, strip.height);
             ctx.clip();
             ctx.setTransform(
                 safeScale * dpr,
@@ -531,7 +536,7 @@ export class CanvasRenderer {
 
         prev.x = position.x;
         prev.y = position.y;
-        this.staticKey = null;
+        this.staticLayer = null;
         this.lastDrawnCount = drawn;
         this.lastRenderMode = 'pan-blit';
 
@@ -621,7 +626,9 @@ export class CanvasRenderer {
                 continue;
             }
             const shape = renderedShape(document, id) ?? document.shapes[id];
-            if (!shape) continue;
+            if (!shape) {
+                continue;
+            }
 
             withClipping(ctx, shape.parentFrameId, canvasFrame, () => {
                 renderOptions.context =
@@ -783,7 +790,7 @@ export class CanvasRenderer {
         this.resizeObserver = null;
         this.bufferCanvas = null;
         this.bufferCtx = null;
-        this.staticKey = null;
+        this.staticLayer = null;
         this.panState = null;
     }
 }
