@@ -91,12 +91,14 @@ test('embeds a selected raster image', async ({ page }) => {
 test('keeps the command bar order, with Export SVG beside Reset document', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await openEditor(page);
+    await page.getByRole('button', { name: 'More commands', exact: true }).click();
     const names = await page
-        .getByRole('list', { name: 'Commands' })
-        .getByRole('button')
+        .getByRole('menu', { name: 'More commands' })
+        .locator('button')
         .evaluateAll((buttons) =>
-            buttons.map((button) => button.getAttribute('aria-label') ?? button.textContent)
+            buttons.map((button) => button.querySelector('span')?.textContent)
         );
-    expect(names[0]).not.toBe('Export SVG');
+
+    expect(names).toContain('Reset document');
     expect(names.indexOf('Export SVG')).toBe(names.indexOf('Reset document') + 1);
 });

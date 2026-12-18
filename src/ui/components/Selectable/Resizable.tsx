@@ -7,12 +7,11 @@ import { RotateHandle } from '../Handle/RotateHandle';
 import handleStyles from '../Handle/styles.css';
 import { Props } from './Selectable';
 import { getShapeBounds } from 'src/app/utils';
-import { CORNERS, resizeCursor } from 'src/app/geometry';
+import { CORNERS, HANDLE_RADIUS, resizeCursor } from 'src/app/geometry';
 import { useCameraScale, useGesture } from 'src/app/hooks';
 import type { HandleOwner } from 'src/events/types';
 
 /** Sizes on screen, in pixels, whatever the zoom. */
-const HANDLE_RADIUS = 5;
 const ROTATE_HANDLE_OFFSET = 24;
 const BADGE_OFFSET = 14;
 /** Below this length on screen, handles along a side would cover the shape. */

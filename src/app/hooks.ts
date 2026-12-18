@@ -68,14 +68,6 @@ export const useScopedCommands = (scope: CommandScope | null) =>
 export const useSelectionScope = () =>
     useAppState((state) => selectionScope(state.currentDocument));
 
-/** The commands the selection takes, those that can run now, in menu order. */
-export const useSelectionCommands = () => {
-    const commands = useScopedCommands(useSelectionScope());
-    const enabled = useCommandsEnabled(commands);
-
-    return commands.filter((_, index) => enabled[index]);
-};
-
 export const useComponents = () => {
     return useCurrentDocument()?.components;
 };

@@ -407,6 +407,9 @@ export const CORNER_INWARD: Record<Corner, Point> = {
     bottomLeft: { x: 1, y: -1 }
 };
 
+/** Radius of a selection handle in screen pixels. */
+export const HANDLE_RADIUS = 5;
+
 /** A box's corners, clockwise from its top left. */
 export const CORNERS: Corner[] = ['topLeft', 'topRight', 'bottomRight', 'bottomLeft'];
 

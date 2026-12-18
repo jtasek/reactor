@@ -21,6 +21,12 @@ export const displayContextMenu: ActionWithParam<{
     state.ui.contextMenu.visible = true;
 };
 
+export const displaySelectionMenu: ActionWithParam<Point> = ({ state }, position) => {
+    state.ui.contextMenu.position = position;
+    state.ui.contextMenu.target = 'selection';
+    state.ui.contextMenu.visible = true;
+};
+
 export const hideContextMenu: Action = ({ state }) => {
     state.ui.contextMenu.visible = false;
 };

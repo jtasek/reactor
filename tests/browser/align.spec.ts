@@ -25,15 +25,15 @@ test('the inspector aligns and spaces the selection, which its keys do too', asy
     await expect(rects.nth(0)).toHaveAttribute('y', '220');
     await expect(rects.nth(1)).toHaveAttribute('y', '200');
 
-    // Spacing takes three items, and none of these is in the command bar any more.
+    const commands = page.getByRole('list', { name: 'Commands' });
+    await expect(commands).toContainText('2 selected');
+    await expect(commands.getByRole('button', { name: 'Align center', exact: true })).toBeEnabled();
+
+    // Spacing takes three items.
     await expect(
         space.getByRole('button', { name: 'Space between horizontally', exact: true })
     ).toBeDisabled();
-    await expect(
-        page
-            .getByRole('list', { name: 'Commands' })
-            .getByRole('button', { name: /^(Align|Space) /, exact: false })
-    ).toHaveCount(0);
+    await expect(commands.getByRole('button', { name: /^Space / })).toHaveCount(0);
 });
 
 test('alignment and spacing show distinct icons without loading sprites', async ({ page }) => {

@@ -1,17 +1,13 @@
-import React, { CSSProperties, FC, Fragment, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import React, { CSSProperties, FC, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown, Frame, Ruler } from 'lucide-react';
 
-import {
-    useActions,
-    useCommandsEnabled,
-    useCommandsOn,
-    useControls,
-    usePlacedCommands
-} from 'src/app/hooks';
+import { useActions, useCommandsEnabled, useCommandsOn, useControls } from 'src/app/hooks';
 import { RULER_SIZE_PX } from 'src/app/rulers';
 import type { Command } from 'src/app/types';
 import { shortcutLabel, usesCommandKey } from './shortcutLabel';
 
+import { historyCommands, useSelectionBar, type SelectionType } from './selectionCommands';
+import { ObjectTypeSymbol } from '../ObjectTypeSymbol';
 import { CommandBarDelimiter } from './CommandBarDelimiter';
 import { CommandBarGroup } from './CommandBarGroup';
 import { ComponentNavigation } from './ComponentNavigation';
@@ -20,66 +16,60 @@ import { ExplorerMenu, type ExplorerMenuItem } from '../Explorer/ExplorerMenu';
 import styles from './styles.css';
 import { DOCK_GEOMETRY_STYLE } from '../PanelLayout/geometry';
 
-function groupCommands(commands: Command[]): Record<string, Command[]> {
-    return commands.reduce(
-        (result, command) => {
-            if (result[command.category]) {
-                result[command.category].push(command);
-            } else {
-                result[command.category] = [command];
-            }
-            return result;
-        },
-        {} as Record<string, Command[]>
-    );
+function SelectionSymbol({ type }: { type: SelectionType }) {
+    if (type === 'frame') {
+        return <Frame size={16} />;
+    }
+
+    if (type === 'guide') {
+        return <Ruler size={16} />;
+    }
+
+    return <ObjectTypeSymbol type={type} size={16} />;
 }
 
-const marginRight = (item: HTMLElement) => parseFloat(getComputedStyle(item).marginRight);
-
-/**
- * The ids of the commands in `list` that don't fit on one row beside the More button,
- * which takes a command's room. The list is narrowed to the commands that fit, so
- * More follows the last of them.
- */
+/** More always has a slot. Collapse the unused tail of the row after wrapping. */
 function measureCommands(list: HTMLUListElement) {
-    const more = list.nextElementSibling instanceof HTMLElement ? list.nextElementSibling : null;
+    list.style.maxWidth = '';
     const buttons = [...list.querySelectorAll<HTMLElement>('[data-command]')];
 
-    list.style.maxWidth = '';
-    if (more) {
-        more.style.display = 'none';
+    if (buttons.length === 0) {
+        return [];
     }
 
-    /** Where `button` ends in the list, with its margin. */
-    const ends = (button: HTMLElement) =>
-        button.offsetLeft - list.offsetLeft + button.offsetWidth + marginRight(button);
-    const top = buttons[0]?.offsetTop ?? 0;
-    const room = buttons.every((button) => button.offsetTop === top)
-        ? Infinity
-        : list.clientWidth - ends(buttons[0]);
-    const fits = buttons.filter(
-        (button) => button.offsetTop === top && ends(button) <= room
-    ).length;
+    const firstTop = buttons[0].offsetTop;
+    const wrapped = buttons.filter((button) => button.offsetTop !== firstTop);
 
-    if (more) {
-        more.style.display = '';
-    }
-    if (fits < buttons.length) {
-        list.style.maxWidth = `${fits > 0 ? ends(buttons[fits - 1]) : 0}px`;
+    if (wrapped.length > 0) {
+        const rowItems = Array.from(list.children).filter(
+            (child): child is HTMLElement =>
+                child instanceof HTMLElement &&
+                child.offsetWidth > 0 &&
+                child.offsetTop === firstTop &&
+                (child.hasAttribute('data-command') || child.classList.contains(styles.selection))
+        );
+        const last = rowItems[rowItems.length - 1];
+
+        if (last) {
+            const end = last.offsetLeft - list.offsetLeft + last.offsetWidth;
+
+            list.style.maxWidth = `${end + parseFloat(getComputedStyle(last).marginRight)}px`;
+        }
     }
 
-    return buttons.slice(fits).map((button) => button.dataset.command!);
+    return wrapped.map((button) => button.dataset.command!);
 }
 
 /** The commands that don't fit on the bar, by category, for its More menu. */
 const OverflowMenu: FC<{ commands: Command[] }> = ({ commands }) => {
     const { runCommand } = useActions();
-    const enabled = useCommandsEnabled(commands);
-    const on = useCommandsOn(commands);
     const button = useRef<HTMLButtonElement>(null);
     const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
+    const active = menuAt ? commands : [];
+    const enabled = useCommandsEnabled(active);
+    const on = useCommandsOn(active);
     const mac = usesCommandKey();
-    const items = commands.flatMap((command, index): ExplorerMenuItem[] => [
+    const items = active.flatMap((command, index): ExplorerMenuItem[] => [
         ...(index > 0 && command.category !== commands[index - 1].category
             ? (['separator'] as const)
             : []),
@@ -125,13 +115,18 @@ const OverflowMenu: FC<{ commands: Command[] }> = ({ commands }) => {
 };
 
 export const CommandBar: FC = () => {
-    const commands = usePlacedCommands('commandBar');
+    const { selection, primary, visible, other } = useSelectionBar();
+    const layoutKey = visible.map(({ id }) => id).join();
     const { rulers } = useControls();
     const list = useRef<HTMLUListElement>(null);
     const [wrapped, setWrapped] = useState<string[]>([]);
+    const wrappedSet = new Set(wrapped);
+    const overflow = [...visible.filter(({ id }) => wrappedSet.has(id)), ...other];
     const [hovered, setHovered] = useState<Command>();
     const [focused, setFocused] = useState<Command>();
-    const shown = hovered ?? focused;
+    const shown = [hovered, focused].find(
+        (item) => item && visible.includes(item) && !wrappedSet.has(item.id)
+    );
     const description = shown?.description;
     const shortcut = shown?.shortcut;
     const groupProps = { onHover: setHovered, onFocus: setFocused, wrapped };
@@ -143,6 +138,10 @@ export const CommandBar: FC = () => {
             return;
         }
 
+        // Removing a focused command can skip blur. Its hint must not return on reselect.
+        setFocused(undefined);
+        setHovered(undefined);
+
         const measure = () => {
             const next = measureCommands(node);
 
@@ -153,19 +152,7 @@ export const CommandBar: FC = () => {
         window.addEventListener('resize', measure);
 
         return () => window.removeEventListener('resize', measure);
-        // The list is there once there are commands; a render brings a new array of the same.
-    }, [commands.length]);
-
-    if (commands.length === 0) {
-        return null;
-    }
-
-    const groups = Object.entries(groupCommands(commands));
-    const last = groups.pop();
-
-    if (!last || !groups) {
-        return null;
-    }
+    }, [layoutKey, rulers.visible]);
 
     return (
         <div
@@ -186,19 +173,15 @@ export const CommandBar: FC = () => {
                     aria-label="Commands"
                     onMouseLeave={() => setHovered(undefined)}
                 >
-                    {groups.map(([key, value]) => (
-                        <Fragment key={key}>
-                            <CommandBarGroup commands={value} {...groupProps} />
-                            <CommandBarDelimiter />
-                        </Fragment>
-                    ))}
-                    <CommandBarGroup commands={last[1]} {...groupProps} />
+                    <CommandBarGroup commands={historyCommands} {...groupProps} />
+                    <CommandBarDelimiter />
+                    <li className={styles.selection} title={selection.name}>
+                        <SelectionSymbol type={selection.type} />
+                        <span aria-live="polite">{selection.name}</span>
+                    </li>
+                    <CommandBarGroup commands={primary} {...groupProps} />
                 </ul>
-                {wrapped.length > 0 && (
-                    <OverflowMenu
-                        commands={commands.filter((command) => wrapped.includes(command.id))}
-                    />
-                )}
+                <OverflowMenu key={layoutKey} commands={overflow} />
             </div>
             {/* Each button says its own description; this repeats it for the eye. */}
             <p className={styles.info} data-cy="command-info" aria-hidden="true">

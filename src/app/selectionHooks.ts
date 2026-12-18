@@ -1,12 +1,13 @@
 // Selection overlays load with the editor, keeping projection code out of startup.
-import { useRef } from 'react';
-import { useAppState } from './hooks';
+import { useEffect, useRef, useState } from 'react';
+import { useAppState, useEffects } from './hooks';
 import { localComponents } from './componentSelection';
 import { hoveredGroupsIds } from './membership';
 import type { GroupFrame } from './membership';
 import { editorHelpers, editorLoaded } from './editorHelpers';
 import { sharedProperties, type PropertyRow } from './properties';
 import { useShapeState } from './shapeState';
+import { selectionMenuShown } from './selectionMenu';
 import { useStoreAnswer } from './storeAnswer';
 import { untracked } from './untracked';
 import {
@@ -28,10 +29,45 @@ export const useShapeSelected = (shapeId: string) =>
 export const useSelectionOverlay = () =>
     useStoreAnswer((state) => (state.events.pointer.dragging ? null : selectionOverlay(state)), []);
 
-export const useSelectionMenuPlacement = (
-    overlay: SelectionOverlay | null,
-    alreadyShown: boolean
-) => useAppState((state) => selectionMenuPlacement(state, alreadyShown, overlay));
+export const useSelectionMenuPlacement = (overlay: SelectionOverlay | null) => {
+    const { viewSize } = useEffects();
+    const [viewport, setViewport] = useState(viewSize);
+    const shownRef = useRef(false);
+
+    useEffect(() => {
+        const resize = () => setViewport(viewSize());
+        window.addEventListener('resize', resize);
+
+        return () => window.removeEventListener('resize', resize);
+    }, [viewSize]);
+
+    // Pointer movement changes visibility only. Reproject corners on geometry or camera changes.
+    const placement = useStoreAnswer(
+        (state) => selectionMenuPlacement(state, viewport, overlay),
+        [overlay, viewport]
+    );
+    const shown = useStoreAnswer(
+        (state) => {
+            const next = Boolean(
+                overlay &&
+                placement &&
+                selectionMenuShown(
+                    overlay.extent,
+                    state.currentDocument.camera,
+                    state.events.pointer,
+                    placement.menu,
+                    shownRef.current
+                )
+            );
+            shownRef.current = next;
+
+            return next;
+        },
+        [overlay, placement]
+    );
+
+    return { placement, viewport, shown };
+};
 
 export const useMeasuredBoxes = (overlay: SelectionOverlay | null) =>
     useAppState((state) => measuredBoxes(state, overlay));

@@ -4,15 +4,14 @@ import { commandMenuItem, drawRect, openEditor, shapes } from './support/editor'
 test('reset document asks for confirmation before clearing the current document', async ({
     page
 }) => {
-    // Wide enough for the whole command bar.
     await page.setViewportSize({ width: 1920, height: 1080 });
     await openEditor(page);
     await drawRect(page, { x: 300, y: 100 }, { x: 360, y: 160 });
     await expect(shapes(page)).toHaveCount(1);
 
-    const reset = page
-        .getByRole('list', { name: 'Commands', exact: true })
-        .getByRole('button', { name: 'Reset document', exact: true });
+    const more = page.getByRole('button', { name: 'More commands', exact: true });
+    await more.click();
+    const reset = commandMenuItem(page, 'Reset document');
     await expect(reset.locator('svg.lucide-trash-2')).toBeVisible();
     await reset.click();
     const dialog = page.getByRole('dialog', { name: 'Reset document?' });
@@ -28,7 +27,8 @@ test('reset document asks for confirmation before clearing the current document'
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(shapes(page)).toHaveCount(1);
-    await expect(reset).toBeFocused();
+    await expect(more).toBeFocused();
+    await more.click();
 
     await reset.click();
     await page

@@ -1,6 +1,6 @@
 import { snapshot as json } from 'src/store';
 import {
-    selectionMenuPlacement,
+    selectionMenuPlacement as placement,
     selectionOverlay,
     measuredBoxes,
     snappedBox
@@ -8,6 +8,31 @@ import {
 import { measuresBetween } from 'src/app/measures';
 import { createTestStore } from './support/store';
 import { serializePersistedState } from 'src/app/services/documentStorage';
+
+import { selectionMenuShown } from 'src/app/selectionMenu';
+
+function selectionMenuPlacement(
+    state: Parameters<typeof placement>[0],
+    alreadyShown: boolean,
+    overlay = selectionOverlay(state)
+) {
+    const buttons = placement(state, { width: 1600, height: 1000 }, overlay);
+
+    if (!buttons || !overlay) {
+        return null;
+    }
+
+    return {
+        ...buttons,
+        shown: selectionMenuShown(
+            overlay.extent,
+            state.currentDocument.camera,
+            state.events.pointer,
+            buttons.menu,
+            alreadyShown
+        )
+    };
+}
 
 function setup() {
     const { store } = createTestStore();
@@ -60,14 +85,12 @@ it('anchors the selection menu in the active viewport without changing durable g
         height: 60
     });
     expect(selectionMenuPlacement(store.state, false)).toMatchObject({
-        left: 520,
-        bottom: 292,
+        menu: { left: 606, top: 296 },
         shown: true
     });
     store.actions.events.setScreenView(mobileId);
     expect(selectionMenuPlacement(store.state, false)).toMatchObject({
-        left: 120,
-        bottom: 72,
+        menu: { left: 206, top: 76 },
         shown: false
     });
     store.actions.events.setScreenView(viewId);
@@ -194,8 +217,7 @@ it('places the menu through the camera while keeping measurement geometry in can
     const overlay = selectionOverlay(store.state);
     store.actions.tools.zoomToAnchor({ scale: 2, anchor: { x: 0, y: 0 }, point: { x: 30, y: 40 } });
     expect(selectionMenuPlacement(store.state, false, overlay)).toMatchObject({
-        left: 1070,
-        bottom: 662,
+        menu: { left: 1236, top: 666 },
         shown: true
     });
     expect(selectionOverlay(store.state)?.extent.topLeft).toEqual({ x: 520, y: 330 });

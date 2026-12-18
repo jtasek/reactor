@@ -82,30 +82,31 @@ test('anchors the menu to the selected view and runs shared lock, clone and dele
 }) => {
     const { desktop, mobile } = await openViews(page);
     await desktop.locator('[data-cy="Body"]').click();
-    const toolbar = page.getByRole('toolbar', { name: 'Selection menu' });
+    const toolbar = page.getByRole('button', { name: 'More selection actions' });
     const host = toolbar.locator('..');
     await expect(host).toHaveCSS('opacity', '1');
-    await expect(host).toHaveCSS('left', '540px');
-    await expect(host).toHaveCSS('top', '292px');
-    await toolbar.getByRole('button', { name: 'Lock', exact: true }).click();
-    await expect(toolbar.getByRole('button', { name: 'Unlock', exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-    );
+    await expect(host).toHaveCSS('left', '626px');
+    await expect(host).toHaveCSS('top', '296px');
+    const actions = page.locator('[data-cy="context-menu"]');
+    await toolbar.click();
+    await actions.getByRole('menuitem', { name: /^Lock/ }).click();
     await expect(desktop.locator('[data-handle]')).toHaveCount(0);
-    await toolbar.getByRole('button', { name: 'Unlock', exact: true }).click();
+    await toolbar.press('Enter');
+    await actions.getByRole('menuitem', { name: /^Unlock/ }).click();
     await expect(desktop.locator('[data-type="bottomRight"]')).toBeVisible();
-    await toolbar.getByRole('button', { name: 'Clone', exact: true }).click();
+    await toolbar.press('Enter');
+    await actions.getByRole('menuitem', { name: /^Clone/ }).click();
     await expect(desktop.locator('[data-cy]')).toHaveCount(3);
     await expect(mobile.locator('[data-cy]')).toHaveCount(3);
-    await toolbar.getByRole('button', { name: 'Delete', exact: true }).click();
+    await toolbar.press('Enter');
+    await actions.getByRole('menuitem', { name: /^Delete/ }).click();
     await expect(desktop.locator('[data-cy]')).toHaveCount(2);
     await expect(mobile.locator('[data-cy]')).toHaveCount(2);
     await expect(toolbar).toHaveCount(0);
 
     await mobile.locator('[data-cy="Body"]').click();
-    await expect(host).toHaveCSS('left', '120px');
-    await expect(host).toHaveCSS('top', '72px');
+    await expect(host).toHaveCSS('left', '206px');
+    await expect(host).toHaveCSS('top', '76px');
     await page.setViewportSize({ width: 600, height: 850 });
     const menuBox = (await toolbar.boundingBox())!;
     expect(menuBox.x).toBeGreaterThanOrEqual(0);
@@ -129,7 +130,7 @@ test('shows Alt distances only within the active view and keeps resize snap path
     const resize = '#screen-views > [data-screen-view="desktop"] [data-type="bottomRight"]';
     await pointer(page, 'pointerdown', { x: 620, y: 390, target: resize });
     await pointer(page, 'pointermove', { x: 676, y: 390 });
-    await expect(page.getByRole('toolbar', { name: 'Selection menu' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'More selection actions' })).toHaveCount(0);
     await expect(desktop.locator('[data-cy="Body"]')).toHaveAttribute('width', '140');
     await expect(desktop.locator('text')).toHaveText('140 x 60');
     await expect(page.locator('svg#surface path[d^="M680 324L680 396"]')).toHaveCount(2);
@@ -149,10 +150,11 @@ test('keeps instance badges and Explorer selections in the chosen view and remov
     // The Desktop chip picks the view that the screen's rows select in.
     await row.getByRole('button', { name: 'Home · Desktop', exact: true }).click();
     await row.getByRole('button', { name: 'Body', exact: true }).click();
-    const menu = page.getByRole('toolbar', { name: 'Selection menu' });
+    const menu = page.getByRole('button', { name: 'More selection actions' });
     await desktop.locator('[data-cy="Body"]').hover();
-    await expect(menu.locator('..')).toHaveCSS('left', '540px');
-    await menu.getByRole('button', { name: 'Create component', exact: true }).click();
+    await expect(menu.locator('..')).toHaveCSS('left', '626px');
+    await menu.click();
+    await page.getByRole('menuitem', { name: /^Create component/ }).click();
     const badge = page.locator('[data-selection-badge]');
     await expect(badge).toHaveAttribute('data-object-type', 'instance');
     await expect(badge).toHaveCSS('left', '540px');
@@ -168,12 +170,15 @@ test('right-click actions keep the selected view address and update shared artwo
     await desktop.locator('[data-cy="Body"]').click({ button: 'right' });
     const context = page.locator('[data-cy="context-menu"]');
     await expect(context).toHaveAttribute('aria-label', 'Body actions');
-    await expect(page.getByRole('toolbar', { name: 'Selection menu' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'More selection actions' })).toHaveAttribute(
+        'aria-expanded',
+        'true'
+    );
     await context.getByRole('menuitem', { name: 'Clone' }).click();
     await expect(desktop.locator('[data-cy]')).toHaveCount(3);
     await expect(mobile.locator('[data-cy]')).toHaveCount(3);
-    const menu = page.getByRole('toolbar', { name: 'Selection menu' });
-    await expect(menu.locator('..')).toHaveCSS('left', '550px');
+    const menu = page.getByRole('button', { name: 'More selection actions' });
+    await expect(menu.locator('..')).toHaveCSS('left', '636px');
 });
 
 test('displays dimensions resolved at each responsive Screen view size', async ({ page }) => {

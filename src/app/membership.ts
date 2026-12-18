@@ -592,6 +592,35 @@ export function filterOutline(
         );
 }
 
+/** A mixed selection has no single container to name or anchor its controls to. */
+export function selectionContainer(document: Document) {
+    const { selectedComponentsIds, selectedGroupsIds, selectedShapesIds } = document;
+
+    if (selectedShapesIds.length === 0) {
+        return null;
+    }
+
+    const containsSelection = (ids: string[]) => {
+        const members = new Set(ids);
+
+        return selectedShapesIds.every((id) => members.has(id));
+    };
+    const component =
+        selectedComponentsIds.length === 1 && document.components[selectedComponentsIds[0]];
+
+    if (component && containsSelection(component.shapesIds)) {
+        return { type: 'component' as const, id: component.id, name: component.name };
+    }
+
+    const group = selectedGroupsIds.length === 1 && document.groups[selectedGroupsIds[0]];
+
+    if (group && containsSelection(group.shapesIds)) {
+        return { type: 'group' as const, id: group.id, name: group.name };
+    }
+
+    return null;
+}
+
 /** The selected groups and the selected shapes outside them: what Hide and Lock act on. */
 export function selectedItems(document: Document) {
     const groups = document.selectedGroupsIds.map((id) => document.groups[id]);
