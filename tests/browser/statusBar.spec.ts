@@ -6,7 +6,7 @@ test('designers see only designer panels and status, without the debug readouts'
 }) => {
     await openEditor(page);
 
-    await expect(page.locator('[id^="status-"]')).toHaveCount(4);
+    await expect(page.locator('[id^="status-"]')).toHaveCount(3);
     await expect(page.locator('#status-message')).toHaveText('Untitled');
     await expect(page.locator('#status-mouse')).toHaveCount(0);
 

@@ -152,11 +152,12 @@ test('drawing dimensions use canvas units when zoomed, follow reverse drags and 
     page
 }) => {
     await openEditor(page);
-    const zoom = page.locator('input[type="range"]');
+    await page.getByRole('button', { name: 'Zoom 100%' }).click();
+    const zoom = page.getByRole('slider', { name: 'Zoom level' });
     await zoom.focus();
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#camera')).toHaveAttribute('transform', 'translate(0,0) scale(1.1)');
-    await zoom.blur();
+    await page.keyboard.press('Escape');
     await page.keyboard.press('r');
     await pointer(page, 'pointerdown', { x: 550, y: 440 });
     await pointer(page, 'pointermove', { x: 330, y: 330 });

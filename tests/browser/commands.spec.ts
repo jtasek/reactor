@@ -36,7 +36,7 @@ test('the command bar offers no commands that do nothing', async ({ page }) => {
     await openEditor(page);
 
     await page.getByRole('button', { name: 'More commands', exact: true }).click();
-    await expect(commandMenuItem(page, 'Zoom in')).toBeVisible();
+    await expect(commandMenuItem(page, 'Reset document')).toBeVisible();
     await expect(page.getByText('Move', { exact: true })).toHaveCount(0);
     await expect(page.getByText('Pan', { exact: true })).toHaveCount(0);
 });
@@ -128,6 +128,8 @@ for (const width of [360, 700, 1280]) {
         const bounds = (await commandBar.boundingBox())!;
         const moreBounds = (await more.boundingBox())!;
 
+        const row = (await commandBar.locator('..').boundingBox())!;
+        expect(Math.abs(row.x + row.width / 2 - width / 2)).toBeLessThan(1);
         expect(bounds.x).toBeGreaterThanOrEqual(0);
         expect(moreBounds.x + moreBounds.width).toBeLessThanOrEqual(width);
         // The panels docked at the right are not covered.
@@ -155,12 +157,14 @@ for (const width of [360, 700, 1280]) {
         await page.setViewportSize({ width, height: 720 });
         await expect(more).toBeVisible();
 
-        await more.click();
-        await commandMenuItem(page, 'Zoom out').click();
+        const zoom = page.getByRole('group', { name: 'Canvas zoom' });
+        await zoom.getByRole('button', { name: 'Zoom out' }).click();
         await expect(page.locator('svg#surface #camera')).toHaveAttribute(
             'transform',
             'translate(0,0) scale(0.9)'
         );
+        await more.click();
+        await page.keyboard.press('Escape');
         await expect(more).toBeFocused();
         await more.click();
         await commandMenuItem(page, 'Reset document').click();

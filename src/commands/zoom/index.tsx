@@ -7,6 +7,7 @@ export const ZoomInCommand: Command = {
     id: 'zoom-in',
     name: 'Zoom in',
     category: 'surface',
+    places: [],
     description: 'Zoom in',
     icon: {
         component: ZoomIn,
@@ -22,6 +23,7 @@ export const ZoomOutCommand: Command = {
     id: 'zoom-out',
     name: 'Zoom out',
     category: 'surface',
+    places: [],
     description: 'Zoom out',
     icon: {
         component: ZoomOut,
@@ -37,6 +39,7 @@ export const ZoomResetCommand: Command = {
     id: 'zoom-reset',
     name: 'Zoom reset',
     category: 'surface',
+    places: [],
     description: 'Zoom reset',
     icon: {
         component: RotateCcw,

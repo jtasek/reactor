@@ -32,6 +32,7 @@
 
 .rightColumn {
     right: var(--panel-gap);
+    bottom: calc(var(--dock-bottom-inset) + 56px);
 }
 
 .dock {
@@ -52,8 +53,9 @@
 }
 
 .centerColumn {
+    top: 76px;
     left: calc(var(--application-bar-space) + var(--dock-side-width));
-    right: var(--dock-side-width);
+    right: calc(var(--application-bar-space) + var(--dock-side-width));
 }
 
 /* Where a dragged panel would go among the panels of the dock under the pointer. */
@@ -329,9 +331,25 @@
     bottom: var(--dock-bottom-inset);
 }
 
+@media (max-width: 880px) {
+    .leftColumn,
+    .rightColumn {
+        top: 76px;
+        bottom: calc(var(--dock-bottom-inset) + 56px);
+    }
+    .centerColumn {
+        left: var(--panel-gap);
+        right: var(--panel-gap);
+    }
+    .toolbar {
+        --tool-space: calc(100% - 164px);
+        margin-right: 164px;
+    }
+}
+
 .toolbar {
     align-self: center;
-    max-width: 100%;
+    max-width: var(--tool-space, 100%);
     pointer-events: auto;
     z-index: 1;
 }

@@ -193,6 +193,12 @@ for (const dock of [
         const zone = page.locator(`[data-dock="${dock}"]`);
         const panels = zone.locator('[data-panel]');
         await expect(panels).toHaveCount(3);
+        if (dock === 'top') {
+            const commands = (await page
+                .getByRole('list', { name: 'Commands', exact: true })
+                .boundingBox())!;
+            expect((await zone.boundingBox())!.y).toBeGreaterThan(commands.y + commands.height);
+        }
         expect((await zone.boundingBox())!.height).toBeGreaterThan(720 * 0.28);
 
         for (const panel of await panels.all()) {
@@ -237,7 +243,9 @@ test('growing neighboring zones share space without covering headers', async ({ 
     const bounds = await Promise.all(panels.map(async (panel) => (await panel.boundingBox())!));
     bounds.sort((a, b) => a.y - b.y);
     expect(bounds[0].y).toBe(0);
-    expect(bounds[2].y + bounds[2].height).toBeCloseTo(395, 0);
+    const zoom = (await page.getByRole('group', { name: 'Canvas zoom' }).boundingBox())!;
+    expect(bounds[2].y + bounds[2].height).toBeLessThanOrEqual(zoom.y);
+    expect(zoom.y + zoom.height).toBeLessThanOrEqual(395);
     for (let index = 1; index < bounds.length; index++) {
         expect(bounds[index].y).toBeGreaterThanOrEqual(
             bounds[index - 1].y + bounds[index - 1].height

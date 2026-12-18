@@ -1,9 +1,12 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
     accountLink: string;
+    pill: string;
+    presets: string;
     statusBar: string;
     statusBarSlot: string;
     template: string;
+    zoom: string;
   }
 }
 

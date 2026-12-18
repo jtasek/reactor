@@ -1,8 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { canvasExtent } from 'src/app/canvasExtent';
 import { ZoomInCommand, ZoomOutCommand, ZoomResetCommand } from 'src/commands/zoom';
 import { createTestStore } from './support/store';
 
 describe('camera actions', () => {
+    it('fits the visible extent of rotated artwork', () => {
+        const { store } = createTestStore();
+        store.actions.addShape({
+            type: 'rectangle',
+            position: { x: 100, y: 200 },
+            size: { width: 120, height: 40 },
+            rotation: 90
+        });
+
+        const bounds = canvasExtent(store.state.currentDocument)!;
+
+        expect(bounds.width).toBeCloseTo(40);
+        expect(bounds.height).toBeCloseTo(120);
+    });
+
     it('bounds command zoom and disables commands at their limits', () => {
         const { store } = createTestStore();
 

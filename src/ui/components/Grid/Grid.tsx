@@ -1,5 +1,6 @@
 import React, { FC } from 'react';
-import { Camera, Grid as GridType } from 'src/app/types';
+import type { Camera } from 'src/app/types';
+import type { UI } from 'src/ui/types';
 
 import styles from './styles.css';
 
@@ -16,12 +17,49 @@ function getGridPath(width: number, height: number) {
 export interface Props {
     id: string;
     camera: Camera;
-    grid: GridType;
+    grid: UI['grid'];
 }
 
 export const Grid: FC<Props> = ({ id, grid, camera }) => {
     const smallGridHeight = grid.height * camera.scale;
     const smallGridWidth = grid.width * camera.scale;
+    // Pattern ids must be unique per instance: the main canvas and the minimap
+    // both render a grid in the same document, and a duplicate id would make one
+    // `url(#…)` reference resolve to the other instance's pattern — so panning
+    // the live-camera canvas would drag the static minimap grid.
+    const smallGridId = `${id}-small`;
+    const gridId = `${id}-grid`;
+
+    if (!grid.lines) {
+        // Keep dots on grid intersections and thin them out as the user zooms out.
+        const stride = Math.max(1, Math.ceil(12 / Math.min(smallGridHeight, smallGridWidth)));
+        const width = smallGridWidth * stride;
+        const height = smallGridHeight * stride;
+
+        return (
+            <g>
+                <defs>
+                    <pattern
+                        id={gridId}
+                        width={width}
+                        height={height}
+                        patternUnits="userSpaceOnUse"
+                        patternTransform={`translate(${camera.position.x - width / 2}, ${camera.position.y - height / 2})`}
+                    >
+                        <circle
+                            cx={width / 2}
+                            cy={height / 2}
+                            r={0.9}
+                            fill="currentColor"
+                            opacity={0.22}
+                        />
+                    </pattern>
+                </defs>
+                <rect className={styles.grid} fill={`url(#${gridId})`} />
+            </g>
+        );
+    }
+
     const smallGridPath = getGridPath(smallGridWidth, smallGridHeight);
     const gridHeight = grid.height * grid.factor * camera.scale;
     const gridWidth = grid.width * grid.factor * camera.scale;
@@ -29,13 +67,6 @@ export const Grid: FC<Props> = ({ id, grid, camera }) => {
     // The large tiles start half a tile before canvas 0, so their middle lines
     // land on canvas 0 and every large step from it.
     const transform = `translate(${camera.position.x - gridWidth / 2}, ${camera.position.y - gridHeight / 2})`;
-
-    // Pattern ids must be unique per instance: the main canvas and the minimap
-    // both render a grid in the same document, and a duplicate id would make one
-    // `url(#…)` reference resolve to the other instance's pattern — so panning
-    // the live-camera canvas would drag the static minimap grid.
-    const smallGridId = `${id}-small`;
-    const gridId = `${id}-grid`;
 
     return (
         <g>
