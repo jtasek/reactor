@@ -113,7 +113,7 @@ test('Documents header accommodates long document names and signed-out actions',
     await page.setViewportSize({ width: 701, height: 900 });
     await openPage(page, '/documents', false, true);
     await expectReadableHeader(page);
-    await expect(page.getByRole('link', { name: /^Back to A very long/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Canvas, back to A very long/ })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
 });
 

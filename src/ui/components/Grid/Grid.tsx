@@ -1,5 +1,6 @@
 import React, { FC } from 'react';
-import { Camera, Grid as GridType } from 'src/app/types';
+import type { Camera } from 'src/app/types';
+import type { UI } from 'src/ui/types';
 
 import styles from './styles.css';
 
@@ -16,41 +17,54 @@ function getGridPath(width: number, height: number) {
 export interface Props {
     id: string;
     camera: Camera;
-    grid: GridType;
+    grid: UI['grid'];
 }
+
+const DOT_MIN_SPACING_PX = 12;
+const DOT_RADIUS = 0.9;
+const DOT_OPACITY = 0.22;
 
 export const Grid: FC<Props> = ({ id, grid, camera }) => {
     const smallGridHeight = grid.height * camera.scale;
     const smallGridWidth = grid.width * camera.scale;
-    const smallGridPath = getGridPath(smallGridWidth, smallGridHeight);
-    const gridHeight = grid.height * grid.factor * camera.scale;
-    const gridWidth = grid.width * grid.factor * camera.scale;
-    const gridPath = getGridPath(gridWidth, gridHeight);
-    // The large tiles start half a tile before canvas 0, so their middle lines
-    // land on canvas 0 and every large step from it.
-    const transform = `translate(${camera.position.x - gridWidth / 2}, ${camera.position.y - gridHeight / 2})`;
 
-    // Pattern ids must be unique per instance: the main canvas and the minimap
-    // both render a grid in the same document, and a duplicate id would make one
-    // `url(#…)` reference resolve to the other instance's pattern — so panning
-    // the live-camera canvas would drag the static minimap grid.
-    const smallGridId = `${id}-small`;
+    if (smallGridWidth <= 0 || smallGridHeight <= 0) {
+        return null;
+    }
+
+    // Thin dots at low zoom while keeping them on grid intersections.
+    const stride = grid.lines
+        ? grid.factor
+        : Math.ceil(DOT_MIN_SPACING_PX / Math.min(smallGridHeight, smallGridWidth));
+    const gridWidth = smallGridWidth * stride;
+    const gridHeight = smallGridHeight * stride;
+
+    // Pattern ids must be unique per instance (canvas vs minimap) so `url(#…)`
+    // references never resolve to the other instance's pattern.
     const gridId = `${id}-grid`;
+    const smallGridId = grid.lines ? `${id}-small` : '';
+
+    // Center both patterns on the canvas origin so they line up with rulers.
+    const transform = `translate(${camera.position.x - gridWidth / 2}, ${camera.position.y - gridHeight / 2})`;
 
     return (
         <g>
             <defs>
-                {/* Offset so the small lines meet the large tile's middle lines too. */}
-                <pattern
-                    id={smallGridId}
-                    x={(gridWidth - smallGridWidth) / 2}
-                    y={(gridHeight - smallGridHeight) / 2}
-                    width={smallGridWidth}
-                    height={smallGridHeight}
-                    patternUnits="userSpaceOnUse"
-                >
-                    <path d={smallGridPath} className={styles['grid-lines-small']} />
-                </pattern>
+                {grid.lines && (
+                    <pattern
+                        id={smallGridId}
+                        x={(gridWidth - smallGridWidth) / 2}
+                        y={(gridHeight - smallGridHeight) / 2}
+                        width={smallGridWidth}
+                        height={smallGridHeight}
+                        patternUnits="userSpaceOnUse"
+                    >
+                        <path
+                            d={getGridPath(smallGridWidth, smallGridHeight)}
+                            className={styles['grid-lines-small']}
+                        />
+                    </pattern>
+                )}
                 <pattern
                     id={gridId}
                     width={gridWidth}
@@ -58,8 +72,27 @@ export const Grid: FC<Props> = ({ id, grid, camera }) => {
                     patternUnits="userSpaceOnUse"
                     patternTransform={transform}
                 >
-                    <rect width={gridWidth} height={gridHeight} fill={`url(#${smallGridId})`} />
-                    <path d={gridPath} className={styles['grid-lines-large']} />
+                    {grid.lines ? (
+                        <>
+                            <rect
+                                width={gridWidth}
+                                height={gridHeight}
+                                fill={`url(#${smallGridId})`}
+                            />
+                            <path
+                                d={getGridPath(gridWidth, gridHeight)}
+                                className={styles['grid-lines-large']}
+                            />
+                        </>
+                    ) : (
+                        <circle
+                            cx={gridWidth / 2}
+                            cy={gridHeight / 2}
+                            r={DOT_RADIUS}
+                            fill="currentColor"
+                            opacity={DOT_OPACITY}
+                        />
+                    )}
                 </pattern>
             </defs>
             <rect className={styles.grid} fill={`url(#${gridId})`} />

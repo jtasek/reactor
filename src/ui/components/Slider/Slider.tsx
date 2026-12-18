@@ -4,7 +4,9 @@ import styles from './styles.css';
 export interface Props {
     min: number;
     max: number;
-    step: number;
+    step: number | 'any';
+    onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
+    valueText?: string;
     value: number;
     onChange: (value: number) => void;
     /** Its accessible name, where no label element names it. */
@@ -12,7 +14,17 @@ export interface Props {
     disabled?: boolean;
 }
 
-export const Slider: FC<Props> = ({ min, max, step, value, onChange, label, disabled }) => {
+export const Slider: FC<Props> = ({
+    min,
+    max,
+    step,
+    value,
+    onChange,
+    label,
+    disabled,
+    onKeyDown,
+    valueText
+}) => {
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         e.preventDefault();
         const newValue = parseFloat(e.target.value);
@@ -26,6 +38,8 @@ export const Slider: FC<Props> = ({ min, max, step, value, onChange, label, disa
             <input
                 type="range"
                 aria-label={label}
+                aria-valuetext={valueText}
+                onKeyDown={onKeyDown}
                 disabled={disabled}
                 min={min}
                 max={max}

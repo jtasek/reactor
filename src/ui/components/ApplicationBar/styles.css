@@ -33,10 +33,14 @@
     width: 40px;
 }
 
-.button:hover,
-.button[aria-pressed='true'] {
-    background: var(--control-background-active);
+.button:hover {
+    background: var(--control-hover-background);
     color: var(--text-color-hover);
+}
+
+.button[aria-pressed='true'] {
+    background: var(--control-selected-background);
+    color: var(--control-selected-color);
 }
 
 .button:focus-visible {

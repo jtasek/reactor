@@ -1,49 +1,119 @@
 .statusBar {
-  align-items: stretch;
-  backdrop-filter: var(--glass-filter);
-  background-color: var(--glass-background);
-  bottom: 0;
-  box-shadow: var(--shadow-sm);
-  box-sizing: border-box;
-  color: var(--text-secondary-color);
-  display: flex;
-  font-size: var(--font-size-callout);
-  flex-direction: row;
-  gap: 16px;
-  height: 25px;
-  line-height: 25px;
-  padding: 0 10px;
-  position: fixed;
-  user-select: none;
-  width: 100%;
-  z-index: 100;
+    align-items: stretch;
+    backdrop-filter: var(--glass-filter);
+    background-color: var(--glass-background);
+    bottom: 0;
+    box-shadow: var(--shadow-sm);
+    box-sizing: border-box;
+    color: var(--text-secondary-color);
+    display: flex;
+    font-size: var(--font-size-callout);
+    flex-direction: row;
+    gap: 16px;
+    height: var(--dock-bottom-inset);
+    line-height: var(--dock-bottom-inset);
+    padding: 0 10px;
+    position: fixed;
+    user-select: none;
+    width: 100%;
+    z-index: 100;
 }
 
 .statusBarSlot {
-  white-space: nowrap;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.statusBarSlot:last-child {
-  margin-left: auto;
-  width: 250px;
+.statusBar .statusBarSlot:last-child {
+    margin-left: auto;
+    flex: 0 1 auto;
 }
 
 .template {
-  align-items: center;
-  background: color-mix(in srgb, var(--selection-color) 10%, transparent);
-  border-radius: var(--radius-full);
-  color: var(--selection-color);
-  display: inline-flex;
-  gap: 4px;
-  line-height: 18px;
-  margin-left: 8px;
-  padding: 0 7px 0 6px;
-  vertical-align: 1px;
+    align-items: center;
+    background: color-mix(in srgb, var(--selection-color) 10%, transparent);
+    border-radius: var(--radius-full);
+    color: var(--selection-color);
+    display: inline-flex;
+    gap: 4px;
+    line-height: 18px;
+    margin-left: 8px;
+    padding: 0 7px 0 6px;
+    vertical-align: 1px;
 }
 
 .accountLink {
-  align-items: center;
-  display: inline-flex;
-  gap: 6px;
-  vertical-align: top;
+    align-items: center;
+    display: inline-flex;
+    gap: 6px;
+    vertical-align: top;
+}
+
+.pill {
+    display: flex;
+    position: fixed;
+    right: var(--panel-gap);
+    bottom: calc(var(--dock-bottom-inset) + var(--panel-gap));
+    z-index: 101;
+    background: var(--glass-background);
+    backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow-sm);
+    border-radius: var(--radius-full);
+    padding: 4px;
+    color: var(--text-color);
+    font-size: var(--font-size-body);
+    font-variant-numeric: tabular-nums;
+}
+
+.zoom:disabled,
+.presets button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.pill button:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+}
+
+.zoom,
+.presets button {
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-full);
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+    padding: 6px 9px;
+}
+
+.zoom {
+    align-items: center;
+    display: flex;
+    min-height: 34px;
+    gap: 3px;
+}
+
+.zoom:enabled:hover,
+.presets button:enabled:hover {
+    background: var(--control-hover-background);
+}
+
+.presets {
+    background: var(--surface);
+    color: var(--text-color);
+    border: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: 14px;
+    margin: 0;
+    inset: auto var(--panel-gap) calc(var(--dock-bottom-inset) + 2 * var(--panel-gap) + 42px) auto;
+    width: min(288px, 95vw);
+    box-sizing: border-box;
+}
+
+.presetActions {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
 }

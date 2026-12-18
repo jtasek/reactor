@@ -10,16 +10,7 @@ import React, {
 } from 'react';
 import type { Document, DocumentsLayout } from 'src/app/types';
 import type { TagTone } from 'src/app/tagTones';
-import {
-    ArrowLeft,
-    ArrowUpDown,
-    ChevronDown,
-    LayoutGrid,
-    List,
-    Search,
-    Trash2,
-    X
-} from 'lucide-react';
+import { ArrowLeft, ChevronDown, LayoutGrid, List, Search, Trash2, X } from 'lucide-react';
 import { useActions, useAppState } from 'src/app/hooks';
 import {
     RECENTLY_DELETED_DAYS,
@@ -189,6 +180,7 @@ export const DocumentList: FC<Props> = ({
             )}
             <DocumentsBar
                 title={showDeleted ? 'Recently Deleted' : 'Documents'}
+                count={visibleDocuments.length}
                 onTemplates={() => setTemplatesOpen(true)}
                 onCreate={onCreate}
             />
@@ -219,7 +211,6 @@ export const DocumentList: FC<Props> = ({
                         aria-expanded={sortMenu}
                         onClick={() => setSortMenu(!sortMenu)}
                     >
-                        <ArrowUpDown size={16} strokeWidth={1.5} aria-hidden="true" />
                         {sortLabel}
                         <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
                     </button>

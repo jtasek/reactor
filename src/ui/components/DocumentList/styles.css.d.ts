@@ -1,6 +1,7 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
     account: string;
+    actions: string;
     badge: string;
     browseControls: string;
     card: string;
@@ -8,6 +9,7 @@ declare namespace StylesCssNamespace {
     cardTitle: string;
     changeOutline: string;
     clearFilters: string;
+    count: string;
     current: string;
     deletedLink: string;
     deletedName: string;
@@ -15,6 +17,8 @@ declare namespace StylesCssNamespace {
     empty: string;
     filterSummary: string;
     grid: string;
+    header: string;
+    heading: string;
     hidden: string;
     iconButton: string;
     layoutToggle: string;
@@ -22,6 +26,7 @@ declare namespace StylesCssNamespace {
     more: string;
     nameButton: string;
     nameInput: string;
+    navigation: string;
     panel: string;
     search: string;
     sort: string;

@@ -1,44 +1,51 @@
 import React, { FC } from 'react';
-import { Plus } from 'lucide-react';
+import { ArrowLeft, PanelsTopLeft, Plus } from 'lucide-react';
 import { useAccount, useCurrentDocument } from 'src/app/hooks';
-import { PageBar, pageBarStyles } from '../PageBar';
+import { Button } from '../Controls';
 import { AccountInfo } from '../StatusBar';
 import styles from './styles.css';
 
-/** Leads back to the open document; holds who is signed in and the ways to start a document. */
-export const DocumentsBar: FC<{ title: string; onTemplates: () => void; onCreate: () => void }> = ({
-    title,
-    onTemplates,
-    onCreate
-}) => {
+interface Props {
+    title: string;
+    count: number;
+    onTemplates: () => void;
+    onCreate: () => void;
+}
+
+export const DocumentsBar: FC<Props> = ({ title, count, onTemplates, onCreate }) => {
     const { name, deleted } = useCurrentDocument();
     const account = useAccount();
 
     return (
-        <PageBar
-            back={deleted ? undefined : { href: '/', label: name, ariaLabel: `Back to ${name}` }}
-            title={title}
-        >
-            {account.kind === 'signedIn' && (
-                <a className={pageBarStyles.action} href="/sharing">
-                    Sharing
-                </a>
-            )}
-            <span className={styles.account}>
-                <AccountInfo />
-            </span>
-            <button className={pageBarStyles.action} type="button" onClick={onTemplates}>
-                Templates
-            </button>
-            <button
-                className={pageBarStyles.primary}
-                type="button"
-                aria-label="New document"
-                onClick={onCreate}
-            >
-                <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
-                <span>New document</span>
-            </button>
-        </PageBar>
+        <header className={styles.header}>
+            <div className={styles.navigation}>
+                {!deleted && (
+                    <a href="/" title={name} aria-label={`Canvas, back to ${name}`}>
+                        <ArrowLeft size={18} strokeWidth={1.5} aria-hidden="true" />
+                        Canvas
+                    </a>
+                )}
+                <div className={styles.account}>
+                    {account.kind === 'signedIn' && <a href="/sharing">Sharing</a>}
+                    <AccountInfo />
+                </div>
+            </div>
+            <div className={styles.heading}>
+                <h1>{title}</h1>
+                <span className={styles.count} aria-hidden="true">
+                    {count}
+                </span>
+                <div className={styles.actions}>
+                    <Button onClick={onTemplates}>
+                        <PanelsTopLeft size={16} strokeWidth={1.5} aria-hidden="true" />
+                        Templates
+                    </Button>
+                    <Button kind="primary" aria-label="New document" onClick={onCreate}>
+                        <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
+                        <span>New document</span>
+                    </Button>
+                </div>
+            </div>
+        </header>
     );
 };

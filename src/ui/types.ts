@@ -15,6 +15,7 @@ export interface UI {
     documentInfo: Control;
     explorer: Control;
     grid: Control & {
+        lines?: boolean;
         factor: number;
         height: number;
         width: number;

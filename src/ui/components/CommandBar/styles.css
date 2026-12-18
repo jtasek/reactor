@@ -1,9 +1,7 @@
 .container {
-    --command-bar-edge: 10px;
-    --command-bar-left: 350px;
-    --command-bar-right: calc(var(--control-width) + 2 * var(--command-bar-edge));
+    --command-inset: calc(var(--application-bar-space) + var(--dock-side-width) + var(--panel-gap));
     --command-bar-top: 10px;
-    --command-bar-row-height: calc(var(--command-icon-size) + 4 * var(--command-button-spacing));
+    --command-bar-row-height: calc(var(--command-button-size) + 2 * var(--command-button-spacing));
     --command-icon-size: 1.125rem;
     --command-button-size: 2rem;
     --command-button-spacing: 0.125rem;
@@ -14,11 +12,12 @@
     color: var(--text-color);
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     font-size: var(--font-size-callout);
     box-sizing: border-box;
-    left: var(--command-bar-left);
-    max-width: calc(100vw - var(--command-bar-right) - var(--command-bar-left));
+    inset-inline: 0;
+    margin-inline: auto;
+    max-width: calc(100vw - 2 * var(--command-inset));
     position: fixed;
     width: max-content;
     top: calc(var(--command-bar-top) + var(--ruler-size, 0px));
@@ -27,10 +26,9 @@
     z-index: 100;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 880px) {
     .container {
-        --command-bar-left: var(--application-bar-space);
-        --command-bar-right: var(--dock-side-width);
+        --command-inset: calc(var(--application-bar-space) + var(--ruler-size, 0px));
     }
 }
 
@@ -41,7 +39,8 @@
     box-shadow: var(--shadow-sm);
     display: flex;
     max-width: 100%;
-    padding: 0.125rem;
+    box-sizing: border-box;
+    padding: 4px;
     width: max-content;
 }
 
@@ -169,51 +168,50 @@
 }
 
 .commandBarButton {
-    align-items: center;
-    border-radius: var(--radius-sm);
-    display: flex;
-    flex: 0 0 auto;
-    flex-direction: column;
-    justify-items: center;
+    border-radius: var(--radius-md);
+    flex: none;
     margin: var(--command-button-spacing);
-    min-width: var(--command-button-size);
-    padding: var(--command-button-spacing);
-    white-space: nowrap;
-    transition: opacity 0.5s ease-in-out;
-}
-
-.commandBarButton:hover {
-    background-color: var(--control-hover-background);
 }
 
 .commandBarButton button {
     align-items: center;
-    display: flex;
-    flex-direction: column;
-    background: none;
+    background: transparent;
     border: 0;
+    border-radius: inherit;
     color: inherit;
     cursor: pointer;
+    display: flex;
     font: inherit;
+    height: var(--command-button-size);
+    justify-content: center;
     padding: 0;
+    width: var(--command-button-size);
+}
+
+.commandBarButton button:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+}
+
+.commandBarButton button:enabled:hover,
+.commandBarButton button[aria-expanded='true'] {
+    background-color: var(--control-hover-background);
+    color: var(--text-color-hover);
 }
 
 .delimiter {
-    border: 1px solid var(--control-delimiter);
+    width: 1px;
+    flex: none;
+    background: var(--hairline-color);
     margin: 4px 5px;
 }
 
-.commandBarButton[data-on] {
+.commandBarButton button:enabled[aria-pressed='true'] {
     background-color: var(--control-selected-background);
     color: var(--control-selected-color);
 }
 
 .commandBarButton button:disabled {
-    cursor: default;
-}
-
-.commandBarButton[data-disabled='true'] {
     background-color: var(--control-background-disabled);
     cursor: default;
-    text-decoration: none;
+    opacity: 0.4;
 }

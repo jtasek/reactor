@@ -47,3 +47,7 @@ export const toggleApplicationSection: ActionWithParam<'explorer' | 'components'
     state.ui.components.visible = false;
     state.ui[section].visible = !visible;
 };
+
+export const toggleGridLines: Action = ({ state }) => {
+    state.ui.grid.lines = !state.ui.grid.lines;
+};

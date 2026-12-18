@@ -11,7 +11,8 @@ test('slider zoom preserves a panned camera position', async ({ page }) => {
     await page.mouse.wheel(40, 80);
     await expect(camera).toHaveAttribute('transform', 'translate(-40,-80) scale(1)');
 
-    await page.locator('input[type="range"]').focus();
+    await page.getByRole('button', { name: 'Zoom 100%' }).click();
+    await page.getByRole('slider', { name: 'Zoom level' }).focus();
     await page.keyboard.press('ArrowRight');
 
     await expect(camera).toHaveAttribute('transform', 'translate(-40,-80) scale(1.1)');

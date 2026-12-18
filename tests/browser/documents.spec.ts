@@ -298,6 +298,8 @@ test('document cards show the preview, then the title and date, and switch to a 
     const card = rows(page).filter({ has: button(page, 'Open Interface kit') });
     const preview = card.getByRole('img', { name: 'Preview of Interface kit' });
     const name = card.getByRole('button', { name: 'Open Interface kit', exact: true });
+    await expect(button(page, 'Actions for Interface kit')).toHaveCSS('opacity', '1');
+
     const cardPreview = await preview.boundingBox();
     const title = await name.boundingBox();
     const date = await card.locator('time').boundingBox();
@@ -340,7 +342,7 @@ test('documents sort by name and the bar leads back to the open document', async
         'Mobile onboarding'
     ]);
 
-    await page.getByRole('link', { name: 'Back to Interface kit', exact: true }).click();
+    await page.getByRole('link', { name: 'Canvas, back to Interface kit', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
 });
 

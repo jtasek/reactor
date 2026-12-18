@@ -23,8 +23,6 @@ export const CommandBarButton: FC<Props> = ({ command, wrapped, onHover, onFocus
             className={styles.commandBarButton}
             data-command={command.id}
             data-wrapped={wrapped || undefined}
-            data-disabled={!enabled}
-            data-on={on || undefined}
             onMouseEnter={() => onHover(command)}
         >
             <button

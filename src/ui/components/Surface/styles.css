@@ -1,5 +1,5 @@
 .surface {
-  background-color: var(--canvas);
+  background-color: var(--documents-background);
   color: var(--canvas-dark);
   /*cursor: none;*/
   /* height: 100%; */

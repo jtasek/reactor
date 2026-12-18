@@ -123,25 +123,25 @@ const SLOTS: { name: string; Content: FC; debug?: boolean }[] = [
     { name: 'selection', Content: SelectionInfo, debug: true },
     { name: 'keyboard', Content: KeyboardInfo, debug: true },
     { name: 'mouse', Content: MouseInfo, debug: true },
-    { name: 'camera', Content: CameraInfo, debug: true },
-    { name: 'tools', Content: ZoomSlider }
+    { name: 'camera', Content: CameraInfo, debug: true }
 ];
 
 export const StatusBarContainer: FC = () => {
     const { statusBar } = useControls();
     const debugMode = useDebugMode();
 
-    if (!statusBar.visible) {
-        return null;
-    }
-
     return (
-        <StatusBar>
-            {SLOTS.filter(({ debug }) => debugMode || !debug).map(({ name, Content }) => (
-                <StatusBarSlot key={name} name={name}>
-                    <Content />
-                </StatusBarSlot>
-            ))}
-        </StatusBar>
+        <>
+            {statusBar.visible && (
+                <StatusBar>
+                    {SLOTS.filter(({ debug }) => debugMode || !debug).map(({ name, Content }) => (
+                        <StatusBarSlot key={name} name={name}>
+                            <Content />
+                        </StatusBarSlot>
+                    ))}
+                </StatusBar>
+            )}
+            <ZoomSlider />
+        </>
     );
 };
