@@ -20,7 +20,7 @@ export const DocumentsBar: FC<Props> = ({ title, count, onTemplates, onCreate })
         <header className={styles.header}>
             <div className={styles.navigation}>
                 {!deleted && (
-                    <a href="/" title={name} aria-label={`Back to ${name}`}>
+                    <a href="/" title={name} aria-label={`Canvas, back to ${name}`}>
                         <ArrowLeft size={18} strokeWidth={1.5} aria-hidden="true" />
                         Canvas
                     </a>

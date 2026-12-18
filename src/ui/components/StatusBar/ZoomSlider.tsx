@@ -11,7 +11,7 @@ import {
     useEffects,
     useGestureInProgress
 } from 'src/app/hooks';
-import { MAX_SCALE, MIN_SCALE, ZOOM_STEP } from 'src/app/camera';
+import { MAX_SCALE, MIN_SCALE } from 'src/app/camera';
 
 import { fitCanvas } from '../PanelLayout/fitCanvas';
 import { STATUS_BAR_STYLE } from '../PanelLayout/geometry';
@@ -31,6 +31,21 @@ export const ZoomSlider: FC = () => {
 
     const percent = Math.round(scale * 100);
     const closePopup = () => popup.current?.hidePopover?.();
+
+    // Presets and Fit can land between the keyboard's ten-percentage-point steps.
+    const stepZoom = (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
+            event.preventDefault();
+            tools.zoomIn();
+
+            return;
+        }
+
+        if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') {
+            event.preventDefault();
+            tools.zoomOut();
+        }
+    };
 
     const fit = () => {
         closePopup();
@@ -100,7 +115,9 @@ export const ZoomSlider: FC = () => {
                     label="Zoom level"
                     min={MIN_SCALE}
                     max={MAX_SCALE}
-                    step={ZOOM_STEP}
+                    step="any"
+                    valueText={`${percent}%`}
+                    onKeyDown={stepZoom}
                     value={scale}
                     onChange={(nextScale: number) => tools.zoom({ scale: nextScale })}
                 />

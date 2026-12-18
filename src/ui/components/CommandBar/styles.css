@@ -171,7 +171,6 @@
     border-radius: var(--radius-md);
     flex: none;
     margin: var(--command-button-spacing);
-    transition: opacity 0.5s ease-in-out;
 }
 
 .commandBarButton button {
@@ -206,17 +205,13 @@
     margin: 4px 5px;
 }
 
-.commandBarButton[data-on] button:enabled {
+.commandBarButton button:enabled[aria-pressed='true'] {
     background-color: var(--control-selected-background);
     color: var(--control-selected-color);
 }
 
 .commandBarButton button:disabled {
-    cursor: default;
-}
-
-.commandBarButton[data-disabled='true'] {
     background-color: var(--control-background-disabled);
     cursor: default;
-    text-decoration: none;
+    opacity: 0.4;
 }

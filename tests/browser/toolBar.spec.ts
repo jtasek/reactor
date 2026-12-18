@@ -57,6 +57,20 @@ test('the zoom menu keeps both grid styles available', async ({ page }) => {
     await expect(page.locator('#camera')).toHaveAttribute('transform', /scale\(0\.5\)/);
 });
 
+test('the zoom slider preserves a preset between keyboard steps', async ({ page }) => {
+    await openEditor(page);
+    await page.getByRole('button', { name: 'Zoom 100%' }).click();
+    await page.getByRole('button', { name: '25%', exact: true }).click();
+    await page.getByRole('button', { name: 'Zoom 25%' }).click();
+
+    const slider = page.getByRole('slider', { name: 'Zoom level' });
+
+    await expect(slider).toHaveValue('0.25');
+    await slider.press('ArrowRight');
+    await expect(slider).toHaveValue('0.35');
+    await expect(page.getByRole('button', { name: 'Zoom 35%' })).toBeVisible();
+});
+
 test('Fit keeps artwork between docked panels and zoom clear of drawing tools', async ({
     page
 }) => {

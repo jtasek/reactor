@@ -94,6 +94,7 @@ test('each command button carries its own description, and a disabled one looks 
     // Nothing is selected, so Clone cannot run and does not look clickable.
     await expect(clone).toBeDisabled();
     await expect(clone).toHaveCSS('cursor', 'default');
+    await expect(clone).not.toHaveCSS('opacity', '1');
 });
 
 test('the command bar fits its buttons and the description is a separate panel', async ({

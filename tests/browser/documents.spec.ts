@@ -342,7 +342,7 @@ test('documents sort by name and the bar leads back to the open document', async
         'Mobile onboarding'
     ]);
 
-    await page.getByRole('link', { name: 'Back to Interface kit', exact: true }).click();
+    await page.getByRole('link', { name: 'Canvas, back to Interface kit', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
 });
 
