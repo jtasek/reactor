@@ -250,11 +250,6 @@ export const DocumentCard: FC<Props> = ({
             </div>
             <div className={styles.cardInfo}>
                 <div className={styles.cardTitle}>
-                    {current && (
-                        <span className={styles.current} title="Open now">
-                            <span className={styles.hidden}>Current</span>
-                        </span>
-                    )}
                     {deleted ? (
                         <span className={styles.deletedName}>{document.name}</span>
                     ) : editingName ? (
@@ -300,6 +295,12 @@ export const DocumentCard: FC<Props> = ({
                             ? edited.toLowerCase()
                             : edited}
                     </time>
+                    {current && (
+                        <>
+                            <span aria-hidden="true">·</span>
+                            <span className={styles.current}>Current</span>
+                        </>
+                    )}
                     {deleted && (
                         <>
                             <span aria-hidden="true">·</span>
