@@ -1,5 +1,10 @@
 import type { Size } from 'src/app/types';
-import { APPLICATION_BAR_SPACE_PX, COMMAND_BAR_SPACE_PX, TOOL_BAR_SPACE_PX } from './geometry';
+import {
+    APPLICATION_BAR_SPACE_PX,
+    COMMAND_BAR_SPACE_PX,
+    STATUS_BAR_HEIGHT_PX,
+    TOOL_BAR_SPACE_PX
+} from './geometry';
 
 interface ViewportRect {
     left: number;
@@ -9,7 +14,8 @@ interface ViewportRect {
 }
 
 const FIT_PADDING_PX = 24;
-const BOTTOM_BAR_CLEARANCE_PX = 84;
+const BOTTOM_BAR_MARGIN_PX = 3;
+const BOTTOM_BAR_CLEARANCE_PX = STATUS_BAR_HEIGHT_PX + TOOL_BAR_SPACE_PX + BOTTOM_BAR_MARGIN_PX;
 
 function getPanelRects(selector: string): DOMRect[] {
     return Array.from(document.querySelectorAll(`${selector} > [data-panel]`), (panel) =>

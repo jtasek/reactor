@@ -38,8 +38,11 @@ export const Grid: FC<Props> = ({ id, grid, camera }) => {
         : Math.ceil(DOT_MIN_SPACING_PX / Math.min(smallGridHeight, smallGridWidth));
     const gridWidth = smallGridWidth * stride;
     const gridHeight = smallGridHeight * stride;
-    const smallGridId = `${id}-small`;
+
+    // Pattern ids must be unique per instance (canvas vs minimap) so `url(#…)`
+    // references never resolve to the other instance's pattern.
     const gridId = `${id}-grid`;
+    const smallGridId = grid.lines ? `${id}-small` : '';
 
     // Center both patterns on the canvas origin so they line up with rulers.
     const transform = `translate(${camera.position.x - gridWidth / 2}, ${camera.position.y - gridHeight / 2})`;
