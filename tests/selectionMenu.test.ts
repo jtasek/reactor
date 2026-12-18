@@ -1,5 +1,5 @@
 import { selectionExtent } from 'src/app/membership';
-import { placeSelectionMenu } from 'src/app/selectionMenu';
+import { selectionMenuShown, selectionButtons } from 'src/app/selectionMenu';
 import type { Box, ShapeInput } from 'src/app/types';
 import { createTestStore } from './support/store';
 
@@ -18,7 +18,6 @@ const box = (left: number, top: number, width: number, height: number): Box => (
 });
 
 const camera = { position: { x: 0, y: 0 }, scale: 1 };
-const away = { current: { x: 900, y: 900 }, inside: true };
 
 describe('the box around the selection', () => {
     it('is none without a selection, and holds every selected shape as drawn', () => {
@@ -51,40 +50,62 @@ describe('the box around the selection', () => {
 });
 
 describe('the selection’s menu', () => {
-    it('sits above the box’s top left corner, where the camera draws it', () => {
-        expect(placeSelectionMenu(box(100, 100, 200, 100), camera, away)).toMatchObject({
-            left: 100,
-            bottom: 62,
-            below: false
-        });
-        expect(
-            placeSelectionMenu(
-                box(100, 100, 200, 100),
-                { position: { x: 50, y: 20 }, scale: 2 },
-                away
-            )
-        ).toMatchObject({ left: 250, bottom: 182 });
-    });
+    const viewport = { width: 800, height: 600 };
 
-    it('sits above the rotate handle of a box too narrow to leave it free', () => {
-        expect(placeSelectionMenu(box(100, 100, 40, 40), camera, away)).toMatchObject({
-            left: 100,
-            bottom: 62
+    it('follows the local corners at a fixed screen distance when zoomed', () => {
+        const frame = { box: box(100, 100, 200, 100), rotation: 0 };
+        const zoom = { position: { x: 50, y: 20 }, scale: 2 };
+
+        expect(selectionButtons(frame, zoom, viewport)).toEqual({
+            menu: { left: 656, top: 186 },
+            ai: { left: 656, top: 426 }
         });
     });
 
-    it('sits under the box when there is no room above', () => {
-        expect(placeSelectionMenu(box(100, 20, 200, 100), camera, away)).toMatchObject({
-            left: 100,
-            top: 158,
-            below: true
+    it('rotates both corner offsets with the shape', () => {
+        const frame = { box: box(100, 100, 200, 100), rotation: 90 };
+        const actions = selectionButtons(frame, camera, viewport);
+
+        expect(actions.menu.left).toBeCloseTo(256);
+        expect(actions.ai.left).toBeCloseTo(116);
+        expect(actions.menu.top).toBeCloseTo(256);
+        expect(actions.ai.top).toBeCloseTo(256);
+    });
+
+    it('flips both actions when just one corner would leave the window', () => {
+        const frame = { box: box(555, 100, 200, 100), rotation: 20 };
+        const actions = selectionButtons(frame, camera, viewport);
+
+        expect(actions.menu.left).toBeLessThan(555);
+        expect(actions.ai.left).toBeLessThan(555);
+    });
+
+    it('keeps separate buttons for tiny selections near the top', () => {
+        const frame = { box: box(100, 0, 10, 2), rotation: 0 };
+
+        expect(selectionButtons(frame, camera, viewport)).toEqual({
+            menu: { left: 116, top: 4 },
+            ai: { left: 116, top: 38 }
+        });
+    });
+
+    it('keeps the visible corner anchored when the other corner is offscreen', () => {
+        const frame = { box: box(100, -100, 200, 300), rotation: 0 };
+
+        expect(selectionButtons(frame, camera, viewport)).toEqual({
+            menu: { left: 306, top: 4 },
+            ai: { left: 306, top: 206 }
         });
     });
 
     it('is shown with the pointer over the box, on the canvas', () => {
         const shown = (x: number, y: number, inside = true) =>
-            placeSelectionMenu(box(100, 100, 200, 100), camera, { current: { x, y }, inside })
-                .shown;
+            selectionMenuShown(
+                box(100, 100, 200, 100),
+                camera,
+                { current: { x, y }, inside },
+                { left: 306, top: 66 }
+            );
 
         expect(shown(200, 150)).toBe(true);
         expect(shown(120, 95)).toBe(true);
@@ -94,16 +115,17 @@ describe('the selection’s menu', () => {
 
     it('stays shown on the pointer’s way from the box to it, but does not appear there', () => {
         const shown = (y: number, alreadyShown: boolean) =>
-            placeSelectionMenu(
+            selectionMenuShown(
                 box(100, 100, 200, 100),
                 camera,
-                { current: { x: 120, y }, inside: true },
+                { current: { x: 320, y }, inside: true },
+                { left: 306, top: 66 },
                 alreadyShown
-            ).shown;
+            );
 
         // Coming from elsewhere, the pointer presses what is drawn under the menu.
-        expect(shown(70, false)).toBe(false);
-        expect(shown(70, true)).toBe(true);
+        expect(shown(80, false)).toBe(false);
+        expect(shown(80, true)).toBe(true);
         expect(shown(0, true)).toBe(false);
     });
 });

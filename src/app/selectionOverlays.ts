@@ -1,19 +1,40 @@
 import type { Context } from './index';
-import type { Box, Document } from './types';
+import type { Box, Document, Size } from './types';
 import { hitTolerance } from './geometry';
-import { drawnBox, drawnExtent } from './membership';
+import { drawnBox, drawnExtent, selectionContainer, type GroupFrame } from './membership';
 import { componentScreenView, pointerDocument } from './screenViewEditing';
 import { isScreenSourceShape, screenOwners } from './screenViews';
-import { placeSelectionMenu } from './selectionMenu';
+import { selectionButtons } from './selectionMenu';
 import { topShapeAtPoint } from './spatialIndex';
-import { isShapeVisible } from './utils';
+import { renderedShape } from './frameLayout';
+import { getShapeBounds, isShapeVisible } from './utils';
 
 type State = Context['state'];
 
 export interface SelectionOverlay {
     document: Document;
     extent: Box;
+    frame: GroupFrame;
     viewId: string | null;
+}
+
+function selectionFrame(document: Document, extent: Box): GroupFrame {
+    const ids = document.selectedShapesIds;
+    const container = selectionContainer(document);
+
+    if (container) {
+        const frames = container.type === 'group' ? document.groupFrames : document.componentFrames;
+
+        return frames[container.id] ?? { box: extent, rotation: 0 };
+    }
+
+    if (ids.length === 1) {
+        const shape = renderedShape(document, ids[0]);
+
+        return { box: getShapeBounds(shape), rotation: shape.rotation ?? 0 };
+    }
+
+    return { box: extent, rotation: 0 };
 }
 
 /** Geometry for one selection in its editing context; never fall back to hidden source artwork. */
@@ -33,7 +54,12 @@ export function selectionOverlay(state: State): SelectionOverlay | null {
 
     if (!inScreen) {
         return document.selectionExtent
-            ? { document, extent: document.selectionExtent, viewId: null }
+            ? {
+                  document,
+                  extent: document.selectionExtent,
+                  frame: selectionFrame(document, document.selectionExtent),
+                  viewId: null
+              }
             : null;
     }
 
@@ -52,27 +78,25 @@ export function selectionOverlay(state: State): SelectionOverlay | null {
     const extent = drawnExtent(placed, ids);
 
     return extent
-        ? { document: { ...placed, selectionExtent: extent }, extent, viewId: address.viewId }
+        ? {
+              document: { ...placed, selectionExtent: extent },
+              extent,
+              frame: selectionFrame(placed, extent),
+              viewId: address.viewId
+          }
         : null;
 }
 
 export function selectionMenuPlacement(
     state: State,
-    alreadyShown: boolean,
+    viewport: Size,
     overlay = selectionOverlay(state)
 ) {
-    if (state.events.pointer.dragging) {
+    if (!overlay || state.events.pointer.dragging) {
         return null;
     }
 
-    return overlay
-        ? placeSelectionMenu(
-              overlay.extent,
-              state.currentDocument.camera,
-              state.events.pointer,
-              alreadyShown
-          )
-        : null;
+    return selectionButtons(overlay.frame, state.currentDocument.camera, viewport);
 }
 
 /** Alt measures compare artwork within the selected view, including rotated bounds. */

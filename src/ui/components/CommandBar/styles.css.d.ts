@@ -8,6 +8,7 @@ declare namespace StylesCssNamespace {
     container: string;
     delimiter: string;
     info: string;
+    selection: string;
     shortcut: string;
   }
 }

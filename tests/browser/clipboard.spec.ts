@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { drawRect, openEditor, pointer, shapes } from './support/editor';
+import {
+    clickCommand,
+    commandMenuItem,
+    drawRect,
+    openEditor,
+    pointer,
+    shapes
+} from './support/editor';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
@@ -104,20 +111,19 @@ test('the clipboard keys select the hidden field in an editor opened from the do
 test('the command bar and the command line copy, cut and paste', async ({ page }) => {
     await openEditor(page, ['Command Line']);
 
-    const copy = page.locator('button[title="Copy"]');
-    const cut = page.locator('button[title="Cut"]');
-    const paste = page.locator('button[title="Paste"]');
     const input = page.getByRole('combobox', { name: 'Command' });
 
-    await expect(copy).toBeDisabled();
+    await page.getByRole('button', { name: 'More commands', exact: true }).click();
+    await expect(commandMenuItem(page, 'Copy')).toBeDisabled();
+    await page.keyboard.press('Escape');
     await drawRect(page, { x: 100, y: 100 }, { x: 160, y: 140 });
 
-    await copy.click();
+    await clickCommand(page, 'Copy');
     await expect.poll(() => clipboardText(page)).toContain('reactor/shapes');
-    await paste.click();
+    await clickCommand(page, 'Paste');
     await expect(shapes(page)).toHaveCount(2);
 
-    await cut.click();
+    await clickCommand(page, 'Cut');
     await expect(shapes(page)).toHaveCount(1);
 
     await input.fill('paste');

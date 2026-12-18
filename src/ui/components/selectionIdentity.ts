@@ -1,4 +1,4 @@
-import { drawnExtent, shownShapesIds } from 'src/app/membership';
+import { drawnExtent, selectionContainer, shownShapesIds } from 'src/app/membership';
 import type { Box, Document } from 'src/app/types';
 import type { ObjectType } from './ObjectTypeSymbol';
 
@@ -13,34 +13,10 @@ export function selectionIdentity(
     document: Document,
     surfaceSelected = false
 ): SelectionIdentity | null {
-    const componentId = document.selectedComponentsIds[0];
+    const container = selectionContainer(document);
 
-    if (
-        document.selectedComponentsIds.length === 1 &&
-        document.components[componentId] &&
-        document.selectedShapesIds.every((id) =>
-            document.components[componentId].shapesIds.includes(id)
-        )
-    ) {
-        return {
-            type: 'component',
-            name: document.components[componentId].name,
-            extent: document.selectionExtent
-        };
-    }
-
-    const groupId = document.selectedGroupsIds[0];
-
-    if (
-        document.selectedGroupsIds.length === 1 &&
-        document.groups[groupId] &&
-        document.selectedShapesIds.every((id) => document.groups[groupId].shapesIds.includes(id))
-    ) {
-        return {
-            type: 'group',
-            name: document.groups[groupId].name,
-            extent: document.selectionExtent
-        };
+    if (container) {
+        return { type: container.type, name: container.name, extent: document.selectionExtent };
     }
 
     const layerId = document.selectedLayersIds[0];

@@ -1,3 +1,7 @@
+.actions {
+    display: contents;
+}
+
 .selectionMenu {
     display: block;
     opacity: 0;
@@ -5,6 +9,15 @@
     position: absolute;
     transition: opacity 150ms;
     z-index: 50;
+}
+
+.selectionMenu button {
+    color: var(--text-color);
+}
+
+.selectionMenu button:hover {
+    background: var(--surface);
+    color: var(--text-color-hover);
 }
 
 .selectionBadge {
@@ -44,7 +57,7 @@
     }
 }
 
-/* The button that opens the canvas bar, next to the selection. */
+.selectionMenu button,
 .selectionButton {
     align-items: center;
     background-color: var(--glass-background);
@@ -52,13 +65,17 @@
     border: 0;
     border-radius: 50%;
     box-shadow: var(--shadow-md);
-    color: var(--selection-color);
     cursor: pointer;
     display: inline-flex;
-    height: 28px;
+    height: var(--selection-button-size);
     justify-content: center;
+    padding: 0;
+    width: var(--selection-button-size);
+}
+
+.selectionButton {
+    color: var(--selection-color);
     position: absolute;
-    width: 28px;
     z-index: 51;
 }
 
@@ -67,6 +84,7 @@
     color: var(--on-selection-color);
 }
 
+.selectionMenu button:focus-visible,
 .selectionButton:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 2px;

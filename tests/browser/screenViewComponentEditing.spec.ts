@@ -205,10 +205,9 @@ test('Explorer child selection retains view focus and Escape returns to the orig
     await page.locator('svg#surface').focus();
     await page.keyboard.press('Escape');
     await expect(navigation).toHaveCount(0);
-    await expect(page.getByRole('toolbar', { name: 'Selection menu' }).locator('..')).toHaveCSS(
-        'left',
-        '520px'
-    );
+    await expect(
+        page.getByRole('button', { name: 'More selection actions' }).locator('..')
+    ).toHaveCSS('left', '646px');
 });
 
 async function openInstanceSource(page: Page, rotation = 0, stacked = false) {

@@ -16,7 +16,8 @@ test('command bar buttons act on the current selection', async ({ page }) => {
     const remove = bar.locator('button[title="Delete"]');
 
     // Nothing is selected yet, so neither command can run.
-    await expect(clone).toBeDisabled();
+    await expect(bar).toContainText('Canvas');
+    await expect(clone).toHaveCount(0);
 
     await drawRect(page, { x: 100, y: 100 }, { x: 150, y: 150 });
     await clone.click();
@@ -29,7 +30,11 @@ test('command bar buttons act on the current selection', async ({ page }) => {
 
     await expect(shapes(page)).toHaveCount(1);
     await expect(shapes(page).locator('rect[data-cy]')).toHaveAttribute('x', '100');
-    await expect(remove).toBeDisabled();
+    await expect(remove).toHaveCount(0);
+
+    await page.mouse.click(125, 125);
+    await expect(remove).toBeEnabled();
+    await expect(page.locator('[data-cy="command-info"]')).toBeHidden();
 });
 
 test('the command bar offers no commands that do nothing', async ({ page }) => {
@@ -46,6 +51,7 @@ test('icon commands show their name in a tooltip and their description below the
 }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await openEditor(page);
+    await drawRect(page, { x: 300, y: 200 }, { x: 360, y: 260 });
     const bar = page.getByRole('list', { name: 'Commands' });
     const clone = bar.getByRole('button', { name: 'Clone', exact: true });
     const info = page.locator('[data-cy="command-info"]');
@@ -72,8 +78,8 @@ test('icon commands show their name in a tooltip and their description below the
     await expect(info).toHaveText('');
     await expect(info).toBeHidden();
     expect((await bar.boundingBox())!.height).toBe(bounds.height);
-    await bar.getByRole('button', { name: 'Reset document', exact: true }).focus();
-    await expect(info).toHaveText('Remove all content from the current document');
+    await bar.getByRole('button', { name: 'Delete', exact: true }).focus();
+    await expect(info).toHaveText('Delete selected shapes or guidesDelete');
 });
 
 test('each command button carries its own description, and a disabled one looks it', async ({
@@ -82,19 +88,19 @@ test('each command button carries its own description, and a disabled one looks 
     await openEditor(page);
 
     const bar = page.getByRole('list', { name: 'Commands' });
-    const clone = bar.getByRole('button', { name: 'Clone', exact: true });
-    const remove = bar.getByRole('button', { name: 'Delete', exact: true });
+    const redo = bar.getByRole('button', { name: 'Redo', exact: true });
+    const undo = bar.getByRole('button', { name: 'Undo', exact: true });
 
-    // With the pointer on Clone, the focused Delete is still described as itself.
-    await clone.locator('..').hover();
-    await remove.focus();
-    await expect(remove).toHaveAccessibleDescription('Delete selected shapes or guides');
+    // With the pointer on Redo, the focused Undo is still described as itself.
+    await redo.locator('..').hover();
+    await undo.focus();
+    await expect(undo).toHaveAccessibleDescription('Undo your last change, leaving other people’s');
     await expect(page.locator('[data-cy="command-info"]')).toHaveAttribute('aria-hidden', 'true');
 
-    // Nothing is selected, so Clone cannot run and does not look clickable.
-    await expect(clone).toBeDisabled();
-    await expect(clone).toHaveCSS('cursor', 'default');
-    await expect(clone).not.toHaveCSS('opacity', '1');
+    // Nothing has been undone, so Redo cannot run and does not look clickable.
+    await expect(redo).toBeDisabled();
+    await expect(redo).toHaveCSS('cursor', 'default');
+    await expect(redo).not.toHaveCSS('opacity', '1');
 });
 
 test('the command bar fits its buttons and the description is a separate panel', async ({
@@ -102,6 +108,7 @@ test('the command bar fits its buttons and the description is a separate panel',
 }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await openEditor(page);
+    await drawRect(page, { x: 300, y: 200 }, { x: 360, y: 260 });
     const bar = page.getByRole('list', { name: 'Commands' });
     const bounds = (await bar.boundingBox())!;
     const last = (await bar.locator('li').last().boundingBox())!;
@@ -110,7 +117,7 @@ test('the command bar fits its buttons and the description is a separate panel',
     await expect(container).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     // A blur on the container would keep the description panel's own from reaching the canvas.
     await expect(container).toHaveCSS('backdrop-filter', 'none');
-    await expect(page.getByRole('button', { name: 'More commands' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'More commands' })).toBeVisible();
     await bar.getByRole('button', { name: 'Clone', exact: true }).locator('..').hover();
     const info = page.locator('[data-cy="command-info"]');
     expect((await info.boundingBox())!.y).toBeGreaterThan(bounds.y + bounds.height);
@@ -152,9 +159,10 @@ for (const width of [360, 700, 1280]) {
             expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width);
         }
 
-        // A wider window shows more of them, and one wide enough shows all.
+        // Secondary actions stay in More even on wide screens.
         await page.setViewportSize({ width: 1920, height: 720 });
-        await expect(more).toHaveCount(0);
+        await expect(more).toBeVisible();
+        await expect(commandBar.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
         await page.setViewportSize({ width, height: 720 });
         await expect(more).toBeVisible();
 
@@ -269,11 +277,13 @@ test('a selected group shows one box with handles, and turns as one', async ({ p
 test('the command bar keeps copy, cut and paste in a group of their own', async ({ page }) => {
     await openEditor(page);
 
+    await drawRect(page, { x: 300, y: 200 }, { x: 360, y: 260 });
+    await page.getByRole('button', { name: 'More commands', exact: true }).click();
     const items = await page
-        .locator('button[title="Copy"]')
-        .locator('xpath=ancestor::ul[1]/li')
+        .getByRole('menu', { name: 'More commands' })
+        .locator('button, [role="separator"]')
         .evaluateAll((elements) =>
-            elements.map((element) => element.querySelector('button')?.title ?? '|')
+            elements.map((element) => element.querySelector('span')?.textContent ?? '|')
         );
     const copy = items.indexOf('Copy');
 
@@ -619,7 +629,7 @@ test('a command that is on shows as pressed, on the bar and in More commands', a
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
 
-    await page.setViewportSize({ width: 900, height: 900 });
+    await page.setViewportSize({ width: 320, height: 900 });
     await expect(button).toBeHidden();
     await page.getByRole('button', { name: 'More commands', exact: true }).click();
     await expect(commandMenuItem(page, 'Highlight layer')).toHaveAttribute('aria-checked', 'true');

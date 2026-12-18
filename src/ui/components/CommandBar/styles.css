@@ -62,6 +62,35 @@
     visibility: hidden;
 }
 
+.selection {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    width: 116px;
+    height: var(--command-bar-row-height);
+    padding: 0 6px;
+    box-sizing: border-box;
+    font-weight: var(--font-weight-medium);
+}
+
+.selection svg {
+    flex: none;
+    color: var(--selection-color);
+}
+
+.selection span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 560px), (min-width: 881px) and (max-width: 1090px) {
+    .selection {
+        display: none;
+    }
+}
+
 .componentNavigation {
     align-items: center;
     backdrop-filter: var(--glass-filter);

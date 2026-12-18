@@ -1,55 +1,108 @@
-import type { Box, Camera, Point } from './types';
+import { HANDLE_RADIUS } from './geometry';
+import type { GroupFrame } from './membership';
+import type { Box, Camera, Point, Size } from './types';
+import { boxCenter, rotatePoint } from './utils';
 
-/** The menu's height and the width of its bar, in screen pixels. */
-const MENU_HEIGHT = 26;
-const MENU_WIDTH = 80;
-
-/** Clear the rotate handle, which can extend 24 pixels beyond any side of a turned box. */
-const GAP = 38;
-/** How far around the box and the menu the pointer still counts as over them. */
+export const SELECTION_BUTTON_SIZE = 28;
+const RADIUS = SELECTION_BUTTON_SIZE / 2;
+const HANDLE_CLEARANCE = 8;
+// Round outwards to keep at least 8px between the circular button and the 5px handle.
+const OFFSET = Math.ceil((RADIUS + HANDLE_RADIUS + HANDLE_CLEARANCE) / Math.SQRT2);
+const MARGIN = RADIUS + 4;
+const MIN_DISTANCE = 2 * RADIUS + 6;
 const REACH = 6;
 
-/** Whether the menu goes under a box whose top is at `top` on screen, for want of room above. */
-export const menuGoesBelow = (top: number) => top - GAP - MENU_HEIGHT < 0;
+function clampToAxis(value: number, limit: number) {
+    return Math.max(MARGIN, Math.min(value, limit));
+}
 
-export type SelectionMenuPlacement = { left: number; shown: boolean } & (
-    | { below: false; bottom: number }
-    | { below: true; top: number }
-);
+/** Clamp only the offscreen corner unless the buttons would collide. */
+function fitAxis(first: number, second: number, length: number) {
+    const limit = length - MARGIN;
+    const low = clampToAxis(Math.min(first, second), limit);
+    const high = clampToAxis(Math.max(first, second), limit);
+    const gap = Math.min(MIN_DISTANCE, Math.abs(second - first));
+    const start = Math.min(low, limit - gap) - RADIUS;
+    const end = Math.max(high - RADIUS, start + gap);
 
-/**
- * Where the selection's menu goes, in surface pixels: above the top left corner
- * of the selection's box, clear of its handles regardless of the toolbar's width,
- * or under the box without room above. The pointer over the box shows it; once
- * shown, it stays while the pointer is on its way to the menu, but a pointer
- * coming there from elsewhere presses what is drawn under the menu.
- */
-export function placeSelectionMenu(
+    return first < second ? [start, end] : [end, start];
+}
+
+function isNearAxis(
+    value: number,
+    min: number,
+    max: number,
+    button: number,
+    alreadyShown: boolean
+) {
+    const start = alreadyShown ? Math.min(min, button) : min;
+    const end = alreadyShown ? Math.max(max, button + 2 * RADIUS) : max;
+
+    return value >= start - REACH && value <= end + REACH;
+}
+
+/** Apply diagonal offsets in the shape's local axes at a constant screen distance. */
+export function selectionButtons({ box, rotation }: GroupFrame, camera: Camera, viewport: Size) {
+    const center = boxCenter(box);
+    const origin = {
+        x: center.x * camera.scale + camera.position.x,
+        y: center.y * camera.scale + camera.position.y
+    };
+    const dx = (box.width * camera.scale) / 2 + OFFSET;
+    const dy = (box.height * camera.scale) / 2 + OFFSET;
+
+    function edge(side: number) {
+        const x = origin.x + side * dx;
+        const menu = rotatePoint({ x, y: origin.y - dy }, origin, rotation);
+        const ai = rotatePoint({ x, y: origin.y + dy }, origin, rotation);
+        const overflow =
+            Math.max(0, MARGIN - Math.min(menu.x, ai.x)) +
+            Math.max(0, Math.max(menu.x, ai.x) + MARGIN - viewport.width) +
+            Math.max(0, MARGIN - Math.min(menu.y, ai.y)) +
+            Math.max(0, Math.max(menu.y, ai.y) + MARGIN - viewport.height);
+
+        return { menu, ai, overflow };
+    }
+
+    const right = edge(1);
+    const left = right.overflow ? edge(-1) : right;
+    const { menu, ai } = left.overflow < right.overflow ? left : right;
+    const [menuLeft, aiLeft] = fitAxis(menu.x, ai.x, viewport.width);
+    const [menuTop, aiTop] = fitAxis(menu.y, ai.y, viewport.height);
+
+    return { menu: { left: menuLeft, top: menuTop }, ai: { left: aiLeft, top: aiTop } };
+}
+
+/** Keep the menu reachable from the selection without intercepting unrelated clicks. */
+export function selectionMenuShown(
     extent: Box,
     camera: Camera,
     pointer: { current: Point; inside: boolean },
+    menu: { left: number; top: number },
     alreadyShown = false
-): SelectionMenuPlacement {
+) {
+    if (!pointer.inside) {
+        return false;
+    }
+
     const { scale, position } = camera;
-    const left = extent.topLeft.x * scale + position.x;
-    const right = extent.bottomRight.x * scale + position.x;
-    const top = extent.topLeft.y * scale + position.y;
-    const bottom = extent.bottomRight.y * scale + position.y;
-    const below = menuGoesBelow(top);
     const x = pointer.current.x * scale + position.x;
     const y = pointer.current.y * scale + position.y;
-    const within = (minX: number, maxX: number, minY: number, maxY: number) =>
-        x >= minX - REACH && x <= maxX + REACH && y >= minY - REACH && y <= maxY + REACH;
-    const overBox = within(left, right, top, bottom);
-    const onWayToMenu = within(
-        left,
-        Math.max(right, left + MENU_WIDTH),
-        below ? bottom : top - GAP - MENU_HEIGHT,
-        below ? bottom + GAP + MENU_HEIGHT : top
-    );
-    const shown = pointer.inside && (overBox || (alreadyShown && onWayToMenu));
 
-    return below
-        ? { left, shown, below, top: bottom + GAP }
-        : { left, shown, below, bottom: top - GAP };
+    return (
+        isNearAxis(
+            x,
+            extent.topLeft.x * scale + position.x,
+            extent.bottomRight.x * scale + position.x,
+            menu.left,
+            alreadyShown
+        ) &&
+        isNearAxis(
+            y,
+            extent.topLeft.y * scale + position.y,
+            extent.bottomRight.y * scale + position.y,
+            menu.top,
+            alreadyShown
+        )
+    );
 }

@@ -1,5 +1,6 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
+    actions: string;
     selectionBadge: string;
     selectionButton: string;
     selectionMenu: string;

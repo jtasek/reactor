@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { shapes } from './support/editor';
 
 const editWithWords = (page: Page) =>
@@ -77,6 +77,15 @@ test('the selection offers the AI bar, which shares its chat with the panel', as
 
     await expect(askAi).toHaveCount(0);
     await page.getByRole('button', { name: 'rectangle-1' }).first().click();
+    const more = page.getByRole('button', { name: 'More selection actions' });
+    await expect(more).toHaveCSS('border-radius', '50%');
+    const aiBox = (await askAi.boundingBox())!;
+    expect(await more.boundingBox()).toMatchObject({
+        x: aiBox.x,
+        width: aiBox.width,
+        height: aiBox.height
+    });
+
     // Bring the drawing out from under the Explorer, where the button can be pressed.
     await page.mouse.move(640, 400);
     await page.mouse.wheel(-420, -260);
@@ -148,4 +157,54 @@ test('help gives examples by kind, the full list on request, and Tab finishes a 
     await expect(chat.getByRole('heading', { name: 'Everything I understand' })).toBeVisible();
     await expect(chat).toContainText('font weight');
     await expect(prompt).toHaveValue('help all');
+});
+
+test('both actions follow the rotated corners and hide while turning', async ({ page }) => {
+    await page.goto('/?ai=local');
+    await page.locator('#surface').waitFor();
+    await page.keyboard.press('r');
+    await page.mouse.move(530, 330);
+    await page.mouse.down();
+    await page.mouse.move(675, 393, { steps: 5 });
+    await page.mouse.up();
+
+    const menu = page.getByRole('button', { name: 'More selection actions' });
+    const ai = page.getByRole('button', { name: 'Ask AI about the selection' });
+    const rotate = page.locator('[data-type="rotate"]').first();
+
+    await rotate.hover();
+    await page.mouse.down();
+    await page.mouse.move(575, 287, { steps: 5 });
+    await expect(menu).toHaveCount(0);
+    await expect(ai).toHaveCount(0);
+    await page.mouse.up();
+    await page.mouse.move(600, 360);
+
+    const center = async (target: Locator) => {
+        const box = (await target.boundingBox())!;
+
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const top = await center(menu);
+    const bottom = await center(ai);
+
+    expect(bottom.x).toBeGreaterThan(top.x + 10);
+
+    for (const [button, corner] of [
+        [top, 'topRight'],
+        [bottom, 'bottomRight']
+    ] as const) {
+        const handle = await center(page.locator(`[data-type="${corner}"]`).first());
+        if (corner === 'topRight') {
+            expect(button.y).toBeLessThan(handle.y);
+        } else {
+            expect(button.y).toBeGreaterThan(handle.y);
+        }
+
+        expect(button.x).toBeGreaterThan(handle.x);
+        expect(Math.hypot(button.x - handle.x, button.y - handle.y)).toBeCloseTo(
+            Math.hypot(20, 20),
+            0
+        );
+    }
 });
