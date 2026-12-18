@@ -32,7 +32,7 @@
 
 .rightColumn {
     right: var(--panel-gap);
-    bottom: calc(var(--dock-bottom-inset) + 56px);
+    bottom: calc(var(--dock-bottom-inset) + var(--tool-bar-space));
 }
 
 .dock {
@@ -53,7 +53,7 @@
 }
 
 .centerColumn {
-    top: 76px;
+    top: var(--command-bar-space);
     left: calc(var(--application-bar-space) + var(--dock-side-width));
     right: calc(var(--application-bar-space) + var(--dock-side-width));
 }
@@ -334,22 +334,22 @@
 @media (max-width: 880px) {
     .leftColumn,
     .rightColumn {
-        top: 76px;
-        bottom: calc(var(--dock-bottom-inset) + 56px);
+        top: var(--command-bar-space);
+        bottom: calc(var(--dock-bottom-inset) + var(--tool-bar-space));
     }
     .centerColumn {
         left: var(--panel-gap);
         right: var(--panel-gap);
     }
     .toolbar {
-        --tool-space: calc(100% - 164px);
-        margin-right: 164px;
+        --zoom-space: 164px;
+        margin-right: var(--zoom-space);
     }
 }
 
 .toolbar {
     align-self: center;
-    max-width: var(--tool-space, 100%);
+    max-width: calc(100% - var(--zoom-space, 0px));
     pointer-events: auto;
     z-index: 1;
 }

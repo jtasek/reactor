@@ -10,8 +10,8 @@
     font-size: var(--font-size-callout);
     flex-direction: row;
     gap: 16px;
-    height: 25px;
-    line-height: 25px;
+    height: var(--dock-bottom-inset);
+    line-height: var(--dock-bottom-inset);
     padding: 0 10px;
     position: fixed;
     user-select: none;
@@ -54,7 +54,7 @@
     display: flex;
     position: fixed;
     right: var(--panel-gap);
-    bottom: calc(25px + var(--panel-gap));
+    bottom: calc(var(--dock-bottom-inset) + var(--panel-gap));
     z-index: 101;
     background: var(--glass-background);
     backdrop-filter: var(--glass-filter);
@@ -65,14 +65,17 @@
     font-size: var(--font-size-body);
     font-variant-numeric: tabular-nums;
 }
+
 .zoom:disabled,
 .presets button:disabled {
     opacity: 0.4;
     cursor: default;
 }
+
 .pill button:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
 }
+
 .zoom,
 .presets button {
     background: transparent;
@@ -83,16 +86,19 @@
     font: inherit;
     padding: 6px 9px;
 }
+
 .zoom {
     align-items: center;
     display: flex;
     min-height: 34px;
     gap: 3px;
 }
+
 .zoom:enabled:hover,
 .presets button:enabled:hover {
     background: var(--control-hover-background);
 }
+
 .presets {
     background: var(--surface);
     color: var(--text-color);
@@ -101,11 +107,12 @@
     box-shadow: var(--shadow-md);
     padding: 14px;
     margin: 0;
-    inset: auto var(--panel-gap) calc(25px + 2 * var(--panel-gap) + 42px) auto;
+    inset: auto var(--panel-gap) calc(var(--dock-bottom-inset) + 2 * var(--panel-gap) + 42px) auto;
     width: min(288px, 95vw);
     box-sizing: border-box;
 }
-.presets > div:last-child {
+
+.presetActions {
     display: flex;
     justify-content: space-between;
     margin-top: 8px;

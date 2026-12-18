@@ -1,4 +1,3 @@
-import type { Size } from 'src/app/types';
 import { canvasExtent } from 'src/app/canvasExtent';
 import { ChevronDown, Minus, Plus } from 'lucide-react';
 import styles from './styles.css';
@@ -14,79 +13,11 @@ import {
 } from 'src/app/hooks';
 import { MAX_SCALE, MIN_SCALE, ZOOM_STEP } from 'src/app/camera';
 
-import { APPLICATION_BAR_SPACE_PX } from '../PanelLayout/geometry';
+import { fitCanvas } from '../PanelLayout/fitCanvas';
+import { STATUS_BAR_STYLE } from '../PanelLayout/geometry';
 import { Slider } from '../Slider';
 
-interface ViewportRect {
-    left: number;
-    top: number;
-    right: number;
-    bottom: number;
-}
-
-const FIT_PADDING_PX = 24;
-const TOP_BAR_CLEARANCE_PX = 76;
-const BOTTOM_BAR_CLEARANCE_PX = 84;
-const BOTTOM_PANEL_OFFSET_PX = 56;
 const ZOOM_PRESETS = [0.25, 0.5, 1, 2];
-
-function getPanelRects(selector: string): DOMRect[] {
-    return Array.from(document.querySelectorAll(`${selector} > [data-panel]`), (panel) =>
-        panel.getBoundingClientRect()
-    );
-}
-
-function fitArea(rect: ViewportRect, bounds: Size) {
-    const width = rect.right - rect.left;
-    const height = rect.bottom - rect.top;
-
-    if (width <= 0 || height <= 0) {
-        return {
-            scale: 0,
-            point: { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 }
-        };
-    }
-
-    const padding = Math.min(FIT_PADDING_PX, width / 10, height / 10);
-
-    return {
-        scale: Math.min(
-            (width - 2 * padding) / Math.max(1, bounds.width),
-            (height - 2 * padding) / Math.max(1, bounds.height)
-        ),
-        point: { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 }
-    };
-}
-
-/** On narrow canvases the largest clear space can be below the side panels. */
-function canvasSpace(width: number, height: number, bounds: Size) {
-    const leftPanels = getPanelRects('[data-dock$="left"]');
-    const rightPanels = getPanelRects('[data-dock$="right"]');
-    const left = Math.max(APPLICATION_BAR_SPACE_PX, ...leftPanels.map((rect) => rect.right));
-    const right = Math.min(width, ...rightPanels.map((rect) => rect.left));
-    const top = Math.max(
-        TOP_BAR_CLEARANCE_PX,
-        ...getPanelRects('[data-dock="top"]').map((rect) => rect.bottom)
-    );
-    const bottom = Math.min(
-        height - BOTTOM_BAR_CLEARANCE_PX,
-        ...getPanelRects('[data-dock="bottom"]').map((rect) => rect.top - BOTTOM_PANEL_OFFSET_PX)
-    );
-
-    const center = fitArea({ left, top, right, bottom }, bounds);
-
-    if (right - left >= width / 2) {
-        return center;
-    }
-
-    const below = Math.max(top, ...leftPanels.concat(rightPanels).map((rect) => rect.bottom));
-    const lower = fitArea(
-        { left: APPLICATION_BAR_SPACE_PX, top: below, right: width, bottom },
-        bounds
-    );
-
-    return lower.scale > center.scale ? lower : center;
-}
 
 export const ZoomSlider: FC = () => {
     const id = useId();
@@ -103,6 +34,7 @@ export const ZoomSlider: FC = () => {
 
     const fit = () => {
         closePopup();
+
         const bounds = canvasExtent(currentDocument);
 
         if (!bounds) {
@@ -111,10 +43,9 @@ export const ZoomSlider: FC = () => {
             return;
         }
 
-        const { width, height } = viewSize();
-        const space = canvasSpace(width, height, bounds);
+        const space = fitCanvas(viewSize(), bounds);
 
-        if (space.scale <= 0) {
+        if (!space) {
             return;
         }
 
@@ -125,7 +56,7 @@ export const ZoomSlider: FC = () => {
     };
 
     return (
-        <div className={styles.pill} role="group" aria-label="Canvas zoom">
+        <div className={styles.pill} style={STATUS_BAR_STYLE} role="group" aria-label="Canvas zoom">
             <button
                 type="button"
                 className={styles.zoom}
@@ -173,7 +104,7 @@ export const ZoomSlider: FC = () => {
                     value={scale}
                     onChange={(nextScale: number) => tools.zoom({ scale: nextScale })}
                 />
-                <div>
+                <div className={styles.presetActions}>
                     <button type="button" disabled={editing} onClick={fit}>
                         Fit
                     </button>
