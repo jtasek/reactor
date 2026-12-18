@@ -17,42 +17,73 @@ import { MAX_SCALE, MIN_SCALE, ZOOM_STEP } from 'src/app/camera';
 import { APPLICATION_BAR_SPACE_PX } from '../PanelLayout/geometry';
 import { Slider } from '../Slider';
 
-function fitArea(left: number, top: number, right: number, bottom: number, bounds: Size) {
-    const width = right - left;
-    const height = bottom - top;
-    const padding = Math.min(24, width / 10, height / 10);
+interface ViewportRect {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+}
+
+const FIT_PADDING_PX = 24;
+const TOP_BAR_CLEARANCE_PX = 76;
+const BOTTOM_BAR_CLEARANCE_PX = 84;
+const BOTTOM_PANEL_OFFSET_PX = 56;
+const ZOOM_PRESETS = [0.25, 0.5, 1, 2];
+
+function getPanelRects(selector: string): DOMRect[] {
+    return Array.from(document.querySelectorAll(`${selector} > [data-panel]`), (panel) =>
+        panel.getBoundingClientRect()
+    );
+}
+
+function fitArea(rect: ViewportRect, bounds: Size) {
+    const width = rect.right - rect.left;
+    const height = rect.bottom - rect.top;
+
+    if (width <= 0 || height <= 0) {
+        return {
+            scale: 0,
+            point: { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 }
+        };
+    }
+
+    const padding = Math.min(FIT_PADDING_PX, width / 10, height / 10);
 
     return {
         scale: Math.min(
             (width - 2 * padding) / Math.max(1, bounds.width),
             (height - 2 * padding) / Math.max(1, bounds.height)
         ),
-        point: { x: (left + right) / 2, y: (top + bottom) / 2 }
+        point: { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 }
     };
 }
 
 /** On narrow canvases the largest clear space can be below the side panels. */
 function canvasSpace(width: number, height: number, bounds: Size) {
-    const panels = (selector: string) =>
-        Array.from(document.querySelectorAll(`${selector} > [data-panel]`), (panel) =>
-            panel.getBoundingClientRect()
-        );
-    const leftPanels = panels('[data-dock$="left"]');
-    const rightPanels = panels('[data-dock$="right"]');
+    const leftPanels = getPanelRects('[data-dock$="left"]');
+    const rightPanels = getPanelRects('[data-dock$="right"]');
     const left = Math.max(APPLICATION_BAR_SPACE_PX, ...leftPanels.map((rect) => rect.right));
     const right = Math.min(width, ...rightPanels.map((rect) => rect.left));
-    const top = Math.max(76, ...panels('[data-dock="top"]').map((rect) => rect.bottom));
-    const bottom = Math.min(
-        height - 84,
-        ...panels('[data-dock="bottom"]').map((rect) => rect.top - 56)
+    const top = Math.max(
+        TOP_BAR_CLEARANCE_PX,
+        ...getPanelRects('[data-dock="top"]').map((rect) => rect.bottom)
     );
-    const center = fitArea(left, top, right, bottom, bounds);
+    const bottom = Math.min(
+        height - BOTTOM_BAR_CLEARANCE_PX,
+        ...getPanelRects('[data-dock="bottom"]').map((rect) => rect.top - BOTTOM_PANEL_OFFSET_PX)
+    );
+
+    const center = fitArea({ left, top, right, bottom }, bounds);
+
     if (right - left >= width / 2) {
         return center;
     }
 
     const below = Math.max(top, ...leftPanels.concat(rightPanels).map((rect) => rect.bottom));
-    const lower = fitArea(APPLICATION_BAR_SPACE_PX, below, width, bottom, bounds);
+    const lower = fitArea(
+        { left: APPLICATION_BAR_SPACE_PX, top: below, right: width, bottom },
+        bounds
+    );
 
     return lower.scale > center.scale ? lower : center;
 }
@@ -67,9 +98,13 @@ export const ZoomSlider: FC = () => {
     const currentDocument = useCurrentDocument();
     const { viewSize } = useEffects();
 
+    const percent = Math.round(scale * 100);
+    const closePopup = () => popup.current?.hidePopover?.();
+
     const fit = () => {
-        popup.current?.hidePopover();
+        closePopup();
         const bounds = canvasExtent(currentDocument);
+
         if (!bounds) {
             tools.zoomReset();
 
@@ -78,6 +113,7 @@ export const ZoomSlider: FC = () => {
 
         const { width, height } = viewSize();
         const space = canvasSpace(width, height, bounds);
+
         if (space.scale <= 0) {
             return;
         }
@@ -104,9 +140,9 @@ export const ZoomSlider: FC = () => {
                 type="button"
                 className={styles.zoom}
                 popoverTarget={id}
-                aria-label={`Zoom ${Math.round(scale * 100)}%`}
+                aria-label={`Zoom ${percent}%`}
             >
-                {Math.round(scale * 100)}% <ChevronDown size={14} aria-hidden="true" />
+                {percent}% <ChevronDown size={14} aria-hidden="true" />
             </button>
             <button
                 type="button"
@@ -135,19 +171,19 @@ export const ZoomSlider: FC = () => {
                     max={MAX_SCALE}
                     step={ZOOM_STEP}
                     value={scale}
-                    onChange={(scale: number) => tools.zoom({ scale })}
+                    onChange={(nextScale: number) => tools.zoom({ scale: nextScale })}
                 />
                 <div>
                     <button type="button" disabled={editing} onClick={fit}>
                         Fit
                     </button>
-                    {[0.25, 0.5, 1, 2].map((value) => (
+                    {ZOOM_PRESETS.map((value) => (
                         <button
                             type="button"
                             key={value}
                             onClick={() => {
                                 tools.zoom({ scale: value });
-                                popup.current?.hidePopover();
+                                closePopup();
                             }}
                         >
                             {value * 100}%

@@ -19,6 +19,7 @@ const DEFAULT_VIEW_BOX = '0 0 1000 1000';
  */
 const getContentViewBox = (document: ReturnType<typeof useCurrentDocument>): string => {
     const bounds = canvasExtent(document);
+
     if (!bounds) {
         return DEFAULT_VIEW_BOX;
     }

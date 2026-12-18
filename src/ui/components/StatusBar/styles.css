@@ -65,7 +65,8 @@
     font-size: var(--font-size-body);
     font-variant-numeric: tabular-nums;
 }
-.zoom:disabled {
+.zoom:disabled,
+.presets button:disabled {
     opacity: 0.4;
     cursor: default;
 }
@@ -88,8 +89,8 @@
     min-height: 34px;
     gap: 3px;
 }
-.zoom:hover,
-.presets button:hover {
+.zoom:enabled:hover,
+.presets button:enabled:hover {
     background: var(--control-hover-background);
 }
 .presets {

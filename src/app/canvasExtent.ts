@@ -6,17 +6,17 @@ import { frameBox } from 'src/app/frameEdits';
 import type { Document } from './types';
 
 export const canvasExtent = (document: Document) => {
-    document = layoutDocument(document);
-    const { shapes, frames } = document;
-    const source = screenSourceShapes(document);
+    const laidOut = layoutDocument(document);
+    const { shapes, frames } = laidOut;
+    const source = screenSourceShapes(laidOut);
     const owners = screenOwners(frames);
-    const shown = shownShapesIds(document, document.editingComponentId);
+    const shown = shownShapesIds(laidOut, laidOut.editingComponentId);
     const boxes = [
         ...Object.values(shapes)
             .filter((shape) => shown.has(shape.id) && !source.has(shape.id))
             .map(drawnBox),
         ...Object.values(frames)
-            .filter((frame) => !owners.get(frame.id) && isFrameVisible(document, frame.id))
+            .filter((frame) => !owners.get(frame.id) && isFrameVisible(laidOut, frame.id))
             .map(frameBox)
     ];
 
@@ -29,12 +29,12 @@ export const canvasExtent = (document: Document) => {
     let maxX = -Infinity;
     let maxY = -Infinity;
 
-    boxes.forEach(({ topLeft, bottomRight }) => {
+    for (const { topLeft, bottomRight } of boxes) {
         minX = Math.min(minX, topLeft.x);
         minY = Math.min(minY, topLeft.y);
         maxX = Math.max(maxX, bottomRight.x);
         maxY = Math.max(maxY, bottomRight.y);
-    });
+    }
 
     if (!Number.isFinite(minX)) {
         return null;

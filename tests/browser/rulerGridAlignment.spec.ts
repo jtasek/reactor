@@ -64,6 +64,10 @@ test('ruler marks line up with the grid lines at a fractional zoom and pan', asy
     await page.getByRole('button', { name: 'More panels' }).click();
     await expect(surface.locator('[data-ruler="top"]')).toBeVisible();
 
+    await page.getByRole('button', { name: 'Zoom 100%' }).click();
+    await page.getByRole('checkbox', { name: 'Grid lines' }).check();
+    await page.keyboard.press('Escape');
+
     // A zoom and pan that put canvas positions between pixels.
     await surface.evaluate((element) => {
         const svg = element as SVGSVGElement;

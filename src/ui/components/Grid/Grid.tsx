@@ -20,9 +20,18 @@ export interface Props {
     grid: UI['grid'];
 }
 
+const DOT_MIN_SPACING_PX = 12;
+const DOT_RADIUS = 0.9;
+const DOT_OPACITY = 0.22;
+
 export const Grid: FC<Props> = ({ id, grid, camera }) => {
     const smallGridHeight = grid.height * camera.scale;
     const smallGridWidth = grid.width * camera.scale;
+
+    if (smallGridWidth <= 0 || smallGridHeight <= 0) {
+        return null;
+    }
+
     // Pattern ids must be unique per instance: the main canvas and the minimap
     // both render a grid in the same document, and a duplicate id would make one
     // `url(#…)` reference resolve to the other instance's pattern — so panning
@@ -32,7 +41,10 @@ export const Grid: FC<Props> = ({ id, grid, camera }) => {
 
     if (!grid.lines) {
         // Keep dots on grid intersections and thin them out as the user zooms out.
-        const stride = Math.max(1, Math.ceil(12 / Math.min(smallGridHeight, smallGridWidth)));
+        const stride = Math.max(
+            1,
+            Math.ceil(DOT_MIN_SPACING_PX / Math.min(smallGridHeight, smallGridWidth))
+        );
         const width = smallGridWidth * stride;
         const height = smallGridHeight * stride;
 
@@ -49,9 +61,9 @@ export const Grid: FC<Props> = ({ id, grid, camera }) => {
                         <circle
                             cx={width / 2}
                             cy={height / 2}
-                            r={0.9}
+                            r={DOT_RADIUS}
                             fill="currentColor"
-                            opacity={0.22}
+                            opacity={DOT_OPACITY}
                         />
                     </pattern>
                 </defs>
