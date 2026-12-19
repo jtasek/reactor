@@ -185,8 +185,8 @@ const ProjectedShape = memo(
                         })
                     )}
                 </g>
-                {editingText && <ShapeTextEditor shape={shape} document={document} />}
-                {interactive && !inSelectedContainer && (
+                {editingText && <ShapeTextEditor shape={painted} document={document} />}
+                {interactive && !editingText && !inSelectedContainer && (
                     <ProjectedSelection
                         shape={shape}
                         bounds={bounds}

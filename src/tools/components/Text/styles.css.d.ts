@@ -1,5 +1,6 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
+    editor: string;
     selected: string;
     shape: string;
   }
