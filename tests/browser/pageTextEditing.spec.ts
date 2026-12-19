@@ -90,23 +90,39 @@ test('Escape leaves page text as it was', async ({ page }) => {
     await expect(headline('desktop')).toHaveText('Welcome');
 });
 
-for (const alignment of ['center', 'right'] as const) {
+async function editSpacedTitle(page: Page, alignment: TextAlign, words: string) {
+    const { headline, field } = await openPage(page, alignment);
+    const title = headline('phone');
+
+    await title.dblclick();
+    await expect(field).toBeFocused();
+    await page.keyboard.insertText(words);
+    const editing = (await field.boundingBox())!;
+
+    await page.keyboard.press('Enter');
+    await expect(title).toHaveText(words);
+    const committed = (await title.boundingBox())!;
+
+    return { editing, committed };
+}
+
+for (const [alignment, words] of [
+    ['center', 'office'],
+    ['right', 'Cafe\u0301']
+] as const) {
     test(`keeps ${alignment}-aligned text with letter spacing in place on Enter`, async ({
         page
     }) => {
-        const { headline, field } = await openPage(page, alignment);
-        const title = headline('phone');
-
-        await title.dblclick();
-        await expect(field).toBeFocused();
-        await page.keyboard.type('Design');
-        const editing = (await field.boundingBox())!;
-
-        await page.keyboard.press('Enter');
-        await expect(title).toHaveText('Design');
-        const committed = (await title.boundingBox())!;
+        const { editing, committed } = await editSpacedTitle(page, alignment, words);
 
         expect(committed.x).toBeCloseTo(editing.x, 0);
         expect(committed.y).toBeCloseTo(editing.y, 0);
     });
 }
+
+test('spaces an emoji as a single glyph in a right-aligned title', async ({ page }) => {
+    const { editing, committed } = await editSpacedTitle(page, 'right', 'A😀B');
+
+    // The fallback emoji font can extend above the input's line box.
+    expect(committed.x).toBeCloseTo(editing.x, 0);
+});

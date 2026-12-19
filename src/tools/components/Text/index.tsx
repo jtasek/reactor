@@ -143,17 +143,13 @@ const TextField: FC<TextFieldProps> = ({ input, onSubmit, value, ...appearance }
     const words = value || input.placeholder || '';
 
     // The canvas position is a baseline. Use the same font metrics as the drawn text.
-    const { width, ascent, descent } = measureTextRun(
-        words,
-        fontSize,
-        fontWeight,
-        fontFamily,
-        letterSpacing
-    );
+    const {
+        width: advance,
+        ascent,
+        descent
+    } = measureTextRun(words, fontSize, fontWeight, fontFamily, letterSpacing, 'editing');
     const height = ascent + descent;
 
-    // SVG anchors include spacing after the final character, unlike layout measurements.
-    const advance = words ? Math.max(0, width + letterSpacing) : 0;
     const offset = alignOffset(textAlign, advance);
 
     return (

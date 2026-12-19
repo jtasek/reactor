@@ -3,6 +3,7 @@ import { DEFAULT_TEXT_FONT_FAMILY, DEFAULT_TEXT_FONT_SIZE, rectToBox } from './u
 
 const MAX_CACHE_ENTRIES = 1000;
 const LINE_HEIGHT = 1.2;
+const DEFAULT_FONT_WEIGHT = 400;
 const FALLBACK_CHAR_WIDTH = 0.6;
 const FALLBACK_ASCENT = 0.8;
 const FALLBACK_DESCENT = 0.2;
@@ -13,9 +14,10 @@ let canvas: CanvasRenderingContext2D | null | undefined;
 export function measureTextRun(
     value: string,
     fontSize: number,
-    fontWeight = 400,
+    fontWeight = DEFAULT_FONT_WEIGHT,
     fontFamily = DEFAULT_TEXT_FONT_FAMILY,
-    letterSpacing = 0
+    letterSpacing = 0,
+    purpose: 'layout' | 'editing' = 'layout'
 ) {
     if (canvas === undefined) {
         canvas =
@@ -36,7 +38,9 @@ export function measureTextRun(
         }
     }
 
-    const tracking = Math.max(0, value.length - 1) * letterSpacing;
+    const editing = purpose === 'editing';
+    const spacingCount = editing ? value.length : Math.max(0, value.length - 1);
+    const tracking = spacingCount * letterSpacing;
 
     if (!canvas) {
         const width = Math.max(0, value.length * fontSize * FALLBACK_CHAR_WIDTH + tracking);
@@ -51,8 +55,21 @@ export function measureTextRun(
     }
 
     canvas.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+    // Native spacing accounts for ligatures and multi-code-unit glyphs. Keep the
+    // document's existing layout metrics and reset the shared context after editing.
+    const nativeSpacing = editing && letterSpacing !== 0 && 'letterSpacing' in canvas;
+
+    if (nativeSpacing) {
+        canvas.letterSpacing = `${letterSpacing}px`;
+    }
+
     const measured = canvas.measureText(value);
-    const width = Math.max(0, measured.width + tracking);
+
+    if (nativeSpacing) {
+        canvas.letterSpacing = '0px';
+    }
+
+    const width = Math.max(0, nativeSpacing ? measured.width : measured.width + tracking);
 
     return {
         width,
@@ -186,7 +203,7 @@ export function measureContextualText<
         shape.sizingMode !== 'auto-width' && shape.wrapWidth
             ? Math.max(1, Math.min(shape.wrapWidth, availableWidth ?? shape.wrapWidth))
             : undefined;
-    const fontWeight = shape.fontWeight ?? 400;
+    const fontWeight = shape.fontWeight ?? DEFAULT_FONT_WEIGHT;
     const fontFamily = shape.fontFamily ?? DEFAULT_TEXT_FONT_FAMILY;
     const lineHeightMultiplier = shape.lineHeight ?? LINE_HEIGHT;
     const letterSpacing = shape.letterSpacing ?? 0;
