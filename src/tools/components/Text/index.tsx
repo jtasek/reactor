@@ -118,6 +118,18 @@ type TextFieldProps = TextAppearance & {
     input: React.ComponentPropsWithRef<'input'> & { 'data-cy'?: string };
 };
 
+function alignOffset(textAlign: TextAlign, advance: number) {
+    if (textAlign === 'center') {
+        return advance / 2;
+    }
+
+    if (textAlign === 'right') {
+        return advance;
+    }
+
+    return 0;
+}
+
 const TextField: FC<TextFieldProps> = ({ input, onSubmit, value, ...appearance }) => {
     const {
         fontSize,
@@ -141,8 +153,8 @@ const TextField: FC<TextFieldProps> = ({ input, onSubmit, value, ...appearance }
     const height = ascent + descent;
 
     // SVG anchors include spacing after the final character, unlike layout measurements.
-    const advance = words ? width + letterSpacing : 0;
-    const offset = { left: 0, center: advance / 2, right: advance }[textAlign];
+    const advance = words ? Math.max(0, width + letterSpacing) : 0;
+    const offset = alignOffset(textAlign, advance);
 
     return (
         <foreignObject
@@ -297,14 +309,15 @@ export const TextEditor: FC<TextEditorProps> = ({ shapeId, value, ...appearance 
         if (done.current) {
             return;
         }
-        done.current = true;
 
+        done.current = true;
         const text = inputRef.current?.value ?? value;
 
         // Empty words would leave nothing to click, so they keep the shape as it was.
         if (keep && text !== value && text.length > 0) {
             setShapesProperty({ shapeIds: [shapeId], key: 'text', value: text });
         }
+
         endTextEditing();
     };
 
