@@ -27,7 +27,16 @@ export const useShapeSelected = (shapeId: string) =>
  * placed Screen view is read through every shape of it: see `useStoreAnswer`.
  */
 export const useSelectionOverlay = () =>
-    useStoreAnswer((state) => (state.events.pointer.dragging ? null : selectionOverlay(state)), []);
+    useStoreAnswer((state) => {
+        if (
+            state.events.pointer.dragging ||
+            state.editingText?.documentId === state.currentDocumentId
+        ) {
+            return null;
+        }
+
+        return selectionOverlay(state);
+    }, []);
 
 export const useSelectionMenuPlacement = (overlay: SelectionOverlay | null) => {
     const { viewSize } = useEffects();

@@ -1,6 +1,15 @@
 import { Type } from 'lucide-react';
-import React, { ChangeEvent, FC, KeyboardEvent, SubmitEvent, useEffect, useRef } from 'react';
+import React, {
+    ChangeEvent,
+    FC,
+    KeyboardEvent,
+    SubmitEvent,
+    useEffect,
+    useRef,
+    useState
+} from 'react';
 
+import { measureTextRun } from 'src/app/textMeasurement';
 import styles from './styles.css';
 import type { Command, Point, TextAlign } from 'src/app/types';
 import type { Keyboard, Pointer } from 'src/events/types';
@@ -98,6 +107,73 @@ export const Text: FC<Props> = ({
     );
 };
 
+type TextAppearance = Pick<
+    Props,
+    'position' | 'fontSize' | 'fontWeight' | 'fontFamily' | 'letterSpacing' | 'textAlign' | 'fill'
+>;
+
+type TextFieldProps = TextAppearance & {
+    value: string;
+    onSubmit: (event: SubmitEvent) => void;
+    input: React.ComponentPropsWithRef<'input'> & { 'data-cy'?: string };
+};
+
+const TextField: FC<TextFieldProps> = ({ input, onSubmit, value, ...appearance }) => {
+    const {
+        fontSize,
+        fontWeight,
+        fontFamily,
+        letterSpacing = 0,
+        fill,
+        position,
+        textAlign = 'left'
+    } = appearance;
+    const words = value || input.placeholder || '';
+
+    // The canvas position is a baseline. Use the same font metrics as the drawn text.
+    const { width, ascent, descent } = measureTextRun(
+        words,
+        fontSize,
+        fontWeight,
+        fontFamily,
+        letterSpacing
+    );
+    const height = ascent + descent;
+
+    // SVG anchors include spacing after the final character, unlike layout measurements.
+    const advance = words ? width + letterSpacing : 0;
+    const offset = { left: 0, center: advance / 2, right: advance }[textAlign];
+
+    return (
+        <foreignObject
+            x={position.x - offset}
+            y={position.y - ascent}
+            width={Math.max(fontSize, Math.ceil(advance))}
+            height={height}
+            onPointerDown={(event) => event.stopPropagation()}
+            onDoubleClick={(event) => event.stopPropagation()}
+        >
+            <form onSubmit={onSubmit}>
+                <input
+                    {...input}
+                    type="text"
+                    aria-label="Text"
+                    className={styles.editor}
+                    style={{
+                        fontSize,
+                        fontWeight,
+                        fontFamily,
+                        letterSpacing,
+                        color: fill,
+                        height
+                    }}
+                    value={value}
+                />
+            </form>
+        </foreignObject>
+    );
+};
+
 export const DesignText: FC = () => {
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -174,46 +250,33 @@ export const DesignText: FC = () => {
     }
 
     return (
-        <foreignObject x={position.x} y={position.y - fontSize} width={300} height={fontSize * 2}>
-            <form onSubmit={handleSubmit}>
-                <input
-                    ref={inputRef}
-                    className={styles.shape}
-                    data-cy={name}
-                    placeholder="Type something..."
-                    style={{ fontSize }}
-                    type="text"
-                    value={value}
-                    onChange={handleChange}
-                    onKeyDown={handleKeyDown}
-                />
-            </form>
-        </foreignObject>
+        <TextField
+            position={position}
+            fontSize={fontSize}
+            value={value}
+            onSubmit={handleSubmit}
+            input={{
+                ref: inputRef,
+                'data-cy': name,
+                placeholder: 'Type something...',
+                onChange: handleChange,
+                onKeyDown: handleKeyDown
+            }}
+        />
     );
 };
 
-interface TextEditorProps {
+type TextEditorProps = TextAppearance & {
     shapeId: string;
-    position: Point;
-    fontSize: number;
-    fontWeight?: number;
-    width: number;
-    /** The words as the Inspector's Text field shows them. */
     value: string;
-}
+};
 
 /**
  * A field over a double-clicked text shape: Enter or clicking away keeps the
  * words, Escape leaves them as they were.
  */
-export const TextEditor: FC<TextEditorProps> = ({
-    shapeId,
-    position,
-    fontSize,
-    fontWeight,
-    width,
-    value
-}) => {
+export const TextEditor: FC<TextEditorProps> = ({ shapeId, value, ...appearance }) => {
+    const [draft, setDraft] = useState(value);
     const inputRef = useRef<HTMLInputElement>(null);
     const done = useRef(false);
     const { endTextEditing, setShapesProperty } = useActions();
@@ -258,28 +321,17 @@ export const TextEditor: FC<TextEditorProps> = ({
     };
 
     return (
-        <foreignObject
-            x={position.x}
-            y={position.y - fontSize}
-            width={width}
-            height={fontSize * 2}
-            // Presses in the field place its caret instead of selecting or moving shapes.
-            onPointerDown={(event) => event.stopPropagation()}
-            onDoubleClick={(event) => event.stopPropagation()}
-        >
-            <form onSubmit={handleSubmit}>
-                <input
-                    ref={inputRef}
-                    aria-label="Text"
-                    className={styles.shape}
-                    defaultValue={value}
-                    style={{ fontSize, fontWeight }}
-                    type="text"
-                    onBlur={() => finish(true)}
-                    onKeyDown={handleKeyDown}
-                />
-            </form>
-        </foreignObject>
+        <TextField
+            {...appearance}
+            value={draft}
+            onSubmit={handleSubmit}
+            input={{
+                ref: inputRef,
+                onChange: (event) => setDraft(event.currentTarget.value),
+                onBlur: () => finish(true),
+                onKeyDown: handleKeyDown
+            }}
+        />
     );
 };
 

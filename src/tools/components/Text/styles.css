@@ -19,3 +19,33 @@
   font-size: 1.5rem;
   line-height: 1.5rem;
 }
+
+.editor {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-content);
+  font-variant-numeric: normal;
+  line-height: normal;
+  text-rendering: geometricPrecision;
+  caret-color: var(--selection-color);
+}
+
+.editor:focus {
+  --underline-thickness: 1px;
+
+  outline: none;
+  background-image: linear-gradient(var(--selection-color), var(--selection-color));
+  background-position: bottom;
+  background-size: 100% var(--underline-thickness);
+  background-repeat: no-repeat;
+}
+
+@media (forced-colors: active) {
+  .editor:focus {
+    outline: var(--underline-thickness) solid;
+    outline-offset: calc(-1 * var(--underline-thickness));
+  }
+}

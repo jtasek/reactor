@@ -310,15 +310,18 @@ export const Shape = memo((props: Props) => {
                     })
                 )}
             </g>
-            {editingText && <ShapeTextEditor shape={shape} document={document} />}
-            <ShapeOutline
-                shape={untracked(shape)}
-                drawn={++draws.current}
-                locked={locked}
-                inLayout={inLayout}
-                redraw={redraw}
-                drawing={groupRef}
-            />
+            {editingText ? (
+                <ShapeTextEditor shape={painted} document={document} />
+            ) : (
+                <ShapeOutline
+                    shape={untracked(shape)}
+                    drawn={++draws.current}
+                    locked={locked}
+                    inLayout={inLayout}
+                    redraw={redraw}
+                    drawing={groupRef}
+                />
+            )}
         </g>
     );
 });

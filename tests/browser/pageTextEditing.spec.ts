@@ -2,28 +2,34 @@ import { expect, test, type Page } from '@playwright/test';
 import { createDocument, createShape } from 'src/app/factories';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { openEditor } from './support/editor';
-import type { Frame } from 'src/app/types';
+import type { Frame, TextAlign } from 'src/app/types';
+
+const PAGE_WIDTH = 320;
+const PAGE_LEFT = 100;
+const TEST_LETTER_SPACING = 4;
 
 const frame = (id: string, x: number, changes: Partial<Frame>): Frame => ({
     id,
     name: id,
     kind: 'frame',
     position: { x, y: 100 },
-    size: { width: 320, height: 240 },
+    size: { width: PAGE_WIDTH, height: 240 },
     visible: true,
     locked: false,
     ...changes
 });
 
 /** A page with a headline, shown through two views. */
-async function openPage(page: Page) {
+async function openPage(page: Page, textAlign?: TextAlign) {
     const title = createShape({
         type: 'text',
         name: 'Headline',
         order: 'a0',
         value: 'Welcome',
         fontSize: 24,
-        position: { x: 140, y: 160 },
+        position: { x: PAGE_LEFT + PAGE_WIDTH / 2, y: 160 },
+        textAlign,
+        letterSpacing: textAlign ? TEST_LETTER_SPACING : undefined,
         parentFrameId: 'home'
     });
     title.id = 'title';
@@ -31,8 +37,8 @@ async function openPage(page: Page) {
         id: 'page-text',
         name: 'Page text',
         frames: {
-            home: frame('home', 100, { name: 'Home', kind: 'screen', definitionOnly: true }),
-            desktop: frame('desktop', 100, { kind: 'view', screenId: 'home' }),
+            home: frame('home', PAGE_LEFT, { name: 'Home', kind: 'screen', definitionOnly: true }),
+            desktop: frame('desktop', PAGE_LEFT, { kind: 'view', screenId: 'home' }),
             phone: frame('phone', 500, { kind: 'view', screenId: 'home' })
         },
         shapes: { title },
@@ -83,3 +89,24 @@ test('Escape leaves page text as it was', async ({ page }) => {
     await expect(field).toHaveCount(0);
     await expect(headline('desktop')).toHaveText('Welcome');
 });
+
+for (const alignment of ['center', 'right'] as const) {
+    test(`keeps ${alignment}-aligned text with letter spacing in place on Enter`, async ({
+        page
+    }) => {
+        const { headline, field } = await openPage(page, alignment);
+        const title = headline('phone');
+
+        await title.dblclick();
+        await expect(field).toBeFocused();
+        await page.keyboard.type('Design');
+        const editing = (await field.boundingBox())!;
+
+        await page.keyboard.press('Enter');
+        await expect(title).toHaveText('Design');
+        const committed = (await title.boundingBox())!;
+
+        expect(committed.x).toBeCloseTo(editing.x, 0);
+        expect(committed.y).toBeCloseTo(editing.y, 0);
+    });
+}

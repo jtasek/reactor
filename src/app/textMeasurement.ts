@@ -9,12 +9,13 @@ const FALLBACK_DESCENT = 0.2;
 const measurements = new Map<string, ReturnType<typeof measure>>();
 let canvas: CanvasRenderingContext2D | null | undefined;
 
-function metrics(
+/** Measures a single run without collapsing spaces while the user is typing. */
+export function measureTextRun(
     value: string,
     fontSize: number,
-    fontWeight: number,
-    fontFamily: string,
-    letterSpacing: number
+    fontWeight = 400,
+    fontFamily = DEFAULT_TEXT_FONT_FAMILY,
+    letterSpacing = 0
 ) {
     if (canvas === undefined) {
         canvas =
@@ -86,7 +87,8 @@ function wrap(
     for (const word of value.trim().replace(/\s+/g, ' ').split(' ')) {
         if (
             line &&
-            metrics(line + word, fontSize, fontWeight, fontFamily, letterSpacing).width <= width
+            measureTextRun(line + word, fontSize, fontWeight, fontFamily, letterSpacing).width <=
+                width
         ) {
             line += `${word} `;
             continue;
@@ -95,7 +97,7 @@ function wrap(
             lines.push(line);
             line = '';
         }
-        if (metrics(word, fontSize, fontWeight, fontFamily, letterSpacing).width <= width) {
+        if (measureTextRun(word, fontSize, fontWeight, fontFamily, letterSpacing).width <= width) {
             line = `${word} `;
             continue;
         }
@@ -103,8 +105,8 @@ function wrap(
         for (const character of word) {
             if (
                 line.trim() &&
-                metrics(line + character, fontSize, fontWeight, fontFamily, letterSpacing).width >
-                    width
+                measureTextRun(line + character, fontSize, fontWeight, fontFamily, letterSpacing)
+                    .width > width
             ) {
                 lines.push(line);
                 line = '';
@@ -135,7 +137,13 @@ function measure(
         : [value.trim().replace(/\s+/g, ' ')];
     const lineHeight = fontSize * lineHeightMultiplier;
     const boxes = lines.map((line, index) => {
-        const size = metrics(line.trimEnd(), fontSize, fontWeight, fontFamily, letterSpacing);
+        const size = measureTextRun(
+            line.trimEnd(),
+            fontSize,
+            fontWeight,
+            fontFamily,
+            letterSpacing
+        );
         const offsetX =
             textAlign === 'center' ? -size.width / 2 : textAlign === 'right' ? -size.width : 0;
 

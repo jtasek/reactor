@@ -17,15 +17,21 @@ async function addText(page: Page, words: string) {
     await page.keyboard.press('t');
     await page.mouse.click(...at(300, 300));
     await page.keyboard.type(words);
+    const input = page.locator('#tools foreignObject input');
+    await expect(input).toHaveJSProperty('scrollLeft', 0);
+    const before = (await input.boundingBox())!;
+    await expect(input).toHaveCSS('outline-style', 'none');
     await page.keyboard.press('Enter');
+    await expect(text(page)).toHaveText(words);
+    const after = (await text(page).boundingBox())!;
+    expect(after.x).toBeCloseTo(before.x, 0);
+    expect(after.y).toBeCloseTo(before.y, 0);
 
     return at;
 }
 
 test('new text is selected, and a click selects it again', async ({ page }) => {
-    const at = await addText(page, 'Words');
-
-    await expect(text(page)).toHaveText('Words');
+    const at = await addText(page, 'Words ');
     await expect(selection(page)).not.toHaveCount(0);
 
     await page.mouse.click(...at(600, 500));
@@ -42,11 +48,15 @@ test('a double click changes the words; Enter or clicking away keeps them', asyn
     await page.mouse.dblclick(...at(310, 295));
     await expect(field(page)).toBeFocused();
     await expect(field(page)).toHaveValue('Words');
+    await expect(selection(page)).toHaveCount(0);
+    const before = (await field(page).boundingBox())!;
 
     await page.keyboard.type('Other');
     await page.keyboard.press('Enter');
     await expect(field(page)).toHaveCount(0);
     await expect(text(page)).toHaveText('Other');
+    const after = (await text(page).boundingBox())!;
+    expect(after.y).toBeCloseTo(before.y, 0);
     await expect(shapes(page)).toHaveCount(1);
     await expect(selection(page)).not.toHaveCount(0);
 
