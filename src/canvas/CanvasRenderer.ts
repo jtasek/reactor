@@ -19,6 +19,7 @@ import {
 } from './renderShape';
 
 const DEFAULT_CULL_PADDING_PX = 16;
+const DIRTY_WORLD_PADDING = 2;
 const DIRTY_AA_PADDING_PX = 2;
 const ARROW_HEAD_MARGIN = 12;
 const MAX_DIRTY_AREA_RATIO = 0.5;
@@ -83,7 +84,7 @@ interface StaticLayer {
     index: SpatialIndex;
     owners: Map<string, string | undefined>;
     states: ReturnType<typeof containerStatesOf>;
-    lastActiveRect: PixelStrip | null;
+    lastActiveRect: PixelRect | null;
     hasCanvasPixels: boolean;
 }
 
@@ -129,7 +130,7 @@ function clearLayer(ctx: CanvasRenderingContext2D, frame: RenderFrame) {
     ctx.clearRect(0, 0, frame.width, frame.height);
 }
 
-interface PixelStrip {
+interface PixelRect {
     x: number;
     y: number;
     width: number;
@@ -137,8 +138,9 @@ interface PixelStrip {
 }
 
 /** Computes the 1 or 2 non-overlapping backing-pixel strips exposed by a camera pan `(dx, dy)`. */
-function exposedPanStrips(width: number, height: number, dx: number, dy: number): PixelStrip[] {
-    const strips: PixelStrip[] = [];
+function exposedPanStrips(width: number, height: number, dx: number, dy: number): PixelRect[] {
+    const strips: PixelRect[] = [];
+
     if (dx !== 0) {
         strips.push({ x: dx > 0 ? 0 : width + dx, y: 0, width: Math.abs(dx), height });
     }
@@ -159,24 +161,32 @@ function shapeDirtyMargin(shape: Shape): number {
     const strokeHalf = (shape.borderWidth ?? DEFAULT_BORDER_WIDTH) / 2;
 
     if (shape.type === 'line' && shape.arrow) {
-        return Math.max(strokeHalf, ARROW_HEAD_MARGIN) + 2;
+        return Math.max(strokeHalf, ARROW_HEAD_MARGIN) + DIRTY_WORLD_PADDING;
     }
 
-    return strokeHalf + 2;
+    return strokeHalf + DIRTY_WORLD_PADDING;
 }
 
 function activeShapesPixelRect(
     frame: RenderFrame,
-    orderedIds: readonly string[],
+    layer: StaticLayer,
     layout: FrameLayout
-): PixelStrip | null {
-    const { document, scale, dpr, x: camX, y: camY, width, height } = frame;
+): PixelRect | null {
+    const { document, scale, dpr, x: camX, y: camY, width, height, editingId } = frame;
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
 
-    for (const id of orderedIds) {
+    for (const id of layer.orderedIds) {
+        if (
+            id === editingId ||
+            isScreenSourceShape(document, layer.owners, id) ||
+            !isShapeVisible(document, id, layer.states)
+        ) {
+            continue;
+        }
+
         const shape = renderedShape(document, id, layout) ?? document.shapes[id];
 
         if (!shape) {
@@ -213,7 +223,7 @@ function activeShapesPixelRect(
     };
 }
 
-function unionPixelRect(a: PixelStrip | null, b: PixelStrip | null): PixelStrip | null {
+function unionPixelRect(a: PixelRect | null, b: PixelRect | null): PixelRect | null {
     if (!a) {
         return b;
     }
@@ -230,7 +240,7 @@ function unionPixelRect(a: PixelStrip | null, b: PixelStrip | null): PixelStrip 
     return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function shouldUseDirtyRegion(dirty: PixelStrip, frame: RenderFrame): boolean {
+function shouldUseDirtyRegion(dirty: PixelRect, frame: RenderFrame): boolean {
     return dirty.width * dirty.height < frame.width * frame.height * MAX_DIRTY_AREA_RATIO;
 }
 
@@ -439,6 +449,43 @@ export class CanvasRenderer {
         return this.buffer;
     }
 
+    private buildStaticLayer(
+        buffer: BufferLayer,
+        frame: RenderFrame,
+        activeIds: ReadonlySet<string>,
+        layout: FrameLayout
+    ): StaticLayer {
+        const { document } = frame;
+        const index = documentSpatialIndex(document);
+        const owners = screenOwners(document.frames);
+        const states = containerStatesOf(document);
+
+        clearLayer(buffer.ctx, frame);
+        applyCamera(buffer.ctx, frame);
+        this.paintScene(
+            buffer.ctx,
+            frame,
+            { region: this.viewportBox(document), excludedIds: activeIds, index },
+            { layout, owners, states }
+        );
+
+        // Preserve drawing order once per edit, even when selection order differs.
+        const orderedIds =
+            activeIds.size === 1
+                ? [...activeIds]
+                : document.shapesIds.filter((id) => activeIds.has(id));
+
+        return {
+            frame,
+            index,
+            orderedIds,
+            owners,
+            states,
+            lastActiveRect: null,
+            hasCanvasPixels: false
+        };
+    }
+
     private tryRenderEdit(
         ctx: CanvasRenderingContext2D,
         frame: RenderFrame,
@@ -450,44 +497,17 @@ export class CanvasRenderer {
             return false;
         }
 
-        const { document } = frame;
-        const layout = frameLayout(document);
+        const layout = frameLayout(frame.document);
 
         if (!this.staticLayer || !canReuseBackground(this.staticLayer, frame, activeIds)) {
-            const index = documentSpatialIndex(document);
-            const owners = screenOwners(document.frames);
-            const states = containerStatesOf(document);
-
-            clearLayer(buffer.ctx, frame);
-            applyCamera(buffer.ctx, frame);
-            this.paintScene(
-                buffer.ctx,
-                frame,
-                { region: this.viewportBox(document), excludedIds: activeIds, index },
-                { layout, owners, states }
-            );
-
-            // Preserve drawing order once per edit, even when selection order differs.
-            const orderedIds =
-                activeIds.size === 1
-                    ? [...activeIds]
-                    : document.shapesIds.filter((id) => activeIds.has(id));
-            this.staticLayer = {
-                frame,
-                index,
-                orderedIds,
-                owners,
-                states,
-                lastActiveRect: null,
-                hasCanvasPixels: false
-            };
+            this.staticLayer = this.buildStaticLayer(buffer, frame, activeIds, layout);
         }
 
         const layer = this.staticLayer;
 
         // Compositing the active set last is only correct while nothing covers it.
         for (const id of activeIds) {
-            if (layer.index.overlapsHigherShape(document, id, activeIds)) {
+            if (layer.index.overlapsHigherShape(frame.document, id, activeIds)) {
                 layer.hasCanvasPixels = false;
                 layer.lastActiveRect = null;
 
@@ -495,7 +515,7 @@ export class CanvasRenderer {
             }
         }
 
-        const nextRect = activeShapesPixelRect(frame, layer.orderedIds, layout);
+        const nextRect = activeShapesPixelRect(frame, layer, layout);
         const paintContext: PaintContext = {
             layout,
             owners: layer.owners,
@@ -504,7 +524,7 @@ export class CanvasRenderer {
 
         if (
             layer.hasCanvasPixels &&
-            this.tryPaintDirtyRegion(ctx, buffer, frame, layer, nextRect, paintContext)
+            this.tryPaintDirtyRegion({ ctx, buffer, frame, layer, nextRect, paintContext })
         ) {
             return true;
         }
@@ -526,14 +546,21 @@ export class CanvasRenderer {
         return true;
     }
 
-    private tryPaintDirtyRegion(
-        ctx: CanvasRenderingContext2D,
-        buffer: BufferLayer,
-        frame: RenderFrame,
-        layer: StaticLayer,
-        nextRect: PixelStrip | null,
-        paintContext: PaintContext
-    ): boolean {
+    private tryPaintDirtyRegion({
+        ctx,
+        buffer,
+        frame,
+        layer,
+        nextRect,
+        paintContext
+    }: {
+        ctx: CanvasRenderingContext2D;
+        buffer: BufferLayer;
+        frame: RenderFrame;
+        layer: StaticLayer;
+        nextRect: PixelRect | null;
+        paintContext: PaintContext;
+    }): boolean {
         const dirty = unionPixelRect(layer.lastActiveRect, nextRect);
 
         if (!dirty) {
