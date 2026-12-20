@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { automaticLayoutsPrototype } from '../support/automaticScreenLayouts';
 
@@ -126,3 +126,87 @@ for (const path of ['/flow', '/prototype', '/variables', '/login']) {
         }
     });
 }
+
+const OPAQUE_COLOR_PATTERN = /^(rgb\([^/]+\)|color\(srgb [^/]+\))$/;
+
+function readSurface(control: Locator) {
+    return control.evaluate((element) => {
+        const { backgroundColor, backdropFilter } = getComputedStyle(element);
+
+        return { backgroundColor, backdropFilter };
+    });
+}
+
+test('floating controls share the Canvas glass and respect reduced transparency', async ({
+    page,
+    browserName
+}) => {
+    test.skip(browserName !== 'chromium', 'Transparency emulation requires Chromium.');
+
+    const session = await page.context().newCDPSession(page);
+    const setReducedTransparency = (value: 'no-preference' | 'reduce') =>
+        session.send('Emulation.setEmulatedMedia', {
+            features: [{ name: 'prefers-reduced-transparency', value }]
+        });
+
+    await openPage(page, '/', false);
+    const rail = page.getByRole('navigation', { name: 'Application' });
+    const glass = await readSurface(rail);
+    expect(glass.backdropFilter).not.toBe('none');
+
+    await setReducedTransparency('reduce');
+    const solid = await readSurface(rail);
+    expect(solid.backdropFilter).toBe('none');
+    expect(solid.backgroundColor).not.toBe(glass.backgroundColor);
+
+    const expectGlassAndSolid = async (...controls: Locator[]) => {
+        await setReducedTransparency('no-preference');
+        for (const control of controls) {
+            expect(await readSurface(control)).toEqual(glass);
+        }
+
+        await setReducedTransparency('reduce');
+        for (const control of controls) {
+            expect(await readSurface(control)).toEqual(solid);
+        }
+    };
+
+    await page.getByRole('button', { name: /^Zoom \d+%/ }).click();
+    await expectGlassAndSolid(
+        page.getByRole('list', { name: 'Commands', exact: true }).locator('..'),
+        page.getByRole('list', { name: 'Tools' }),
+        page.getByRole('group', { name: 'Canvas zoom' }),
+        page.locator('[data-panel="explorer"]'),
+        page.locator('[popover]:popover-open'),
+        page.locator('#status-save').locator('..')
+    );
+    await page.keyboard.press('Escape');
+
+    await page.goto('/flow');
+    await page.locator('[data-flow-board]').hover();
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -400);
+    await page.keyboard.up('Control');
+    await expectGlassAndSolid(
+        page.locator('header').first(),
+        page.getByRole('button', { name: 'Fit', exact: true })
+    );
+
+    await page.goto('/prototype');
+    const device = page.getByRole('button', { name: 'Device', exact: true });
+    await device.press('Enter');
+    await expectGlassAndSolid(
+        page.locator('header').first(),
+        device,
+        page.getByRole('button', { name: 'Restart prototype' }),
+        page.getByRole('combobox', { name: 'Page', exact: true }),
+        page.getByRole('dialog', { name: 'Device' })
+    );
+    await page.keyboard.press('Escape');
+    await expect(device).toBeFocused();
+
+    await device.hover();
+    const hovered = await readSurface(device);
+    expect(hovered.backdropFilter).toBe('none');
+    expect(hovered.backgroundColor).toMatch(OPAQUE_COLOR_PATTERN);
+});

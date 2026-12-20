@@ -22,7 +22,7 @@
 
 .inspectorHeader {
     align-items: center;
-    background: var(--panel-content-background);
+    background: var(--glass-background);
     border-radius: var(--radius-md);
     display: flex;
     gap: 6px;
@@ -205,7 +205,7 @@
 }
 
 .inspector tbody tr:not(:first-child) > :is(th, td) {
-    background-color: var(--panel-content-background);
+    background-color: var(--glass-background);
     padding: var(--row-padding) 0;
     vertical-align: top;
 }
@@ -570,7 +570,7 @@
 
 .alignRow {
     align-items: center;
-    background-color: var(--panel-content-background);
+    background-color: var(--glass-background);
     display: flex;
     flex-direction: row;
     padding: var(--row-padding) var(--card-padding);
@@ -692,7 +692,7 @@
 
 .componentDetails,
 .instanceProps {
-    background: var(--panel-content-background);
+    background: var(--glass-background);
     border-radius: var(--radius-md);
     display: grid;
     gap: var(--panel-gap);
@@ -921,13 +921,13 @@
 }
 
 .instanceFields {
-    background: var(--panel-content-background);
+    background: var(--glass-background);
     border-radius: var(--radius-md);
     padding: 0 var(--card-padding);
 }
 
 .instanceProps .instanceEmpty {
-    background: var(--panel-content-background);
+    background: var(--glass-background);
     border-radius: var(--radius-md);
     margin: 0 var(--inspector-inset);
     padding: var(--card-padding);
@@ -1295,7 +1295,7 @@
 .stateRow,
 .stateAdd {
     align-items: center;
-    background-color: var(--panel-content-background);
+    background-color: var(--glass-background);
     display: grid;
     gap: var(--column-gap);
     min-width: 0;

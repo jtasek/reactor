@@ -99,7 +99,7 @@
     padding: 6px;
     border: 0;
     border-radius: var(--radius-lg);
-    background: var(--surface);
+    composes: glass from global;
     box-shadow: var(--shadow-lg);
 }
 .popover[data-align='end'] {
@@ -131,6 +131,23 @@
 .controlsRow > div > button {
     flex: none;
 }
+/* Only the controls float. A filter on the row would also trap the device menu. */
+.controlsRow > div > label select,
+.controlsRow > div > button,
+.controlsRow .roundButton,
+.controlsRow .deviceButton {
+    background: var(--glass-background);
+    border-color: transparent;
+    backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow-sm);
+}
+
+.controlsRow > div > button:enabled:hover,
+.controlsRow .roundButton:enabled:hover,
+.controlsRow .deviceButton:enabled:hover {
+    background: color-mix(in srgb, var(--glass-background), var(--text-color) 6%);
+}
+
 .controlsRow select {
     border-radius: var(--radius-full);
     min-height: 32px;
@@ -143,7 +160,6 @@
     min-height: 32px;
     padding: 0 14px;
     border-radius: var(--radius-full);
-    background: var(--glass-background);
     white-space: nowrap;
 }
 .deviceButton small,
@@ -321,7 +337,6 @@
         width: 32px;
         padding: 0;
         border: 0;
-        background: var(--field-background);
     }
     .prototype .deviceButton > :not(svg) {
         display: none;

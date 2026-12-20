@@ -1,6 +1,5 @@
 .contextMenu {
-    background: var(--glass-background);
-    backdrop-filter: var(--glass-filter);
+    composes: glass from global;
     border: 0;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);

@@ -1,7 +1,6 @@
 .statusBar {
     align-items: stretch;
-    backdrop-filter: var(--glass-filter);
-    background-color: var(--glass-background);
+    composes: glass from global;
     bottom: 0;
     box-shadow: var(--shadow-sm);
     box-sizing: border-box;
@@ -56,8 +55,7 @@
     right: var(--panel-gap);
     bottom: calc(var(--dock-bottom-inset) + var(--panel-gap));
     z-index: 101;
-    background: var(--glass-background);
-    backdrop-filter: var(--glass-filter);
+    composes: glass from global;
     box-shadow: var(--shadow-sm);
     border-radius: var(--radius-full);
     padding: 4px;
@@ -100,11 +98,11 @@
 }
 
 .presets {
-    background: var(--surface);
+    composes: glass from global;
     color: var(--text-color);
     border: 0;
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-lg);
     padding: 14px;
     margin: 0;
     inset: auto var(--panel-gap) calc(var(--dock-bottom-inset) + 2 * var(--panel-gap) + 42px) auto;

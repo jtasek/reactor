@@ -455,8 +455,7 @@
 
 .toast {
     align-items: center;
-    backdrop-filter: var(--glass-filter);
-    background: var(--glass-background);
+    composes: glass from global;
     border: 0;
     border-radius: var(--radius-full);
     box-shadow: var(--shadow-lg);
@@ -613,17 +612,4 @@
     }
 
 
-}
-
-@supports not (backdrop-filter: blur(1px)) {
-    .toast {
-        background: var(--surface);
-    }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-    .toast {
-        backdrop-filter: none;
-        background: var(--surface);
-    }
 }

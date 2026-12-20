@@ -14,15 +14,13 @@
     box-sizing: border-box;
     border: 0;
     border-radius: var(--radius-lg);
-    background: var(--surface);
     box-shadow: var(--shadow-sm);
     color: var(--text-color);
     font-family: var(--font-ui);
     font-size: var(--font-size-body);
 }
-.bar[data-glass] {
-    background: var(--glass-background);
-    backdrop-filter: var(--glass-filter);
+.bar:not([data-glass]) {
+    background: var(--surface);
 }
 .bar :is(.back, .action, .primary),
 .bar .history button {
@@ -164,11 +162,5 @@
 @media (max-width: 380px) {
     .identity {
         visibility: hidden;
-    }
-}
-@media (prefers-reduced-transparency: reduce) {
-    .bar[data-glass] {
-        background: var(--surface);
-        backdrop-filter: none;
     }
 }
