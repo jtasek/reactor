@@ -17,7 +17,8 @@ export const SendFeedback: FC<{ className: string }> = ({ className }) => {
                 type="button"
                 aria-label="Send feedback"
                 title="Send feedback"
-                onClick={() => setOpen(true)}
+                aria-pressed={open}
+                onClick={() => setOpen((current) => !current)}
             >
                 <Icon icon={{ component: MessageSquare, size: 20 }} />
             </button>
