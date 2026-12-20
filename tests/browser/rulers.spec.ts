@@ -236,6 +236,7 @@ test('no guide drag starts while a canvas gesture is in progress', async ({ page
 test('Explorer keeps its gap from the application bar when rulers toggle', async ({ page }) => {
     await openEditor(page, ['Explorer', 'Inspector']);
     const rail = page.getByRole('navigation', { name: 'Application' });
+    const commandBar = page.getByRole('list', { name: 'Commands', exact: true }).locator('..');
     const explorer = page.locator('[data-panel="explorer"]');
     const inspector = page.locator('[data-panel="inspector"]');
     const rulers = page.getByRole('checkbox', { name: 'Rulers', exact: true });
@@ -247,9 +248,13 @@ test('Explorer keeps its gap from the application bar when rulers toggle', async
     };
     const originalGap = await gap();
     expect(originalGap).toBeGreaterThan(0);
+    expect((await commandBar.boundingBox())!.y).toBe((await rail.boundingBox())!.y);
 
     await rulers.check();
     await expect.poll(gap).toBe(originalGap);
+    await expect
+        .poll(async () => (await commandBar.boundingBox())!.y)
+        .toBe((await rail.boundingBox())!.y);
     const top = (await page.locator('[data-ruler="top"] > rect').boundingBox())!;
     expect((await explorer.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
     expect((await inspector.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
@@ -259,6 +264,9 @@ test('Explorer keeps its gap from the application bar when rulers toggle', async
 
     await rulers.uncheck();
     await expect.poll(gap).toBe(originalGap);
+    await expect
+        .poll(async () => (await commandBar.boundingBox())!.y)
+        .toBe((await rail.boundingBox())!.y);
 });
 
 test('Explorer clears the top ruler after dragging to the edge of the corner dock', async ({
