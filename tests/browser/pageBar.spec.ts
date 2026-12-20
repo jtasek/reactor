@@ -162,12 +162,12 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     const expectGlassAndSolid = async (...controls: Locator[]) => {
         await setReducedTransparency('no-preference');
         for (const control of controls) {
-            expect(await readSurface(control)).toEqual(glass);
+            await expect.poll(() => readSurface(control)).toEqual(glass);
         }
 
         await setReducedTransparency('reduce');
         for (const control of controls) {
-            expect(await readSurface(control)).toEqual(solid);
+            await expect.poll(() => readSurface(control)).toEqual(solid);
         }
     };
 
@@ -182,21 +182,44 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     );
     await page.keyboard.press('Escape');
 
+    const header = page.locator('header').first();
+    const back = header.getByRole('link', { name: 'Back to canvas' });
+    const expectDetachedHeader = async () => {
+        await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(header).toHaveCSS('backdrop-filter', 'none');
+        await expect(header).toHaveCSS('box-shadow', 'none');
+        await expect(back).not.toHaveCSS('box-shadow', 'none');
+    };
+
     await page.goto('/flow');
     const flowZoom = page.getByRole('group', { name: 'Flow zoom' });
     await flowZoom.getByRole('button', { name: /^Zoom \d+%/ }).click();
     await expectGlassAndSolid(
-        page.locator('header').first(),
+        back,
+        header.getByRole('button', { name: 'Add interaction' }),
+        header.getByRole('button', { name: 'Undo' }),
+        header.getByRole('button', { name: 'Redo' }),
+        header.getByRole('button', { name: 'No problems' }),
         flowZoom,
         page.locator('[popover]:popover-open')
     );
     await page.keyboard.press('Escape');
 
+    await expectDetachedHeader();
+    const history = header.getByRole('group', { name: 'Document history' });
+    await expect(history).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    const undo = await history.getByRole('button', { name: 'Undo' }).boundingBox();
+    const redo = await history.getByRole('button', { name: 'Redo' }).boundingBox();
+    expect(redo!.x).toBeGreaterThan(undo!.x + undo!.width);
+
     await page.goto('/prototype');
     const device = page.getByRole('button', { name: 'Device', exact: true });
     await device.press('Enter');
     await expectGlassAndSolid(
-        page.locator('header').first(),
+        back,
+        header.getByRole('button', { name: 'Prototype settings' }),
+        header.getByRole('button', { name: 'Download prototype' }),
+        header.getByRole('button', { name: 'Accessibility' }),
         device,
         page.getByRole('button', { name: 'Restart prototype' }),
         page.getByRole('combobox', { name: 'Page', exact: true }),
@@ -204,6 +227,7 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     );
     await page.keyboard.press('Escape');
     await expect(device).toBeFocused();
+    await expectDetachedHeader();
 
     await device.hover();
     const hovered = await readSurface(device);
