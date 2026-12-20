@@ -17,7 +17,7 @@ test('starts from a template, plays it and is asked to sign in to share', async 
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: 'Start a prototype' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Start from / })).toHaveCount(4);
+    await expect(page.getByRole('button', { name: /^Start from / })).toHaveCount(5);
     await page.getByRole('button', { name: 'Start from Forms' }).click();
 
     await expect(page.getByRole('heading', { name: 'Start a prototype' })).toBeHidden();

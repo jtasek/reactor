@@ -6,7 +6,7 @@ test('creates, reopens and plays the form starter: a record form with a rule and
     await page.goto('/documents');
     await page.getByRole('button', { name: 'Templates', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Start with a template' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Use .* template$/ })).toHaveCount(4);
+    await expect(page.getByRole('button', { name: /^Use .* template$/ })).toHaveCount(5);
     await page.screenshot({ path: 'test-results/starter-picker.png' });
     await page.getByRole('button', { name: 'Use Forms template', exact: true }).click();
     await expect(page.locator('#screen-views > g')).toHaveCount(3);
@@ -183,4 +183,34 @@ test('marks templates while editing, undoes a delete in the picker and tags dele
     const deleted = page.getByRole('list', { name: 'Documents' }).getByRole('listitem');
     await expect(deleted).toHaveCount(1);
     await expect(deleted.getByText('Template', { exact: true })).toBeVisible();
+});
+
+test('plays the shopping checkout in both directions after reload', async ({ page }) => {
+    await page.goto('/documents');
+    await page.getByRole('button', { name: 'Templates', exact: true }).click();
+    await page.getByRole('button', { name: 'Use Shopping checkout template' }).click();
+    const views = page.locator('#screen-views > g');
+    await expect(views).toHaveCount(4);
+    await expect(page.locator('#status-save')).toHaveText('Saved');
+    await page.reload();
+    await expect(views).toHaveCount(4);
+    await page.getByRole('link', { name: 'Open prototype' }).click();
+    const player = page.frameLocator('iframe[title="Prototype"]');
+    const tap = (name: string) => player.getByRole('button', { name, exact: true }).click();
+
+    await tap('Add to cart');
+    await tap('Back to product');
+    await tap('Add to cart');
+    const total = player.getByText('$43.00', { exact: true });
+    await expect(total).toBeVisible();
+    await tap('Continue to checkout');
+    await expect(total).toBeVisible();
+    await tap('Back to cart');
+    await tap('Continue to checkout');
+    await tap('Place demo order · $43.00');
+    await expect(player.getByText('You’re all set.', { exact: true })).toBeVisible();
+    await expect(total).toBeVisible();
+    await expect(player.getByText('No payment was taken.', { exact: true })).toBeVisible();
+    await tap('Back to product');
+    await expect(player.getByRole('button', { name: 'Add to cart' })).toBeVisible();
 });

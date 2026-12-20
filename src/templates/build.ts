@@ -3,7 +3,18 @@ import { orderAbove } from 'src/app/drawOrder';
 import { DEFAULT_LIST_GAP } from 'src/app/dataLists';
 import type { Document, Shape, ShapeInput, Component, Frame } from 'src/app/types';
 import type { DataEntity, DataField, DataRecord, DataRule, DataValue } from 'src/app/dataTypes';
+import { buildCheckout } from './checkout';
 import { STARTER_TEMPLATES, type StarterTemplateId } from './catalog';
+
+export interface StarterPage {
+    id: string;
+    name: string;
+    index: number;
+    viewName: string;
+    width: number;
+    height: number;
+    gap: number;
+}
 
 export type StarterDocument = Pick<
     Document,
@@ -44,6 +55,7 @@ export function buildStarterTemplate(
     }
 
     const shapes: Record<string, Shape> = {};
+    const shapesIds: string[] = [];
     const components: Record<string, Component> = {};
     const frames: Record<string, Frame> = {};
     const dataEntities: Record<string, DataEntity> = {};
@@ -51,15 +63,19 @@ export function buildStarterTemplate(
     const dataRecords: Record<string, DataRecord> = {};
     const dataRules: Record<string, DataRule> = {};
     const add = (input: ShapeInput & Pick<Shape, 'name'> & Partial<Pick<Shape, 'visible'>>) => {
-        const previous = Object.values(shapes).at(-1);
+        const previous = shapesIds.at(-1);
         const id = newId();
         const shape = {
-            ...createShape({ ...input, order: orderAbove(previous?.order ?? null) }),
+            ...createShape({
+                ...input,
+                order: orderAbove(previous ? shapes[previous].order : null)
+            }),
             id,
             key: id,
             selected: false
         };
         shapes[id] = shape;
+        shapesIds.push(id);
 
         return id;
     };
@@ -243,32 +259,53 @@ export function buildStarterTemplate(
             dataList: { entityId, fields, gap: DEFAULT_LIST_GAP, mode: 'record' },
             interaction: { role: 'none', props: {} }
         });
-    const button = control('Button', 'button');
-    const input = control('Text field', 'input');
-    const screenIds = [newId(), newId(), newId()];
-    const screen = (index: number, name: string, heading: string, subtitle: string) => {
-        const id = screenIds[index];
+    const page = ({ id, name, index, viewName, width, height, gap }: StarterPage) => {
         frames[id] = {
             id,
             name,
             kind: 'screen',
             definitionOnly: true,
             position: { x: 0, y: 0 },
-            size: { width: WIDTH, height: HEIGHT },
+            size: { width, height },
             visible: true,
             locked: false
         };
         const viewId = newId();
         frames[viewId] = {
             id: viewId,
-            name: 'Desktop',
+            name: viewName,
             kind: 'view',
             screenId: id,
-            position: { x: index * (WIDTH + VIEW_GAP), y: 0 },
-            size: { width: WIDTH, height: HEIGHT },
+            position: { x: index * (width + gap), y: 0 },
+            size: { width, height },
             visible: true,
             locked: false
         };
+    };
+    const starter = {
+        name: `${template.name} starter`,
+        shapes,
+        shapesIds,
+        frames,
+        components,
+        dataEntities,
+        dataFields,
+        dataRecords,
+        dataRules
+    };
+
+    if (templateId === 'checkout') {
+        const camera = buildCheckout({ newId, add, page, components });
+
+        return { ...starter, camera };
+    }
+
+    const button = control('Button', 'button');
+    const input = control('Text field', 'input');
+    const screenIds = [newId(), newId(), newId()];
+    const screen = (index: number, name: string, heading: string, subtitle: string) => {
+        const id = screenIds[index];
+        page({ id, name, index, viewName: 'Desktop', width: WIDTH, height: HEIGHT, gap: VIEW_GAP });
         add({
             type: 'rectangle',
             name: 'Page background',
@@ -492,15 +529,7 @@ export function buildStarterTemplate(
     }
 
     return {
-        name: `${template.name} starter`,
-        shapes,
-        shapesIds: Object.keys(shapes),
-        frames,
-        components,
-        dataEntities,
-        dataFields,
-        dataRecords,
-        dataRules,
+        ...starter,
         camera: { position: { ...CAMERA.position }, scale: CAMERA.scale }
     };
 }
