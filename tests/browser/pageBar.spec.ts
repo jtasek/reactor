@@ -183,14 +183,14 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     await page.keyboard.press('Escape');
 
     await page.goto('/flow');
-    await page.locator('[data-flow-board]').hover();
-    await page.keyboard.down('Control');
-    await page.mouse.wheel(0, -400);
-    await page.keyboard.up('Control');
+    const flowZoom = page.getByRole('group', { name: 'Flow zoom' });
+    await flowZoom.getByRole('button', { name: /^Zoom \d+%/ }).click();
     await expectGlassAndSolid(
         page.locator('header').first(),
-        page.getByRole('button', { name: 'Fit', exact: true })
+        flowZoom,
+        page.locator('[popover]:popover-open')
     );
+    await page.keyboard.press('Escape');
 
     await page.goto('/prototype');
     const device = page.getByRole('button', { name: 'Device', exact: true });

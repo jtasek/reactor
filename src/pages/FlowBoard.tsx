@@ -16,6 +16,7 @@ import {
     ToggleRight
 } from 'lucide-react';
 import { Icon } from 'src/ui/components/Icon';
+import { ZoomControl } from 'src/ui/components/ZoomControl';
 import {
     ScreenThumbnail,
     type ScreenDrawing
@@ -35,6 +36,8 @@ export type FlowSelection = { kind: 'link'; key: string } | { kind: 'screen'; id
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2;
+const ZOOM_IN_FACTOR = 1.25;
+const ZOOM_OUT_FACTOR = 0.8;
 const ARROW_STEP = 20;
 /** The floating toolbar's band at the top of the board, which fitting keeps clear. */
 const TOOLBAR_BAND = 16;
@@ -271,11 +274,13 @@ export function FlowBoard({
     const view = useRef({ x: 0, y: 0, zoom: 1 });
     const size = useRef(layout);
     size.current = layout;
-    const [fitted, setFitted] = useState(true);
     const isFitted = useRef(true);
+    const [scale, setScale] = useState(1);
     const [dragging, setDragging] = useState<string>();
-    const apply = (next: { x: number; y: number; zoom: number }, fit = false) => {
+    const apply = (next: { x: number; y: number; zoom: number }, fitted = false) => {
+        const previousZoom = view.current.zoom;
         view.current = next;
+        isFitted.current = fitted;
         if (world.current) {
             world.current.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.zoom})`;
         }
@@ -284,9 +289,8 @@ export function FlowBoard({
             board.current.style.backgroundSize = `${20 * next.zoom}px ${20 * next.zoom}px`;
             board.current.dataset.zoom = String(Math.round(next.zoom * 100));
         }
-        if (isFitted.current !== fit) {
-            isFitted.current = fit;
-            setFitted(fit);
+        if (next.zoom !== previousZoom) {
+            setScale(next.zoom);
         }
     };
     const fit = () => {
@@ -322,6 +326,13 @@ export function FlowBoard({
             x: point.x - ((point.x - x) / zoom) * next,
             y: point.y - ((point.y - y) / zoom) * next
         });
+    };
+    const setZoomTo = (target: number) => {
+        const current = view.current.zoom;
+
+        if (current > 0) {
+            zoomAt(target / current);
+        }
     };
     // Pans just far enough that a Screen's card is whole and clear of the toolbar.
     handle.current = (screenId) => {
@@ -395,10 +406,10 @@ export function FlowBoard({
                 fitRef.current();
             } else if (event.key === '=' || event.key === '+') {
                 event.preventDefault();
-                zoomRef.current(1.25);
+                zoomRef.current(ZOOM_IN_FACTOR);
             } else if (event.key === '-') {
                 event.preventDefault();
-                zoomRef.current(0.8);
+                zoomRef.current(ZOOM_OUT_FACTOR);
             }
         };
         const observer = new ResizeObserver(() => {
@@ -995,11 +1006,18 @@ export function FlowBoard({
                     </svg>
                 )}
             </div>
-            {!fitted && (
-                <button className={styles.fit} onClick={fit}>
-                    Fit
-                </button>
-            )}
+            <div data-flow-stop="">
+                <ZoomControl
+                    label="Flow zoom"
+                    scale={scale}
+                    min={MIN_ZOOM}
+                    max={MAX_ZOOM}
+                    onZoomIn={() => zoomAt(ZOOM_IN_FACTOR)}
+                    onZoomOut={() => zoomAt(ZOOM_OUT_FACTOR)}
+                    onChange={setZoomTo}
+                    onFit={fit}
+                />
+            </div>
         </div>
     );
 }

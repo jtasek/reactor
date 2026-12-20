@@ -11,7 +11,6 @@ declare namespace FlowCssNamespace {
     connections: string;
     dot: string;
     empty: string;
-    fit: string;
     fix: string;
     flow: string;
     group: string;

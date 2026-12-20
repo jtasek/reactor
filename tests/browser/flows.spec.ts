@@ -295,7 +295,7 @@ test('moves no screen that did not need to move when a link changes', async ({ p
 });
 
 for (const width of [1100, 720]) {
-    test(`fits the whole board in a ${width}px window, and offers Fit only after zooming`, async ({
+    test(`fits the whole board in a ${width}px window, and fits again from the zoom control`, async ({
         page
     }) => {
         const document = automaticLayoutsPrototype();
@@ -304,6 +304,7 @@ for (const width of [1100, 720]) {
         await page.setViewportSize({ width, height: 800 });
         await page.goto('/flow');
         const board = page.locator('[data-flow-board]');
+        const zoomGroup = page.getByRole('group', { name: 'Flow zoom' });
         const fit = page.getByRole('button', { name: 'Fit', exact: true });
         const inside = async () => {
             const frame = (await board.boundingBox())!;
@@ -330,16 +331,16 @@ for (const width of [1100, 720]) {
         }
         // Cards are labelled groups, not landmarks.
         expect(await page.locator('main').ariaSnapshot()).not.toContain('region');
-        await expect(fit).toHaveCount(0);
         const fittedZoom = await board.getAttribute('data-zoom');
+        await expect(zoomGroup.getByRole('button', { name: `Zoom ${fittedZoom}%` })).toBeVisible();
         await page.mouse.move(width / 2, 400);
         await page.keyboard.down('Control');
         await page.mouse.wheel(0, -400);
         await page.keyboard.up('Control');
         await expect(board).not.toHaveAttribute('data-zoom', fittedZoom!);
+        await zoomGroup.getByRole('button', { name: /^Zoom \d+%/ }).click();
         await fit.click();
         await expect(board).toHaveAttribute('data-zoom', fittedZoom!);
-        await expect(fit).toHaveCount(0);
         expect(await inside()).toBe(true);
         // Dragging empty board pans, and Ctrl/⌘ 0 brings it back.
         const first = (await screen(page, 'home').boundingBox())!;
@@ -348,9 +349,7 @@ for (const width of [1100, 720]) {
         await page.mouse.move(width - 90, 660, { steps: 3 });
         await page.mouse.up();
         expect((await screen(page, 'home').boundingBox())!.x).toBeCloseTo(first.x - 60, 0);
-        await expect(fit).toBeVisible();
         await page.keyboard.press('ControlOrMeta+0');
-        await expect(fit).toHaveCount(0);
         expect((await screen(page, 'home').boundingBox())!.x).toBeCloseTo(first.x, 0);
     });
 }
@@ -619,7 +618,8 @@ test('zooms with two fingers on a touch screen, starting on a card or on empty b
     expect(Number(await board.getAttribute('data-zoom'))).toBeLessThanOrEqual(
         Math.min(200, before * 3) + 1
     );
-    await expect(page.getByRole('button', { name: 'Fit', exact: true })).toBeVisible();
+    const zoomed = await board.getAttribute('data-zoom');
+    await expect(page.getByRole('button', { name: `Zoom ${zoomed}%` })).toBeVisible();
 });
 
 /** The middle of an element, for the mouse. */
