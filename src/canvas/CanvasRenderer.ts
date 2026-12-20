@@ -1,7 +1,9 @@
+import { DEFAULT_BORDER_WIDTH } from 'src/app/border';
 import { containerStatesOf } from 'src/app/containerState';
-import { renderedFrame, renderedShape } from 'src/app/frameLayout';
+import { frameLayout, renderedFrame, renderedShape, type FrameLayout } from 'src/app/frameLayout';
 import { frameVisibility } from 'src/app/frameState';
 import { resolveModes } from 'src/app/inheritedModes';
+import { drawnBox } from 'src/app/membership';
 import { viewLayoutRoot } from 'src/app/screenLayouts';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { isScreenSourceShape, screenOwners } from 'src/app/screenViews';
@@ -17,6 +19,9 @@ import {
 } from './renderShape';
 
 const DEFAULT_CULL_PADDING_PX = 16;
+const DIRTY_AA_PADDING_PX = 2;
+const ARROW_HEAD_MARGIN = 12;
+const MAX_DIRTY_AREA_RATIO = 0.5;
 
 function safeCameraScale(scale: number): number {
     return Number.isFinite(scale) && scale > 0 ? scale : 1;
@@ -66,10 +71,20 @@ interface PaintRegion {
     index?: SpatialIndex;
 }
 
+interface PaintContext {
+    layout: FrameLayout;
+    owners: Map<string, string | undefined>;
+    states: ReturnType<typeof containerStatesOf>;
+}
+
 interface StaticLayer {
     frame: RenderFrame;
     orderedIds: readonly string[];
     index: SpatialIndex;
+    owners: Map<string, string | undefined>;
+    states: ReturnType<typeof containerStatesOf>;
+    lastActiveRect: PixelStrip | null;
+    hasCanvasPixels: boolean;
 }
 
 interface BufferLayer {
@@ -140,7 +155,86 @@ function exposedPanStrips(width: number, height: number, dx: number, dy: number)
     return strips;
 }
 
-export type CanvasRenderMode = 'full' | 'static-cache' | 'pan-blit' | 'cached';
+function shapeDirtyMargin(shape: Shape): number {
+    const strokeHalf = (shape.borderWidth ?? DEFAULT_BORDER_WIDTH) / 2;
+
+    if (shape.type === 'line' && shape.arrow) {
+        return Math.max(strokeHalf, ARROW_HEAD_MARGIN) + 2;
+    }
+
+    return strokeHalf + 2;
+}
+
+function activeShapesPixelRect(
+    frame: RenderFrame,
+    orderedIds: readonly string[],
+    layout: FrameLayout
+): PixelStrip | null {
+    const { document, scale, dpr, x: camX, y: camY, width, height } = frame;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+
+    for (const id of orderedIds) {
+        const shape = renderedShape(document, id, layout) ?? document.shapes[id];
+
+        if (!shape) {
+            continue;
+        }
+
+        const box = drawnBox(shape);
+        const margin = shapeDirtyMargin(shape);
+
+        minX = Math.min(minX, box.topLeft.x - margin);
+        minY = Math.min(minY, box.topLeft.y - margin);
+        maxX = Math.max(maxX, box.bottomRight.x + margin);
+        maxY = Math.max(maxY, box.bottomRight.y + margin);
+    }
+
+    if (!Number.isFinite(minX)) {
+        return null;
+    }
+
+    const pxLeft = Math.max(0, Math.floor((minX * scale + camX) * dpr) - DIRTY_AA_PADDING_PX);
+    const pxTop = Math.max(0, Math.floor((minY * scale + camY) * dpr) - DIRTY_AA_PADDING_PX);
+    const pxRight = Math.min(width, Math.ceil((maxX * scale + camX) * dpr) + DIRTY_AA_PADDING_PX);
+    const pxBottom = Math.min(height, Math.ceil((maxY * scale + camY) * dpr) + DIRTY_AA_PADDING_PX);
+
+    if (pxRight <= pxLeft || pxBottom <= pxTop) {
+        return null;
+    }
+
+    return {
+        x: pxLeft,
+        y: pxTop,
+        width: pxRight - pxLeft,
+        height: pxBottom - pxTop
+    };
+}
+
+function unionPixelRect(a: PixelStrip | null, b: PixelStrip | null): PixelStrip | null {
+    if (!a) {
+        return b;
+    }
+
+    if (!b) {
+        return a;
+    }
+
+    const left = Math.min(a.x, b.x);
+    const top = Math.min(a.y, b.y);
+    const right = Math.max(a.x + a.width, b.x + b.width);
+    const bottom = Math.max(a.y + a.height, b.y + b.height);
+
+    return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+function shouldUseDirtyRegion(dirty: PixelStrip, frame: RenderFrame): boolean {
+    return dirty.width * dirty.height < frame.width * frame.height * MAX_DIRTY_AREA_RATIO;
+}
+
+export type CanvasRenderMode = 'full' | 'static-cache' | 'dirty-region' | 'pan-blit' | 'cached';
 
 export interface CanvasRendererOptions {
     getDocument: () => Document;
@@ -314,6 +408,11 @@ export class CanvasRenderer {
         });
         this.lastRenderMode = 'full';
         this.panState = activeIds?.size ? null : frame;
+
+        if (this.staticLayer) {
+            this.staticLayer.hasCanvasPixels = false;
+            this.staticLayer.lastActiveRect = null;
+        }
     }
 
     private createBuffer(): BufferLayer | null {
@@ -346,44 +445,140 @@ export class CanvasRenderer {
         activeIds: ReadonlySet<string>
     ): boolean {
         const buffer = this.getBuffer();
+
         if (!buffer) {
             return false;
         }
 
         const { document } = frame;
+        const layout = frameLayout(document);
+
         if (!this.staticLayer || !canReuseBackground(this.staticLayer, frame, activeIds)) {
             const index = documentSpatialIndex(document);
+            const owners = screenOwners(document.frames);
+            const states = containerStatesOf(document);
+
             clearLayer(buffer.ctx, frame);
             applyCamera(buffer.ctx, frame);
-            this.paintScene(buffer.ctx, frame, {
-                region: this.viewportBox(document),
-                excludedIds: activeIds,
-                index
-            });
+            this.paintScene(
+                buffer.ctx,
+                frame,
+                { region: this.viewportBox(document), excludedIds: activeIds, index },
+                { layout, owners, states }
+            );
 
             // Preserve drawing order once per edit, even when selection order differs.
             const orderedIds =
                 activeIds.size === 1
                     ? [...activeIds]
                     : document.shapesIds.filter((id) => activeIds.has(id));
-            this.staticLayer = { frame, index, orderedIds };
+            this.staticLayer = {
+                frame,
+                index,
+                orderedIds,
+                owners,
+                states,
+                lastActiveRect: null,
+                hasCanvasPixels: false
+            };
         }
+
+        const layer = this.staticLayer;
 
         // Compositing the active set last is only correct while nothing covers it.
         for (const id of activeIds) {
-            if (this.staticLayer.index.overlapsHigherShape(document, id, activeIds)) {
+            if (layer.index.overlapsHigherShape(document, id, activeIds)) {
+                layer.hasCanvasPixels = false;
+                layer.lastActiveRect = null;
+
                 return false;
             }
+        }
+
+        const nextRect = activeShapesPixelRect(frame, layer.orderedIds, layout);
+        const paintContext: PaintContext = {
+            layout,
+            owners: layer.owners,
+            states: layer.states
+        };
+
+        if (
+            layer.hasCanvasPixels &&
+            this.tryPaintDirtyRegion(ctx, buffer, frame, layer, nextRect, paintContext)
+        ) {
+            return true;
         }
 
         clearLayer(ctx, frame);
         ctx.drawImage(buffer.canvas, 0, 0);
         applyCamera(ctx, frame);
-        this.lastDrawnCount = this.paintScene(ctx, frame, {
-            orderedIds: this.staticLayer.orderedIds
-        });
+        this.lastDrawnCount = this.paintScene(
+            ctx,
+            frame,
+            { orderedIds: layer.orderedIds },
+            paintContext
+        );
+        layer.lastActiveRect = nextRect;
+        layer.hasCanvasPixels = true;
         this.panState = null;
         this.lastRenderMode = 'static-cache';
+
+        return true;
+    }
+
+    private tryPaintDirtyRegion(
+        ctx: CanvasRenderingContext2D,
+        buffer: BufferLayer,
+        frame: RenderFrame,
+        layer: StaticLayer,
+        nextRect: PixelStrip | null,
+        paintContext: PaintContext
+    ): boolean {
+        const dirty = unionPixelRect(layer.lastActiveRect, nextRect);
+
+        if (!dirty) {
+            layer.lastActiveRect = nextRect;
+            this.lastDrawnCount = 0;
+            this.panState = null;
+            this.lastRenderMode = 'dirty-region';
+
+            return true;
+        }
+
+        if (!shouldUseDirtyRegion(dirty, frame)) {
+            return false;
+        }
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(dirty.x, dirty.y, dirty.width, dirty.height);
+        ctx.drawImage(
+            buffer.canvas,
+            dirty.x,
+            dirty.y,
+            dirty.width,
+            dirty.height,
+            dirty.x,
+            dirty.y,
+            dirty.width,
+            dirty.height
+        );
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(dirty.x, dirty.y, dirty.width, dirty.height);
+        ctx.clip();
+        applyCamera(ctx, frame);
+        this.lastDrawnCount = this.paintScene(
+            ctx,
+            frame,
+            { orderedIds: layer.orderedIds },
+            paintContext
+        );
+        ctx.restore();
+
+        layer.lastActiveRect = nextRect;
+        this.panState = null;
+        this.lastRenderMode = 'dirty-region';
 
         return true;
     }
@@ -452,10 +647,12 @@ export class CanvasRenderer {
     private paintScene(
         ctx: CanvasRenderingContext2D,
         frame: RenderFrame,
-        source: PaintRegion | { orderedIds: readonly string[] }
+        source: PaintRegion | { orderedIds: readonly string[] },
+        shared?: PaintContext
     ): number {
         const { document, cullPadding, editingId, defaultStroke, defaultTextColor } = frame;
-        const owners = screenOwners(document.frames);
+        const layout = shared?.layout ?? frameLayout(document);
+        const owners = shared?.owners ?? screenOwners(document.frames);
         const simulation = this.options.getContext?.();
         const renderOptions: RenderOptions = {
             defaultStroke,
@@ -483,14 +680,15 @@ export class CanvasRenderer {
                 document,
                 owners,
                 source.region,
-                cullPadding
+                cullPadding,
+                layout
             );
-            this.paintFrameBackgrounds(ctx, document, visibleFrames);
+            this.paintFrameBackgrounds(ctx, document, visibleFrames, layout);
             this.paintScreenViews(ctx, document, visibleFrames, simulation, paint);
         }
 
-        const states = containerStatesOf(document);
-        const canvasFrame = (id: string) => renderedFrame(document, id);
+        const states = shared?.states ?? containerStatesOf(document);
+        const canvasFrame = (id: string) => renderedFrame(document, id, layout);
         const ids = 'orderedIds' in source ? source.orderedIds : this.visibleIds(frame, source);
 
         for (const id of ids) {
@@ -502,7 +700,8 @@ export class CanvasRenderer {
                 continue;
             }
 
-            const shape = renderedShape(document, id) ?? document.shapes[id];
+            const shape = renderedShape(document, id, layout) ?? document.shapes[id];
+
             if (!shape) {
                 continue;
             }
@@ -526,7 +725,8 @@ export class CanvasRenderer {
         document: Document,
         owners: Map<string, string | undefined>,
         viewport: Box,
-        cullPadding: number
+        cullPadding: number,
+        layout: FrameLayout
     ): Frame[] {
         const visibleFrame = frameVisibility(document);
         const paddedViewport = {
@@ -542,7 +742,7 @@ export class CanvasRenderer {
             if (owners.get(frameId) || !visibleFrame(frameId)) {
                 continue;
             }
-            const frame = renderedFrame(document, frameId);
+            const frame = renderedFrame(document, frameId, layout);
             if (!frame) {
                 continue;
             }
@@ -563,9 +763,10 @@ export class CanvasRenderer {
     private paintFrameBackgrounds(
         ctx: CanvasRenderingContext2D,
         document: Document,
-        visibleFrames: Frame[]
+        visibleFrames: Frame[],
+        layout: FrameLayout
     ): void {
-        const canvasFrame = (id: string) => renderedFrame(document, id);
+        const canvasFrame = (id: string) => renderedFrame(document, id, layout);
         for (const frame of visibleFrames) {
             const styleFrame =
                 frame.kind === 'view' ? (viewLayoutRoot(document, frame) ?? frame) : frame;

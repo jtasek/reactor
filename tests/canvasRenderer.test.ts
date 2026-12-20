@@ -568,7 +568,7 @@ it('reuses offscreen static layer cache during active shape drags and rebuilds o
     expect(bufferCtx.calls.filter((c) => c.method === 'rect')).toHaveLength(19);
     expect(mainCtx.calls.some((c) => c.method === 'drawImage')).toBe(true);
 
-    // Second drag frame: moving active shape does NOT repaint the offscreen buffer.
+    // Second drag frame: moving active shape uses dirty-region repaint without touching the offscreen buffer.
     bufferCtx.calls.length = 0;
     mainCtx.calls.length = 0;
     const dragged = doc.shapes['r-0'];
@@ -578,12 +578,18 @@ it('reuses offscreen static layer cache during active shape drags and rebuilds o
 
     dragged.position = { x: 15, y: 15 };
     renderer.renderNow();
-    expect(renderer.lastRenderMode).toBe('static-cache');
+    expect(renderer.lastRenderMode).toBe('dirty-region');
     expect(renderer.lastDrawnCount).toBe(1);
     expect(bufferCtx.calls).toHaveLength(0);
-    expect(mainCtx.calls.filter((c) => c.method === 'drawImage')).toHaveLength(1);
+    const dirtyBlits = mainCtx.calls.filter((c) => c.method === 'drawImage');
+    expect(dirtyBlits).toHaveLength(1);
+    // 9-arg sub-rect blit covering only the union of old (0..40) and new (15..55) bounds + margin.
+    expect(dirtyBlits[0].args).toHaveLength(9);
+    expect(Number(dirtyBlits[0].args[3])).toBeLessThan(100);
+    expect(Number(dirtyBlits[0].args[4])).toBeLessThan(100);
+    expect(mainCtx.calls.some((c) => c.method === 'clip')).toBe(true);
 
-    // Crossing a higher shape must preserve drawing order, then resume the same cache.
+    // Crossing a higher shape must preserve drawing order, then resume with a full blit before dirty-region.
     dragged.position = { x: 45, y: 0 };
     renderer.renderNow();
     expect(renderer.lastRenderMode).toBe('full');
@@ -592,6 +598,13 @@ it('reuses offscreen static layer cache during active shape drags and rebuilds o
     renderer.renderNow();
     expect(renderer.lastRenderMode).toBe('static-cache');
     expect(bufferCtx.calls).toHaveLength(0);
+
+    dragged.position = { x: 5, y: 5 };
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('dirty-region');
+    expect(bufferCtx.calls).toHaveLength(0);
+
+    dragged.position = { x: 0, y: 0 };
 
     // Explicitly invalidating static layer forces buffer rebuild on next frame.
     renderer.invalidateStatic();
@@ -609,7 +622,70 @@ it('reuses offscreen static layer cache during active shape drags and rebuilds o
     active.add('r-1');
     renderer.renderNow();
     expect(bufferCtx.calls).toHaveLength(0);
-    expect(mainCtx.calls.filter((c) => c.method === 'rect').map((c) => c.args[0])).toEqual([0, 60]);
+    const clipIndex = mainCtx.calls.findIndex((c) => c.method === 'clip');
+    const paintedRects = mainCtx.calls
+        .slice(clipIndex + 1)
+        .filter((c) => c.method === 'rect')
+        .map((c) => c.args[0]);
+    expect(paintedRects).toEqual([0, 60]);
+
+    renderer.dispose();
+});
+
+it('skips drawing in dirty-region mode when active shapes remain completely off-screen', () => {
+    const { store } = createTestStore();
+    const doc = store.state.currentDocument;
+    doc.camera = { position: { x: 0, y: 0 }, scale: 1 };
+
+    doc.shapes['off'] = {
+        id: 'off',
+        type: 'rectangle',
+        name: 'Offscreen',
+        order: '0000',
+        locked: false,
+        visible: true,
+        selected: true,
+        position: { x: 2000, y: 2000 },
+        size: { width: 40, height: 40 }
+    };
+    doc.shapesIds.push('off');
+
+    const mainCtx = createMockContext();
+    const bufferCtx = createMockContext();
+    const mainCanvas = {
+        width: 400,
+        height: 300,
+        clientWidth: 400,
+        clientHeight: 300,
+        getContext: () => mainCtx
+    } as unknown as HTMLCanvasElement;
+    const bufferCanvas = {
+        width: 0,
+        height: 0,
+        getContext: () => bufferCtx
+    } as unknown as HTMLCanvasElement;
+
+    const active = new Set<string>(['off']);
+    const renderer = new CanvasRenderer(mainCanvas, {
+        getDocument: () => doc,
+        shapesOnly: true,
+        getActiveShapeIds: () => active,
+        createOffscreenCanvas: () => bufferCanvas
+    });
+
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('static-cache');
+
+    mainCtx.calls.length = 0;
+    const offscreen = doc.shapes['off'];
+
+    if (offscreen.type === 'rectangle') {
+        offscreen.position = { x: 2050, y: 2050 };
+    }
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('dirty-region');
+    expect(renderer.lastDrawnCount).toBe(0);
+    expect(mainCtx.calls).toHaveLength(0);
 
     renderer.dispose();
 });
