@@ -126,3 +126,36 @@ test('spaces an emoji as a single glyph in a right-aligned title', async ({ page
     // The fallback emoji font can extend above the input's line box.
     expect(committed.x).toBeCloseTo(editing.x, 0);
 });
+
+test('resizing a title through a Screen view preserves fractional baseline movement', async ({
+    page
+}) => {
+    const { headline } = await openPage(page);
+    const title = headline('phone');
+    await title.click();
+    const handle = page.locator(
+        '#screen-views [data-screen-view="phone"] [data-shape-id="title"] [data-type="bottomRight"]'
+    );
+    await expect(handle).toBeVisible();
+    const corner = (await handle.boundingBox())!;
+    const x = corner.x + corner.width / 2;
+    const y = corner.y + corner.height / 2;
+    const baseline = async () => Number(await title.getAttribute('y'));
+    const drag = 12;
+    const step = 1;
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + drag, y + drag);
+    const previous = await baseline();
+    await page.mouse.move(x + drag + step, y + drag + step);
+    const change = (await baseline()) - previous;
+    await page.mouse.up();
+
+    expect(change).toBeGreaterThan(0);
+    expect(change).toBeLessThan(step);
+    await expect(headline('desktop')).toHaveCSS(
+        'font-size',
+        await title.evaluate((element) => getComputedStyle(element).fontSize)
+    );
+});

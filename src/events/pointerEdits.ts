@@ -28,7 +28,7 @@ import { deleteIfPresent, setIfChanged, untracked } from 'src/app/untracked';
 import { getShapeBounds, isShapeLocked, isShapeVisible } from 'src/app/utils';
 import { topShapeAtPoint } from 'src/app/spatialIndex';
 import { isScreenSourceShape, screenOwners } from 'src/app/screenViews';
-import { keepsAspectRatio } from 'src/app/geometry';
+import { keepsAspectRatio, textResizePoint } from 'src/app/geometry';
 import {
     componentSourceDelta,
     componentSourcePoint,
@@ -510,8 +510,9 @@ export const movePointer = (
         position,
         free = false,
         screenViewId,
-        canvasBacked
-    }: PointerInput & { canvasBacked?: boolean }
+        canvasBacked,
+        releasing = false
+    }: PointerInput & { canvasBacked?: boolean; releasing?: boolean }
 ) => {
     const pointer = state.events.pointer;
     const { gesture } = pointer;
@@ -675,24 +676,29 @@ export const movePointer = (
 
         const targets = free || !upright ? null : effects.dragTargets.current();
         const { scale } = state.currentDocument.camera;
+        const resizePoint =
+            original?.type === 'text' && startBox
+                ? textResizePoint(startBox, gesture.handle, rotation, pointer.start, position)
+                : position;
         const snapped =
             targets && startBox
                 ? snapResize(
                       startBox,
                       gesture.handle,
-                      position,
+                      resizePoint,
                       proportional,
                       rotation,
                       targets,
                       SNAP_DISTANCE_PX / scale
                   )
-                : { point: position, lines: { x: null, y: null } };
+                : { point: resizePoint, lines: { x: null, y: null } };
 
         if (resizing) {
             actions.resizeShape({
                 shapeId: gesture.shapeId,
                 handlerType: gesture.handle,
                 position: sourcePoint(snapped.point, gesture.screenView),
+                liveResize: !releasing,
                 original: gesture.shapes[gesture.shapeId]
             });
         } else if (gesture.kind === 'resizingComponent') {
@@ -796,7 +802,7 @@ export const endGesture = (
         return;
     }
 
-    actions.events.movePointer({ pointerId, position, free });
+    actions.events.movePointer({ pointerId, position, free, releasing: true });
 
     if (pointer.gesture.kind === 'idle') {
         return;

@@ -1085,6 +1085,7 @@ export const resizeShape = (
         position: Point;
         /** The shape as it was when the drag began; the shape itself when there is none. */
         original?: Shape;
+        liveResize?: boolean;
     }
 ): void => {
     const { shapeId, handlerType, position, original } = payload;
@@ -1107,37 +1108,46 @@ export const resizeShape = (
         source = editorHelpers().layout.canvasShape(state.currentDocument, source, layout);
     }
     resizeShapeFromHandle(shape, handlerType, position, source);
-    if (shape.type === 'text' && source.type === 'text') {
-        // Font metrics round independently of font size. Keep the fixed handle
-        // in its drawn position when the actual text replaces the scaled box.
-        const resized = {
-            ...source,
-            bindings: shape.bindings,
-            fontSize: shape.fontSize,
-            position: shape.position,
-            bounds: shape.bounds
-        };
-        // Measure as the canvas draws it, wrapped to the width its frame leaves.
-        const measured = getShapeBounds(
-            layout.contextual
-                ? editorHelpers().layout.canvasShape(state.currentDocument, resized, layout)
-                : measureContextualText(resized)
-        );
-        const edges = movedEdges(handlerType);
-        const anchor = (box: Box) =>
-            rotatePoint(
-                {
-                    x: box.topLeft.x + box.width * (edges.left ? 1 : edges.right ? 0 : 0.5),
-                    y: box.topLeft.y + box.height * (edges.top ? 1 : edges.bottom ? 0 : 0.5)
-                },
-                boxCenter(box),
-                shape.rotation ?? 0
-            );
-        const expected = anchor(getShapeBounds(shape));
-        const actual = anchor(measured);
-        shape.bounds = measured;
-        translateShape(shape, { x: expected.x - actual.x, y: expected.y - actual.y });
+
+    if (shape.type !== 'text' || source.type !== 'text') {
+        return;
     }
+
+    // Keep the fractional baseline during the drag. Font metrics round to whole
+    // pixels, so only remeasure on release unless the text can reflow or tracking is fixed.
+    if (payload.liveResize && !source.wrapWidth && !source.letterSpacing) {
+        return;
+    }
+
+    // Font metrics round independently of font size. Keep the fixed handle
+    // in its drawn position when the actual text replaces the scaled box.
+    const resized = {
+        ...source,
+        bindings: shape.bindings,
+        fontSize: shape.fontSize,
+        position: shape.position,
+        bounds: shape.bounds
+    };
+    // Measure as the canvas draws it, wrapped to the width its frame leaves.
+    const measured = getShapeBounds(
+        layout.contextual
+            ? editorHelpers().layout.canvasShape(state.currentDocument, resized, layout)
+            : measureContextualText(resized)
+    );
+    const edges = movedEdges(handlerType);
+    const anchor = (box: Box) =>
+        rotatePoint(
+            {
+                x: box.topLeft.x + box.width * (edges.left ? 1 : edges.right ? 0 : 0.5),
+                y: box.topLeft.y + box.height * (edges.top ? 1 : edges.bottom ? 0 : 0.5)
+            },
+            boxCenter(box),
+            shape.rotation ?? 0
+        );
+    const expected = anchor(getShapeBounds(shape));
+    const actual = anchor(measured);
+    shape.bounds = measured;
+    translateShape(shape, { x: expected.x - actual.x, y: expected.y - actual.y });
 };
 
 /**

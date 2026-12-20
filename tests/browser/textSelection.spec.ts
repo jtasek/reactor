@@ -82,3 +82,45 @@ test('Escape leaves the words as they were', async ({ page }) => {
     await expect(field(page)).toHaveCount(0);
     await expect(text(page)).toHaveText('Words');
 });
+
+test('a wide text corner shrinks horizontally and follows small diagonal steps', async ({
+    page
+}) => {
+    await addText(page, 'Design system');
+    const bounds = async () => (await text(page).boundingBox())!;
+    const baseline = () => text(page).evaluate((element) => Number(element.getAttribute('y')));
+    const fixedCorner = () => page.locator('#shapes [data-type="topLeft"]').boundingBox();
+    const anchor = await fixedCorner();
+    const start = await bounds();
+    const corner = (await selection(page)
+        .and(page.locator('[data-type="bottomRight"]'))
+        .boundingBox())!;
+    const x = corner.x + corner.width / 2;
+    const y = corner.y + corner.height / 2;
+    const inward = 20;
+    const diagonal = 10;
+    const step = 1;
+
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - inward, y);
+    const smaller = await bounds();
+    expect(smaller.width).toBeLessThan(start.width);
+    expect(await fixedCorner()).toEqual(anchor);
+
+    await page.mouse.move(x + diagonal, y + diagonal);
+    const larger = await bounds();
+    const beforeStep = await baseline();
+    await page.mouse.move(x + diagonal + step, y + diagonal + step);
+    const baselineStep = (await baseline()) - beforeStep;
+    expect(baselineStep).toBeGreaterThan(0);
+    expect(baselineStep).toBeLessThan(step);
+    await page.mouse.up();
+    const final = await bounds();
+
+    expect(larger.width).toBeGreaterThan(start.width);
+    expect(final.width).toBeGreaterThan(larger.width);
+    expect(final.width - larger.width).toBeLessThanOrEqual(Math.hypot(step, step));
+    expect(final.x).toBeCloseTo(start.x, 0);
+    expect(final.y).toBeCloseTo(start.y, 0);
+});
