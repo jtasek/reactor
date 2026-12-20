@@ -23,11 +23,11 @@
 
 .leftColumn,
 .rightColumn {
+    top: var(--rail-offset);
     width: var(--dock-side-width);
 }
 
 .leftColumn {
-    top: var(--rail-offset);
     left: var(--left-dock-inset);
 }
 
