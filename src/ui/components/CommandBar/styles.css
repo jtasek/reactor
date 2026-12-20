@@ -1,6 +1,5 @@
 .container {
     --command-inset: calc(var(--left-dock-inset) + var(--dock-side-width) + var(--panel-gap));
-    --command-bar-top: 10px;
     --command-bar-row-height: calc(var(--command-button-size) + 2 * var(--command-button-spacing));
     --command-icon-size: 1.125rem;
     --command-button-size: 2rem;
@@ -20,8 +19,7 @@
     max-width: calc(100vw - 2 * var(--command-inset));
     position: fixed;
     width: max-content;
-    top: calc(var(--command-bar-top) + var(--ruler-size, 0px));
-    transition: top 0.2s ease-in-out;
+    top: calc(var(--panel-gap) + var(--rail-offset));
     user-select: none;
     z-index: 100;
 }
