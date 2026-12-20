@@ -27,7 +27,8 @@
 }
 
 .leftColumn {
-    left: var(--application-bar-space);
+    top: var(--rail-offset);
+    left: var(--left-dock-inset);
 }
 
 .rightColumn {
@@ -54,7 +55,7 @@
 
 .centerColumn {
     top: var(--command-bar-space);
-    left: calc(var(--application-bar-space) + var(--dock-side-width));
+    left: calc(var(--left-dock-inset) + var(--dock-side-width));
     right: calc(var(--application-bar-space) + var(--dock-side-width));
 }
 
@@ -293,7 +294,7 @@
 
 .zoneTopLeft,
 .zoneBottomLeft {
-    left: var(--application-bar-space);
+    left: var(--left-dock-inset);
 }
 
 .zoneTopRight,
@@ -309,7 +310,7 @@
 }
 
 .zoneLeft {
-    left: var(--application-bar-space);
+    left: var(--left-dock-inset);
 }
 
 .zoneRight {
@@ -319,7 +320,7 @@
 .zoneTop,
 .zoneBottom {
     height: var(--dock-edge-height);
-    left: calc(var(--application-bar-space) + var(--dock-side-width) + var(--panel-gap));
+    left: calc(var(--left-dock-inset) + var(--dock-side-width) + var(--panel-gap));
     right: calc(var(--dock-side-width) + var(--panel-gap));
 }
 

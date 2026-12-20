@@ -232,3 +232,26 @@ test('no guide drag starts while a canvas gesture is in progress', async ({ page
 
     await expect(guideLines(page)).toHaveCount(1);
 });
+
+test('Explorer keeps its gap from the application bar when rulers toggle', async ({ page }) => {
+    await openEditor(page, ['Explorer']);
+    const rail = page.getByRole('navigation', { name: 'Application' });
+    const explorer = page.locator('[data-panel="explorer"]');
+    const rulers = page.getByRole('checkbox', { name: 'Rulers', exact: true });
+    const gap = async () => {
+        const bar = (await rail.boundingBox())!;
+        const panel = (await explorer.boundingBox())!;
+
+        return panel.x - (bar.x + bar.width);
+    };
+    const originalGap = await gap();
+    expect(originalGap).toBeGreaterThan(0);
+
+    await rulers.check();
+    await expect.poll(gap).toBe(originalGap);
+    const top = (await page.locator('[data-ruler="top"] > rect').boundingBox())!;
+    expect((await explorer.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
+
+    await rulers.uncheck();
+    await expect.poll(gap).toBe(originalGap);
+});

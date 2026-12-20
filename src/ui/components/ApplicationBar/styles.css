@@ -9,10 +9,10 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    left: max(var(--panel-gap), calc(var(--ruler-size, 0px) + var(--panel-gap) / 2));
+    left: calc(var(--panel-gap) + var(--rail-offset));
     padding: 4px;
     position: fixed;
-    top: max(var(--panel-gap), calc(var(--ruler-size, 0px) + var(--panel-gap) / 2));
+    top: calc(var(--panel-gap) + var(--rail-offset));
     width: calc(var(--application-bar-space) - 2 * var(--panel-gap));
     z-index: 101;
 }

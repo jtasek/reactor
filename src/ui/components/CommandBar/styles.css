@@ -1,5 +1,5 @@
 .container {
-    --command-inset: calc(var(--application-bar-space) + var(--dock-side-width) + var(--panel-gap));
+    --command-inset: calc(var(--left-dock-inset) + var(--dock-side-width) + var(--panel-gap));
     --command-bar-top: 10px;
     --command-bar-row-height: calc(var(--command-button-size) + 2 * var(--command-button-spacing));
     --command-icon-size: 1.125rem;
