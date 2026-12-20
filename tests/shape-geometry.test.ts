@@ -1,3 +1,4 @@
+import { renderedShape } from 'src/app/frameLayout';
 import { snapshot as json } from 'src/store';
 import { hitTestShape, hitsSelectedBox, resizeCursor } from 'src/app/geometry';
 import type { Box, Point, Shape } from 'src/app/types';
@@ -392,4 +393,163 @@ it('keeps an instance box with the instance when an update moves it', () => {
         width: 40,
         height: 30
     });
+});
+
+it('scales wrapWidth and letterSpacing proportionally during live and committed text resize', () => {
+    const { store } = createTestStore();
+    const typography = { fontSize: 20, wrapWidth: 160, letterSpacing: 2 };
+
+    store.actions.addShape({
+        type: 'text',
+        position: { x: 100, y: 120 },
+        value: 'Design system typography',
+        ...typography
+    });
+    const [id] = store.state.currentDocument.shapesIds;
+    const original = json(store.state.currentDocument.shapes[id]);
+    const before = getShapeBounds(renderedShape(store.state.currentDocument, id));
+    const factor = 1.5;
+    const target = {
+        x: before.topLeft.x + before.width * factor,
+        y: before.topLeft.y + before.height * factor
+    };
+
+    store.actions.resizeShape({
+        shapeId: id,
+        handlerType: 'bottomRight',
+        position: target,
+        original,
+        liveResize: true
+    });
+
+    const expected = {
+        fontSize: typography.fontSize * factor,
+        wrapWidth: typography.wrapWidth * factor,
+        letterSpacing: typography.letterSpacing * factor
+    };
+
+    expect(store.state.currentDocument.shapes[id]).toMatchObject(expected);
+
+    store.actions.resizeShape({
+        shapeId: id,
+        handlerType: 'bottomRight',
+        position: target,
+        original,
+        liveResize: false
+    });
+
+    const committed = store.state.currentDocument.shapes[id];
+
+    expect(committed).toMatchObject(expected);
+    expect(committed.bounds?.topLeft).toEqual(before.topLeft);
+});
+
+it('leaves an inactive wrap width bound when resizing auto-width text', () => {
+    const { store } = createTestStore();
+    const document = store.state.currentDocument;
+    const wrapWidth = 120;
+
+    store.actions.addShape({
+        type: 'text',
+        position: { x: 100, y: 120 },
+        value: 'Auto',
+        sizingMode: 'auto-width'
+    });
+    const [shapeId] = document.shapesIds;
+    const variableId = store.actions.createVariable({
+        name: 'width',
+        type: 'number',
+        value: wrapWidth
+    })!;
+    store.actions.bindProperty({ shapeIds: [shapeId], key: 'wrapWidth', variableId });
+
+    store.actions.resizeShape({
+        shapeId,
+        handlerType: 'bottomRight',
+        position: { x: 300, y: 200 }
+    });
+
+    expect(document.shapes[shapeId]).toMatchObject({
+        wrapWidth,
+        bindings: { wrapWidth: variableId }
+    });
+});
+
+it('preserves zero as automatic wrapping on resize', () => {
+    const { store } = createTestStore();
+    store.actions.addShape({
+        type: 'text',
+        position: { x: 100, y: 120 },
+        value: 'Auto',
+        wrapWidth: 0
+    });
+    const [shapeId] = store.state.currentDocument.shapesIds;
+
+    store.actions.resizeShape({
+        shapeId,
+        handlerType: 'bottomRight',
+        position: { x: 300, y: 200 }
+    });
+
+    expect(store.state.currentDocument.shapes[shapeId]).toMatchObject({ wrapWidth: 0 });
+});
+
+it('scales wrapped and letter-spaced text inside a resized group', () => {
+    const { store } = createTestStore();
+    const wrapWidth = 120;
+
+    store.actions.addShape({
+        type: 'text',
+        position: { x: 100, y: 120 },
+        value: 'Grouped text',
+        fontSize: 20,
+        wrapWidth,
+        letterSpacing: 1.5,
+        selected: true
+    });
+    store.actions.addShape({
+        type: 'rectangle',
+        position: { x: 100, y: 100 },
+        size: { width: 120, height: 40 },
+        selected: true
+    });
+    const [textId, rectId] = store.state.currentDocument.shapesIds;
+
+    const variableId = store.actions.createVariable({
+        name: 'width',
+        type: 'number',
+        value: wrapWidth
+    })!;
+    store.actions.bindProperty({ shapeIds: [textId], key: 'wrapWidth', variableId });
+    expect(store.state.currentDocument.shapes[textId].bindings?.wrapWidth).toBe(variableId);
+
+    store.actions.setShapeBounds({
+        id: textId,
+        bounds: {
+            topLeft: { x: 100, y: 100 },
+            bottomRight: { x: 220, y: 140 },
+            width: 120,
+            height: 40
+        }
+    });
+    store.actions.groupSelection();
+    const [groupId] = Object.keys(store.state.currentDocument.groups);
+    const frame = json(store.state.currentDocument.groupFrames[groupId]!);
+    const shapes = {
+        [textId]: json(store.state.currentDocument.shapes[textId]),
+        [rectId]: json(store.state.currentDocument.shapes[rectId])
+    };
+
+    store.actions.resizeGroup({
+        groupId,
+        handle: 'bottomRight',
+        position: { x: 340, y: 180 },
+        shapes,
+        frame
+    });
+
+    const resized = store.state.currentDocument.shapes[textId];
+
+    expect(resized.bindings?.wrapWidth).toBeUndefined();
+    expect(resized).toMatchObject({ type: 'text', fontSize: 40, wrapWidth: 240, letterSpacing: 3 });
 });

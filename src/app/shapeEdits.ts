@@ -53,6 +53,7 @@ import {
     limitCornerRadius,
     hitTestShape,
     hitTolerance,
+    hasActiveWrapWidth,
     keepsAspectRatio,
     resizeShapeFromHandle,
     shapeIntersectsBox,
@@ -1113,9 +1114,6 @@ export const resizeShape = (
         return;
     }
 
-    unbindResizedAxes(shape, handlerType, original ?? shape);
-    unbindEditedProperties(shape, ['fontSize']);
-
     const baseSource = original ?? shape;
     const layout = frameLayout(state.currentDocument);
     const source =
@@ -1123,6 +1121,11 @@ export const resizeShape = (
             ? editorHelpers().layout.canvasShape(state.currentDocument, baseSource, layout)
             : baseSource;
 
+    unbindResizedAxes(shape, handlerType, baseSource);
+    unbindEditedProperties(
+        shape,
+        hasActiveWrapWidth(source) ? ['fontSize', 'wrapWidth'] : ['fontSize']
+    );
     resizeShapeFromHandle(shape, handlerType, position, source);
 
     if (shape.type !== 'text' || source.type !== 'text') {
@@ -1130,10 +1133,8 @@ export const resizeShape = (
     }
 
     // Keep the fractional baseline during the drag. Font metrics round to whole
-    // pixels, so only remeasure on release unless the text can reflow or tracking is fixed.
-    const wraps = source.sizingMode !== 'auto-width' && Boolean(source.wrapWidth);
-
-    if (payload.liveResize && !wraps && !source.letterSpacing) {
+    // pixels, so remeasure once on release after scaling font size, wrap width and tracking.
+    if (payload.liveResize) {
         return;
     }
 
@@ -1143,6 +1144,8 @@ export const resizeShape = (
         ...source,
         bindings: shape.bindings,
         fontSize: shape.fontSize,
+        wrapWidth: shape.wrapWidth,
+        letterSpacing: shape.letterSpacing,
         position: shape.position,
         bounds: shape.bounds
     };

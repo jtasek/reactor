@@ -1,4 +1,4 @@
-import type { Box, Corner, Point, ResizeHandlerType, Shape, ShapeInput, Size } from './types';
+import type { Box, Corner, Point, ResizeHandlerType, Shape, ShapeInput, Size, Text } from './types';
 import { insidePolygon, mapPathPoints, pathOutline } from './pathGeometry';
 import {
     DEFAULT_TEXT_FONT_SIZE,
@@ -18,6 +18,28 @@ const STROKE_HALF_WIDTH = 1;
 
 /** Extra reach of a press, in screen pixels, so thin strokes stay easy to hit. */
 const HIT_SLOP_PX = 4;
+
+const MIN_TEXT_SIZE = 1;
+
+export function hasActiveWrapWidth(shape: Shape): shape is Text & { wrapWidth: number } {
+    return shape.type === 'text' && shape.sizingMode !== 'auto-width' && (shape.wrapWidth ?? 0) > 0;
+}
+
+function scaleTextTypography(shape: Text, original: Text, scale: number) {
+    const baseFontSize = original.fontSize ?? DEFAULT_TEXT_FONT_SIZE;
+    const nextFontSize = Math.max(MIN_TEXT_SIZE, baseFontSize * scale);
+    const effectiveScale = nextFontSize / baseFontSize;
+
+    shape.fontSize = nextFontSize;
+
+    if (hasActiveWrapWidth(original)) {
+        shape.wrapWidth = Math.max(MIN_TEXT_SIZE, original.wrapWidth * effectiveScale);
+    }
+
+    if (original.letterSpacing !== undefined && original.letterSpacing !== 0) {
+        shape.letterSpacing = original.letterSpacing * effectiveScale;
+    }
+}
 
 const translatePoint = (point: Point, delta: Point): Point => ({
     x: point.x + delta.x,
@@ -116,10 +138,7 @@ export function placeShapeFrom(
         case 'text':
             if (original.type === 'text') {
                 shape.position = scaleAndTranslatePoint(original.position);
-                shape.fontSize = Math.max(
-                    1,
-                    (original.fontSize ?? DEFAULT_TEXT_FONT_SIZE) * factor
-                );
+                scaleTextTypography(shape, original, factor);
             }
             break;
         case 'instance':
@@ -364,10 +383,7 @@ export function resizeShapeFromHandle(
 
         case 'text':
             if (original.type === 'text') {
-                shape.fontSize = Math.max(
-                    1,
-                    (original.fontSize ?? DEFAULT_TEXT_FONT_SIZE) * scaleY
-                );
+                scaleTextTypography(shape, original, scaleY);
                 // Text is placed at its baseline, below the top of its box.
                 shape.position = {
                     x: box.topLeft.x + (original.position.x - oldBox.topLeft.x) * scaleX,
