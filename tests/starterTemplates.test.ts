@@ -19,6 +19,7 @@ const EMPTY_STATES: Partial<Record<StarterTemplateId, string>> = {
 };
 
 it.each(STARTER_TEMPLATES)('keeps $name screens and native controls after saving', ({ id }) => {
+    const pageCount = id === 'checkout' ? 4 : 3;
     const document = createDocument(buildStarterTemplate(id, newId));
     const saved = serializePersistedState({
         currentDocumentId: document.id,
@@ -28,11 +29,15 @@ it.each(STARTER_TEMPLATES)('keeps $name screens and native controls after saving
     expect(Object.keys(restored.shapes)).toHaveLength(Object.keys(document.shapes).length);
     expect(json(restored.dataRecords)).toEqual(json(document.dataRecords));
     expect(json(restored.dataRules)).toEqual(json(document.dataRules));
-    expect(Object.values(restored.frames).filter((frame) => frame.kind === 'view')).toHaveLength(3);
-    expect(Object.values(restored.frames).filter((frame) => frame.definitionOnly)).toHaveLength(3);
+    expect(Object.values(restored.frames).filter((frame) => frame.kind === 'view')).toHaveLength(
+        pageCount
+    );
+    expect(Object.values(restored.frames).filter((frame) => frame.definitionOnly)).toHaveLength(
+        pageCount
+    );
     const warnings: string[] = [];
     const preview = projectPreview(restored, {}, warnings);
-    expect(preview.screens).toHaveLength(3);
+    expect(preview.screens).toHaveLength(pageCount);
     expect(warnings).toEqual([]);
     const destinations = Object.values(restored.shapes).flatMap((shape) =>
         shape.type === 'instance' && shape.interactions?.activate?.type === 'navigate'
@@ -66,6 +71,18 @@ it.each(STARTER_TEMPLATES)('keeps $name screens and native controls after saving
     });
     expect(restored.camera.scale).toBeLessThan(1);
     expect(restored.dimensions).toEqual({});
+});
+
+it('keeps the checkout description together as one editable, wrapping text shape', () => {
+    const { shapes } = buildStarterTemplate('checkout', newId);
+    const description = Object.values(shapes).find(
+        (shape) => shape.type === 'text' && shape.value.startsWith('An insulated steel bottle')
+    );
+
+    expect(description).toMatchObject({
+        value: expect.stringContaining('and everything in between.'),
+        wrapWidth: expect.any(Number)
+    });
 });
 
 it('creates independent documents with access and leaves existing artwork alone', async () => {

@@ -22,6 +22,12 @@ export const STARTER_TEMPLATES = [
         name: 'Settings',
         description: 'Edit a profile, review a saved state and manage connections.',
         contents: '3 pages · Includes an empty state'
+    },
+    {
+        id: 'checkout',
+        name: 'Shopping checkout',
+        description: 'Add a bottle to your cart, review shipping and place a demo order.',
+        contents: '4 pages · No real payment'
     }
 ] as const;
 

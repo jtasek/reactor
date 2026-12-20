@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { DEFAULT_BORDER_WIDTH } from 'src/app/border';
 import { StoreProvider } from 'src/store';
 import { registerEditor } from 'src/pages/registerEditor';
 import { ScreenViews } from 'src/ui/components/Frames/ScreenViews';
@@ -65,6 +66,9 @@ function parseTransform(value: string | undefined): Matrix {
             .map(Number);
         if (name === 'translate') {
             matrix = multiply(matrix, [1, 0, 0, 1, numbers[0], numbers[1] ?? 0]);
+        } else if (name === 'scale') {
+            const [x, y = x] = numbers;
+            matrix = multiply(matrix, [x, 0, 0, y, 0, 0]);
         } else if (name === 'rotate') {
             const [angle, cx = 0, cy = 0] = numbers;
             const radians = (angle * Math.PI) / 180;
@@ -107,6 +111,7 @@ interface Paint {
     opacity: number;
     fill?: string;
     stroke?: string;
+    strokeWidth?: number;
 }
 
 const ART = new Set(['rect', 'ellipse', 'line', 'polyline', 'path', 'text', 'image']);
@@ -284,7 +289,7 @@ const styles = (element: MarkupElement) =>
 
 /**
  * The canvas's primitives take their paint from the `.shape` rule in `src/tools/styles.css`
- * (`--shape-fill`, `--shape-stroke`, a stroke of 2) and text from its own inline style.
+ * (`--shape-fill`, `--shape-stroke`, `--shape-stroke-width`) and text from its own inline style.
  */
 function canvasMarks(element: MarkupElement, paint: Paint, marks: Mark[]) {
     if (element.attrs['data-view-instance-hit'] !== undefined) {
@@ -295,7 +300,10 @@ function canvasMarks(element: MarkupElement, paint: Paint, marks: Mark[]) {
         matrix: multiply(paint.matrix, parseTransform(element.attrs.transform)),
         opacity: paint.opacity * Number(element.attrs.opacity ?? 1),
         fill: style['--shape-fill'] ?? paint.fill,
-        stroke: style['--shape-stroke'] ?? paint.stroke
+        stroke: style['--shape-stroke'] ?? paint.stroke,
+        strokeWidth: Number(
+            style['--shape-stroke-width'] ?? paint.strokeWidth ?? DEFAULT_BORDER_WIDTH
+        )
     };
     if (element.tag === 'text') {
         for (const line of lines(element)) {
@@ -315,7 +323,15 @@ function canvasMarks(element: MarkupElement, paint: Paint, marks: Mark[]) {
         return;
     }
     if (ART.has(element.tag)) {
-        marks.push(mark(element, next, next.fill ?? 'none', next.stroke ?? DEFAULT_STROKE, 2));
+        marks.push(
+            mark(
+                element,
+                next,
+                next.fill ?? 'none',
+                next.stroke ?? DEFAULT_STROKE,
+                next.strokeWidth
+            )
+        );
 
         return;
     }
