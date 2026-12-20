@@ -53,6 +53,7 @@ import {
     limitCornerRadius,
     hitTestShape,
     hitTolerance,
+    hasActiveWrapWidth,
     keepsAspectRatio,
     resizeShapeFromHandle,
     shapeIntersectsBox,
@@ -1113,9 +1114,6 @@ export const resizeShape = (
         return;
     }
 
-    unbindResizedAxes(shape, handlerType, original ?? shape);
-    unbindEditedProperties(shape, ['fontSize', 'wrapWidth']);
-
     const baseSource = original ?? shape;
     const layout = frameLayout(state.currentDocument);
     const source =
@@ -1123,6 +1121,11 @@ export const resizeShape = (
             ? editorHelpers().layout.canvasShape(state.currentDocument, baseSource, layout)
             : baseSource;
 
+    unbindResizedAxes(shape, handlerType, baseSource);
+    unbindEditedProperties(
+        shape,
+        hasActiveWrapWidth(source) ? ['fontSize', 'wrapWidth'] : ['fontSize']
+    );
     resizeShapeFromHandle(shape, handlerType, position, source);
 
     if (shape.type !== 'text' || source.type !== 'text') {

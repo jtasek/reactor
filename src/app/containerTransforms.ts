@@ -1,8 +1,14 @@
-import { unbindEditedProperties } from './variables';
+import { unbind, unbindEditedProperties } from './variables';
 import type { Document, Point, ResizeHandlerType } from './types';
 import type { ShapesSnapshot } from 'src/events/types';
 import type { GroupFrame } from './membership';
-import { aspectRatio, keepDrawnPlace, placeShapeFrom, resizeAspectBox } from './geometry';
+import {
+    aspectRatio,
+    hasActiveWrapWidth,
+    keepDrawnPlace,
+    placeShapeFrom,
+    resizeAspectBox
+} from './geometry';
 import { angleBetween, boxCenter, getShapeBounds, rotatePoint } from './utils';
 
 /** Apply one rotation to a container's members from their gesture-start geometry. */
@@ -67,6 +73,10 @@ export function resizeContainerShapes(
         const to = rotation ? rotatePoint(scaled, placedCenter, rotation) : scaled;
 
         unbindEditedProperties(shape, ['position', 'fontSize', 'cornerRadius']);
+        if (hasActiveWrapWidth(original)) {
+            unbind(shape, 'wrapWidth');
+        }
+
         placeShapeFrom(shape, original, from, factor, { x: to.x - from.x, y: to.y - from.y });
     }
 }

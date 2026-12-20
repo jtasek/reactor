@@ -19,15 +19,21 @@ const STROKE_HALF_WIDTH = 1;
 /** Extra reach of a press, in screen pixels, so thin strokes stay easy to hit. */
 const HIT_SLOP_PX = 4;
 
+const MIN_TEXT_SIZE = 1;
+
+export function hasActiveWrapWidth(shape: Shape): shape is Text & { wrapWidth: number } {
+    return shape.type === 'text' && shape.sizingMode !== 'auto-width' && (shape.wrapWidth ?? 0) > 0;
+}
+
 function scaleTextTypography(shape: Text, original: Text, scale: number) {
     const baseFontSize = original.fontSize ?? DEFAULT_TEXT_FONT_SIZE;
-    const nextFontSize = Math.max(1, baseFontSize * scale);
+    const nextFontSize = Math.max(MIN_TEXT_SIZE, baseFontSize * scale);
     const effectiveScale = nextFontSize / baseFontSize;
 
     shape.fontSize = nextFontSize;
 
-    if (original.wrapWidth !== undefined && original.sizingMode !== 'auto-width') {
-        shape.wrapWidth = Math.max(1, original.wrapWidth * effectiveScale);
+    if (hasActiveWrapWidth(original)) {
+        shape.wrapWidth = Math.max(MIN_TEXT_SIZE, original.wrapWidth * effectiveScale);
     }
 
     if (original.letterSpacing !== undefined && original.letterSpacing !== 0) {
