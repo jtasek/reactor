@@ -3,7 +3,7 @@ import { CanvasRenderer } from 'src/canvas/CanvasRenderer';
 import { borderDashArray } from 'src/app/border';
 import { computeImageDrawRects, renderFrameBackground, renderShape } from 'src/canvas/renderShape';
 import { readEntity } from 'src/app/services/documentStorage';
-import type { Frame } from 'src/app/types';
+import type { Frame, Shape } from 'src/app/types';
 import { createTestStore } from './support/store';
 
 function createMockContext() {
@@ -632,23 +632,12 @@ it('reuses offscreen static layer cache during active shape drags and rebuilds o
     renderer.dispose();
 });
 
-it('skips drawing in dirty-region mode when active shapes remain completely off-screen', () => {
+function activeEdit(shape: Shape) {
     const { store } = createTestStore();
     const doc = store.state.currentDocument;
     doc.camera = { position: { x: 0, y: 0 }, scale: 1 };
-
-    doc.shapes['off'] = {
-        id: 'off',
-        type: 'rectangle',
-        name: 'Offscreen',
-        order: '0000',
-        locked: false,
-        visible: true,
-        selected: true,
-        position: { x: 2000, y: 2000 },
-        size: { width: 40, height: 40 }
-    };
-    doc.shapesIds.push('off');
+    doc.shapes[shape.id] = shape;
+    doc.shapesIds.push(shape.id);
 
     const mainCtx = createMockContext();
     const bufferCtx = createMockContext();
@@ -665,7 +654,7 @@ it('skips drawing in dirty-region mode when active shapes remain completely off-
         getContext: () => bufferCtx
     } as unknown as HTMLCanvasElement;
 
-    const active = new Set<string>(['off']);
+    const active = new Set<string>([shape.id]);
     const renderer = new CanvasRenderer(mainCanvas, {
         getDocument: () => doc,
         shapesOnly: true,
@@ -677,16 +666,87 @@ it('skips drawing in dirty-region mode when active shapes remain completely off-
     expect(renderer.lastRenderMode).toBe('static-cache');
 
     mainCtx.calls.length = 0;
-    const offscreen = doc.shapes['off'];
 
-    if (offscreen.type === 'rectangle') {
-        offscreen.position = { x: 2050, y: 2050 };
-    }
+    return { renderer, mainCtx, doc };
+}
+
+const activeShape = {
+    id: 'active',
+    name: 'Active',
+    order: '0000',
+    locked: false,
+    visible: true,
+    selected: true
+};
+
+it('skips drawing in dirty-region mode when active shapes remain completely off-screen', () => {
+    const { renderer, mainCtx, doc } = activeEdit({
+        ...activeShape,
+        type: 'rectangle',
+        position: { x: 2000, y: 2000 },
+        size: { width: 40, height: 40 }
+    });
+    const offscreen = doc.shapes[activeShape.id];
+    assert(offscreen.type === 'rectangle');
+    offscreen.position = { x: 2050, y: 2050 };
+
     renderer.renderNow();
     expect(renderer.lastRenderMode).toBe('dirty-region');
     expect(renderer.lastDrawnCount).toBe(0);
     expect(mainCtx.calls).toHaveLength(0);
 
+    renderer.dispose();
+});
+
+it('clears the outer corners of a thick rotated rectangle', () => {
+    const { renderer, mainCtx } = activeEdit({
+        ...activeShape,
+        type: 'rectangle',
+        position: { x: 100, y: 100 },
+        size: { width: 40, height: 40 },
+        rotation: 45,
+        borderWidth: 40
+    });
+    renderer.renderNow();
+
+    const cleared = mainCtx.calls.find((call) => call.method === 'clearRect');
+    expect(cleared?.args[0]).toBeLessThanOrEqual(120 - 40 * Math.SQRT2);
+    renderer.dispose();
+});
+
+it('includes the miter at the tip of a thick arrow in the repaint', () => {
+    const { renderer, mainCtx } = activeEdit({
+        ...activeShape,
+        type: 'line',
+        start: { x: 100, y: 100 },
+        end: { x: 180, y: 100 },
+        arrow: true,
+        borderWidth: 40
+    });
+    renderer.renderNow();
+
+    const cleared = mainCtx.calls.find((call) => call.method === 'clearRect');
+    expect(Number(cleared?.args[0]) + Number(cleared?.args[2])).toBeGreaterThanOrEqual(220);
+    renderer.dispose();
+});
+
+it('restores the entire background when glyphs can overflow the text box', () => {
+    const { renderer } = activeEdit({
+        ...activeShape,
+        type: 'text',
+        position: { x: 100, y: 100 },
+        value: 'Overflow',
+        fontSize: 64,
+        bounds: {
+            topLeft: { x: 100, y: 50 },
+            bottomRight: { x: 140, y: 110 },
+            width: 40,
+            height: 60
+        }
+    });
+    renderer.renderNow();
+
+    expect(renderer.lastRenderMode).toBe('static-cache');
     renderer.dispose();
 });
 

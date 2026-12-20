@@ -3,6 +3,7 @@ import { containerStatesOf } from 'src/app/containerState';
 import { frameLayout, renderedFrame, renderedShape, type FrameLayout } from 'src/app/frameLayout';
 import { frameVisibility } from 'src/app/frameState';
 import { resolveModes } from 'src/app/inheritedModes';
+import { ARROW_HEAD } from 'src/app/lineGeometry';
 import { drawnBox } from 'src/app/membership';
 import { viewLayoutRoot } from 'src/app/screenLayouts';
 import { projectScreenViews } from 'src/app/screenProjection';
@@ -21,7 +22,8 @@ import {
 const DEFAULT_CULL_PADDING_PX = 16;
 const DIRTY_WORLD_PADDING = 2;
 const DIRTY_AA_PADDING_PX = 2;
-const ARROW_HEAD_MARGIN = 12;
+const DEGREES_PER_HALF_TURN = 180;
+const ARROW_MITER_RATIO = 1 / Math.sin((ARROW_HEAD.angle * Math.PI) / DEGREES_PER_HALF_TURN);
 const MAX_DIRTY_AREA_RATIO = 0.5;
 
 function safeCameraScale(scale: number): number {
@@ -161,7 +163,15 @@ function shapeDirtyMargin(shape: Shape): number {
     const strokeHalf = (shape.borderWidth ?? DEFAULT_BORDER_WIDTH) / 2;
 
     if (shape.type === 'line' && shape.arrow) {
-        return Math.max(strokeHalf, ARROW_HEAD_MARGIN) + DIRTY_WORLD_PADDING;
+        // Cover both the projecting tip and the stroked ends of the two wings.
+        return (
+            Math.max(strokeHalf * ARROW_MITER_RATIO, ARROW_HEAD.length + strokeHalf) +
+            DIRTY_WORLD_PADDING
+        );
+    }
+
+    if (shape.type === 'rectangle' && shape.rotation) {
+        return strokeHalf * Math.SQRT2 + DIRTY_WORLD_PADDING;
     }
 
     return strokeHalf + DIRTY_WORLD_PADDING;
@@ -191,6 +201,11 @@ function activeShapesPixelRect(
 
         if (!shape) {
             continue;
+        }
+
+        // Glyphs, nested artwork and sharp path joins can extend beyond selection bounds.
+        if (shape.type === 'text' || shape.type === 'instance' || shape.type === 'path') {
+            return { x: 0, y: 0, width, height };
         }
 
         const box = drawnBox(shape);
@@ -238,6 +253,19 @@ function unionPixelRect(a: PixelRect | null, b: PixelRect | null): PixelRect | n
     const bottom = Math.max(a.y + a.height, b.y + b.height);
 
     return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+function restoreRegion(
+    ctx: CanvasRenderingContext2D,
+    background: HTMLCanvasElement,
+    { x, y, width, height }: PixelRect
+) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(x, y, width, height);
+    ctx.drawImage(background, x, y, width, height, x, y, width, height);
+    ctx.beginPath();
+    ctx.rect(x, y, width, height);
+    ctx.clip();
 }
 
 function shouldUseDirtyRegion(dirty: PixelRect, frame: RenderFrame): boolean {
@@ -516,96 +544,36 @@ export class CanvasRenderer {
         }
 
         const nextRect = activeShapesPixelRect(frame, layer, layout);
-        const paintContext: PaintContext = {
-            layout,
-            owners: layer.owners,
-            states: layer.states
-        };
+        const dirty = unionPixelRect(layer.lastActiveRect, nextRect);
+        const partial = layer.hasCanvasPixels && (!dirty || shouldUseDirtyRegion(dirty, frame));
 
-        if (
-            layer.hasCanvasPixels &&
-            this.tryPaintDirtyRegion({ ctx, buffer, frame, layer, nextRect, paintContext })
-        ) {
-            return true;
-        }
-
-        clearLayer(ctx, frame);
-        ctx.drawImage(buffer.canvas, 0, 0);
-        applyCamera(ctx, frame);
-        this.lastDrawnCount = this.paintScene(
-            ctx,
-            frame,
-            { orderedIds: layer.orderedIds },
-            paintContext
-        );
         layer.lastActiveRect = nextRect;
         layer.hasCanvasPixels = true;
         this.panState = null;
-        this.lastRenderMode = 'static-cache';
+        this.lastRenderMode = partial ? 'dirty-region' : 'static-cache';
 
-        return true;
-    }
-
-    private tryPaintDirtyRegion({
-        ctx,
-        buffer,
-        frame,
-        layer,
-        nextRect,
-        paintContext
-    }: {
-        ctx: CanvasRenderingContext2D;
-        buffer: BufferLayer;
-        frame: RenderFrame;
-        layer: StaticLayer;
-        nextRect: PixelRect | null;
-        paintContext: PaintContext;
-    }): boolean {
-        const dirty = unionPixelRect(layer.lastActiveRect, nextRect);
-
-        if (!dirty) {
-            layer.lastActiveRect = nextRect;
+        if (partial && !dirty) {
             this.lastDrawnCount = 0;
-            this.panState = null;
-            this.lastRenderMode = 'dirty-region';
 
             return true;
         }
 
-        if (!shouldUseDirtyRegion(dirty, frame)) {
-            return false;
+        ctx.save();
+        if (partial && dirty) {
+            restoreRegion(ctx, buffer.canvas, dirty);
+        } else {
+            clearLayer(ctx, frame);
+            ctx.drawImage(buffer.canvas, 0, 0);
         }
 
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(dirty.x, dirty.y, dirty.width, dirty.height);
-        ctx.drawImage(
-            buffer.canvas,
-            dirty.x,
-            dirty.y,
-            dirty.width,
-            dirty.height,
-            dirty.x,
-            dirty.y,
-            dirty.width,
-            dirty.height
-        );
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(dirty.x, dirty.y, dirty.width, dirty.height);
-        ctx.clip();
         applyCamera(ctx, frame);
         this.lastDrawnCount = this.paintScene(
             ctx,
             frame,
             { orderedIds: layer.orderedIds },
-            paintContext
+            { layout, owners: layer.owners, states: layer.states }
         );
         ctx.restore();
-
-        layer.lastActiveRect = nextRect;
-        this.panState = null;
-        this.lastRenderMode = 'dirty-region';
 
         return true;
     }
