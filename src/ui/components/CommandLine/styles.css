@@ -1,8 +1,7 @@
 /* The glass belongs to the floating frame; content stays on a readable surface. */
 .commandLine {
     --command-line-width: 600px;
-    backdrop-filter: var(--glass-filter);
-    background: var(--glass-background);
+    composes: glass from global;
     border: 0;
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-lg);
@@ -248,13 +247,6 @@
     }
     .footer > div {
         margin-left: auto;
-    }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-    .commandLine {
-        background: var(--panel-content-background);
-        backdrop-filter: none;
     }
 }
 

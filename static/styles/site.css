@@ -166,9 +166,29 @@ body,
   --focus-ring-width: 2px;
 }
 
+/* Floating controls use one glass layer. Inner cards can use the tint alone. */
+@supports not (backdrop-filter: blur(1px)) {
+  :root {
+    --glass-background: var(--surface);
+    --glass-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-background: var(--surface);
+    --glass-filter: none;
+  }
+}
+
+.glass,
+[data-glass],
 .control {
   background-color: var(--glass-background);
   backdrop-filter: var(--glass-filter);
+}
+
+.control {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   color: var(--text-color);

@@ -360,10 +360,9 @@ div.menuSheet button {
     min-height: 44px;
 }
 
-/* Manage layers: a small glass sheet over the outline. */
+/* Keep layer names readable over the outline inside the glass panel. */
 .layerManager {
-    background: var(--glass-background);
-    backdrop-filter: var(--glass-filter);
+    background: var(--surface);
     border: 0;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);

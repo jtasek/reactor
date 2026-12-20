@@ -1,7 +1,6 @@
 .toolBar {
     align-items: center;
-    backdrop-filter: var(--glass-filter);
-    background: var(--glass-background);
+    composes: glass from global;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
     color: var(--text-color);
@@ -70,17 +69,4 @@
 
 .toolBarButton svg {
     display: block;
-}
-
-@supports not (backdrop-filter: blur(1px)) {
-    .toolBar {
-        background: var(--surface);
-    }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-    .toolBar {
-        backdrop-filter: none;
-        background: var(--surface);
-    }
 }

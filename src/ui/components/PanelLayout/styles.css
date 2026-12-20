@@ -85,8 +85,7 @@
 }
 
 .panel {
-    backdrop-filter: var(--glass-filter);
-    background-color: var(--glass-background);
+    composes: glass from global;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
     color: var(--text-color);
@@ -383,7 +382,7 @@
 }
 
 .dragPreview {
-    background: var(--glass-background);
+    composes: glass from global;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
     color: var(--text-color);
@@ -397,19 +396,6 @@
 
 .dragPreviewAbove {
     transform: translateY(-100%);
-}
-
-@supports not (backdrop-filter: blur(1px)) {
-    .panel {
-        background-color: var(--surface);
-    }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-    .panel {
-        backdrop-filter: none;
-        background-color: var(--surface);
-    }
 }
 
 /* Give the data editor room even for saved layouts from its former placeholder. */

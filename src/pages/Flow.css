@@ -536,7 +536,7 @@
     font-size: var(--font-size-caption);
 }
 
-.flow .fit {
+.fit {
     position: absolute;
     left: 12px;
     bottom: 12px;
@@ -545,8 +545,7 @@
     padding: 0 12px;
     border: 0;
     border-radius: var(--radius-sm);
-    background: var(--glass-background);
-    backdrop-filter: var(--glass-filter);
+    composes: glass from global;
     box-shadow: var(--shadow-sm);
     cursor: pointer;
 }
@@ -557,7 +556,7 @@
     }
 }
 @media (pointer: coarse) {
-    .flow .fit {
+    .fit {
         min-height: 44px;
     }
     .flow .toolbar .check {
