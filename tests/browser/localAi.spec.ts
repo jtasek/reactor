@@ -30,7 +30,9 @@ test('?ai=local answers the chat in the browser, with no request to the server',
         }
     });
     await page.goto('/?ai=local');
+    await expect(editWithWords(page)).toHaveAttribute('aria-pressed', 'false');
     await editWithWords(page).click();
+    await expect(editWithWords(page)).toHaveAttribute('aria-pressed', 'true');
 
     const chat = page.getByRole('group', { name: 'Chat controls' });
 
@@ -65,7 +67,9 @@ test('?ai=local answers the chat in the browser, with no request to the server',
 
 test('the selection offers the AI bar, which shares its chat with the panel', async ({ page }) => {
     await page.goto('/?ai=local');
+    await expect(editWithWords(page)).toHaveAttribute('aria-pressed', 'false');
     await editWithWords(page).click();
+    await expect(editWithWords(page)).toHaveAttribute('aria-pressed', 'true');
     await ask(page, 'add a red rectangle');
 
     const chat = page.getByRole('group', { name: 'Chat controls' });
@@ -117,7 +121,9 @@ test('help gives examples by kind, the full list on request, and Tab finishes a 
     page
 }) => {
     await page.goto('/?ai=local');
+    await expect(editWithWords(page)).toHaveAttribute('aria-pressed', 'false');
     await editWithWords(page).click();
+    await expect(editWithWords(page)).toHaveAttribute('aria-pressed', 'true');
 
     const chat = page.getByRole('group', { name: 'Chat controls' });
     const prompt = page.getByRole('textbox', { name: 'Change to make' });

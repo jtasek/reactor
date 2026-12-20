@@ -1,12 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openEditor } from './support/editor';
 
-test('the application rail switches left sections and the tool picker stays at the bottom', async ({
+test('the application rail toggles panels independently and marks visible ones selected', async ({
     page
 }) => {
     await page.goto('/');
     const applicationBar = page.getByRole('navigation', { name: 'Application' });
+    const explorerButton = applicationBar.getByRole('button', { name: 'Explorer' });
+    const libraryButton = applicationBar.getByRole('button', { name: 'Library' });
+    const inspectorButton = applicationBar.getByRole('button', { name: 'Inspector' });
     const explorer = page.locator('[data-panel="explorer"]');
+    const library = page.locator('[data-panel="components"]');
+    const inspector = page.locator('[data-panel="inspector"]');
     const tools = page.getByRole('list', { name: 'Tools' });
     const rail = (await applicationBar.boundingBox())!;
     const explorerBox = (await explorer.boundingBox())!;
@@ -16,17 +21,34 @@ test('the application rail switches left sections and the tool picker stays at t
     expect(toolsBox.y + toolsBox.height).toBeLessThanOrEqual(page.viewportSize()!.height - 25);
     expect(toolsBox.x + toolsBox.width / 2).toBeGreaterThan(explorerBox.x + explorerBox.width);
 
-    await applicationBar.getByRole('button', { name: 'Library' }).click();
-    await expect(explorer).toHaveCount(0);
-    await expect(page.locator('[data-panel="components"]')).toBeVisible();
-    await applicationBar.getByRole('button', { name: 'Library' }).click();
-    await expect(page.locator('[data-panel="components"]')).toHaveCount(0);
-    await applicationBar.getByRole('button', { name: 'Explorer' }).click();
+    await expect(explorerButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(libraryButton).toHaveAttribute('aria-pressed', 'false');
+    await expect(inspectorButton).toHaveAttribute('aria-pressed', 'true');
+
+    await libraryButton.click();
     await expect(explorer).toBeVisible();
-    await applicationBar.getByRole('button', { name: 'Inspector' }).click();
-    await expect(page.locator('[data-panel="inspector"]')).toHaveCount(0);
-    await applicationBar.getByRole('button', { name: 'Inspector' }).click();
-    await expect(page.locator('[data-panel="inspector"]')).toBeVisible();
+    await expect(library).toBeVisible();
+    await expect(explorerButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(libraryButton).toHaveAttribute('aria-pressed', 'true');
+
+    await libraryButton.click();
+    await expect(library).toHaveCount(0);
+    await expect(explorer).toBeVisible();
+    await expect(libraryButton).toHaveAttribute('aria-pressed', 'false');
+
+    await explorerButton.click();
+    await expect(explorer).toHaveCount(0);
+    await expect(explorerButton).toHaveAttribute('aria-pressed', 'false');
+    await explorerButton.click();
+    await expect(explorer).toBeVisible();
+    await expect(explorerButton).toHaveAttribute('aria-pressed', 'true');
+
+    await inspectorButton.click();
+    await expect(inspector).toHaveCount(0);
+    await expect(inspectorButton).toHaveAttribute('aria-pressed', 'false');
+    await inspectorButton.click();
+    await expect(inspector).toBeVisible();
+    await expect(inspectorButton).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('every panel closes from the button in its header corner', async ({ page }) => {

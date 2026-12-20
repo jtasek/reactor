@@ -24,10 +24,11 @@ import styles from './styles.css';
 
 export const ApplicationBar: FC = () => {
     const { explorer, components, inspector, controlPanel, rulers } = useControls();
-    const { ui, requestAiEdit } = useActions();
+    const { ui, requestAiEdit, closeAiEdit } = useActions();
     const aiAvailable = useAiAvailable();
     const account = useAccount();
     const documentId = useAppState((state) => state.currentDocumentId);
+    const aiOpen = useAppState((state) => state.aiEditDocumentId === state.currentDocumentId);
 
     return (
         <nav
@@ -75,7 +76,7 @@ export const ApplicationBar: FC = () => {
                 aria-label="Explorer"
                 title="Explorer"
                 aria-pressed={explorer.visible}
-                onClick={() => ui.toggleApplicationSection('explorer')}
+                onClick={() => ui.toggleControlVisibility('explorer')}
             >
                 <Icon icon={{ component: ListTree, size: 20 }} />
             </button>
@@ -85,7 +86,7 @@ export const ApplicationBar: FC = () => {
                 aria-label="Library"
                 title="Library"
                 aria-pressed={components.visible}
-                onClick={() => ui.toggleApplicationSection('components')}
+                onClick={() => ui.toggleControlVisibility('components')}
             >
                 <Icon icon={{ component: LibraryBig, size: 20 }} />
             </button>
@@ -118,7 +119,8 @@ export const ApplicationBar: FC = () => {
                         type="button"
                         aria-label="Edit with words"
                         title="Edit with words"
-                        onClick={() => requestAiEdit()}
+                        aria-pressed={aiOpen}
+                        onClick={() => (aiOpen ? closeAiEdit() : requestAiEdit())}
                     >
                         <Icon icon={{ component: Sparkles, size: 20 }} />
                     </button>
