@@ -16,6 +16,7 @@ import {
     ToggleRight
 } from 'lucide-react';
 import { Icon } from 'src/ui/components/Icon';
+import { ZoomControl } from 'src/ui/components/ZoomControl';
 import {
     ScreenThumbnail,
     type ScreenDrawing
@@ -271,11 +272,13 @@ export function FlowBoard({
     const view = useRef({ x: 0, y: 0, zoom: 1 });
     const size = useRef(layout);
     size.current = layout;
-    const [fitted, setFitted] = useState(true);
     const isFitted = useRef(true);
+    const [scale, setScale] = useState(1);
     const [dragging, setDragging] = useState<string>();
-    const apply = (next: { x: number; y: number; zoom: number }, fit = false) => {
+    const apply = (next: { x: number; y: number; zoom: number }, fitted = false) => {
+        const previousZoom = view.current.zoom;
         view.current = next;
+        isFitted.current = fitted;
         if (world.current) {
             world.current.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.zoom})`;
         }
@@ -284,9 +287,8 @@ export function FlowBoard({
             board.current.style.backgroundSize = `${20 * next.zoom}px ${20 * next.zoom}px`;
             board.current.dataset.zoom = String(Math.round(next.zoom * 100));
         }
-        if (isFitted.current !== fit) {
-            isFitted.current = fit;
-            setFitted(fit);
+        if (next.zoom !== previousZoom) {
+            setScale(next.zoom);
         }
     };
     const fit = () => {
@@ -322,6 +324,13 @@ export function FlowBoard({
             x: point.x - ((point.x - x) / zoom) * next,
             y: point.y - ((point.y - y) / zoom) * next
         });
+    };
+    const setZoomTo = (target: number) => {
+        const current = view.current.zoom;
+
+        if (current > 0) {
+            zoomAt(target / current);
+        }
     };
     // Pans just far enough that a Screen's card is whole and clear of the toolbar.
     handle.current = (screenId) => {
@@ -995,11 +1004,16 @@ export function FlowBoard({
                     </svg>
                 )}
             </div>
-            {!fitted && (
-                <button className={styles.fit} onClick={fit}>
-                    Fit
-                </button>
-            )}
+            <ZoomControl
+                label="Flow zoom"
+                scale={scale}
+                min={MIN_ZOOM}
+                max={MAX_ZOOM}
+                onZoomIn={() => zoomAt(1.25)}
+                onZoomOut={() => zoomAt(0.8)}
+                onChange={setZoomTo}
+                onFit={fit}
+            />
         </div>
     );
 }

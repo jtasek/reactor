@@ -4,7 +4,13 @@ import { useAppState, useCurrentDocument } from 'src/app/hooks';
 import { DocumentThumbnail } from 'src/ui/components/DocumentList/DocumentThumbnail';
 import { Button } from 'src/ui/components/Controls';
 import { PageBar, pageBarStyles } from 'src/ui/components/PageBar';
+import { ZoomControl } from 'src/ui/components/ZoomControl';
 import styles from './Sharing.css';
+
+const MIN_VIEWER_ZOOM = 1;
+const MAX_VIEWER_ZOOM = 4;
+const VIEWER_ZOOM_STEP = 0.5;
+const VIEWER_ZOOM_PRESETS = [1, 1.5, 2, 4];
 
 /** A live preview without editor gestures, command bars or editable panels. */
 export const Viewer: FC<{ checking: boolean }> = ({ checking }) => {
@@ -13,7 +19,8 @@ export const Viewer: FC<{ checking: boolean }> = ({ checking }) => {
     const interrupted = useAppState(
         (state) => state.interruptedDocumentId === state.currentDocumentId
     );
-    const [zoom, setZoom] = useState(1);
+    const [zoom, setZoom] = useState(MIN_VIEWER_ZOOM);
+
     return (
         <main className={styles.page}>
             <PageBar back={{ href: '/documents', label: 'Documents' }} title={document.name}>
@@ -39,15 +46,6 @@ export const Viewer: FC<{ checking: boolean }> = ({ checking }) => {
                             : 'View only — changes from editors appear here automatically.'}
                     </p>
                 )}
-                <div role="group" aria-label="Preview zoom" className={styles.actions}>
-                    <Button disabled={zoom <= 1} onClick={() => setZoom(Math.max(1, zoom - 0.5))}>
-                        Zoom out
-                    </Button>
-                    <Button disabled={zoom >= 4} onClick={() => setZoom(Math.min(4, zoom + 0.5))}>
-                        Zoom in
-                    </Button>
-                    <Button onClick={() => setZoom(1)}>Fit</Button>
-                </div>
                 <div
                     className={styles.preview}
                     style={{ width: `${zoom * 100}%`, height: `${zoom * 60}vh` }}
@@ -55,6 +53,17 @@ export const Viewer: FC<{ checking: boolean }> = ({ checking }) => {
                     <DocumentThumbnail document={document} />
                 </div>
             </div>
+            <ZoomControl
+                label="Preview zoom"
+                scale={zoom}
+                min={MIN_VIEWER_ZOOM}
+                max={MAX_VIEWER_ZOOM}
+                presets={VIEWER_ZOOM_PRESETS}
+                onZoomIn={() => setZoom(Math.min(MAX_VIEWER_ZOOM, zoom + VIEWER_ZOOM_STEP))}
+                onZoomOut={() => setZoom(Math.max(MIN_VIEWER_ZOOM, zoom - VIEWER_ZOOM_STEP))}
+                onChange={setZoom}
+                onFit={() => setZoom(MIN_VIEWER_ZOOM)}
+            />
         </main>
     );
 };
