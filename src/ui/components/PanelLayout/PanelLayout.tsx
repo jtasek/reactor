@@ -15,12 +15,7 @@ import { CloseButton } from '../Controls';
 import { useActions, useControls, usePanelLayout } from 'src/app/hooks';
 import { beyondClickSlip } from 'src/events/gestures';
 import styles from './styles.css';
-import {
-    APPLICATION_BAR_SPACE_PX,
-    DOCK_GEOMETRY_STYLE,
-    EDGE_ZONE_HEIGHT_PX,
-    STATUS_BAR_HEIGHT_PX
-} from './geometry';
+import { dockGeometryStyle, EDGE_ZONE_HEIGHT_PX, STATUS_BAR_HEIGHT_PX } from './geometry';
 
 type Dock = PanelPlacement['dock'];
 type DockZone = Exclude<Dock, null>;
@@ -102,10 +97,16 @@ const clamp = (value: number, min: number, max: number) =>
 
 export const DockablePanel: FC<DockablePanelProps> = () => null;
 
-const zoneAt = (x: number, y: number, sideWidth: number, gap: number): Dock => {
+interface SideDockMetrics {
+    width: number;
+    right: number;
+    gap: number;
+}
+
+const zoneAt = (x: number, y: number, metrics: SideDockMetrics): Dock => {
+    const { width: sideWidth, right: leftEnd, gap } = metrics;
     const zoneHeight = EDGE_ZONE_HEIGHT_PX;
     const bottom = window.innerHeight - STATUS_BAR_HEIGHT_PX;
-    const leftEnd = APPLICATION_BAR_SPACE_PX + sideWidth;
     const rightStart = window.innerWidth - sideWidth;
     const topEnd = zoneHeight;
     const bottomStart = bottom - zoneHeight;
@@ -197,15 +198,18 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
     const pendingFocus = useRef<string | null>(null);
     /** The docked panels' middles as a drag began; only the drop marker moves them meanwhile. */
     const dockedMiddles = useRef<Array<{ dock?: string; id?: string; middle: number }>>([]);
-    const sideDockMetrics = useRef<{ width: number; gap: number } | null>(null);
+    const sideDockMetrics = useRef<SideDockMetrics | null>(null);
     const readSideDockMetrics = () => {
         const sideDock = panelLayer.current?.querySelector('[data-dock="left"]');
         if (!sideDock) {
             return null;
         }
 
+        const { width, right } = sideDock.getBoundingClientRect();
+
         return {
-            width: sideDock.getBoundingClientRect().width,
+            width,
+            right,
             gap: Number.parseFloat(getComputedStyle(sideDock).rowGap)
         };
     };
@@ -215,7 +219,7 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
         if (!metrics) {
             return null;
         }
-        const dock = zoneAt(x, y, metrics.width, metrics.gap);
+        const dock = zoneAt(x, y, metrics);
 
         return allowsDock(dock, docking) ? dock : null;
     };
@@ -903,7 +907,11 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
     const hintAbove = drag && drag.pointer.y - drag.offset.y >= DOCK_HINT_ROOM_PX;
 
     return (
-        <div className={styles.panelLayer} ref={panelLayer} style={DOCK_GEOMETRY_STYLE}>
+        <div
+            className={styles.panelLayer}
+            ref={panelLayer}
+            style={dockGeometryStyle(controls.rulers.visible)}
+        >
             <DockZones
                 activeDock={drag?.moved ? drag.dock : undefined}
                 docking={drag?.docking ?? 'both'}

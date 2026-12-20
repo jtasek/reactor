@@ -1,8 +1,7 @@
-import React, { CSSProperties, FC, useLayoutEffect, useRef, useState } from 'react';
+import React, { FC, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Frame, Ruler } from 'lucide-react';
 
 import { useActions, useCommandsEnabled, useCommandsOn, useControls } from 'src/app/hooks';
-import { RULER_SIZE_PX } from 'src/app/rulers';
 import type { Command } from 'src/app/types';
 import { shortcutLabel, usesCommandKey } from './shortcutLabel';
 
@@ -14,7 +13,7 @@ import { ComponentNavigation } from './ComponentNavigation';
 import { Icon } from '../Icon';
 import { ExplorerMenu, type ExplorerMenuItem } from '../Explorer/ExplorerMenu';
 import styles from './styles.css';
-import { DOCK_GEOMETRY_STYLE } from '../PanelLayout/geometry';
+import { dockGeometryStyle } from '../PanelLayout/geometry';
 
 function SelectionSymbol({ type }: { type: SelectionType }) {
     if (type === 'frame') {
@@ -155,16 +154,7 @@ export const CommandBar: FC = () => {
     }, [layoutKey, rulers.visible]);
 
     return (
-        <div
-            className={styles.container}
-            style={
-                {
-                    ...DOCK_GEOMETRY_STYLE,
-                    // Below the top ruler while it is shown, so it does not cover the ruler.
-                    '--ruler-size': rulers.visible ? `${RULER_SIZE_PX}px` : undefined
-                } as CSSProperties
-            }
-        >
+        <div className={styles.container} style={dockGeometryStyle(rulers.visible)}>
             <ComponentNavigation />
             <div className={styles.commandBar}>
                 <ul

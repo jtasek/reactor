@@ -1,4 +1,4 @@
-import React, { type CSSProperties, FC } from 'react';
+import React, { FC } from 'react';
 import {
     FolderOpen,
     ListTree,
@@ -17,10 +17,9 @@ import { useAiAvailable } from 'src/app/aiHooks';
 import { useAccount, useActions, useAppState, useControls } from 'src/app/hooks';
 import { openAfterSignIn } from 'src/app/firstRun';
 import { loginFrom } from 'src/app/services/accounts';
-import { RULER_SIZE_PX } from 'src/app/rulers';
 import { Icon } from '../Icon';
 import { SendFeedback } from '../Feedback';
-import { DOCK_GEOMETRY_STYLE } from '../PanelLayout/geometry';
+import { dockGeometryStyle } from '../PanelLayout/geometry';
 import styles from './styles.css';
 
 export const ApplicationBar: FC = () => {
@@ -34,12 +33,7 @@ export const ApplicationBar: FC = () => {
         <nav
             className={styles.applicationBar}
             aria-label="Application"
-            style={
-                {
-                    ...DOCK_GEOMETRY_STYLE,
-                    '--ruler-size': rulers.visible ? `${RULER_SIZE_PX}px` : undefined
-                } as CSSProperties
-            }
+            style={dockGeometryStyle(rulers.visible)}
         >
             <a className={styles.button} href="/documents" aria-label="Documents" title="Documents">
                 <Icon icon={{ component: FolderOpen, size: 20 }} />
