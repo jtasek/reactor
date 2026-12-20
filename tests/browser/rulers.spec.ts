@@ -254,6 +254,30 @@ test('Explorer keeps its gap from the application bar when rulers toggle', async
     expect((await explorer.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
     expect((await inspector.boundingBox())!.y).toBeGreaterThanOrEqual(top.y + top.height);
 
+    await page.setViewportSize({ width: 800, height: 720 });
+    await expect.poll(gap).toBe(originalGap);
+
     await rulers.uncheck();
     await expect.poll(gap).toBe(originalGap);
+});
+
+test('Explorer clears the top ruler after dragging to the edge of the corner dock', async ({
+    page
+}) => {
+    await openEditor(page, ['Explorer', 'Rulers']);
+    await page.keyboard.press('Escape');
+    const header = page.getByRole('button', { name: /^Move Explorer\./ });
+    const handle = (await header.boundingBox())!;
+    const ruler = (await page.locator('[data-ruler="top"] > rect').boundingBox())!;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width, handle.y + handle.height, { steps: 5 });
+
+    const corner = (await page.locator('[data-zone="top-left"]').boundingBox())!;
+    await page.mouse.move(corner.x + corner.width - 1, corner.y + corner.height / 2);
+    await page.mouse.up();
+
+    const explorer = page.locator('[data-dock="top-left"] [data-panel="explorer"]');
+    await expect(explorer).toBeVisible();
+    expect((await explorer.boundingBox())!.y).toBeGreaterThanOrEqual(ruler.y + ruler.height);
 });

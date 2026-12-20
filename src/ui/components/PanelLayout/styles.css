@@ -27,6 +27,12 @@
     width: var(--dock-side-width);
 }
 
+/* The corner dock sits above the gap that already clears the ruler for side panels. */
+.leftColumn > .dock:first-child:not(:empty),
+.rightColumn > .dock:first-child:not(:empty) {
+    margin-top: min(var(--ruler-size), var(--panel-gap));
+}
+
 .leftColumn {
     left: var(--left-dock-inset);
 }
