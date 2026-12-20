@@ -157,6 +157,41 @@ export function placeShapeFrom(
 }
 
 /**
+ * Project a text corner's drag onto its drawn diagonal before snapping.
+ * A small vertical motion must not multiply by a long line's aspect ratio.
+ */
+export function textResizePoint(
+    box: Box,
+    handle: ResizeHandlerType,
+    rotation: number,
+    start: Point,
+    pointer: Point
+): Point {
+    const edges = movedEdges(handle);
+    const isCorner = (edges.left || edges.right) && (edges.top || edges.bottom);
+
+    if (!isCorner || box.width <= 0 || box.height <= 0) {
+        return pointer;
+    }
+
+    const center = boxCenter(box);
+    const corner = rotatePoint(
+        {
+            x: edges.left ? box.topLeft.x : box.bottomRight.x,
+            y: edges.top ? box.topLeft.y : box.bottomRight.y
+        },
+        center,
+        rotation
+    );
+    const dx = corner.x - center.x;
+    const dy = corner.y - center.y;
+    const diagonalLengthSq = dx * dx + dy * dy;
+    const projection = ((pointer.x - start.x) * dx + (pointer.y - start.y) * dy) / diagonalLengthSq;
+
+    return { x: corner.x + projection * dx, y: corner.y + projection * dy };
+}
+
+/**
  * Resizes a box from a handle drag while locking it to `ratio` (width / height).
  * Corner handles keep the dominant axis and anchor the opposite corner; middle
  * handles drive their own axis, derive the other from the ratio, and stay
