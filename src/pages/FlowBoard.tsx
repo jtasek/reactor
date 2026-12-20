@@ -36,6 +36,8 @@ export type FlowSelection = { kind: 'link'; key: string } | { kind: 'screen'; id
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2;
+const ZOOM_IN_FACTOR = 1.25;
+const ZOOM_OUT_FACTOR = 0.8;
 const ARROW_STEP = 20;
 /** The floating toolbar's band at the top of the board, which fitting keeps clear. */
 const TOOLBAR_BAND = 16;
@@ -404,10 +406,10 @@ export function FlowBoard({
                 fitRef.current();
             } else if (event.key === '=' || event.key === '+') {
                 event.preventDefault();
-                zoomRef.current(1.25);
+                zoomRef.current(ZOOM_IN_FACTOR);
             } else if (event.key === '-') {
                 event.preventDefault();
-                zoomRef.current(0.8);
+                zoomRef.current(ZOOM_OUT_FACTOR);
             }
         };
         const observer = new ResizeObserver(() => {
@@ -1004,16 +1006,18 @@ export function FlowBoard({
                     </svg>
                 )}
             </div>
-            <ZoomControl
-                label="Flow zoom"
-                scale={scale}
-                min={MIN_ZOOM}
-                max={MAX_ZOOM}
-                onZoomIn={() => zoomAt(1.25)}
-                onZoomOut={() => zoomAt(0.8)}
-                onChange={setZoomTo}
-                onFit={fit}
-            />
+            <div data-flow-stop="">
+                <ZoomControl
+                    label="Flow zoom"
+                    scale={scale}
+                    min={MIN_ZOOM}
+                    max={MAX_ZOOM}
+                    onZoomIn={() => zoomAt(ZOOM_IN_FACTOR)}
+                    onZoomOut={() => zoomAt(ZOOM_OUT_FACTOR)}
+                    onChange={setZoomTo}
+                    onFit={fit}
+                />
+            </div>
         </div>
     );
 }

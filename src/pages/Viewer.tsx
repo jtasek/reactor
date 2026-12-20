@@ -59,8 +59,12 @@ export const Viewer: FC<{ checking: boolean }> = ({ checking }) => {
                 min={MIN_VIEWER_ZOOM}
                 max={MAX_VIEWER_ZOOM}
                 presets={VIEWER_ZOOM_PRESETS}
-                onZoomIn={() => setZoom(Math.min(MAX_VIEWER_ZOOM, zoom + VIEWER_ZOOM_STEP))}
-                onZoomOut={() => setZoom(Math.max(MIN_VIEWER_ZOOM, zoom - VIEWER_ZOOM_STEP))}
+                onZoomIn={() =>
+                    setZoom((current) => Math.min(MAX_VIEWER_ZOOM, current + VIEWER_ZOOM_STEP))
+                }
+                onZoomOut={() =>
+                    setZoom((current) => Math.max(MIN_VIEWER_ZOOM, current - VIEWER_ZOOM_STEP))
+                }
                 onChange={setZoom}
                 onFit={() => setZoom(MIN_VIEWER_ZOOM)}
             />

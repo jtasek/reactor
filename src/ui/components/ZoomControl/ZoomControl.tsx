@@ -60,13 +60,7 @@ export const ZoomControl: FC<ZoomControlProps> = ({
     };
 
     return (
-        <div
-            className={styles.pill}
-            style={style}
-            role="group"
-            aria-label={label}
-            data-flow-stop=""
-        >
+        <div className={styles.pill} style={style} role="group" aria-label={label}>
             <button
                 type="button"
                 className={styles.zoom}
