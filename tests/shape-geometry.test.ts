@@ -393,3 +393,122 @@ it('keeps an instance box with the instance when an update moves it', () => {
         height: 30
     });
 });
+
+it('scales wrapWidth and letterSpacing proportionally during live and committed text resize', () => {
+    const { store } = createTestStore();
+
+    store.actions.addShape({
+        type: 'text',
+        position: { x: 100, y: 120 },
+        value: 'Design system typography',
+        fontSize: 20,
+        wrapWidth: 160,
+        letterSpacing: 2
+    });
+    const [id] = store.state.currentDocument.shapesIds;
+    const original = json(store.state.currentDocument.shapes[id]);
+    const before = store.state.currentDocument.shapes[id].bounds ?? {
+        topLeft: { x: 100, y: 104 },
+        bottomRight: { x: 260, y: 148 },
+        width: 160,
+        height: 44
+    };
+    const factor = 1.5;
+    const target = {
+        x: before.topLeft.x + before.width * factor,
+        y: before.topLeft.y + before.height * factor
+    };
+
+    store.actions.resizeShape({
+        shapeId: id,
+        handlerType: 'bottomRight',
+        position: target,
+        original,
+        liveResize: true
+    });
+
+    const live = store.state.currentDocument.shapes[id];
+
+    expect(live.type).toBe('text');
+    if (live.type === 'text') {
+        const expectedScale = live.fontSize! / 20;
+
+        expect(expectedScale).toBeGreaterThan(1.2);
+        expect(live.wrapWidth).toBeCloseTo(160 * expectedScale, 5);
+        expect(live.letterSpacing).toBeCloseTo(2 * expectedScale, 5);
+    }
+
+    store.actions.resizeShape({
+        shapeId: id,
+        handlerType: 'bottomRight',
+        position: target,
+        original,
+        liveResize: false
+    });
+
+    const committed = store.state.currentDocument.shapes[id];
+
+    expect(committed.type).toBe('text');
+    if (committed.type === 'text') {
+        const expectedScale = committed.fontSize! / 20;
+
+        expect(committed.wrapWidth).toBeCloseTo(160 * expectedScale, 5);
+        expect(committed.letterSpacing).toBeCloseTo(2 * expectedScale, 5);
+        expect(committed.bounds?.topLeft.x).toBeCloseTo(before.topLeft.x, 1);
+    }
+});
+
+it('scales wrapped and letter-spaced text inside a resized group', () => {
+    const { store } = createTestStore();
+
+    store.actions.addShape({
+        type: 'text',
+        position: { x: 100, y: 120 },
+        value: 'Grouped text',
+        fontSize: 20,
+        wrapWidth: 120,
+        letterSpacing: 1.5,
+        selected: true
+    });
+    store.actions.addShape({
+        type: 'rectangle',
+        position: { x: 100, y: 100 },
+        size: { width: 120, height: 40 },
+        selected: true
+    });
+    const [textId, rectId] = store.state.currentDocument.shapesIds;
+
+    store.actions.setShapeBounds({
+        id: textId,
+        bounds: {
+            topLeft: { x: 100, y: 100 },
+            bottomRight: { x: 220, y: 140 },
+            width: 120,
+            height: 40
+        }
+    });
+    store.actions.groupSelection();
+    const [groupId] = Object.keys(store.state.currentDocument.groups);
+    const frame = json(store.state.currentDocument.groupFrames[groupId]!);
+    const shapes = {
+        [textId]: json(store.state.currentDocument.shapes[textId]),
+        [rectId]: json(store.state.currentDocument.shapes[rectId])
+    };
+
+    store.actions.resizeGroup({
+        groupId,
+        handle: 'bottomRight',
+        position: { x: 340, y: 180 },
+        shapes,
+        frame
+    });
+
+    const resized = store.state.currentDocument.shapes[textId];
+
+    expect(resized.type).toBe('text');
+    if (resized.type === 'text') {
+        expect(resized.fontSize).toBeCloseTo(40, 5);
+        expect(resized.wrapWidth).toBeCloseTo(240, 5);
+        expect(resized.letterSpacing).toBeCloseTo(3, 5);
+    }
+});
