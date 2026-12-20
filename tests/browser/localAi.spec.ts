@@ -56,6 +56,10 @@ test('?ai=local answers the chat in the browser, with no request to the server',
     );
     await expect(chat.getByText('Hello there', { exact: true })).toHaveCount(1);
 
+    await editWithWords(page).click();
+    await expect(chat).toHaveCount(0);
+    await expect(editWithWords(page)).toHaveAttribute('aria-pressed', 'false');
+
     // The choice lasts for the tab, until the address asks for the server again.
     await page.goto('/');
     await expect(editWithWords(page)).toBeVisible();
