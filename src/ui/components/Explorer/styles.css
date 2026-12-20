@@ -140,8 +140,10 @@
     }
 }
 
-.row:hover {
-    background: var(--field-background);
+.row:hover,
+.active > .row {
+    background: var(--control-hover-background);
+    color: var(--text-color-hover);
 }
 
 .row[draggable='true'] {
@@ -303,34 +305,22 @@
     cursor: default;
 }
 
-/* The selection: filled while the outline has the focus, gray while it hasn't, as in Finder. */
-.selected > .row {
-    background: color-mix(in srgb, var(--text-color) 10%, transparent);
-}
-
-.outline:focus-within .selected > .row {
-    background: var(--selection-color);
-    color: var(--on-selection-color);
-}
-
-.outline:focus-within .selected > .row .name svg,
-.outline:focus-within .selected > .row .toggle,
-.outline:focus-within .selected > .row .status {
-    color: color-mix(in srgb, var(--on-selection-color) 90%, transparent);
-}
-
-.outline:focus-within .selected > .row .chip {
-    background: color-mix(in srgb, var(--on-selection-color) 22%, transparent);
-    color: var(--on-selection-color);
-}
-
-.active > .row {
-    background: color-mix(in srgb, var(--selection-color) 8%, transparent);
-}
-
 .component > .row > .name svg,
 .component > .row > .label svg {
     color: var(--component-color);
+}
+
+/* Selection stays visible while focus moves between the canvas and the outline. */
+.selected > .row {
+    background: var(--control-selected-background);
+    color: var(--control-selected-color);
+}
+
+.selected > .row .name svg,
+.selected > .row .toggle,
+.selected > .row .status,
+.selected > .row .count {
+    color: var(--control-selected-color);
 }
 
 /* Hidden rows recede but stay above 4.5:1. */
@@ -572,10 +562,6 @@ div.menuSheet button {
     font-size: var(--font-size-callout);
     font-variant-numeric: tabular-nums;
     padding: 0 4px;
-}
-
-.outline:focus-within .selected > .row .count {
-    color: var(--on-selection-color);
 }
 
 .focus {
