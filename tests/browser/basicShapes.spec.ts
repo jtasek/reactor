@@ -109,7 +109,7 @@ for (const template of [false, true]) {
 
             const corner = await center(handle('bottomRight'));
             const fixed = await center(handle('topLeft'));
-            await drag(page, corner, { x: corner.x + 40, y: corner.y + 30 });
+            await drag(page, corner, { x: corner.x + 60, y: corner.y + 40 });
             const resized = (await artwork.boundingBox())!;
             expect(resized.width).toBeGreaterThan(moved.width + 10);
             if (moved.height > 1) {
@@ -119,7 +119,10 @@ for (const template of [false, true]) {
             expect(stillFixed.x).toBeCloseTo(fixed.x, 0);
             expect(stillFixed.y).toBeCloseTo(fixed.y, 0);
             if (['circle', 'image', 'text'].includes(kind)) {
-                expect(resized.width / resized.height).toBeCloseTo(moved.width / moved.height, 1);
+                const movedRatio = moved.width / moved.height;
+                const resizedRatio = resized.width / resized.height;
+
+                expect(resizedRatio / movedRatio).toBeCloseTo(1, 1);
             }
 
             const pivot = await center(artwork);

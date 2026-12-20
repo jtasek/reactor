@@ -1077,6 +1077,19 @@ export const setShapesProperty = (
     });
 };
 
+function fixedHandleAnchor(box: Box, handlerType: ResizeHandlerType, rotation: number): Point {
+    const edges = movedEdges(handlerType);
+
+    return rotatePoint(
+        {
+            x: box.topLeft.x + box.width * (edges.left ? 1 : edges.right ? 0 : 0.5),
+            y: box.topLeft.y + box.height * (edges.top ? 1 : edges.bottom ? 0 : 0.5)
+        },
+        boxCenter(box),
+        rotation
+    );
+}
+
 export const resizeShape = (
     { state }: Context,
     payload: {
@@ -1102,11 +1115,14 @@ export const resizeShape = (
 
     unbindResizedAxes(shape, handlerType, original ?? shape);
     unbindEditedProperties(shape, ['fontSize']);
-    let source = original ?? shape;
+
+    const baseSource = original ?? shape;
     const layout = frameLayout(state.currentDocument);
-    if (source.type === 'text' && layout.contextual) {
-        source = editorHelpers().layout.canvasShape(state.currentDocument, source, layout);
-    }
+    const source =
+        baseSource.type === 'text' && layout.contextual
+            ? editorHelpers().layout.canvasShape(state.currentDocument, baseSource, layout)
+            : baseSource;
+
     resizeShapeFromHandle(shape, handlerType, position, source);
 
     if (shape.type !== 'text' || source.type !== 'text') {
@@ -1115,7 +1131,9 @@ export const resizeShape = (
 
     // Keep the fractional baseline during the drag. Font metrics round to whole
     // pixels, so only remeasure on release unless the text can reflow or tracking is fixed.
-    if (payload.liveResize && !source.wrapWidth && !source.letterSpacing) {
+    const wraps = source.sizingMode !== 'auto-width' && Boolean(source.wrapWidth);
+
+    if (payload.liveResize && !wraps && !source.letterSpacing) {
         return;
     }
 
@@ -1134,18 +1152,10 @@ export const resizeShape = (
             ? editorHelpers().layout.canvasShape(state.currentDocument, resized, layout)
             : measureContextualText(resized)
     );
-    const edges = movedEdges(handlerType);
-    const anchor = (box: Box) =>
-        rotatePoint(
-            {
-                x: box.topLeft.x + box.width * (edges.left ? 1 : edges.right ? 0 : 0.5),
-                y: box.topLeft.y + box.height * (edges.top ? 1 : edges.bottom ? 0 : 0.5)
-            },
-            boxCenter(box),
-            shape.rotation ?? 0
-        );
-    const expected = anchor(getShapeBounds(shape));
-    const actual = anchor(measured);
+    const rotation = shape.rotation ?? 0;
+    const expected = fixedHandleAnchor(getShapeBounds(shape), handlerType, rotation);
+    const actual = fixedHandleAnchor(measured, handlerType, rotation);
+
     shape.bounds = measured;
     translateShape(shape, { x: expected.x - actual.x, y: expected.y - actual.y });
 };

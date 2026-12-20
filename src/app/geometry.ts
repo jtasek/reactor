@@ -168,8 +168,9 @@ export function textResizePoint(
     pointer: Point
 ): Point {
     const edges = movedEdges(handle);
+    const isCorner = (edges.left || edges.right) && (edges.top || edges.bottom);
 
-    if (!(edges.left || edges.right) || !(edges.top || edges.bottom) || !box.width || !box.height) {
+    if (!isCorner || box.width <= 0 || box.height <= 0) {
         return pointer;
     }
 
@@ -184,8 +185,8 @@ export function textResizePoint(
     );
     const dx = corner.x - center.x;
     const dy = corner.y - center.y;
-    const projection =
-        ((pointer.x - start.x) * dx + (pointer.y - start.y) * dy) / (dx * dx + dy * dy);
+    const diagonalLengthSq = dx * dx + dy * dy;
+    const projection = ((pointer.x - start.x) * dx + (pointer.y - start.y) * dy) / diagonalLengthSq;
 
     return { x: corner.x + projection * dx, y: corner.y + projection * dy };
 }
