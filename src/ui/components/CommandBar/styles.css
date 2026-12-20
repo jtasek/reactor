@@ -20,7 +20,6 @@
     position: fixed;
     width: max-content;
     top: calc(var(--panel-gap) + var(--rail-offset));
-    transition: top 0.2s ease-in-out;
     user-select: none;
     z-index: 100;
 }
