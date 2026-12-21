@@ -607,6 +607,85 @@ it('falls back to full paint when an active canvas shape overlaps a placed Scree
     renderer.dispose();
 });
 
+it('culls projected Screen view shapes outside the exposed pan strip', () => {
+    const { store } = createTestStore();
+    const shapes: Record<string, Shape> = {};
+    const shapesIds: string[] = [];
+
+    for (let i = 0; i < 20; i += 1) {
+        const shape = createShape({
+            id: `s${i}`,
+            type: 'rectangle',
+            name: `Card ${i}`,
+            order: `a${String(i).padStart(2, '0')}`,
+            parentFrameId: 'screen',
+            position: { x: i * 100, y: 20 },
+            size: { width: 80, height: 60 },
+            fill: '#3b82f6'
+        });
+        shapes[shape.id] = shape;
+        shapesIds.push(shape.id);
+    }
+
+    Object.assign(store.state.currentDocument, {
+        frames: {
+            screen: {
+                id: 'screen',
+                kind: 'screen',
+                name: 'Wide',
+                visible: true,
+                locked: false,
+                position: { x: 0, y: 0 },
+                size: { width: 2000, height: 200 }
+            },
+            view: {
+                id: 'view',
+                kind: 'view',
+                screenId: 'screen',
+                name: 'Wide View',
+                visible: true,
+                locked: false,
+                position: { x: 0, y: 0 },
+                size: { width: 2000, height: 200 }
+            }
+        },
+        shapes,
+        shapesIds
+    });
+    store.actions.setEditorReady();
+
+    const mainCtx = createMockContext();
+    const bufferCtx = createMockContext();
+    const mainCanvas = {
+        width: 400,
+        height: 200,
+        getContext: () => mainCtx
+    } as unknown as HTMLCanvasElement;
+    const bufferCanvas = {
+        width: 400,
+        height: 200,
+        getContext: () => bufferCtx
+    } as unknown as HTMLCanvasElement;
+    const renderer = new CanvasRenderer(mainCanvas, {
+        getDocument: () => store.state.currentDocument,
+        shapesOnly: true,
+        includeScreenViews: true,
+        getViews: () => store.state.currentDocument.screenViewGeometry,
+        createOffscreenCanvas: () => bufferCanvas
+    });
+
+    // Initial viewport x=[0..400]: only the first 5 shapes (x=0..480 with cullPadding) draw.
+    renderer.renderNow();
+    expect(renderer.lastDrawnCount).toBeLessThan(8);
+
+    // Pan left by 50px (exposing x=[400..450]): pan-blit draws only the ~1-2 shapes in that strip.
+    store.state.currentDocument.camera.position.x = -50;
+    renderer.renderNow();
+    expect(renderer.lastRenderMode).toBe('pan-blit');
+    expect(renderer.lastDrawnCount).toBeLessThanOrEqual(2);
+    renderer.dispose();
+});
+
 it('reuses offscreen static layer cache during active shape drags and rebuilds on invalidateStatic', () => {
     const { store } = createTestStore();
     const doc = store.state.currentDocument;

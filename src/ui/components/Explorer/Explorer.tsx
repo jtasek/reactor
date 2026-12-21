@@ -319,12 +319,11 @@ const LazyShapeItem = memo<{
     ) : (
         <li
             ref={rowRef}
+            className={styles.placeholder}
             aria-hidden="true"
             data-shape-row={props.shapeId}
             data-explorer-placeholder=""
-        >
-            <div className={styles.row} />
-        </li>
+        />
     );
 });
 
