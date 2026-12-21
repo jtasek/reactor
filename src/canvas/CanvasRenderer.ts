@@ -47,12 +47,25 @@ function computeFrameDepth(document: Document, frameId: string): number {
 
 /** Returns a new array of `frames` ordered parents-before-children. */
 function sortByFrameDepth(frames: Frame[], document: Document): Frame[] {
+    if (frames.length <= 1) {
+        return frames;
+    }
+
     const depths = new Map<string, number>();
     for (const frame of frames) {
         depths.set(frame.id, computeFrameDepth(document, frame.id));
     }
 
     return [...frames].sort((a, b) => (depths.get(a.id) ?? 0) - (depths.get(b.id) ?? 0));
+}
+
+function frameBox(frame: Frame): Box {
+    return rectToBox({
+        x: frame.position.x,
+        y: frame.position.y,
+        width: frame.size.width,
+        height: frame.size.height
+    });
 }
 
 interface RenderFrame {
@@ -515,14 +528,7 @@ export class CanvasRenderer {
                       frame.cullPadding,
                       layout,
                       true
-                  ).map((view) =>
-                      rectToBox({
-                          x: view.position.x,
-                          y: view.position.y,
-                          width: view.size.width,
-                          height: view.size.height
-                      })
-                  )
+                  ).map(frameBox)
                 : [];
 
         // Preserve drawing order once per edit, even when selection order differs.
@@ -800,13 +806,7 @@ export class CanvasRenderer {
             if (!frame) {
                 continue;
             }
-            const box = rectToBox({
-                x: frame.position.x,
-                y: frame.position.y,
-                width: frame.size.width,
-                height: frame.size.height
-            });
-            if (overlaps(paddedViewport, box)) {
+            if (overlaps(paddedViewport, frameBox(frame))) {
                 visible.push(frame);
             }
         }
@@ -891,15 +891,7 @@ export class CanvasRenderer {
             for (const frame of sortByFrameDepth(projection.frames, document)) {
                 if (
                     (frame.fill === undefined && frame.stroke === undefined) ||
-                    !overlaps(
-                        localRegion,
-                        rectToBox({
-                            x: frame.position.x,
-                            y: frame.position.y,
-                            width: frame.size.width,
-                            height: frame.size.height
-                        })
-                    )
+                    !overlaps(localRegion, frameBox(frame))
                 ) {
                     continue;
                 }
@@ -950,8 +942,12 @@ function offsetPaddedBox(box: Box, dx: number, dy: number, padding: number): Box
 
 function projectedShapeBox(document: Document, shape: Shape): Box {
     if (shape.type === 'instance') {
+        if (shape.bounds) {
+            return rotatedBounds(shape.bounds, shape.rotation ?? 0);
+        }
+
         const source = instanceSource(document, shape);
-        const box = source ? instanceBox(shape, source) : (shape.bounds ?? getShapeBounds(shape));
+        const box = source ? instanceBox(shape, source) : getShapeBounds(shape);
 
         return rotatedBounds(box, shape.rotation ?? 0);
     }
