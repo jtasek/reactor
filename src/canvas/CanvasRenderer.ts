@@ -1,16 +1,17 @@
 import { DEFAULT_BORDER_WIDTH } from 'src/app/border';
+import { instanceBox, instanceSource } from 'src/app/componentSource';
 import { containerStatesOf } from 'src/app/containerState';
 import { frameLayout, renderedFrame, renderedShape, type FrameLayout } from 'src/app/frameLayout';
 import { frameVisibility } from 'src/app/frameState';
 import { resolveModes } from 'src/app/inheritedModes';
 import { ARROW_HEAD } from 'src/app/lineGeometry';
-import { drawnBox } from 'src/app/membership';
+import { drawnBox, rotatedBounds } from 'src/app/membership';
 import { viewLayoutRoot } from 'src/app/screenLayouts';
 import { projectScreenViews } from 'src/app/screenProjection';
 import { isScreenSourceShape, screenOwners } from 'src/app/screenViews';
 import { documentSpatialIndex, type SpatialIndex } from 'src/app/spatialIndex';
 import type { Box, Document, Frame, Shape, VariableContext } from 'src/app/types';
-import { isShapeVisible, overlaps, rectToBox } from 'src/app/utils';
+import { getShapeBounds, isShapeVisible, overlaps, rectToBox } from 'src/app/utils';
 import {
     DEFAULT_CANVAS_COLOR,
     renderFrameBackground,
@@ -46,12 +47,25 @@ function computeFrameDepth(document: Document, frameId: string): number {
 
 /** Returns a new array of `frames` ordered parents-before-children. */
 function sortByFrameDepth(frames: Frame[], document: Document): Frame[] {
+    if (frames.length <= 1) {
+        return frames;
+    }
+
     const depths = new Map<string, number>();
     for (const frame of frames) {
         depths.set(frame.id, computeFrameDepth(document, frame.id));
     }
 
     return [...frames].sort((a, b) => (depths.get(a.id) ?? 0) - (depths.get(b.id) ?? 0));
+}
+
+function frameBox(frame: Frame): Box {
+    return rectToBox({
+        x: frame.position.x,
+        y: frame.position.y,
+        width: frame.size.width,
+        height: frame.size.height
+    });
 }
 
 interface RenderFrame {
@@ -514,14 +528,7 @@ export class CanvasRenderer {
                       frame.cullPadding,
                       layout,
                       true
-                  ).map((view) =>
-                      rectToBox({
-                          x: view.position.x,
-                          y: view.position.y,
-                          width: view.size.width,
-                          height: view.size.height
-                      })
-                  )
+                  ).map(frameBox)
                 : [];
 
         // Preserve drawing order once per edit, even when selection order differs.
@@ -750,7 +757,12 @@ export class CanvasRenderer {
                     layout,
                     true
                 );
-            this.paintScreenViews(ctx, frame, viewFrames, simulation, paint);
+            this.paintScreenViews(ctx, frame, {
+                region: source.region,
+                visibleFrames: viewFrames,
+                simulation,
+                paint
+            });
         }
 
         return drawn;
@@ -794,13 +806,7 @@ export class CanvasRenderer {
             if (!frame) {
                 continue;
             }
-            const box = rectToBox({
-                x: frame.position.x,
-                y: frame.position.y,
-                width: frame.size.width,
-                height: frame.size.height
-            });
-            if (overlaps(paddedViewport, box)) {
+            if (overlaps(paddedViewport, frameBox(frame))) {
                 visible.push(frame);
             }
         }
@@ -827,11 +833,19 @@ export class CanvasRenderer {
     private paintScreenViews(
         ctx: CanvasRenderingContext2D,
         renderFrame: RenderFrame,
-        visibleFrames: Frame[],
-        simulation: VariableContext | undefined,
-        paint: (shape: Shape, viewId?: string) => void
+        {
+            region,
+            visibleFrames,
+            simulation,
+            paint
+        }: {
+            region: Box;
+            visibleFrames: Frame[];
+            simulation: VariableContext | undefined;
+            paint: (shape: Shape, viewId?: string) => void;
+        }
     ): void {
-        const { document } = renderFrame;
+        const { document, cullPadding } = renderFrame;
         const placements = new Map<string, Frame>();
         for (const frame of visibleFrames) {
             if (frame.kind === 'view') {
@@ -852,6 +866,13 @@ export class CanvasRenderer {
                 continue;
             }
 
+            const localRegion = offsetPaddedBox(
+                region,
+                -placed.position.x,
+                -placed.position.y,
+                cullPadding
+            );
+
             ctx.save();
             ctx.translate(placed.position.x, placed.position.y);
             const local = new Map(projection.frames.map((frame) => [frame.id, frame]));
@@ -868,7 +889,10 @@ export class CanvasRenderer {
             }
 
             for (const frame of sortByFrameDepth(projection.frames, document)) {
-                if (frame.fill === undefined && frame.stroke === undefined) {
+                if (
+                    (frame.fill === undefined && frame.stroke === undefined) ||
+                    !overlaps(localRegion, frameBox(frame))
+                ) {
                     continue;
                 }
                 withClipping(ctx, frame.parentFrameId, localFrame, () => {
@@ -876,7 +900,10 @@ export class CanvasRenderer {
                 });
             }
             for (const shape of projection.shapes) {
-                if (shape.id === renderFrame.editingId && renderFrame.editingViewId === view.id) {
+                if (
+                    (shape.id === renderFrame.editingId && renderFrame.editingViewId === view.id) ||
+                    !overlaps(localRegion, projectedShapeBox(document, shape))
+                ) {
                     continue;
                 }
                 withClipping(ctx, shape.parentFrameId, localFrame, () => paint(shape, view.id));
@@ -897,6 +924,35 @@ export class CanvasRenderer {
         this.staticLayer = null;
         this.panState = null;
     }
+}
+
+function offsetPaddedBox(box: Box, dx: number, dy: number, padding: number): Box {
+    const left = box.topLeft.x + dx - padding;
+    const top = box.topLeft.y + dy - padding;
+    const right = box.bottomRight.x + dx + padding;
+    const bottom = box.bottomRight.y + dy + padding;
+
+    return {
+        topLeft: { x: left, y: top },
+        bottomRight: { x: right, y: bottom },
+        width: right - left,
+        height: bottom - top
+    };
+}
+
+function projectedShapeBox(document: Document, shape: Shape): Box {
+    if (shape.type === 'instance') {
+        if (shape.bounds) {
+            return rotatedBounds(shape.bounds, shape.rotation ?? 0);
+        }
+
+        const source = instanceSource(document, shape);
+        const box = source ? instanceBox(shape, source) : getShapeBounds(shape);
+
+        return rotatedBounds(box, shape.rotation ?? 0);
+    }
+
+    return drawnBox(shape);
 }
 
 function overlapsScreenView(

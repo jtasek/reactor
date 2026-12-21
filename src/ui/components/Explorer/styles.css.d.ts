@@ -32,6 +32,7 @@ declare namespace StylesCssNamespace {
     name: string;
     newLayer: string;
     outline: string;
+    placeholder: string;
     rename: string;
     rest: string;
     row: string;

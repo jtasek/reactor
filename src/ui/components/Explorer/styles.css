@@ -134,9 +134,20 @@
     position: relative;
 }
 
+.placeholder {
+    contain-intrinsic-size: auto var(--list-row-height, 28px);
+    content-visibility: auto;
+    min-height: var(--list-row-height, 28px);
+}
+
 @media (pointer: coarse) {
-    .row {
+    .row,
+    .placeholder {
         min-height: 44px;
+    }
+
+    .placeholder {
+        contain-intrinsic-size: auto 44px;
     }
 }
 
