@@ -220,6 +220,7 @@ test('floating controls share the Canvas glass and respect reduced transparency'
         header.getByRole('button', { name: 'Prototype settings' }),
         header.getByRole('button', { name: 'Download prototype' }),
         header.getByRole('button', { name: 'Accessibility' }),
+        header.getByRole('button', { name: 'Sign in to share' }),
         device,
         page.getByRole('button', { name: 'Restart prototype' }),
         page.getByRole('combobox', { name: 'Page', exact: true }),
