@@ -12,12 +12,7 @@ import { artworkModes } from 'src/app/modeHooks';
 import { boxCenter, clampCornerRadius, effectiveShapeOpacity, getShapeBounds } from 'src/app/utils';
 import { useAppState, useGesture, useCameraScale } from 'src/app/hooks';
 import { useShapesInSelectedGroupsIds } from 'src/app/selectionHooks';
-import {
-    canEditThroughView,
-    componentScreenViews,
-    componentScreenView,
-    projectComponentView
-} from 'src/app/screenViewEditing';
+import { canEditThroughView, visibleScreenViews } from 'src/app/screenViewEditing';
 import type { Box, Frame, Point, Shape } from 'src/app/types';
 import { useShapeSelected } from 'src/app/selectionHooks';
 import { sameValue } from 'src/app/shapeState';
@@ -73,6 +68,7 @@ interface ProjectedShapeProps {
     interactive: boolean;
     placedOffset: boolean;
     inSelectedContainer: boolean;
+    canvasBacked: boolean;
 }
 
 const ProjectedSelection: FC<{
@@ -119,7 +115,8 @@ const ProjectedShape = memo(
         viewId,
         interactive,
         placedOffset,
-        inSelectedContainer
+        inSelectedContainer,
+        canvasBacked
     }: ProjectedShapeProps) {
         const state = useAppState((state) => state);
         const document = state.currentDocument;
@@ -135,7 +132,9 @@ const ProjectedShape = memo(
             ? `rotate(${shape.rotation} ${center.x} ${center.y})`
             : undefined;
         const Primitive =
-            painted.type === 'instance' ? null : (getComponentByType(painted.type) as FC<Shape>);
+            canvasBacked || painted.type === 'instance'
+                ? null
+                : (getComponentByType(painted.type) as FC<Shape>);
         const editingText =
             state.editingText?.documentId === document.id &&
             state.editingText.viewId === viewId &&
@@ -154,37 +153,39 @@ const ProjectedShape = memo(
                     } as CSSProperties
                 }
             >
-                {/* The field drawn over it shows the words while they change. */}
-                <g
-                    opacity={editingText ? 0 : effectiveShapeOpacity(document, painted)}
-                    data-guide-outline=""
-                >
-                    {painted.type === 'instance' ? (
-                        <>
-                            <Instance
-                                document={document}
-                                instance={painted}
-                                source={source}
-                                context={context}
-                            />
-                            <rect
-                                data-view-instance-hit
-                                x={bounds.topLeft.x}
-                                y={bounds.topLeft.y}
-                                width={bounds.width}
-                                height={bounds.height}
-                                fill="transparent"
-                            />
-                        </>
-                    ) : (
-                        Primitive &&
-                        createElement(Primitive, {
-                            ...painted,
-                            key: `${painted.type}-${painted.id}`,
-                            selected: false
-                        })
-                    )}
-                </g>
+                {/* In Canvas2D mode, artwork is painted on <canvas>; SVG keeps only overlays. */}
+                {!canvasBacked && (
+                    <g
+                        opacity={editingText ? 0 : effectiveShapeOpacity(document, painted)}
+                        data-guide-outline=""
+                    >
+                        {painted.type === 'instance' ? (
+                            <>
+                                <Instance
+                                    document={document}
+                                    instance={painted}
+                                    source={source}
+                                    context={context}
+                                />
+                                <rect
+                                    data-view-instance-hit
+                                    x={bounds.topLeft.x}
+                                    y={bounds.topLeft.y}
+                                    width={bounds.width}
+                                    height={bounds.height}
+                                    fill="transparent"
+                                />
+                            </>
+                        ) : (
+                            Primitive &&
+                            createElement(Primitive, {
+                                ...painted,
+                                key: `${painted.type}-${painted.id}`,
+                                selected: false
+                            })
+                        )}
+                    </g>
+                )}
                 {editingText && <ShapeTextEditor shape={painted} document={document} />}
                 {interactive && !editingText && !inSelectedContainer && (
                     <ProjectedSelection
@@ -202,9 +203,52 @@ const ProjectedShape = memo(
         previous.interactive === next.interactive &&
         previous.placedOffset === next.placedOffset &&
         previous.inSelectedContainer === next.inSelectedContainer &&
+        previous.canvasBacked === next.canvasBacked &&
         // Ordinary views reuse immutable geometry; focused editing still creates snapshots.
         sameValue(previous.shape, next.shape)
 );
+
+/** In Canvas2D mode, only selected or text-edited shapes need SVG overlays inside a Screen view. */
+const CanvasProjectedOverlays: FC<{
+    viewId: string;
+    shapes: readonly Shape[];
+    layoutOffsets: ReadonlySet<string>;
+    contained: ReadonlySet<string>;
+    interactive: boolean;
+}> = ({ viewId, shapes, layoutOffsets, contained, interactive }) => {
+    const activeIds = useAppState(({ currentDocument, editingText }) => {
+        const ids = new Set(currentDocument.selectedShapesIds);
+
+        if (editingText?.documentId === currentDocument.id && editingText.viewId === viewId) {
+            ids.add(editingText.shapeId);
+        }
+
+        return ids;
+    });
+
+    if (activeIds.size === 0) {
+        return null;
+    }
+
+    return (
+        <>
+            {shapes.map(
+                (shape) =>
+                    activeIds.has(shape.id) && (
+                        <ProjectedShape
+                            key={shape.id}
+                            shape={shape}
+                            viewId={viewId}
+                            interactive={interactive}
+                            placedOffset={layoutOffsets.has(shape.id)}
+                            inSelectedContainer={contained.has(shape.id)}
+                            canvasBacked
+                        />
+                    )
+            )}
+        </>
+    );
+};
 
 /** Matches `.hit`'s stroke width in styles.css: a frame's edge grip, half of it inside. */
 const FRAME_GRIP_WIDTH_PX = 12;
@@ -233,7 +277,8 @@ const ScreenView: FC<{
     editable: boolean;
     focused: boolean;
     relative: boolean;
-}> = ({ item, editable, focused, relative }) => {
+    canvasBacked: boolean;
+}> = ({ item, editable, focused, relative, canvasBacked }) => {
     const { view, projection, problem } = item;
     const name = useFrameName(view.id);
     const position = relative ? VIEW_ORIGIN : view.position;
@@ -246,7 +291,8 @@ const ScreenView: FC<{
                 const radius = frame.cornerRadius
                     ? clampCornerRadius(frame.size, frame.cornerRadius)
                     : undefined;
-                const hasVisualStyle = frame.fill !== undefined || frame.stroke !== undefined;
+                const hasVisualStyle =
+                    !canvasBacked && (frame.fill !== undefined || frame.stroke !== undefined);
 
                 return (
                     <g key={frame.id} pointerEvents="none">
@@ -280,7 +326,7 @@ const ScreenView: FC<{
                     </g>
                 );
             }),
-        [projection?.frames]
+        [projection?.frames, canvasBacked]
     );
 
     if (!projection) {
@@ -306,27 +352,31 @@ const ScreenView: FC<{
             {editable && <ViewHitArea view={view} position={position} />}
             {focused && (
                 <g pointerEvents="none">
-                    {(projection.screen.fill !== undefined ||
-                        projection.screen.stroke !== undefined) && (
-                        <rect
-                            x={position.x}
-                            y={position.y}
-                            width={view.size.width}
-                            height={view.size.height}
-                            rx={
-                                projection.screen.cornerRadius
-                                    ? clampCornerRadius(view.size, projection.screen.cornerRadius)
-                                    : undefined
-                            }
-                            fill={projection.screen.fill ?? 'none'}
-                            stroke={projection.screen.stroke ?? 'none'}
-                            strokeWidth={
-                                projection.screen.stroke
-                                    ? (projection.screen.borderWidth ?? 1)
-                                    : undefined
-                            }
-                        />
-                    )}
+                    {!canvasBacked &&
+                        (projection.screen.fill !== undefined ||
+                            projection.screen.stroke !== undefined) && (
+                            <rect
+                                x={position.x}
+                                y={position.y}
+                                width={view.size.width}
+                                height={view.size.height}
+                                rx={
+                                    projection.screen.cornerRadius
+                                        ? clampCornerRadius(
+                                              view.size,
+                                              projection.screen.cornerRadius
+                                          )
+                                        : undefined
+                                }
+                                fill={projection.screen.fill ?? 'none'}
+                                stroke={projection.screen.stroke ?? 'none'}
+                                strokeWidth={
+                                    projection.screen.stroke
+                                        ? (projection.screen.borderWidth ?? 1)
+                                        : undefined
+                                }
+                            />
+                        )}
                     <rect
                         className={styles.edge}
                         x={position.x}
@@ -355,16 +405,27 @@ const ScreenView: FC<{
                 </text>
             )}
             {frameOutlines}
-            {shapes.map((shape) => (
-                <ProjectedShape
-                    key={shape.id}
-                    shape={shape}
+            {canvasBacked ? (
+                <CanvasProjectedOverlays
                     viewId={view.id}
+                    shapes={shapes}
+                    layoutOffsets={layoutOffsets}
+                    contained={contained}
                     interactive={editable}
-                    placedOffset={layoutOffsets.has(shape.id)}
-                    inSelectedContainer={contained.has(shape.id)}
                 />
-            ))}
+            ) : (
+                shapes.map((shape) => (
+                    <ProjectedShape
+                        key={shape.id}
+                        shape={shape}
+                        viewId={view.id}
+                        interactive={editable}
+                        placedOffset={layoutOffsets.has(shape.id)}
+                        inSelectedContainer={contained.has(shape.id)}
+                        canvasBacked={false}
+                    />
+                ))
+            )}
             {selections.map((selection) => (
                 <ScreenViewContainerSelection
                     key={
@@ -410,67 +471,42 @@ const ScreenViewPlacement: FC<{
  * Optional placements of one screen share its source artwork and resolve layout per viewport.
  * Memoized: the Canvas renders again with every selection change, and these read every shape.
  */
-export const ScreenViews: FC<{ interactive?: boolean }> = memo(function ScreenViews({
-    interactive = true
-}) {
-    const items = useAppState((state) => {
-        if (state.currentDocument.editingComponentId && !state.events.pointer.screenView) {
-            return [];
-        }
-        // Focused component controls use absolute canvas coordinates. Ordinary view
-        // content is local to its SVG placement and does not depend on drag position.
-        const relative = !state.currentDocument.editingComponentId;
-        const views = componentScreenViews(state, relative ? VIEW_ORIGIN : undefined);
-        const focused = componentScreenView(state, views) !== null;
+export const ScreenViews: FC<{ interactive?: boolean; canvasBacked?: boolean }> = memo(
+    function ScreenViews({ interactive = true, canvasBacked = false }) {
+        const items = useAppState((state) => {
+            // Focused component controls use absolute canvas coordinates. Ordinary view
+            // content is local to its SVG placement and does not depend on drag position.
+            const relative = !state.currentDocument.editingComponentId;
+            const { views, focused } = visibleScreenViews(
+                state,
+                relative ? VIEW_ORIGIN : undefined
+            );
 
-        return state.currentDocument.editingComponentId && !focused
-            ? []
-            : views.map((item) => {
-                  const component =
-                      focused && item.projection
-                          ? projectComponentView(state, item.projection)
-                          : null;
+            return views.map((item) => ({
+                item,
+                focused,
+                relative,
+                // A locked, hidden or read-only View lets presses through, as before.
+                editable:
+                    interactive &&
+                    item.projection !== null &&
+                    canEditThroughView(state, item.view.id)
+            }));
+        });
 
-                  return {
-                      item:
-                          component && item.projection
-                              ? {
-                                    ...item,
-                                    projection: {
-                                        ...item.projection,
-                                        componentRotation: component.transform.rotation,
-                                        shapes: [
-                                            ...item.projection.shapes.filter(
-                                                (shape) =>
-                                                    shape.id !== component.transform.instanceId
-                                            ),
-                                            ...component.shapes
-                                        ]
-                                    }
-                                }
-                              : item,
-                      focused,
-                      relative,
-                      // A locked, hidden or read-only View lets presses through, as before.
-                      editable:
-                          interactive &&
-                          item.projection !== null &&
-                          canEditThroughView(state, item.view.id)
-                  };
-              });
-    });
-
-    return (
-        <g id="screen-views">
-            {items.map(({ item, editable, focused, relative }) => (
-                <ScreenView
-                    key={item.view.id}
-                    item={item}
-                    editable={editable}
-                    focused={focused}
-                    relative={relative}
-                />
-            ))}
-        </g>
-    );
-});
+        return (
+            <g id="screen-views">
+                {items.map(({ item, editable, focused, relative }) => (
+                    <ScreenView
+                        key={item.view.id}
+                        item={item}
+                        editable={editable}
+                        focused={focused}
+                        relative={relative}
+                        canvasBacked={canvasBacked}
+                    />
+                ))}
+            </g>
+        );
+    }
+);

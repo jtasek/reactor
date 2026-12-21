@@ -517,6 +517,48 @@ it('clips projected artwork to the local view and nested frame', () => {
     renderer.dispose();
 });
 
+it('paints Screen views in shapesOnly mode when includeScreenViews is enabled and hides only the edited view shape', () => {
+    const { store } = createTestStore();
+    const { frames, shapes, shapesIds, dimensions, variables } = responsiveDocument();
+    frames.screen.fill = '#ffffff';
+    Object.assign(store.state.currentDocument, {
+        frames,
+        shapes,
+        shapesIds,
+        dimensions,
+        variables
+    });
+    store.actions.setEditorReady();
+
+    const ctx = createMockContext();
+    const fills: string[] = [];
+    ctx.fill = () => {
+        fills.push(String(ctx.fillStyle));
+    };
+    const canvas = {
+        width: 1400,
+        height: 600,
+        getContext: () => ctx
+    } as unknown as HTMLCanvasElement;
+    const textId = Object.values(shapes).find((shape) => shape.type === 'text')!.id;
+    const renderer = new CanvasRenderer(canvas, {
+        getDocument: () => store.state.currentDocument,
+        shapesOnly: true,
+        includeScreenViews: true,
+        getViews: () => store.state.currentDocument.screenViewGeometry,
+        editingShapeId: () => textId,
+        editingViewId: () => 'desktop'
+    });
+
+    renderer.renderNow();
+
+    // Top-level screen fill is skipped in shapesOnly mode; both views' artwork still paints.
+    expect(fills).toEqual(['#112233', '#ddeeff']);
+    // 2 shapes per view minus 1 text-edited shape in 'desktop' = 3 drawn shapes.
+    expect(renderer.lastDrawnCount).toBe(3);
+    renderer.dispose();
+});
+
 it('reuses offscreen static layer cache during active shape drags and rebuilds on invalidateStatic', () => {
     const { store } = createTestStore();
     const doc = store.state.currentDocument;
