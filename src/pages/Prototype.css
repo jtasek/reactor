@@ -36,7 +36,7 @@
     max-width: 100%;
     box-sizing: border-box;
 }
-.prototype button:where(:not(.aiBar *)):hover {
+.prototype button:where(:not(.aiBar *):enabled):hover {
     background: var(--field-background);
 }
 .prototype :is(button, input, select, a):where(:not(.aiBar *)):focus-visible {

@@ -14,13 +14,13 @@
     box-sizing: border-box;
     border: 0;
     border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
     color: var(--text-color);
     font-family: var(--font-ui);
     font-size: var(--font-size-body);
 }
 .bar:not([data-glass]) {
     background: var(--surface);
+    box-shadow: var(--shadow-sm);
 }
 .bar :is(.back, .action, .primary),
 .bar .history button {
@@ -38,11 +38,21 @@
     text-decoration: none;
     cursor: pointer;
 }
+/* On Flow and Prototype only the individual controls float above the workspace. */
+.bar[data-glass] :is(.primary, .back, .action, .history button, .actions > button) {
+    box-shadow: var(--shadow-sm);
+}
+.bar[data-glass]
+    :is(.back, .action, .history button, .actions > button:where(:not([aria-pressed='true']))) {
+    background: var(--glass-background);
+    backdrop-filter: var(--glass-filter);
+}
 .bar :is(.back, .action, .primary):focus-visible,
 .bar .history button:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 1px;
 }
+.bar[data-glass] .actions > button:enabled:hover:where(:not([aria-pressed='true'])),
 .bar :is(.back, .action):hover:not(:disabled),
 .bar .history button:hover:not(:disabled) {
     background: var(--menu-hover);
@@ -118,6 +128,10 @@
     display: flex;
     border-radius: var(--radius-full);
     background: var(--field-background);
+}
+.bar[data-glass] .history {
+    gap: inherit;
+    background: transparent;
 }
 .bar .history button {
     padding: 0 8px;

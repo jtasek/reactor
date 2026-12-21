@@ -303,6 +303,8 @@ test('picks the prototype size from phones, tablets and desktops, upright or tur
     const device = page.getByRole('button', { name: 'Device', exact: true });
     const landscape = page.getByRole('button', { name: 'Landscape', exact: true });
 
+    // The Design picker changes the Device menu's position when the player connects.
+    await expect(page.getByLabel('Design', { exact: true })).toBeVisible();
     let menu = await openDeviceMenu(page);
     await menu
         .getByRole('group', { name: 'Tablets' })
