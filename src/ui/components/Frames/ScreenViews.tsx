@@ -146,11 +146,13 @@ const ProjectedShape = memo(
                 data-shape-id={shape.id}
                 transform={transform}
                 style={
-                    {
-                        '--shape-fill': painted.fill,
-                        '--shape-stroke': painted.stroke,
-                        ...borderStyleVariables(painted)
-                    } as CSSProperties
+                    !canvasBacked || editingText
+                        ? ({
+                              '--shape-fill': painted.fill,
+                              '--shape-stroke': painted.stroke,
+                              ...borderStyleVariables(painted)
+                          } as CSSProperties)
+                        : undefined
                 }
             >
                 {/* In Canvas2D mode, artwork is painted on <canvas>; SVG keeps only overlays. */}
@@ -215,19 +217,27 @@ const CanvasProjectedOverlays: FC<{
     layoutOffsets: ReadonlySet<string>;
     contained: ReadonlySet<string>;
     interactive: boolean;
-}> = ({ viewId, shapes, layoutOffsets, contained, interactive }) => {
-    const activeIds = useAppState(({ currentDocument, editingText }) => {
-        const ids = new Set(currentDocument.selectedShapesIds);
+}> = memo(function CanvasProjectedOverlays({
+    viewId,
+    shapes,
+    layoutOffsets,
+    contained,
+    interactive
+}) {
+    const selectedIds = useAppState((state) => state.currentDocument.selectedShapesIds);
+    const editingShapeId = useAppState(({ currentDocument, editingText }) =>
+        editingText?.documentId === currentDocument.id && editingText.viewId === viewId
+            ? editingText.shapeId
+            : undefined
+    );
 
-        if (editingText?.documentId === currentDocument.id && editingText.viewId === viewId) {
-            ids.add(editingText.shapeId);
-        }
-
-        return ids;
-    });
-
-    if (activeIds.size === 0) {
+    if (selectedIds.length === 0 && !editingShapeId) {
         return null;
+    }
+
+    const activeIds = new Set(selectedIds);
+    if (editingShapeId) {
+        activeIds.add(editingShapeId);
     }
 
     return (
@@ -248,7 +258,7 @@ const CanvasProjectedOverlays: FC<{
             )}
         </>
     );
-};
+});
 
 /** Matches `.hit`'s stroke width in styles.css: a frame's edge grip, half of it inside. */
 const FRAME_GRIP_WIDTH_PX = 12;

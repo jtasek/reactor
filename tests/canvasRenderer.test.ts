@@ -1,6 +1,7 @@
 import { responsiveDocument } from './support/responsiveModes';
 import { CanvasRenderer } from 'src/canvas/CanvasRenderer';
 import { borderDashArray } from 'src/app/border';
+import { createShape } from 'src/app/factories';
 import { computeImageDrawRects, renderFrameBackground, renderShape } from 'src/canvas/renderShape';
 import { readEntity } from 'src/app/services/documentStorage';
 import type { Frame, Shape } from 'src/app/types';
@@ -556,6 +557,53 @@ it('paints Screen views in shapesOnly mode when includeScreenViews is enabled an
     expect(fills).toEqual(['#112233', '#ddeeff']);
     // 2 shapes per view minus 1 text-edited shape in 'desktop' = 3 drawn shapes.
     expect(renderer.lastDrawnCount).toBe(3);
+    renderer.dispose();
+});
+
+it('falls back to full paint when an active canvas shape overlaps a placed Screen view', () => {
+    const { store } = createTestStore();
+    const { frames, shapes, shapesIds, dimensions, variables } = responsiveDocument();
+    const dragged = createShape({
+        type: 'rectangle',
+        name: 'Dragged',
+        order: 'z0',
+        position: { x: 120, y: 120 },
+        size: { width: 80, height: 80 },
+        fill: '#ff0000'
+    });
+    Object.assign(store.state.currentDocument, {
+        frames,
+        shapes: { ...shapes, [dragged.id]: dragged },
+        shapesIds: [...shapesIds, dragged.id],
+        dimensions,
+        variables
+    });
+    store.actions.setEditorReady();
+
+    const mainCtx = createMockContext();
+    const bufferCtx = createMockContext();
+    const mainCanvas = {
+        width: 1400,
+        height: 600,
+        getContext: () => mainCtx
+    } as unknown as HTMLCanvasElement;
+    const bufferCanvas = {
+        width: 1400,
+        height: 600,
+        getContext: () => bufferCtx
+    } as unknown as HTMLCanvasElement;
+    const renderer = new CanvasRenderer(mainCanvas, {
+        getDocument: () => store.state.currentDocument,
+        shapesOnly: true,
+        includeScreenViews: true,
+        getViews: () => store.state.currentDocument.screenViewGeometry,
+        getActiveShapeIds: () => new Set([dragged.id]),
+        createOffscreenCanvas: () => bufferCanvas
+    });
+
+    renderer.renderNow();
+
+    expect(renderer.lastRenderMode).toBe('full');
     renderer.dispose();
 });
 

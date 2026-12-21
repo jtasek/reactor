@@ -87,6 +87,7 @@ interface StaticLayer {
     index: SpatialIndex;
     owners: Map<string, string | undefined>;
     states: ReturnType<typeof containerStatesOf>;
+    screenViewBoxes: readonly Box[];
     lastActiveRect: PixelRect | null;
     hasCanvasPixels: boolean;
 }
@@ -494,14 +495,34 @@ export class CanvasRenderer {
         const owners = screenOwners(document.frames);
         const states = containerStatesOf(document);
 
+        const viewport = this.viewportBox(document);
         clearLayer(buffer.ctx, frame);
         applyCamera(buffer.ctx, frame);
         this.paintScene(
             buffer.ctx,
             frame,
-            { region: this.viewportBox(document), excludedIds: activeIds, index },
+            { region: viewport, excludedIds: activeIds, index },
             { layout, owners, states }
         );
+
+        const screenViewBoxes =
+            !this.options.shapesOnly || this.options.includeScreenViews
+                ? this.collectVisibleFrames(
+                      document,
+                      owners,
+                      viewport,
+                      frame.cullPadding,
+                      layout,
+                      true
+                  ).map((view) =>
+                      rectToBox({
+                          x: view.position.x,
+                          y: view.position.y,
+                          width: view.size.width,
+                          height: view.size.height
+                      })
+                  )
+                : [];
 
         // Preserve drawing order once per edit, even when selection order differs.
         const orderedIds =
@@ -515,6 +536,7 @@ export class CanvasRenderer {
             orderedIds,
             owners,
             states,
+            screenViewBoxes,
             lastActiveRect: null,
             hasCanvasPixels: false
         };
@@ -541,7 +563,10 @@ export class CanvasRenderer {
 
         // Compositing the active set last is only correct while nothing covers it.
         for (const id of activeIds) {
-            if (layer.index.overlapsHigherShape(frame.document, id, activeIds)) {
+            if (
+                layer.index.overlapsHigherShape(frame.document, id, activeIds) ||
+                overlapsScreenView(frame.document, id, layout, layer.screenViewBoxes)
+            ) {
                 layer.hasCanvasPixels = false;
                 layer.lastActiveRect = null;
 
@@ -677,7 +702,7 @@ export class CanvasRenderer {
         };
 
         let visibleFrames: Frame[] | undefined;
-        if ('region' in source && !this.options.shapesOnly) {
+        if ('region' in source && !this.options.shapesOnly && document.framesIds.length > 0) {
             visibleFrames = this.collectVisibleFrames(
                 document,
                 owners,
@@ -710,11 +735,22 @@ export class CanvasRenderer {
             withClipping(ctx, shape.parentFrameId, canvasFrame, () => paint(shape));
         }
 
-        if ('region' in source && (!this.options.shapesOnly || this.options.includeScreenViews)) {
+        if (
+            'region' in source &&
+            document.framesIds.length > 0 &&
+            (!this.options.shapesOnly || this.options.includeScreenViews)
+        ) {
             const viewFrames =
                 visibleFrames ??
-                this.collectVisibleFrames(document, owners, source.region, cullPadding, layout);
-            this.paintScreenViews(ctx, document, viewFrames, simulation, paint, frame);
+                this.collectVisibleFrames(
+                    document,
+                    owners,
+                    source.region,
+                    cullPadding,
+                    layout,
+                    true
+                );
+            this.paintScreenViews(ctx, frame, viewFrames, simulation, paint);
         }
 
         return drawn;
@@ -734,7 +770,8 @@ export class CanvasRenderer {
         owners: Map<string, string | undefined>,
         viewport: Box,
         cullPadding: number,
-        layout: FrameLayout
+        layout: FrameLayout,
+        viewsOnly = false
     ): Frame[] {
         const visibleFrame = frameVisibility(document);
         const paddedViewport = {
@@ -747,6 +784,9 @@ export class CanvasRenderer {
 
         const visible: Frame[] = [];
         for (const frameId of document.framesIds) {
+            if (viewsOnly && document.frames[frameId]?.kind !== 'view') {
+                continue;
+            }
             if (owners.get(frameId) || !visibleFrame(frameId)) {
                 continue;
             }
@@ -765,7 +805,7 @@ export class CanvasRenderer {
             }
         }
 
-        return sortByFrameDepth(visible, document);
+        return viewsOnly ? visible : sortByFrameDepth(visible, document);
     }
 
     private paintFrameBackgrounds(
@@ -786,12 +826,12 @@ export class CanvasRenderer {
 
     private paintScreenViews(
         ctx: CanvasRenderingContext2D,
-        document: Document,
+        renderFrame: RenderFrame,
         visibleFrames: Frame[],
         simulation: VariableContext | undefined,
-        paint: (shape: Shape, viewId?: string) => void,
-        renderFrame: RenderFrame
+        paint: (shape: Shape, viewId?: string) => void
     ): void {
+        const { document } = renderFrame;
         const placements = new Map<string, Frame>();
         for (const frame of visibleFrames) {
             if (frame.kind === 'view') {
@@ -857,6 +897,26 @@ export class CanvasRenderer {
         this.staticLayer = null;
         this.panState = null;
     }
+}
+
+function overlapsScreenView(
+    document: Document,
+    id: string,
+    layout: FrameLayout,
+    screenViewBoxes: readonly Box[]
+): boolean {
+    if (screenViewBoxes.length === 0) {
+        return false;
+    }
+
+    const shape = renderedShape(document, id, layout) ?? document.shapes[id];
+    if (!shape) {
+        return false;
+    }
+
+    const box = drawnBox(shape);
+
+    return screenViewBoxes.some((viewBox) => overlaps(box, viewBox));
 }
 
 function withClipping(
