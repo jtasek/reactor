@@ -166,3 +166,83 @@ test('dragging a lower shape preserves the foreground and commits even between f
     await expect.poll(() => pixel(365)).toEqual(red);
     await expect.poll(() => pixel(505)).toEqual([0, 0, 0, 0]);
 });
+
+test('paints Screen view artwork on <canvas> without duplicate SVG shapes and keeps selection overlays', async ({
+    page
+}) => {
+    const box = createShape({
+        type: 'rectangle',
+        name: 'Card',
+        fill: '#2266dd',
+        order: 'a0',
+        position: { x: 40, y: 40 },
+        size: { width: 100, height: 80 },
+        parentFrameId: 'screen',
+        selected: false
+    });
+    const doc = createDocument({
+        frames: {
+            screen: {
+                id: 'screen',
+                kind: 'screen',
+                name: 'Home',
+                visible: true,
+                locked: false,
+                fill: '#ffffff',
+                position: { x: 0, y: 0 },
+                size: { width: 320, height: 240 }
+            },
+            view: {
+                id: 'view',
+                kind: 'view',
+                screenId: 'screen',
+                name: 'Desktop',
+                visible: true,
+                locked: false,
+                position: { x: 300, y: 160 },
+                size: { width: 320, height: 240 }
+            }
+        },
+        shapes: { [box.id]: box }
+    });
+    const saved = serializePersistedState({
+        currentDocumentId: doc.id,
+        documents: { [doc.id]: doc }
+    });
+    await page.addInitScript((raw) => localStorage.setItem('reactor', raw), JSON.stringify(saved));
+    await openEditor(page, [], { canvasBacked: true });
+
+    const pixel = (x: number, y: number) =>
+        page.locator('canvas').evaluate(
+            (canvas: HTMLCanvasElement, point) => {
+                const dpr = canvas.width / canvas.clientWidth;
+
+                return Array.from(
+                    canvas.getContext('2d')!.getImageData(point.x * dpr, point.y * dpr, 1, 1).data
+                );
+            },
+            { x, y }
+        );
+    const blue = [34, 102, 221, 255];
+
+    const projected = page.locator('#screen-views > [data-screen-view="view"] > g[data-shape-id]');
+
+    // Unselected projected shape is painted on Canvas2D with zero SVG shape nodes in #screen-views.
+    await expect(projected).toHaveCount(0);
+    await expect.poll(() => pixel(390, 240)).toEqual(blue);
+
+    const surface = (await page.locator('svg#surface').boundingBox())!;
+
+    // Clicking the shape inside the Screen view mounts only its selection overlay (no artwork SVG).
+    await page.mouse.click(surface.x + 390, surface.y + 240);
+    await expect(projected).toHaveCount(1);
+    await expect(page.locator('#screen-views [data-guide-outline]')).toHaveCount(0);
+
+    // Dragging the shape inside the Screen view repaints Canvas2D at the new location.
+    await page.mouse.move(surface.x + 390, surface.y + 240);
+    await page.mouse.down();
+    await page.mouse.move(surface.x + 470, surface.y + 240);
+    await page.mouse.up();
+    await expect.poll(() => pixel(470, 240)).toEqual(blue);
+    await expect.poll(() => pixel(350, 240)).toEqual([0, 0, 0, 0]);
+});

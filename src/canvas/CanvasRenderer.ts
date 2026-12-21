@@ -65,6 +65,7 @@ interface RenderFrame {
     defaultStroke: string;
     defaultTextColor: string;
     editingId?: string;
+    editingViewId?: string;
     cullPadding: number;
 }
 
@@ -86,6 +87,7 @@ interface StaticLayer {
     index: SpatialIndex;
     owners: Map<string, string | undefined>;
     states: ReturnType<typeof containerStatesOf>;
+    screenViewBoxes: readonly Box[];
     lastActiveRect: PixelRect | null;
     hasCanvasPixels: boolean;
 }
@@ -105,6 +107,7 @@ function sameScene(a: RenderFrame, b: RenderFrame): boolean {
         a.defaultStroke === b.defaultStroke &&
         a.defaultTextColor === b.defaultTextColor &&
         a.editingId === b.editingId &&
+        a.editingViewId === b.editingViewId &&
         a.cullPadding === b.cullPadding
     );
 }
@@ -190,7 +193,7 @@ function activeShapesPixelRect(
 
     for (const id of layer.orderedIds) {
         if (
-            id === editingId ||
+            (id === editingId && !frame.editingViewId) ||
             isScreenSourceShape(document, layer.owners, id) ||
             !isShapeVisible(document, id, layer.states)
         ) {
@@ -276,9 +279,12 @@ export type CanvasRenderMode = 'full' | 'static-cache' | 'dirty-region' | 'pan-b
 
 export interface CanvasRendererOptions {
     getDocument: () => Document;
-    /** In the hybrid editor, SVG owns frame backgrounds and placed Screen views. */
+    /** In the hybrid editor, SVG owns top-level frame backgrounds. */
     shapesOnly?: boolean;
+    /** Paint placed Screen views even when `shapesOnly` is true. */
+    includeScreenViews?: boolean;
     editingShapeId?: () => string | undefined;
+    editingViewId?: () => string | undefined;
     /** Shape IDs actively being dragged/resized/rotated; cached background skips them. */
     getActiveShapeIds?: () => ReadonlySet<string>;
     /** Optional offscreen canvas factory (defaults to `document.createElement('canvas')`). */
@@ -418,6 +424,7 @@ export class CanvasRenderer {
             defaultTextColor:
                 theme?.defaultTextColor ?? this.options.defaultTextColor ?? DEFAULT_CANVAS_COLOR,
             editingId: this.options.editingShapeId?.(),
+            editingViewId: this.options.editingViewId?.(),
             cullPadding: this.options.cullPadding ?? DEFAULT_CULL_PADDING_PX / scale
         };
     }
@@ -488,14 +495,34 @@ export class CanvasRenderer {
         const owners = screenOwners(document.frames);
         const states = containerStatesOf(document);
 
+        const viewport = this.viewportBox(document);
         clearLayer(buffer.ctx, frame);
         applyCamera(buffer.ctx, frame);
         this.paintScene(
             buffer.ctx,
             frame,
-            { region: this.viewportBox(document), excludedIds: activeIds, index },
+            { region: viewport, excludedIds: activeIds, index },
             { layout, owners, states }
         );
+
+        const screenViewBoxes =
+            !this.options.shapesOnly || this.options.includeScreenViews
+                ? this.collectVisibleFrames(
+                      document,
+                      owners,
+                      viewport,
+                      frame.cullPadding,
+                      layout,
+                      true
+                  ).map((view) =>
+                      rectToBox({
+                          x: view.position.x,
+                          y: view.position.y,
+                          width: view.size.width,
+                          height: view.size.height
+                      })
+                  )
+                : [];
 
         // Preserve drawing order once per edit, even when selection order differs.
         const orderedIds =
@@ -509,6 +536,7 @@ export class CanvasRenderer {
             orderedIds,
             owners,
             states,
+            screenViewBoxes,
             lastActiveRect: null,
             hasCanvasPixels: false
         };
@@ -535,7 +563,10 @@ export class CanvasRenderer {
 
         // Compositing the active set last is only correct while nothing covers it.
         for (const id of activeIds) {
-            if (layer.index.overlapsHigherShape(frame.document, id, activeIds)) {
+            if (
+                layer.index.overlapsHigherShape(frame.document, id, activeIds) ||
+                overlapsScreenView(frame.document, id, layout, layer.screenViewBoxes)
+            ) {
                 layer.hasCanvasPixels = false;
                 layer.lastActiveRect = null;
 
@@ -670,8 +701,9 @@ export class CanvasRenderer {
             drawn += 1;
         };
 
-        if ('region' in source && !this.options.shapesOnly) {
-            const visibleFrames = this.collectVisibleFrames(
+        let visibleFrames: Frame[] | undefined;
+        if ('region' in source && !this.options.shapesOnly && document.framesIds.length > 0) {
+            visibleFrames = this.collectVisibleFrames(
                 document,
                 owners,
                 source.region,
@@ -679,7 +711,6 @@ export class CanvasRenderer {
                 layout
             );
             this.paintFrameBackgrounds(ctx, document, visibleFrames, layout);
-            this.paintScreenViews(ctx, document, visibleFrames, simulation, paint);
         }
 
         const states = shared?.states ?? containerStatesOf(document);
@@ -688,7 +719,7 @@ export class CanvasRenderer {
 
         for (const id of ids) {
             if (
-                id === editingId ||
+                (id === editingId && !frame.editingViewId) ||
                 isScreenSourceShape(document, owners, id) ||
                 !isShapeVisible(document, id, states)
             ) {
@@ -702,6 +733,24 @@ export class CanvasRenderer {
             }
 
             withClipping(ctx, shape.parentFrameId, canvasFrame, () => paint(shape));
+        }
+
+        if (
+            'region' in source &&
+            document.framesIds.length > 0 &&
+            (!this.options.shapesOnly || this.options.includeScreenViews)
+        ) {
+            const viewFrames =
+                visibleFrames ??
+                this.collectVisibleFrames(
+                    document,
+                    owners,
+                    source.region,
+                    cullPadding,
+                    layout,
+                    true
+                );
+            this.paintScreenViews(ctx, frame, viewFrames, simulation, paint);
         }
 
         return drawn;
@@ -721,7 +770,8 @@ export class CanvasRenderer {
         owners: Map<string, string | undefined>,
         viewport: Box,
         cullPadding: number,
-        layout: FrameLayout
+        layout: FrameLayout,
+        viewsOnly = false
     ): Frame[] {
         const visibleFrame = frameVisibility(document);
         const paddedViewport = {
@@ -734,6 +784,9 @@ export class CanvasRenderer {
 
         const visible: Frame[] = [];
         for (const frameId of document.framesIds) {
+            if (viewsOnly && document.frames[frameId]?.kind !== 'view') {
+                continue;
+            }
             if (owners.get(frameId) || !visibleFrame(frameId)) {
                 continue;
             }
@@ -752,7 +805,7 @@ export class CanvasRenderer {
             }
         }
 
-        return sortByFrameDepth(visible, document);
+        return viewsOnly ? visible : sortByFrameDepth(visible, document);
     }
 
     private paintFrameBackgrounds(
@@ -773,11 +826,12 @@ export class CanvasRenderer {
 
     private paintScreenViews(
         ctx: CanvasRenderingContext2D,
-        document: Document,
+        renderFrame: RenderFrame,
         visibleFrames: Frame[],
         simulation: VariableContext | undefined,
         paint: (shape: Shape, viewId?: string) => void
     ): void {
+        const { document } = renderFrame;
         const placements = new Map<string, Frame>();
         for (const frame of visibleFrames) {
             if (frame.kind === 'view') {
@@ -804,6 +858,15 @@ export class CanvasRenderer {
             local.set(projection.screen.id, projection.screen);
             const localFrame = (id: string) => local.get(id);
 
+            // Top-level FrameGrips are hidden while editing a component, so paint the focused screen here.
+            if (
+                this.options.shapesOnly &&
+                document.editingComponentId &&
+                (projection.screen.fill !== undefined || projection.screen.stroke !== undefined)
+            ) {
+                renderFrameBackground(ctx, projection.screen, projection.screen);
+            }
+
             for (const frame of sortByFrameDepth(projection.frames, document)) {
                 if (frame.fill === undefined && frame.stroke === undefined) {
                     continue;
@@ -813,6 +876,9 @@ export class CanvasRenderer {
                 });
             }
             for (const shape of projection.shapes) {
+                if (shape.id === renderFrame.editingId && renderFrame.editingViewId === view.id) {
+                    continue;
+                }
                 withClipping(ctx, shape.parentFrameId, localFrame, () => paint(shape, view.id));
             }
             ctx.restore();
@@ -831,6 +897,26 @@ export class CanvasRenderer {
         this.staticLayer = null;
         this.panState = null;
     }
+}
+
+function overlapsScreenView(
+    document: Document,
+    id: string,
+    layout: FrameLayout,
+    screenViewBoxes: readonly Box[]
+): boolean {
+    if (screenViewBoxes.length === 0) {
+        return false;
+    }
+
+    const shape = renderedShape(document, id, layout) ?? document.shapes[id];
+    if (!shape) {
+        return false;
+    }
+
+    const box = drawnBox(shape);
+
+    return screenViewBoxes.some((viewBox) => overlaps(box, viewBox));
 }
 
 function withClipping(

@@ -373,6 +373,55 @@ export function projectComponentView(state: Context['state'], projection: Screen
 }
 
 /**
+ * Screen views currently drawn on the canvas, with focused component-in-view
+ * editing replacing the edited instance in place.
+ */
+export function visibleScreenViews(
+    state: Context['state'],
+    origin?: Point
+): { views: ReturnType<typeof componentScreenViews>; focused: boolean } {
+    if (state.currentDocument.editingComponentId && !state.events.pointer.screenView) {
+        return { views: [], focused: false };
+    }
+
+    const views = componentScreenViews(state, origin);
+    const focused = componentScreenView(state, views) !== null;
+
+    if (state.currentDocument.editingComponentId && !focused) {
+        return { views: [], focused: false };
+    }
+
+    if (!focused) {
+        return { views, focused: false };
+    }
+
+    return {
+        focused: true,
+        views: views.map((item) => {
+            const component = item.projection ? projectComponentView(state, item.projection) : null;
+
+            if (!component || !item.projection) {
+                return item;
+            }
+
+            return {
+                ...item,
+                projection: {
+                    ...item.projection,
+                    componentRotation: component.transform.rotation,
+                    shapes: [
+                        ...item.projection.shapes.filter(
+                            (shape) => shape.id !== component.transform.instanceId
+                        ),
+                        ...component.shapes
+                    ]
+                }
+            };
+        })
+    };
+}
+
+/**
  * The cheap checks for a shape's handles in a View: it belongs to the View's Screen,
  * is shown and unlocked, and has no layout offset in its source. `stacked` says
  * whether a stack among its frames could still move it at the View's viewport, so a

@@ -1,6 +1,8 @@
 import React, { type FC, useEffect, useRef } from 'react';
 import type { Context } from 'src/app';
 import { useCamera, useEffects } from 'src/app/hooks';
+import { visibleScreenViews } from 'src/app/screenViewEditing';
+import type { Document } from 'src/app/types';
 import type { Gesture } from 'src/events/types';
 import { type ActionRecord, type Mutation, useStore } from 'src/store';
 import { CanvasRenderer } from './CanvasRenderer';
@@ -9,10 +11,42 @@ import { DEFAULT_CANVAS_COLOR } from './renderShape';
 import styles from './styles.css';
 
 const EMPTY_IDS: ReadonlySet<string> = new Set();
-const REBUILD_ROOTS = new Set(['currentDocumentId', 'editorReady', 'previewModes', 'editingText']);
+const VIEW_ORIGIN = { x: 0, y: 0 };
+const REBUILD_ROOTS = new Set([
+    'currentDocumentId',
+    'editorReady',
+    'previewModes',
+    'editingText',
+    'componentEditingReturn'
+]);
 const IGNORED_DOC_FIELDS = new Set(['shapeSelection', 'selectedFrameId', 'modified', 'modifiedBy']);
 
+const MAX_FRAME_DEPTH = 64;
+
+function isOwnedByScreen(frames: Document['frames'], frameId: string | undefined): boolean {
+    let current = frameId;
+
+    for (let depth = 0; current && depth < MAX_FRAME_DEPTH; depth += 1) {
+        const frame = frames[current];
+        if (!frame) {
+            return false;
+        }
+
+        if (!frame.parentFrameId) {
+            return frame.kind === 'screen';
+        }
+
+        current = frame.parentFrameId;
+    }
+
+    return false;
+}
+
 function activeGestureShapeIds(gesture: Gesture): ReadonlySet<string> {
+    if ('screenView' in gesture && gesture.screenView) {
+        return EMPTY_IDS;
+    }
+
     if ('shapes' in gesture && gesture.shapes) {
         return new Set(Object.keys(gesture.shapes));
     }
@@ -26,15 +60,20 @@ function changesOnlyActiveShape(state: Context['state'], id: string, field: stri
         !field ||
         field === 'order' ||
         field === 'parentFrameId' ||
+        ('screenView' in gesture && gesture.screenView) ||
         !('shapes' in gesture) ||
         !Object.hasOwn(gesture.shapes, id)
     ) {
         return false;
     }
 
-    // Component sources and layout-managed children can change other shapes' geometry.
+    // Component sources, screen source shapes, and layout-managed children can change other geometry.
     const document = state.currentDocument;
     const parentId = document.shapes[id]?.parentFrameId;
+    if (isOwnedByScreen(document.frames, parentId)) {
+        return false;
+    }
+
     const parent = parentId ? document.frames[parentId] : undefined;
 
     return !parent?.stack && !parent?.sizing && !document.componentMembersIds.has(id);
@@ -47,6 +86,10 @@ function repaintForMutation(
     // Drop pre-edit pixels even if a gesture finishes before its first animation frame.
     if (path === 'events.pointer.gesture') {
         return 'shapes' in state.events.pointer.gesture ? 'rebuild' : 'reuse';
+    }
+
+    if (path === 'events.pointer.screenView') {
+        return 'rebuild';
     }
 
     const [root, documentId, field, shapeId, property] = path.split(delimiter);
@@ -130,12 +173,21 @@ export const CanvasLayer: FC<Props> = ({ className }) => {
         const renderer = new CanvasRenderer(canvas, {
             getDocument: () => store.state.currentDocument,
             shapesOnly: true,
+            includeScreenViews: true,
+            getViews: () => visibleScreenViews(store.state, VIEW_ORIGIN).views,
             getActiveShapeIds: () => activeGestureShapeIds(store.state.events.pointer.gesture),
             editingShapeId: () => {
                 const { editingText, currentDocumentId } = store.state;
 
-                return editingText?.documentId === currentDocumentId && !editingText.viewId
+                return editingText?.documentId === currentDocumentId
                     ? editingText.shapeId
+                    : undefined;
+            },
+            editingViewId: () => {
+                const { editingText, currentDocumentId } = store.state;
+
+                return editingText?.documentId === currentDocumentId
+                    ? editingText.viewId
                     : undefined;
             },
             getContext: () => store.state.previewModes[store.state.currentDocumentId] ?? {},

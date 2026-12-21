@@ -44,7 +44,7 @@ export const Canvas: FC = () => {
                             <FrameGrips />
                             {canvasBacked && <CanvasLayer />}
                             <Shapes canvasBacked={canvasBacked} />
-                            <ScreenViews />
+                            <ScreenViews canvasBacked={canvasBacked} />
                             <Frames />
                             <SnapLines />
                             <Measures overlay={overlay} />
