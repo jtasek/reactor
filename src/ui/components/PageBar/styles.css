@@ -25,7 +25,7 @@
 /* Align Flow and Prototype headers with the floating ApplicationBar on the left. */
 .bar[data-glass] {
     top: var(--panel-gap);
-    margin: var(--panel-gap) 12px 0 var(--application-bar-space, 64px);
+    margin: var(--panel-gap) var(--panel-gap) 0 var(--application-bar-space, 64px);
 }
 .bar :is(.back, .action, .primary),
 .bar .history button {

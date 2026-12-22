@@ -191,20 +191,26 @@ test('floating controls share the Canvas glass and respect reduced transparency'
         await expect(back).not.toHaveCSS('box-shadow', 'none');
     };
 
-    await page.goto('/flow');
-    const flowRail = page.getByRole('navigation', { name: 'Application' });
-    await expect(flowRail).toBeVisible();
-    await expect(flowRail.getByRole('link', { name: 'Open flow' })).toHaveAttribute(
-        'aria-current',
-        'page'
-    );
-    await expect(flowRail.getByRole('link', { name: 'Canvas' })).toBeVisible();
-    await expect(flowRail.getByRole('button', { name: 'Explorer' })).toHaveCount(0);
+    const expectNavigationRail = async (activeLinkName: string) => {
+        const nav = page.getByRole('navigation', { name: 'Application' });
+        await expect(nav).toBeVisible();
+        await expect(nav.getByRole('link', { name: activeLinkName })).toHaveAttribute(
+            'aria-current',
+            'page'
+        );
+        await expect(nav.getByRole('link', { name: 'Canvas' })).toBeVisible();
+        await expect(nav.getByRole('button', { name: 'Explorer' })).toHaveCount(0);
 
-    const flowRailBox = (await flowRail.boundingBox())!;
-    const flowHeaderBox = (await header.boundingBox())!;
-    expect(flowHeaderBox.y).toBe(flowRailBox.y);
-    expect(flowHeaderBox.x).toBeGreaterThanOrEqual(flowRailBox.x + flowRailBox.width);
+        const navBox = (await nav.boundingBox())!;
+        const headerBox = (await header.boundingBox())!;
+        expect(headerBox.y).toBe(navBox.y);
+        expect(headerBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
+
+        return { nav, headerY: headerBox.y };
+    };
+
+    await page.goto('/flow');
+    const { nav: flowRail, headerY: flowHeaderY } = await expectNavigationRail('Open flow');
 
     const flowZoom = page.getByRole('group', { name: 'Flow zoom' });
     await flowZoom.getByRole('button', { name: /^Zoom \d+%/ }).click();
@@ -228,22 +234,9 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     expect(redo!.x).toBeGreaterThan(undo!.x + undo!.width);
 
     await page.goto('/prototype');
-    const prototypeRail = page.getByRole('navigation', { name: 'Application' });
-    await expect(prototypeRail).toBeVisible();
-    await expect(prototypeRail.getByRole('link', { name: 'Open prototype' })).toHaveAttribute(
-        'aria-current',
-        'page'
-    );
-    await expect(prototypeRail.getByRole('link', { name: 'Canvas' })).toBeVisible();
-    await expect(prototypeRail.getByRole('button', { name: 'Explorer' })).toHaveCount(0);
-
-    const prototypeRailBox = (await prototypeRail.boundingBox())!;
-    const prototypeHeaderBox = (await header.boundingBox())!;
-    expect(prototypeHeaderBox.y).toBe(flowHeaderBox.y);
-    expect(prototypeHeaderBox.y).toBe(prototypeRailBox.y);
-    expect(prototypeHeaderBox.x).toBeGreaterThanOrEqual(
-        prototypeRailBox.x + prototypeRailBox.width
-    );
+    const { nav: prototypeRail, headerY: prototypeHeaderY } =
+        await expectNavigationRail('Open prototype');
+    expect(prototypeHeaderY).toBe(flowHeaderY);
 
     const device = page.getByRole('button', { name: 'Device', exact: true });
     await device.press('Enter');

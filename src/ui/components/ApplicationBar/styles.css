@@ -54,6 +54,10 @@
     width: 24px;
 }
 
+.applicationBar[data-navigation-only] {
+    z-index: 2;
+}
+
 @media (max-width: 600px) {
     .applicationBar[data-navigation-only] {
         display: none;
