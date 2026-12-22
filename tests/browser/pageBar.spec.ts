@@ -192,9 +192,24 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     };
 
     await page.goto('/flow');
+    const flowRail = page.getByRole('navigation', { name: 'Application' });
+    await expect(flowRail).toBeVisible();
+    await expect(flowRail.getByRole('link', { name: 'Open flow' })).toHaveAttribute(
+        'aria-current',
+        'page'
+    );
+    await expect(flowRail.getByRole('link', { name: 'Canvas' })).toBeVisible();
+    await expect(flowRail.getByRole('button', { name: 'Explorer' })).toHaveCount(0);
+
+    const flowRailBox = (await flowRail.boundingBox())!;
+    const flowHeaderBox = (await header.boundingBox())!;
+    expect(flowHeaderBox.y).toBe(flowRailBox.y);
+    expect(flowHeaderBox.x).toBeGreaterThanOrEqual(flowRailBox.x + flowRailBox.width);
+
     const flowZoom = page.getByRole('group', { name: 'Flow zoom' });
     await flowZoom.getByRole('button', { name: /^Zoom \d+%/ }).click();
     await expectGlassAndSolid(
+        flowRail,
         back,
         header.getByRole('button', { name: 'Add interaction' }),
         header.getByRole('button', { name: 'Undo' }),
@@ -213,9 +228,27 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     expect(redo!.x).toBeGreaterThan(undo!.x + undo!.width);
 
     await page.goto('/prototype');
+    const prototypeRail = page.getByRole('navigation', { name: 'Application' });
+    await expect(prototypeRail).toBeVisible();
+    await expect(prototypeRail.getByRole('link', { name: 'Open prototype' })).toHaveAttribute(
+        'aria-current',
+        'page'
+    );
+    await expect(prototypeRail.getByRole('link', { name: 'Canvas' })).toBeVisible();
+    await expect(prototypeRail.getByRole('button', { name: 'Explorer' })).toHaveCount(0);
+
+    const prototypeRailBox = (await prototypeRail.boundingBox())!;
+    const prototypeHeaderBox = (await header.boundingBox())!;
+    expect(prototypeHeaderBox.y).toBe(flowHeaderBox.y);
+    expect(prototypeHeaderBox.y).toBe(prototypeRailBox.y);
+    expect(prototypeHeaderBox.x).toBeGreaterThanOrEqual(
+        prototypeRailBox.x + prototypeRailBox.width
+    );
+
     const device = page.getByRole('button', { name: 'Device', exact: true });
     await device.press('Enter');
     await expectGlassAndSolid(
+        prototypeRail,
         back,
         header.getByRole('button', { name: 'Prototype settings' }),
         header.getByRole('button', { name: 'Download prototype' }),

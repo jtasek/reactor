@@ -28,6 +28,7 @@
 /* One header above the map and its contextual Inspector. */
 .flow .toolbar {
     position: relative;
+    top: 0;
     margin-bottom: 12px;
 }
 .checkPanel a,
@@ -566,6 +567,11 @@
     }
     .checkPanel {
         width: 100%;
+    }
+}
+@media (min-width: 601px) and (max-width: 699px) {
+    .list {
+        padding-left: var(--application-bar-space, 64px);
     }
 }
 

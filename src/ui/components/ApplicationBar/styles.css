@@ -37,7 +37,8 @@
     color: var(--text-color-hover);
 }
 
-.button[aria-pressed='true'] {
+.button[aria-pressed='true'],
+.button[aria-current='page'] {
     background: var(--control-selected-background);
     color: var(--control-selected-color);
 }
@@ -51,4 +52,10 @@
     height: 1px;
     margin: 2px 0;
     width: 24px;
+}
+
+@media (max-width: 600px) {
+    .applicationBar[data-navigation-only] {
+        display: none;
+    }
 }

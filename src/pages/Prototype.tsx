@@ -13,6 +13,7 @@ import {
 import { Icon } from 'src/ui/components/Icon';
 import { Button, Field, Select } from 'src/ui/components/Controls';
 import { Dialog } from 'src/ui/components/Dialog';
+import { ApplicationBar } from 'src/ui/components/ApplicationBar';
 import { PageBar, pageBarStyles } from 'src/ui/components/PageBar';
 import { DeviceMenu, framed } from './DeviceMenu';
 import { DEVICE_SIZES, deviceOfSize } from 'src/app/services/deviceSizes';
@@ -184,6 +185,7 @@ function PrototypeWorkspace() {
 
     return (
         <main className={styles.prototype}>
+            <ApplicationBar page="prototype" />
             <PageBar
                 back={{ href: '/', label: 'Canvas' }}
                 name={document.name}
