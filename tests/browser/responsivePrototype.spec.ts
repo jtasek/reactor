@@ -247,9 +247,9 @@ test('keeps setup out of the player, restores focus and preserves input when cha
     await expect(input).toHaveValue('Ada');
     await expect(device).toContainText('Laptop');
     devices = await openDeviceMenu(page);
-    await devices.getByRole('button', { name: 'iPhone 15 393 × 852' }).click();
+    await devices.getByRole('button', { name: 'iPhone 17 402 × 874' }).click();
     await expect(input).toHaveValue('Ada');
-    await expect(device).toContainText('iPhone 15');
+    await expect(device).toContainText('iPhone 17');
     await expect(frame).toHaveAttribute('data-frame', 'phone');
     devices = await openDeviceMenu(page);
     await devices.getByLabel('Show device frame').uncheck();
@@ -323,12 +323,12 @@ test('picks the prototype size from phones, tablets and desktops, upright or tur
     );
     await expect(menu.getByLabel('Prototype width', { exact: true })).toHaveValue('1180');
 
-    await menu.getByLabel('Search devices').fill('iphone 15');
+    await menu.getByLabel('Search devices').fill('iphone 17');
     await expect(menu.getByRole('group', { name: 'Tablets' })).toHaveCount(0);
-    await menu.getByRole('button', { name: 'iPhone 15 852 × 393' }).click();
+    await menu.getByRole('button', { name: 'iPhone 17 874 × 402' }).click();
     await landscape.click();
     await expect(landscape).toHaveAttribute('aria-pressed', 'false');
-    await expect(device).toContainText('393 × 852');
+    await expect(device).toContainText('402 × 874');
 
     menu = await openDeviceMenu(page);
     await menu.getByLabel('Search devices').fill('watch');
@@ -338,7 +338,7 @@ test('picks the prototype size from phones, tablets and desktops, upright or tur
     await expect(menu.getByLabel('Prototype height', { exact: true })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(device).toContainText('Custom size');
-    await expect(device).toContainText('500 × 852');
+    await expect(device).toContainText('500 × 874');
     await expect(runtime.locator('svg')).toHaveAttribute('width', '500');
 
     menu = await openDeviceMenu(page);
