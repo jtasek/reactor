@@ -163,12 +163,16 @@ test('the rail lists the same pages in the same order on Canvas, Flow and Protot
     const pages = ['Documents', 'Canvas', 'Open flow', 'Open prototype'];
     const rail = page.getByRole('navigation', { name: 'Application' });
     await openPage(page, '/');
+
     for (const [path, current] of [
         ['/', 'Canvas'],
         ['/flow', 'Open flow'],
         ['/prototype', 'Open prototype']
     ]) {
-        await page.goto(path);
+        if (path !== '/') {
+            await page.goto(path);
+        }
+
         const links = rail.getByRole('link');
         await expect(links.first()).toBeVisible();
         const names = await links.evaluateAll((items) =>
