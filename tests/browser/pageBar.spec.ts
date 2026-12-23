@@ -157,6 +157,28 @@ function readSurface(control: Locator) {
     });
 }
 
+test('the rail lists the same pages in the same order on Canvas, Flow and Prototype', async ({
+    page
+}) => {
+    const pages = ['Documents', 'Canvas', 'Open flow', 'Open prototype'];
+    const rail = page.getByRole('navigation', { name: 'Application' });
+    await openPage(page, '/');
+    for (const [path, current] of [
+        ['/', 'Canvas'],
+        ['/flow', 'Open flow'],
+        ['/prototype', 'Open prototype']
+    ]) {
+        await page.goto(path);
+        const links = rail.getByRole('link');
+        await expect(links.first()).toBeVisible();
+        const names = await links.evaluateAll((items) =>
+            items.map((item) => item.getAttribute('aria-label'))
+        );
+        expect(names.slice(0, pages.length)).toEqual(pages);
+        await expect(rail.locator('[aria-current="page"]')).toHaveAccessibleName(current);
+    }
+});
+
 test('floating controls share the Canvas glass and respect reduced transparency', async ({
     page,
     browserName
@@ -171,10 +193,6 @@ test('floating controls share the Canvas glass and respect reduced transparency'
 
     await openPage(page, '/', false);
     const rail = page.getByRole('navigation', { name: 'Application' });
-    await expect(rail.getByRole('link', { name: 'Canvas' })).toHaveAttribute(
-        'aria-current',
-        'page'
-    );
     const glass = await readSurface(rail);
     expect(glass.backdropFilter).not.toBe('none');
 
