@@ -171,6 +171,10 @@ test('floating controls share the Canvas glass and respect reduced transparency'
 
     await openPage(page, '/', false);
     const rail = page.getByRole('navigation', { name: 'Application' });
+    await expect(rail.getByRole('link', { name: 'Canvas' })).toHaveAttribute(
+        'aria-current',
+        'page'
+    );
     const glass = await readSurface(rail);
     expect(glass.backdropFilter).not.toBe('none');
 

@@ -113,11 +113,15 @@ export const ApplicationBar: FC<Props> = ({ page = 'canvas' }) => {
             <a className={styles.button} href="/documents" aria-label="Documents" title="Documents">
                 <Icon icon={{ component: FolderOpen, size: 20 }} />
             </a>
-            {!isCanvas && (
-                <a className={styles.button} href="/" aria-label="Canvas" title="Canvas">
-                    <Icon icon={{ component: PencilRuler, size: 20 }} />
-                </a>
-            )}
+            <a
+                className={styles.button}
+                href="/"
+                aria-label="Canvas"
+                title="Canvas"
+                aria-current={isCanvas ? 'page' : undefined}
+            >
+                <Icon icon={{ component: PencilRuler, size: 20 }} />
+            </a>
             <a
                 className={styles.button}
                 href="/flow"
