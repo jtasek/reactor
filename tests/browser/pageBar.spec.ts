@@ -107,6 +107,26 @@ for (const width of [701, 601, 650, 768, 820, 1024, 1440, 390, 320]) {
     });
 }
 
+test('the Prototype rail keeps its own button style and leaves page text uncovered', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await openPage(page, '/prototype');
+    const rail = page.getByRole('navigation', { name: 'Application' });
+    const feedback = rail.getByRole('button', { name: 'Send feedback' });
+    await expect(feedback).toHaveCSS('border-top-width', '0px');
+    await expect(feedback).toHaveCSS('padding-left', '0px');
+
+    const notice = page.getByText('Create a page on the canvas to start a prototype.');
+    const railBox = (await rail.boundingBox())!;
+    const textLeft = await notice.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().left;
+    });
+    expect(textLeft).toBeGreaterThanOrEqual(railBox.x + railBox.width);
+});
+
 test('Documents header accommodates long document names and signed-out actions', async ({
     page
 }) => {

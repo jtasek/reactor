@@ -19,6 +19,7 @@ declare namespace PrototypeCssNamespace {
     linkPill: string;
     linkRow: string;
     links: string;
+    notice: string;
     outline: string;
     outlineBox: string;
     player: string;
