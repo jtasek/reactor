@@ -46,12 +46,20 @@
 .prototype button:where(:not(.aiBar *)):disabled {
     opacity: 0.5;
 }
+.notice {
+    padding: 16px 16px 0 var(--application-bar-space);
+}
+@media (max-width: 600px) {
+    .notice {
+        padding-left: 16px;
+    }
+}
 .player {
     display: flex;
     flex-direction: column;
     flex: 1;
     min-height: 500px;
-    padding: 16px;
+    padding: 16px 16px 16px var(--application-bar-space);
 }
 .controls {
     display: grid;

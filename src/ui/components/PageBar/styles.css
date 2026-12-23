@@ -22,6 +22,11 @@
     background: var(--surface);
     box-shadow: var(--shadow-sm);
 }
+/* Align Flow and Prototype headers with the floating ApplicationBar on the left. */
+.bar[data-glass] {
+    top: var(--panel-gap);
+    margin: var(--panel-gap) var(--panel-gap) 0 var(--application-bar-space);
+}
 .bar :is(.back, .action, .primary),
 .bar .history button {
     display: inline-flex;
@@ -144,7 +149,8 @@
     }
 }
 @media (max-width: 600px) {
-    .bar {
+    .bar,
+    .bar[data-glass] {
         display: flex;
         margin: 8px 8px 0;
     }

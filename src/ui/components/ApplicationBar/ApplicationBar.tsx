@@ -3,6 +3,7 @@ import {
     FolderOpen,
     ListTree,
     LibraryBig,
+    PencilRuler,
     SlidersHorizontal,
     Ellipsis,
     Sparkles,
@@ -22,54 +23,20 @@ import { SendFeedback } from '../Feedback';
 import { dockGeometryStyle } from '../PanelLayout/geometry';
 import styles from './styles.css';
 
-export const ApplicationBar: FC = () => {
-    const { explorer, components, inspector, controlPanel, rulers } = useControls();
+export type ApplicationBarPage = 'canvas' | 'flow' | 'prototype';
+
+interface Props {
+    page?: ApplicationBarPage;
+}
+
+const CanvasPanelButtons: FC = () => {
+    const { explorer, components, inspector, controlPanel } = useControls();
     const { ui, requestAiEdit, closeAiEdit } = useActions();
     const aiAvailable = useAiAvailable();
-    const account = useAccount();
-    const documentId = useAppState((state) => state.currentDocumentId);
     const aiOpen = useAppState((state) => state.aiEditDocumentId === state.currentDocumentId);
 
     return (
-        <nav
-            className={styles.applicationBar}
-            aria-label="Application"
-            style={dockGeometryStyle(rulers.visible)}
-        >
-            <a className={styles.button} href="/documents" aria-label="Documents" title="Documents">
-                <Icon icon={{ component: FolderOpen, size: 20 }} />
-            </a>
-            <a className={styles.button} href="/flow" aria-label="Open flow" title="Open flow">
-                <Icon icon={{ component: Workflow, size: 20 }} />
-            </a>
-            <a
-                className={styles.button}
-                href="/prototype"
-                aria-label="Open prototype"
-                title="Open prototype"
-            >
-                <Icon icon={{ component: MonitorPlay, size: 20 }} />
-            </a>
-            {account.kind === 'signedIn' && (
-                <a className={styles.button} href="/sharing" aria-label="Sharing" title="Sharing">
-                    <Icon icon={{ component: Share2, size: 20 }} />
-                </a>
-            )}
-            {account.kind === 'signedOut' && (
-                <a
-                    className={styles.button}
-                    href={loginFrom('designer')}
-                    aria-label="Sign in to share"
-                    title="Sign in to share"
-                    onClick={() => openAfterSignIn(documentId)}
-                >
-                    <Icon icon={{ component: Share, size: 20 }} />
-                </a>
-            )}
-            <span className={styles.divider} aria-hidden="true" />
-            <a className={styles.button} href="/variables" aria-label="Variables" title="Variables">
-                <Icon icon={{ component: Braces, size: 20 }} />
-            </a>
+        <>
             <button
                 className={styles.button}
                 type="button"
@@ -126,6 +93,70 @@ export const ApplicationBar: FC = () => {
                     </button>
                 </>
             )}
+        </>
+    );
+};
+
+export const ApplicationBar: FC<Props> = ({ page = 'canvas' }) => {
+    const isCanvas = page === 'canvas';
+    const rulersVisible = useAppState((state) => isCanvas && state.ui.rulers.visible);
+    const account = useAccount();
+    const documentId = useAppState((state) => state.currentDocumentId);
+
+    return (
+        <nav
+            className={styles.applicationBar}
+            aria-label="Application"
+            data-navigation-only={!isCanvas || undefined}
+            style={dockGeometryStyle(rulersVisible)}
+        >
+            <a className={styles.button} href="/documents" aria-label="Documents" title="Documents">
+                <Icon icon={{ component: FolderOpen, size: 20 }} />
+            </a>
+            {!isCanvas && (
+                <a className={styles.button} href="/" aria-label="Canvas" title="Canvas">
+                    <Icon icon={{ component: PencilRuler, size: 20 }} />
+                </a>
+            )}
+            <a
+                className={styles.button}
+                href="/flow"
+                aria-label="Open flow"
+                title="Open flow"
+                aria-current={page === 'flow' ? 'page' : undefined}
+            >
+                <Icon icon={{ component: Workflow, size: 20 }} />
+            </a>
+            <a
+                className={styles.button}
+                href="/prototype"
+                aria-label="Open prototype"
+                title="Open prototype"
+                aria-current={page === 'prototype' ? 'page' : undefined}
+            >
+                <Icon icon={{ component: MonitorPlay, size: 20 }} />
+            </a>
+            {account.kind === 'signedIn' && (
+                <a className={styles.button} href="/sharing" aria-label="Sharing" title="Sharing">
+                    <Icon icon={{ component: Share2, size: 20 }} />
+                </a>
+            )}
+            {account.kind === 'signedOut' && (
+                <a
+                    className={styles.button}
+                    href={loginFrom('designer')}
+                    aria-label="Sign in to share"
+                    title="Sign in to share"
+                    onClick={() => openAfterSignIn(documentId)}
+                >
+                    <Icon icon={{ component: Share, size: 20 }} />
+                </a>
+            )}
+            <span className={styles.divider} aria-hidden="true" />
+            <a className={styles.button} href="/variables" aria-label="Variables" title="Variables">
+                <Icon icon={{ component: Braces, size: 20 }} />
+            </a>
+            {isCanvas && <CanvasPanelButtons />}
             {account.kind === 'signedIn' && (
                 <>
                     <span className={styles.divider} aria-hidden="true" />

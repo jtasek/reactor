@@ -1,6 +1,8 @@
 import { Play, Plus } from 'lucide-react';
 import { snapshot as json } from 'src/store';
 import { Icon } from 'src/ui/components/Icon';
+import { ApplicationBar } from 'src/ui/components/ApplicationBar';
+import { APPLICATION_BAR_STYLE } from 'src/ui/components/PanelLayout/geometry';
 import { PageBar, PageBarHistory, pageBarStyles } from 'src/ui/components/PageBar';
 import { registerEditor } from './registerEditor';
 import React, {
@@ -555,7 +557,8 @@ function FlowWorkspace() {
             : [];
 
     return (
-        <main ref={workspace} className={styles.flow}>
+        <main ref={workspace} className={styles.flow} style={APPLICATION_BAR_STYLE}>
+            <ApplicationBar page="flow" />
             <PageBar
                 className={styles.toolbar}
                 back={{ href: '/', label: 'Canvas' }}

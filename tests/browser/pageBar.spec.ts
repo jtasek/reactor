@@ -107,6 +107,26 @@ for (const width of [701, 601, 650, 768, 820, 1024, 1440, 390, 320]) {
     });
 }
 
+test('the Prototype rail keeps its own button style and leaves page text uncovered', async ({
+    page
+}) => {
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await openPage(page, '/prototype');
+    const rail = page.getByRole('navigation', { name: 'Application' });
+    const feedback = rail.getByRole('button', { name: 'Send feedback' });
+    await expect(feedback).toHaveCSS('border-top-width', '0px');
+    await expect(feedback).toHaveCSS('padding-left', '0px');
+
+    const notice = page.getByText('Create a page on the canvas to start a prototype.');
+    const railBox = (await rail.boundingBox())!;
+    const textLeft = await notice.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().left;
+    });
+    expect(textLeft).toBeGreaterThanOrEqual(railBox.x + railBox.width);
+});
+
 test('Documents header accommodates long document names and signed-out actions', async ({
     page
 }) => {
@@ -191,10 +211,31 @@ test('floating controls share the Canvas glass and respect reduced transparency'
         await expect(back).not.toHaveCSS('box-shadow', 'none');
     };
 
+    const expectNavigationRail = async (activeLinkName: string) => {
+        const nav = page.getByRole('navigation', { name: 'Application' });
+        await expect(nav).toBeVisible();
+        await expect(nav.getByRole('link', { name: activeLinkName })).toHaveAttribute(
+            'aria-current',
+            'page'
+        );
+        await expect(nav.getByRole('link', { name: 'Canvas' })).toBeVisible();
+        await expect(nav.getByRole('button', { name: 'Explorer' })).toHaveCount(0);
+
+        const navBox = (await nav.boundingBox())!;
+        const headerBox = (await header.boundingBox())!;
+        expect(headerBox.y).toBe(navBox.y);
+        expect(headerBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
+
+        return { nav, headerY: headerBox.y };
+    };
+
     await page.goto('/flow');
+    const { nav: flowRail, headerY: flowHeaderY } = await expectNavigationRail('Open flow');
+
     const flowZoom = page.getByRole('group', { name: 'Flow zoom' });
     await flowZoom.getByRole('button', { name: /^Zoom \d+%/ }).click();
     await expectGlassAndSolid(
+        flowRail,
         back,
         header.getByRole('button', { name: 'Add interaction' }),
         header.getByRole('button', { name: 'Undo' }),
@@ -213,9 +254,14 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     expect(redo!.x).toBeGreaterThan(undo!.x + undo!.width);
 
     await page.goto('/prototype');
+    const { nav: prototypeRail, headerY: prototypeHeaderY } =
+        await expectNavigationRail('Open prototype');
+    expect(prototypeHeaderY).toBe(flowHeaderY);
+
     const device = page.getByRole('button', { name: 'Device', exact: true });
     await device.press('Enter');
     await expectGlassAndSolid(
+        prototypeRail,
         back,
         header.getByRole('button', { name: 'Prototype settings' }),
         header.getByRole('button', { name: 'Download prototype' }),
