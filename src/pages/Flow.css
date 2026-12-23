@@ -571,7 +571,7 @@
 }
 @media (min-width: 601px) and (max-width: 699px) {
     .list {
-        padding-left: var(--application-bar-space, 64px);
+        padding-left: var(--application-bar-space);
     }
 }
 

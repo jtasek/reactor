@@ -16,7 +16,7 @@
     z-index: 101;
 }
 
-.button {
+.applicationBar .button {
     align-items: center;
     background: transparent;
     border: 0;
@@ -32,18 +32,18 @@
     width: 40px;
 }
 
-.button:hover {
+.applicationBar .button:hover {
     background: var(--control-hover-background);
     color: var(--text-color-hover);
 }
 
-.button[aria-pressed='true'],
-.button[aria-current='page'] {
+.applicationBar .button[aria-pressed='true'],
+.applicationBar .button[aria-current='page'] {
     background: var(--control-selected-background);
     color: var(--control-selected-color);
 }
 
-.button:focus-visible {
+.applicationBar .button:focus-visible {
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
 }
 

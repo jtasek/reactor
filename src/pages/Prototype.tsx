@@ -14,6 +14,7 @@ import { Icon } from 'src/ui/components/Icon';
 import { Button, Field, Select } from 'src/ui/components/Controls';
 import { Dialog } from 'src/ui/components/Dialog';
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
+import { APPLICATION_BAR_STYLE } from 'src/ui/components/PanelLayout/geometry';
 import { PageBar, pageBarStyles } from 'src/ui/components/PageBar';
 import { DeviceMenu, framed } from './DeviceMenu';
 import { DEVICE_SIZES, deviceOfSize } from 'src/app/services/deviceSizes';
@@ -184,7 +185,7 @@ function PrototypeWorkspace() {
     };
 
     return (
-        <main className={styles.prototype}>
+        <main className={styles.prototype} style={APPLICATION_BAR_STYLE}>
             <ApplicationBar page="prototype" />
             <PageBar
                 back={{ href: '/', label: 'Canvas' }}
@@ -383,12 +384,12 @@ function PrototypeWorkspace() {
                 </div>
             </Dialog>
             {session.screenId && !screens.some((screen) => screen.id === session.screenId) && (
-                <p role="status">
+                <p role="status" className={styles.notice}>
                     The start page is unavailable. Open Settings to choose another start page.
                 </p>
             )}
             {!screens.length ? (
-                <p>Create a page on the canvas to start a prototype.</p>
+                <p className={styles.notice}>Create a page on the canvas to start a prototype.</p>
             ) : (
                 <div className={styles.player}>
                     <div ref={setToolbarTarget} className={styles.controlsRow} />
