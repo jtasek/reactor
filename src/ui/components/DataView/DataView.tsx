@@ -77,6 +77,7 @@ const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.5;
 const ZOOM_STEP = 0.1;
 const ZOOM_PRESETS = [0.5, 1, 1.5];
+const STATIC_ZOOM_STYLE: CSSProperties = { position: 'static' };
 
 export function formatDataSummary(entityCount: number, referenceCount: number) {
     const entities = entityCount === 1 ? 'entity' : 'entities';
@@ -1472,7 +1473,7 @@ function DataEditorContent({
                     </button>
                     <ZoomControl
                         label="Map zoom"
-                        style={{ position: 'static' }}
+                        style={STATIC_ZOOM_STYLE}
                         scale={scale}
                         min={MIN_ZOOM}
                         max={MAX_ZOOM}

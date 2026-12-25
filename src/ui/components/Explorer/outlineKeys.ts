@@ -2,7 +2,7 @@ import type { KeyboardEvent } from 'react';
 
 /** A lazy row loads itself before moving keyboard focus and selection onto its button. */
 export const REVEAL_ROW = 'reactor:reveal-explorer-row';
-const OUTLINE_ROWS = '[data-explorer-row], [data-explorer-placeholder]';
+const OUTLINE_ROWS = '[data-explorer-row]:not(:disabled), [data-explorer-placeholder]';
 
 export function focusOutlineRow(row: HTMLElement | null | undefined) {
     if (!row) {
