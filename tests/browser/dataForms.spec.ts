@@ -386,7 +386,12 @@ test('the Data page closes the entity panel and opens it again from the list or 
     await page.mouse.move(box.x + 120, box.y + 60, { steps: 4 });
     await page.mouse.up();
     await expect.poll(async () => (await card.boundingBox())!.x).toBeGreaterThan(box.x + 80);
-    await expect(tabs).toBeHidden();
     await card.click();
+    await expect(tabs).toBeHidden();
+    await card.dblclick();
+    await expect(tabs).toBeVisible();
+
+    await close.click();
+    await card.press('Enter');
     await expect(tabs).toBeVisible();
 });

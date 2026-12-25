@@ -536,8 +536,8 @@ function DataEditorContent({
         );
 
     const entity = data.entity;
-    const choose = (id: string, dragged = false) => {
-        if (!dragged) {
+    const choose = (id: string, open = true) => {
+        if (open) {
             setDrawerClosed(false);
         }
         if (id !== entityId) {
