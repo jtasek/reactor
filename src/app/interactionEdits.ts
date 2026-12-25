@@ -19,6 +19,7 @@ import {
 } from './interactiveVariants';
 import { effectiveActivation } from './screenInteractions';
 import {
+    recordFieldActionProblem,
     stateActionProblem,
     stateEquals,
     visibilityProblems,
@@ -403,6 +404,14 @@ export function activationProblem(
     }
     if (activate?.type === 'state') {
         const problem = page ? stateActionProblem(document, activate) : 'It is not on a page.';
+        if (problem) {
+            return problem;
+        }
+    }
+    if (activate?.type === 'recordField') {
+        const problem = page
+            ? recordFieldActionProblem(document, activate)
+            : 'It is not on a page.';
         if (problem) {
             return problem;
         }

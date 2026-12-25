@@ -13,6 +13,7 @@ import { isReadOnly } from './documentAccess';
 import { isShapeLocked } from './utils';
 import { screenFrames } from './screens';
 import { effectiveActivation, inheritedActivation } from './screenInteractions';
+import { fieldChoices } from './data';
 import {
     booleanVisibility,
     describeCondition,
@@ -54,6 +55,21 @@ export const useRoleEditor = (componentId?: string, instanceId?: string) =>
 
         return {
             states: Object.values(document.prototypeBooleans).map((value) => ({ ...value })),
+            recordEntities: Object.values(document.dataEntities).map((entity) => ({
+                id: entity.id,
+                name: entity.name,
+                fields: Object.values(document.dataFields)
+                    .filter((field) => field.entityId === entity.id)
+                    .map((field) => ({
+                        id: field.id,
+                        name: field.name,
+                        type: field.type,
+                        choices:
+                            field.type === 'choice' || field.type === 'reference'
+                                ? fieldChoices(document, field)
+                                : undefined
+                    }))
+            })),
             visibleWhen: instance?.prototypeVisibleWhen
                 ? (JSON.parse(JSON.stringify(instance.prototypeVisibleWhen)) as Condition)
                 : undefined,

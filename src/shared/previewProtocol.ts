@@ -13,6 +13,22 @@ export type PreviewStateChange =
     | { key: string; change: 'set'; value: PreviewStateValue }
     | { key: string; change: 'toggle' | 'reset' };
 
+/** Changes a field of the player's current record (or a specific list row's `recordId`). */
+export type PreviewRecordFieldChange =
+    | {
+          entityId: string;
+          fieldId: string;
+          change: 'set';
+          value: PreviewStateValue | null;
+          recordId?: string;
+      }
+    | {
+          entityId: string;
+          fieldId: string;
+          change: 'toggle' | 'reset';
+          recordId?: string;
+      };
+
 /** The complete sandbox contract. Contains no document records, user data or executable code. */
 export interface PreviewNode {
     key: string;
@@ -43,6 +59,7 @@ export interface PreviewNode {
         changeVariant?: { key: string; variantId: string };
         toggleVisibility?: string;
         changeState?: PreviewStateChange;
+        changeRecordField?: PreviewRecordFieldChange;
         stateKey?: string;
         /** An input that shows and writes this text or number state. */
         valueState?: string;
@@ -183,6 +200,49 @@ export function readPreviewImages(value: unknown): Record<string, string> {
         })
     );
 }
+
+const readRecordFieldChange = (value: unknown): PreviewRecordFieldChange => {
+    const change = object(value);
+    if (!string(change.entityId) || !string(change.fieldId)) {
+        throw new Error('Invalid record field action.');
+    }
+    const recordId =
+        change.recordId === undefined
+            ? undefined
+            : string(change.recordId)
+              ? change.recordId
+              : (() => {
+                    throw new Error('Invalid record field action.');
+                })();
+    if (change.change === 'set') {
+        if (
+            change.value !== null &&
+            typeof change.value !== 'boolean' &&
+            typeof change.value !== 'string' &&
+            !(typeof change.value === 'number' && Number.isFinite(change.value))
+        ) {
+            throw new Error('Invalid record field value.');
+        }
+
+        return {
+            entityId: change.entityId,
+            fieldId: change.fieldId,
+            change: 'set',
+            value: change.value,
+            ...(recordId ? { recordId } : {})
+        };
+    }
+    if (change.change === 'toggle' || change.change === 'reset') {
+        return {
+            entityId: change.entityId,
+            fieldId: change.fieldId,
+            change: change.change,
+            ...(recordId ? { recordId } : {})
+        };
+    }
+
+    throw new Error('Invalid record field action.');
+};
 
 /** Both ends validate before rendering. DOM construction never accepts arbitrary tags or attributes.
  * Images in `value.images` are validated here; `known` holds images validated earlier, which a
@@ -388,6 +448,9 @@ export function readPreview(
                     ? {}
                     : { record: readNavigationRecord(c.record, c.navigateTo) }),
                 ...(changeState ? { changeState } : {}),
+                ...(c.changeRecordField === undefined
+                    ? {}
+                    : { changeRecordField: readRecordFieldChange(c.changeRecordField) }),
                 ...(c.valueState === undefined ? {} : { valueState: c.valueState as string }),
                 ...(c.labelState === undefined ? {} : { labelState: c.labelState as string }),
                 ...(c.toggleVisibility === undefined

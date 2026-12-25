@@ -1,4 +1,5 @@
 import type { ActivationAction, Document } from 'src/app/types';
+import { describeRecordFieldAction } from 'src/app/prototypeState';
 import { screenOwners } from 'src/app/screenViews';
 import { editedBindings } from 'src/app/variables';
 import type { ProposedOperation } from './operations';
@@ -232,6 +233,8 @@ function actionDescription(
             return action.change === 'set'
                 ? `${control} sets ${state(action.stateId)} to ${JSON.stringify(action.value)}`
                 : `${control} ${action.change === 'toggle' ? 'switches' : 'resets'} ${state(action.stateId)}`;
+        case 'recordField':
+            return `${control} ${describeRecordFieldAction(document, action).toLowerCase()}`;
         default:
             return `${control} does nothing`;
     }

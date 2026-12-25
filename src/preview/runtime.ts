@@ -238,7 +238,8 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
                 (!control.navigateTo &&
                     !control.changeVariant &&
                     control.toggleVisibility === undefined &&
-                    control.changeState === undefined)
+                    control.changeState === undefined &&
+                    control.changeRecordField === undefined)
             ) {
                 return;
             }
@@ -328,7 +329,8 @@ function activate(control: NonNullable<PreviewNode['control']>) {
         !control.changeVariant &&
         !control.navigateTo &&
         control.toggleVisibility === undefined &&
-        control.changeState === undefined
+        control.changeState === undefined &&
+        control.changeRecordField === undefined
     ) {
         return;
     }
@@ -346,6 +348,21 @@ function activate(control: NonNullable<PreviewNode['control']>) {
         states.set(change.key, stateValue(change.key) !== true);
     } else if (control.toggleVisibility !== undefined) {
         visibility.set(control.toggleVisibility, !isShown(control.toggleVisibility));
+    }
+    if (control.changeRecordField && port && currentScreen) {
+        const targetId =
+            control.changeRecordField.recordId ??
+            (selectedRecord?.entityId === control.changeRecordField.entityId
+                ? selectedRecord.id
+                : undefined);
+        if (targetId) {
+            port.postMessage({
+                type: 'record-action',
+                screenId: currentScreen,
+                record: { id: targetId, entityId: control.changeRecordField.entityId },
+                action: control.changeRecordField
+            });
+        }
     }
     if (control.changeVariant) {
         variants.set(control.changeVariant.key, control.changeVariant.variantId);

@@ -131,6 +131,13 @@ function navigationRecord(node: PreviewNode, entityId: string, id: string): Prev
     if (node.control?.role === 'input' && !node.control.inputRecord) {
         node.control.inputRecord = { entityId, id };
     }
+    if (
+        node.control?.changeRecordField &&
+        node.control.changeRecordField.entityId === entityId &&
+        !node.control.changeRecordField.recordId
+    ) {
+        node.control.changeRecordField.recordId = id;
+    }
     node.children?.forEach((child) => navigationRecord(child, entityId, id));
     Object.values(node.variants ?? {}).forEach((child) => navigationRecord(child, entityId, id));
 

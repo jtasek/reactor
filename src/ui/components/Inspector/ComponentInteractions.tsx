@@ -3,6 +3,7 @@ import {
     ArrowLeftRight,
     Ban,
     Braces,
+    Database,
     Eye,
     FileText,
     Info,
@@ -11,7 +12,8 @@ import {
 } from 'lucide-react';
 import { useActions } from 'src/app/hooks';
 import { useRoleEditor } from 'src/app/roleHooks';
-import type { InteractionSettings, StateAction } from 'src/app/types';
+import type { DataValue } from 'src/app/dataTypes';
+import type { InteractionSettings, RecordFieldAction, StateAction } from 'src/app/types';
 import { stateType } from 'src/app/prototypeState';
 import { Icon } from '../Icon';
 import {
@@ -42,6 +44,11 @@ export const ComponentInteractions: FC<{
         });
     const stateAction = data.activation?.type === 'state' ? data.activation : undefined;
     const actedState = stateAction && data.states.find((value) => value.id === stateAction.stateId);
+    const recordAction = data.activation?.type === 'recordField' ? data.activation : undefined;
+    const actedEntity =
+        recordAction && data.recordEntities.find((entity) => entity.id === recordAction.entityId);
+    const actedField =
+        actedEntity && actedEntity.fields.find((field) => field.id === recordAction.fieldId);
     const followed = new Set(data.followed ? [data.followed.stateId] : []);
     const visibilityAction =
         data.activation?.type === 'toggleVisibility' ? data.activation : undefined;
@@ -52,22 +59,26 @@ export const ComponentInteractions: FC<{
     const trigger = data.settings.role === 'input' ? 'On Enter' : 'On activation';
     const kind: ActionKind | undefined = data.actionInherited
         ? undefined
-        : stateAction
-          ? stateAction.change === 'toggle'
-              ? 'toggle'
-              : 'set'
-          : visibilityAction
-            ? 'visibility'
-            : variantAction
-              ? 'variant'
-              : target
-                ? 'page'
-                : 'none';
+        : recordAction
+          ? 'record'
+          : stateAction
+            ? stateAction.change === 'toggle'
+                ? 'toggle'
+                : 'set'
+            : visibilityAction
+              ? 'visibility'
+              : variantAction
+                ? 'variant'
+                : target
+                  ? 'page'
+                  : 'none';
     const toggleable = data.states.find(
         (value) => stateType(value) === 'boolean' && !followed.has(value.id)
     );
     const firstState = data.states[0];
     const firstVariant = data.variantTargets.find((item) => item.variants.length > 0);
+    const firstRecordEntity = data.recordEntities[0];
+    const firstRecordField = firstRecordEntity?.fields[0];
     // Each kind starts at its first target; the pop-up below picks another.
     const defaults: Record<ActionKind, InteractionSettings['activate'] | undefined> = {
         none: null,
@@ -93,10 +104,14 @@ export const ComponentInteractions: FC<{
                       stateId: firstState.id,
                       value: stateType(firstState) === 'boolean' ? true : firstState.initial
                   }
+                : undefined,
+        record:
+            instanceId && firstRecordEntity && firstRecordField
+                ? defaultRecordFieldAction(firstRecordEntity.id, firstRecordField)
                 : undefined
     };
     const kinds = ACTION_KINDS.filter(
-        (item) => instanceId || (item.id !== 'toggle' && item.id !== 'set')
+        (item) => instanceId || (item.id !== 'toggle' && item.id !== 'set' && item.id !== 'record')
     );
     const actionDisabled = data.disabled || data.actionFamily !== undefined;
 
@@ -179,18 +194,20 @@ export const ComponentInteractions: FC<{
                                     value={
                                         data.actionInherited
                                             ? 'inherit'
-                                            : stateAction
-                                              ? stateChoice(stateAction)
-                                              : visibilityAction
-                                                ? visibilityChoice(visibilityAction.instanceId)
-                                                : variantAction
-                                                  ? variantChoice(
-                                                        variantAction.instanceId,
-                                                        variantAction.variantId
-                                                    )
-                                                  : target
-                                                    ? JSON.stringify(target)
-                                                    : 'none'
+                                            : recordAction
+                                              ? recordFieldChoice(recordAction)
+                                              : stateAction
+                                                ? stateChoice(stateAction)
+                                                : visibilityAction
+                                                  ? visibilityChoice(visibilityAction.instanceId)
+                                                  : variantAction
+                                                    ? variantChoice(
+                                                          variantAction.instanceId,
+                                                          variantAction.variantId
+                                                      )
+                                                    : target
+                                                      ? JSON.stringify(target)
+                                                      : 'none'
                                     }
                                     onChange={(event) => {
                                         const choice = event.target.value;
@@ -210,6 +227,18 @@ export const ComponentInteractions: FC<{
                                                       (value) => value.id === parsed.stateId
                                                   )
                                                 : undefined;
+                                        const recordField =
+                                            parsed?.type === 'recordField' &&
+                                            parsed.change === 'set' &&
+                                            parsed.value === undefined
+                                                ? data.recordEntities
+                                                      .find(
+                                                          (entity) => entity.id === parsed.entityId
+                                                      )
+                                                      ?.fields.find(
+                                                          (field) => field.id === parsed.fieldId
+                                                      )
+                                                : undefined;
                                         update({
                                             activate:
                                                 parsed === null
@@ -218,7 +247,14 @@ export const ComponentInteractions: FC<{
                                                       ? { type: 'navigate', screenId: parsed }
                                                       : state
                                                         ? { ...parsed, value: state.initial }
-                                                        : parsed
+                                                        : recordField
+                                                          ? {
+                                                                ...parsed,
+                                                                value: initialFieldValue(
+                                                                    recordField
+                                                                )
+                                                            }
+                                                          : parsed
                                         });
                                     }}
                                 >
@@ -229,16 +265,87 @@ export const ComponentInteractions: FC<{
                                                 ? 'Toggle visibility'
                                                 : data.sourceActivation?.type === 'state'
                                                   ? 'Change state'
-                                                  : data.sourceActivation?.type === 'changeVariant'
-                                                    ? 'Change variant'
-                                                    : sourceTarget
-                                                      ? (data.screens.find(
-                                                            (screen) => screen.id === sourceTarget
-                                                        )?.name ?? 'Unavailable page')
-                                                      : 'No action'}
+                                                  : data.sourceActivation?.type === 'recordField'
+                                                    ? 'Change record'
+                                                    : data.sourceActivation?.type ===
+                                                        'changeVariant'
+                                                      ? 'Change variant'
+                                                      : sourceTarget
+                                                        ? (data.screens.find(
+                                                              (screen) => screen.id === sourceTarget
+                                                          )?.name ?? 'Unavailable page')
+                                                        : 'No action'}
                                         </option>
                                     )}
                                     <option value="none">No action</option>
+                                    {recordAction && !actedField && (
+                                        <option value={recordFieldChoice(recordAction)}>
+                                            Missing record field
+                                        </option>
+                                    )}
+                                    {instanceId &&
+                                        data.recordEntities.map((entity) => (
+                                            <optgroup
+                                                key={entity.id}
+                                                label={`Record: ${entity.name}`}
+                                            >
+                                                {entity.fields.flatMap((field) => [
+                                                    ...(field.type === 'boolean'
+                                                        ? [
+                                                              <option
+                                                                  key={`${field.id}-toggle`}
+                                                                  value={recordFieldChoice({
+                                                                      type: 'recordField',
+                                                                      change: 'toggle',
+                                                                      entityId: entity.id,
+                                                                      fieldId: field.id
+                                                                  })}
+                                                              >
+                                                                  Toggle {field.name}
+                                                              </option>,
+                                                              ...[true, false].map((value) => (
+                                                                  <option
+                                                                      key={`${field.id}-${value}`}
+                                                                      value={recordFieldChoice({
+                                                                          type: 'recordField',
+                                                                          change: 'set',
+                                                                          entityId: entity.id,
+                                                                          fieldId: field.id,
+                                                                          value
+                                                                      })}
+                                                                  >
+                                                                      Set {field.name} to{' '}
+                                                                      {String(value)}
+                                                                  </option>
+                                                              ))
+                                                          ]
+                                                        : [
+                                                              <option
+                                                                  key={`${field.id}-set`}
+                                                                  value={JSON.stringify({
+                                                                      type: 'recordField',
+                                                                      change: 'set',
+                                                                      entityId: entity.id,
+                                                                      fieldId: field.id
+                                                                  })}
+                                                              >
+                                                                  Set {field.name} to…
+                                                              </option>
+                                                          ]),
+                                                    <option
+                                                        key={`${field.id}-reset`}
+                                                        value={recordFieldChoice({
+                                                            type: 'recordField',
+                                                            change: 'reset',
+                                                            entityId: entity.id,
+                                                            fieldId: field.id
+                                                        })}
+                                                    >
+                                                        Reset {field.name}
+                                                    </option>
+                                                ])}
+                                            </optgroup>
+                                        ))}
                                     {stateAction && !actedState && (
                                         <option value={stateChoice(stateAction)}>
                                             Missing state
@@ -377,6 +484,64 @@ export const ComponentInteractions: FC<{
                                     ))}
                                 </select>
                             </div>
+                            {recordAction?.change === 'set' &&
+                                actedField &&
+                                actedField.type !== 'boolean' &&
+                                !data.actionInherited && (
+                                    <div className={styles.interactionField}>
+                                        <label>
+                                            {`Set ${actedField.name} to`}
+                                            {actedField.choices ? (
+                                                <select
+                                                    aria-label={`Value to set ${actedField.name} to`}
+                                                    value={
+                                                        typeof recordAction.value === 'string'
+                                                            ? recordAction.value
+                                                            : ''
+                                                    }
+                                                    disabled={data.disabled}
+                                                    onChange={(event) =>
+                                                        update({
+                                                            activate: {
+                                                                ...recordAction,
+                                                                value: event.target.value || null
+                                                            }
+                                                        })
+                                                    }
+                                                >
+                                                    <option value="">Not set</option>
+                                                    {actedField.choices.map((choice) => (
+                                                        <option
+                                                            key={choice.value}
+                                                            value={choice.value}
+                                                        >
+                                                            {choice.label}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                            ) : (
+                                                <StateValueInput
+                                                    type={
+                                                        actedField.type === 'number'
+                                                            ? 'number'
+                                                            : 'text'
+                                                    }
+                                                    value={
+                                                        recordAction.value ??
+                                                        (actedField.type === 'number' ? 0 : '')
+                                                    }
+                                                    label={`Value to set ${actedField.name} to`}
+                                                    disabled={data.disabled}
+                                                    onCommit={(value) =>
+                                                        update({
+                                                            activate: { ...recordAction, value }
+                                                        })
+                                                    }
+                                                />
+                                            )}
+                                        </label>
+                                    </div>
+                                )}
                             {stateAction?.change === 'set' &&
                                 actedState &&
                                 stateType(actedState) !== 'boolean' &&
@@ -450,7 +615,7 @@ export const ComponentInteractions: FC<{
     );
 };
 
-type ActionKind = 'none' | 'page' | 'visibility' | 'variant' | 'toggle' | 'set';
+type ActionKind = 'none' | 'page' | 'visibility' | 'variant' | 'toggle' | 'set' | 'record';
 
 const ACTION_KINDS: { id: ActionKind; name: string; icon: LucideIcon }[] = [
     { id: 'none', name: 'No action', icon: Ban },
@@ -458,8 +623,55 @@ const ACTION_KINDS: { id: ActionKind; name: string; icon: LucideIcon }[] = [
     { id: 'visibility', name: 'Show or hide', icon: Eye },
     { id: 'variant', name: 'Change variant', icon: ArrowLeftRight },
     { id: 'toggle', name: 'Toggle state', icon: ToggleLeft },
-    { id: 'set', name: 'Set state', icon: Braces }
+    { id: 'set', name: 'Set state', icon: Braces },
+    { id: 'record', name: 'Change record', icon: Database }
 ];
+
+function initialFieldValue(field: {
+    type: string;
+    choices?: { value: string; label: string }[];
+}): DataValue {
+    if (field.type === 'boolean') {
+        return true;
+    }
+    if (field.type === 'number') {
+        return 0;
+    }
+    if (field.choices?.length) {
+        return field.choices[0].value;
+    }
+
+    return '';
+}
+
+function defaultRecordFieldAction(
+    entityId: string,
+    field: { id: string; type: string; choices?: { value: string; label: string }[] }
+): RecordFieldAction {
+    if (field.type === 'boolean') {
+        return { type: 'recordField', change: 'toggle', entityId, fieldId: field.id };
+    }
+
+    return {
+        type: 'recordField',
+        change: 'set',
+        entityId,
+        fieldId: field.id,
+        value: initialFieldValue(field)
+    };
+}
+
+function recordFieldChoice(action: RecordFieldAction) {
+    return JSON.stringify({
+        type: action.type,
+        change: action.change,
+        entityId: action.entityId,
+        fieldId: action.fieldId,
+        ...(action.change === 'set' && typeof action.value === 'boolean'
+            ? { value: action.value }
+            : {})
+    });
+}
 
 /** One spelling per action, whatever order a stored action's keys are in. */
 function variantChoice(instanceId: string, variantId: string) {

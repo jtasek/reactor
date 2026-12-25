@@ -5,6 +5,8 @@ import { useEffects, useCurrentDocument } from 'src/app/hooks';
 import { dataFields } from 'src/app/data';
 import { projectPreview } from 'src/preview/project';
 import {
+    actionableRecord,
+    applyRecordFieldAction,
     hasRecordDetails,
     sessionDocument,
     saveRecord,
@@ -52,6 +54,8 @@ export default function InteractivePreview({
         documentId: document.id,
         records: {}
     }));
+    const recordsRef = useRef(records);
+    recordsRef.current = records;
     const [activeRecord, setActiveRecord] = useState<{ id: string; entityId: string }>();
     const [editing, setEditing] = useState(false);
     useEffect(() => {
@@ -231,6 +235,33 @@ export default function InteractivePreview({
         setActiveRecord(undefined);
         setEditing(false);
         channel.port1.onmessage = (event) => {
+            if (event.data?.type === 'record-action') {
+                const target = actionableRecord(
+                    latest.current,
+                    event.data.screenId,
+                    event.data.record
+                );
+                const action = event.data.action;
+                if (!target || !action || typeof action !== 'object') {
+                    return;
+                }
+                const result = applyRecordFieldAction(
+                    documentRef.current,
+                    recordsRef.current,
+                    target.id,
+                    action
+                );
+                const firstProblem = Object.values(result.problems)[0];
+                if (firstProblem) {
+                    setProblem(firstProblem);
+
+                    return;
+                }
+                setProblem(null);
+                setRecords(result.session);
+
+                return;
+            }
             if (event.data?.type === 'current-screen') {
                 const record = shownRecord(latest.current, event.data.screenId, event.data.record);
                 setActiveRecord((previous) =>

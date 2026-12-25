@@ -1,6 +1,10 @@
 import type { Document } from '../app/types';
 import type { DataField, DataRecord, DataValue } from '../app/dataTypes';
-import type { PreviewDrawing, PreviewNode } from '../shared/previewProtocol';
+import type {
+    PreviewDrawing,
+    PreviewNode,
+    PreviewRecordFieldChange
+} from '../shared/previewProtocol';
 import { breaksRule, dataFields, dataValueProblem, ruleTarget, runnableRules } from '../app/data';
 
 /** Lives in one mounted player only. Never enters the document, undo or collaboration. */
@@ -186,4 +190,79 @@ export function saveRecord(
         },
         problems
     };
+}
+
+const draftText = (value: DataValue | undefined) =>
+    value === null || value === undefined ? '' : String(value);
+
+/**
+ * Applies a single record-field action (`set`, `toggle`, or `reset`) to `recordId` in local
+ * session memory, checking the field type and every entity rule atomically via `saveRecord`.
+ */
+export function applyRecordFieldAction(
+    document: Document,
+    session: RecordSession,
+    recordId: string,
+    action: PreviewRecordFieldChange
+): { session: RecordSession; problems: Record<string, string> } {
+    const current = sessionDocument(document, session).dataRecords[recordId];
+    if (
+        !current ||
+        current.entityId !== action.entityId ||
+        !document.dataEntities[action.entityId]
+    ) {
+        return { session, problems: { record: 'This record is no longer available.' } };
+    }
+    const field = document.dataFields[action.fieldId];
+    if (!field || field.entityId !== action.entityId) {
+        return { session, problems: { record: 'This field is no longer available.' } };
+    }
+
+    const authored = document.dataRecords[recordId]?.values[field.id] ?? null;
+    const nextValue: DataValue =
+        action.change === 'set'
+            ? action.value
+            : action.change === 'toggle'
+              ? current.values[field.id] !== true
+              : authored;
+
+    const draft = Object.fromEntries(
+        dataFields(document, action.entityId).map((item) => [
+            item.id,
+            draftText(item.id === field.id ? nextValue : current.values[item.id])
+        ])
+    );
+
+    return saveRecord(document, session, recordId, draft);
+}
+
+/** Whether `recordId` is rendered by `screenId`, either in a detail view or a repeated list. */
+export function actionableRecord(
+    drawing: PreviewDrawing | null,
+    screenId: unknown,
+    value: unknown
+) {
+    const detail = shownRecord(drawing, screenId, value);
+    if (detail) {
+        return detail;
+    }
+    if (!value || typeof value !== 'object') {
+        return undefined;
+    }
+    const { id, entityId } = value as Record<string, unknown>;
+    if (typeof id !== 'string' || typeof entityId !== 'string') {
+        return undefined;
+    }
+    const screen = drawing?.screens.find((screen) => screen.id === screenId);
+
+    return screen?.nodes.some((node) =>
+        someNode(
+            node,
+            (item) =>
+                item.control?.changeRecordField?.entityId === entityId &&
+                item.control.changeRecordField.recordId === id
+        )
+    )
+        ? { id, entityId }
+        : undefined;
 }

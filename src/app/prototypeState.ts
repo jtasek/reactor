@@ -1,8 +1,16 @@
 import type { Condition, ConditionValue } from '../shared/conditions';
 import { conditionOperands } from '../shared/conditions';
 import { conditionProblems } from './expressions';
+import { dataValueProblem } from './data';
 import { resolveComponentProp } from './componentProps';
-import type { Document, InstanceShape, PrototypeValue, StateAction, StateValue } from './types';
+import type {
+    Document,
+    InstanceShape,
+    PrototypeValue,
+    RecordFieldAction,
+    StateAction,
+    StateValue
+} from './types';
 
 export type StateType = 'boolean' | 'text' | 'number';
 
@@ -108,6 +116,56 @@ export function stateActionProblem(
     }
 
     return undefined;
+}
+
+/** Problems that keep a record-field action from running. */
+export function recordFieldActionProblem(
+    document: Pick<Document, 'dataEntities' | 'dataFields' | 'dataRecords'>,
+    action: RecordFieldAction
+): string | undefined {
+    const entity = document.dataEntities[action.entityId];
+    if (!entity) {
+        return 'The entity it changes was deleted.';
+    }
+    const field = document.dataFields[action.fieldId];
+    if (!field || field.entityId !== entity.id) {
+        return 'The field it changes was deleted.';
+    }
+    if (action.change === 'toggle' && field.type !== 'boolean') {
+        return `Only a yes/no field can be switched; ${field.name} holds ${field.type}.`;
+    }
+    if (action.change === 'set') {
+        return dataValueProblem(document, field, action.value);
+    }
+
+    return undefined;
+}
+
+/** Human-readable description of a record-field action, for Flow and Inspector summaries. */
+export function describeRecordFieldAction(
+    document: Pick<Document, 'dataEntities' | 'dataFields'>,
+    action: RecordFieldAction
+): string {
+    const field = document.dataFields[action.fieldId];
+    const name = field?.name ?? 'deleted field';
+    if (action.change === 'toggle') {
+        return `Toggle ${name}`;
+    }
+    if (action.change === 'reset') {
+        return `Reset ${name}`;
+    }
+    const value =
+        action.value === null
+            ? 'empty'
+            : typeof action.value === 'boolean'
+              ? action.value
+                  ? 'True'
+                  : 'False'
+              : typeof action.value === 'string'
+                ? `“${action.value}”`
+                : String(action.value);
+
+    return `Set ${name} to ${value}`;
 }
 
 const COMPARISON_WORDS: Record<string, string> = {

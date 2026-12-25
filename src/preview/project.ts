@@ -24,6 +24,7 @@ import type {
 import {
     booleanVisibility,
     conditionDecidesVisibility,
+    recordFieldActionProblem,
     renameConditionStates,
     stateActionProblem,
     stateProperty,
@@ -62,6 +63,7 @@ import {
     MAX_PREVIEW_NODES,
     type PreviewDrawing,
     type PreviewNode,
+    type PreviewRecordFieldChange,
     type PreviewStateChange
 } from '../shared/previewProtocol';
 
@@ -851,6 +853,31 @@ export function createArtworkProjector(
                         diagnostics.push({ kind: 'shape', id: shape.id, message });
                     }
                 }
+                const recordAction = activation?.type === 'recordField' ? activation : undefined;
+                const recordProblem =
+                    recordAction && recordFieldActionProblem(document, recordAction);
+                const changeRecordField: PreviewRecordFieldChange | undefined =
+                    recordAction && !recordProblem
+                        ? recordAction.change === 'set'
+                            ? {
+                                  entityId: recordAction.entityId,
+                                  fieldId: recordAction.fieldId,
+                                  change: 'set',
+                                  value: recordAction.value
+                              }
+                            : {
+                                  entityId: recordAction.entityId,
+                                  fieldId: recordAction.fieldId,
+                                  change: recordAction.change
+                              }
+                        : undefined;
+                if (recordAction && !changeRecordField) {
+                    const message = `${shape.name}: ${recordProblem} Choose a field in Interactions.`;
+                    if (!warnings.includes(message)) {
+                        warnings.push(message);
+                        diagnostics.push({ kind: 'shape', id: shape.id, message });
+                    }
+                }
                 const labelBinding = shape.stateBindings?.[settings.props.label ?? ''];
                 const labelState =
                     shownStates &&
@@ -890,6 +917,7 @@ export function createArtworkProjector(
                         navigateTo,
                         ...(changeVariant ? { changeVariant } : {}),
                         ...(changeState ? { changeState } : {}),
+                        ...(changeRecordField ? { changeRecordField } : {}),
                         ...(valueStateId ? { valueState: valueStateId } : {}),
                         ...(labelState ? { labelState } : {}),
                         ...(toggleVisibility ? { toggleVisibility } : {}),
