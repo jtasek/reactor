@@ -77,7 +77,7 @@ export const ComponentInteractions: FC<{
     );
     const firstState = data.states[0];
     const firstVariant = data.variantTargets.find((item) => item.variants.length > 0);
-    const firstRecordEntity = data.recordEntities[0];
+    const firstRecordEntity = data.recordEntities.find((entity) => entity.fields.length > 0);
     const firstRecordField = firstRecordEntity?.fields[0];
     // Each kind starts at its first target; the pop-up below picks another.
     const defaults: Record<ActionKind, InteractionSettings['activate'] | undefined> = {
@@ -527,8 +527,13 @@ export const ComponentInteractions: FC<{
                                                             : 'text'
                                                     }
                                                     value={
-                                                        recordAction.value ??
-                                                        (actedField.type === 'number' ? 0 : '')
+                                                        actedField.type === 'number'
+                                                            ? typeof recordAction.value === 'number'
+                                                                ? recordAction.value
+                                                                : 0
+                                                            : typeof recordAction.value === 'string'
+                                                              ? recordAction.value
+                                                              : ''
                                                     }
                                                     label={`Value to set ${actedField.name} to`}
                                                     disabled={data.disabled}
@@ -637,8 +642,8 @@ function initialFieldValue(field: {
     if (field.type === 'number') {
         return 0;
     }
-    if (field.choices?.length) {
-        return field.choices[0].value;
+    if (field.type === 'choice' || field.type === 'reference') {
+        return field.choices?.[0]?.value ?? null;
     }
 
     return '';

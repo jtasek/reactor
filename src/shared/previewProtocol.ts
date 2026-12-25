@@ -206,14 +206,10 @@ const readRecordFieldChange = (value: unknown): PreviewRecordFieldChange => {
     if (!string(change.entityId) || !string(change.fieldId)) {
         throw new Error('Invalid record field action.');
     }
-    const recordId =
-        change.recordId === undefined
-            ? undefined
-            : string(change.recordId)
-              ? change.recordId
-              : (() => {
-                    throw new Error('Invalid record field action.');
-                })();
+    if (change.recordId !== undefined && !string(change.recordId)) {
+        throw new Error('Invalid record field action.');
+    }
+    const recordId = change.recordId;
     if (change.change === 'set') {
         if (
             change.value !== null &&

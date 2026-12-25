@@ -7,7 +7,7 @@ import {
 } from 'src/app/services/documentStorage';
 import { projectPreview } from 'src/preview/project';
 import {
-    actionableRecord,
+    actionableRecordChange,
     applyRecordFieldAction,
     sessionDocument,
     type RecordSession
@@ -223,15 +223,43 @@ it('projects record-field actions on detail screens and list rows and validates 
         { change: 'toggle', entityId: 'customers', fieldId: 'active', recordId: 'grace' }
     ]);
 
-    expect(actionableRecord(checked!, 'details', { id: 'ada', entityId: 'customers' })).toEqual({
-        id: 'ada',
-        entityId: 'customers'
-    });
-    expect(actionableRecord(checked!, 'home', { id: 'grace', entityId: 'customers' })).toEqual({
-        id: 'grace',
-        entityId: 'customers'
+    expect(
+        actionableRecordChange(
+            checked!,
+            'details',
+            { id: 'ada', entityId: 'customers' },
+            { change: 'toggle', entityId: 'customers', fieldId: 'active' }
+        )
+    ).toEqual({
+        record: { id: 'ada', entityId: 'customers' },
+        action: { change: 'toggle', entityId: 'customers', fieldId: 'active' }
     });
     expect(
-        actionableRecord(checked!, 'home', { id: 'missing', entityId: 'customers' })
+        actionableRecordChange(
+            checked!,
+            'home',
+            { id: 'grace', entityId: 'customers' },
+            { change: 'toggle', entityId: 'customers', fieldId: 'active', recordId: 'grace' }
+        )
+    ).toEqual({
+        record: { id: 'grace', entityId: 'customers' },
+        action: { change: 'toggle', entityId: 'customers', fieldId: 'active', recordId: 'grace' }
+    });
+    // Rejects forged actions that are not authored on the screen or target another record.
+    expect(
+        actionableRecordChange(
+            checked!,
+            'details',
+            { id: 'ada', entityId: 'customers' },
+            { change: 'set', entityId: 'customers', fieldId: 'name', value: 'Forged' }
+        )
+    ).toBeUndefined();
+    expect(
+        actionableRecordChange(
+            checked!,
+            'home',
+            { id: 'missing', entityId: 'customers' },
+            { change: 'toggle', entityId: 'customers', fieldId: 'active' }
+        )
     ).toBeUndefined();
 });
