@@ -55,7 +55,7 @@
 .variables
     input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='color']):not(
         .search
-    ),
+    ):not(.titleField input),
 .variables select {
     background-color: var(--field-background);
     border: 1px solid var(--hairline-color);
@@ -318,9 +318,24 @@
 }
 
 .variables .titleField input {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
     font-size: var(--font-size-title-3);
     font-weight: var(--font-weight-semibold);
     letter-spacing: var(--tracking-title);
+    margin-left: -8px;
+    padding: 4px 8px;
+    width: calc(100% + 8px);
+}
+
+.variables .titleField input:hover {
+    background-color: var(--field-background);
+}
+
+.variables .titleField input:focus-visible {
+    background-color: var(--surface);
+    border-color: var(--hairline-color);
 }
 
 .metadata,
