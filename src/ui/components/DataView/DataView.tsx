@@ -3,6 +3,7 @@ import {
     Check,
     ChevronDown,
     ChevronRight,
+    LayoutGrid,
     Minus,
     Pencil,
     Plus,
@@ -1451,14 +1452,27 @@ function DataEditorContent({
                 </div>
             </section>
             {page && data.entities.length > 0 && (
-                <div className={styles.mapZoom}>
+                <div
+                    className={styles.mapZoom}
+                    style={
+                        {
+                            '--zoom-bottom': `calc(${drawerHeight}px + var(--panel-gap))`
+                        } as CSSProperties
+                    }
+                >
+                    <button
+                        type="button"
+                        className={styles.autoLayout}
+                        aria-label="Auto layout"
+                        title="Auto layout"
+                        disabled={data.disabled || !placed}
+                        onClick={() => edit({ kind: 'arrangeEntities' })}
+                    >
+                        <LayoutGrid aria-hidden size={16} />
+                    </button>
                     <ZoomControl
                         label="Map zoom"
-                        style={
-                            {
-                                '--zoom-bottom': `calc(${drawerHeight}px + var(--panel-gap))`
-                            } as CSSProperties
-                        }
+                        style={{ position: 'static' }}
                         scale={scale}
                         min={MIN_ZOOM}
                         max={MAX_ZOOM}
@@ -1467,24 +1481,7 @@ function DataEditorContent({
                         onZoomOut={() => zoom(scale - ZOOM_STEP)}
                         onChange={zoom}
                         onFit={fit}
-                    >
-                        {placed && (
-                            <button
-                                type="button"
-                                className={styles.mapZoomAutoLayout}
-                                disabled={data.disabled}
-                                title="Let the map place every entity again"
-                                onClick={(event) => {
-                                    edit({ kind: 'arrangeEntities' });
-                                    event.currentTarget
-                                        .closest<HTMLElement>('[popover]')
-                                        ?.hidePopover?.();
-                                }}
-                            >
-                                Auto layout
-                            </button>
-                        )}
-                    </ZoomControl>
+                    />
                 </div>
             )}
         </>

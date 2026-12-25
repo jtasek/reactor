@@ -1072,8 +1072,42 @@
     outline: none;
 }
 
-.mapZoomAutoLayout {
-    margin: 0 0 6px -9px;
+.mapZoom {
+    position: fixed;
+    right: var(--panel-gap);
+    bottom: var(--zoom-bottom, var(--panel-gap));
+    z-index: 101;
+    display: flex;
+    align-items: center;
+    gap: var(--panel-gap);
+}
+
+.autoLayout {
+    composes: glass from global;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: var(--shadow-sm);
+    color: var(--text-color);
+    cursor: pointer;
+}
+
+.autoLayout:enabled:hover {
+    background: color-mix(in srgb, var(--glass-background), var(--text-color) 6%);
+}
+
+.autoLayout:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.autoLayout:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
 }
 
 /* Narrow panels: the sidebar sits above, and the map gives its room to the records. */

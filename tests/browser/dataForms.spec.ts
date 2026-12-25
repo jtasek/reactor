@@ -392,14 +392,19 @@ test('the Data page closes the entity panel and opens it again from the list or 
     await expect(tabs).toBeVisible();
 
     const zoom = page.getByRole('group', { name: 'Map zoom' });
-    await zoom.getByRole('button', { name: 'Zoom 100%' }).click();
     const autoLayout = page.getByRole('button', { name: 'Auto layout', exact: true });
     await expect(autoLayout).toBeVisible();
+    await expect(autoLayout).toBeEnabled();
+    const autoBox = (await autoLayout.boundingBox())!;
+    const zoomBox = (await zoom.boundingBox())!;
+    expect(Math.round(autoBox.width)).toBe(Math.round(autoBox.height));
+    expect(autoBox.x + autoBox.width).toBeLessThanOrEqual(zoomBox.x);
+
     await autoLayout.click();
-    await expect(page.getByRole('slider', { name: 'Zoom level' })).toBeHidden();
     await expect
         .poll(async () => Math.round((await card.boundingBox())!.x))
         .toBe(Math.round(box.x));
+    await expect(autoLayout).toBeDisabled();
 });
 
 test('the Data explorer uses an Entities header with + button and arrow-key navigation', async ({
