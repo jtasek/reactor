@@ -18,6 +18,7 @@ import {
     PageSaveStatus,
     usePageHistoryShortcuts
 } from '../PageBar';
+import { handleOutlineKeys } from '../Explorer/outlineKeys';
 import styles from './styles.css';
 
 /**
@@ -269,18 +270,31 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                             </button>
                         ))}
                     </div>
-                </div>
-                <div className={styles.commandBar}>
-                    <button
-                        type="button"
-                        data-variable-new
-                        onClick={create}
-                        disabled={document.locked}
-                    >
-                        <Icon icon={{ component: Plus, size: 16 }} />
-                        New {title}
-                    </button>
+                    {fullPage && (
+                        <input
+                            type="search"
+                            className={styles.search}
+                            aria-label={`Search ${view.section}`}
+                            value={query}
+                            placeholder={
+                                view.section === 'variables'
+                                    ? 'Search variables…'
+                                    : 'Search dimensions…'
+                            }
+                            onChange={(event) => setQuery(event.target.value)}
+                        />
+                    )}
                     <div className={styles.utilities}>
+                        <button
+                            type="button"
+                            className={styles.tinted}
+                            data-variable-new
+                            onClick={create}
+                            disabled={document.locked}
+                        >
+                            <Icon icon={{ component: Plus, size: 16 }} />
+                            New {title}
+                        </button>
                         {!fullPage && <ModePreview />}
                         <button
                             type="button"
@@ -294,27 +308,6 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                         </button>
                     </div>
                 </div>
-                {fullPage && (
-                    <div className={styles.searchBar}>
-                        <label className={styles.formField}>
-                            Search {view.section}
-                            <input
-                                type="search"
-                                value={query}
-                                placeholder={
-                                    view.section === 'variables'
-                                        ? 'Name or path, e.g. color/'
-                                        : 'Dimension name'
-                                }
-                                onChange={(event) => setQuery(event.target.value)}
-                            />
-                        </label>
-                        <span role="status" className={styles.resolution}>
-                            {query.trim() ? `${matches.length} of ${items.length}` : items.length}{' '}
-                            {items.length === 1 ? title : view.section}
-                        </span>
-                    </div>
-                )}
                 <div className={styles.compactPicker}>
                     <select
                         data-variable-picker
@@ -388,12 +381,26 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                 >
                     <aside
                         className={styles.sidebar}
+                        data-explorer-outline=""
                         aria-label={`${view.section === 'variables' ? 'Variable' : 'Dimension'} list`}
                     >
-                        <p className={styles.listHeading}>
-                            {items.length} {items.length === 1 ? title : view.section}
-                        </p>
-                        <ul className={styles.itemList}>
+                        <div className={styles.listHeading}>
+                            <span>{view.section === 'variables' ? 'Variables' : 'Dimensions'}</span>
+                            <span
+                                role={fullPage ? 'status' : undefined}
+                                className={styles.listCount}
+                            >
+                                {query.trim()
+                                    ? `${matches.length} of ${items.length}`
+                                    : items.length}
+                            </span>
+                        </div>
+                        <ul
+                            className={styles.itemList}
+                            role="tree"
+                            aria-label={view.section === 'variables' ? 'Variables' : 'Dimensions'}
+                            onKeyDown={handleOutlineKeys}
+                        >
                             {matches.map((item) => {
                                 const entry = byId[item.id];
                                 const split = item.name.lastIndexOf('/');
@@ -409,16 +416,21 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                                           : entry?.type === 'boolean'
                                             ? ToggleLeft
                                             : Type;
+                                const isCurrent = !view.creating && selected?.id === item.id;
 
                                 return (
-                                    <li key={item.id}>
+                                    <li
+                                        key={item.id}
+                                        role="treeitem"
+                                        aria-label={item.name}
+                                        aria-selected={isCurrent}
+                                    >
                                         <button
                                             type="button"
                                             className={styles.item}
+                                            data-explorer-row=""
                                             aria-label={`Edit ${title} ${item.name}`}
-                                            aria-pressed={
-                                                !view.creating && selected?.id === item.id
-                                            }
+                                            aria-pressed={isCurrent}
                                             onClick={() =>
                                                 navigate({
                                                     section: view.section,

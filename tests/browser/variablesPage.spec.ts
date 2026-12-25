@@ -158,3 +158,29 @@ test('protects unfinished dimensions on browser Back without losing history', as
     await page.goBack();
     await expect(page.locator('svg#surface')).toBeVisible();
 });
+
+test('navigates the Variables sidebar with arrow keys like the Explorer', async ({ page }) => {
+    await seed(page, true);
+    await page.goto('/variables');
+    const workspace = page.getByRole('region', { name: 'Variables', exact: true });
+    await workspace.getByLabel('Search variables').fill('palette/00');
+    const first = workspace.getByRole('button', { name: 'Edit variable palette/000', exact: true });
+    const second = workspace.getByRole('button', {
+        name: 'Edit variable palette/001',
+        exact: true
+    });
+    const last = workspace.getByRole('button', { name: 'Edit variable palette/009', exact: true });
+
+    await first.click();
+    await page.keyboard.press('ArrowDown');
+    await expect(second).toBeFocused();
+    await expect(second).toHaveAttribute('aria-pressed', 'true');
+
+    await page.keyboard.press('End');
+    await expect(last).toBeFocused();
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+
+    await page.keyboard.press('Home');
+    await expect(first).toBeFocused();
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+});
