@@ -23,21 +23,6 @@
     width: 100%;
 }
 
-.searchBar {
-    align-items: end;
-    border-bottom: 1px solid var(--hairline-color);
-    display: flex;
-    flex-shrink: 0;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 12px 24px;
-}
-
-.searchBar label {
-    flex: 1;
-    max-width: 360px;
-}
-
 .pageWorkspace .workspace {
     overflow: hidden;
 }
@@ -92,14 +77,26 @@
 .variables button {
     align-items: center;
     background-color: var(--field-background);
-    border: 1px solid var(--hairline-color);
-    border-radius: var(--radius-sm);
+    border: 0;
+    border-radius: var(--radius-full);
     cursor: pointer;
     display: inline-flex;
+    font-weight: var(--font-weight-medium);
     gap: 6px;
     justify-content: center;
     min-height: var(--field-height);
-    padding: 5px 10px;
+    padding: 0 12px;
+}
+
+.variables .tinted {
+    background-color: color-mix(in srgb, var(--selection-color) 12%, transparent);
+    color: var(--selection-color);
+    font-weight: var(--font-weight-semibold);
+}
+
+.variables .tinted:hover:not(:disabled),
+.variables .tinted:active:not(:disabled) {
+    background-color: color-mix(in srgb, var(--selection-color) 20%, transparent);
 }
 
 .variables button:disabled {
@@ -125,29 +122,40 @@
     border-bottom: 1px solid var(--hairline-color);
     display: flex;
     flex-shrink: 0;
-    gap: 6px;
-    padding: 0 var(--panel-gap);
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding: 10px 14px;
 }
 
 .toolbar {
-    display: flex;
-    flex: 1;
-    gap: 2px;
-    min-width: 0;
+    background: var(--field-background);
+    border-radius: var(--radius-full);
+    display: inline-flex;
+    flex: none;
+    padding: 2px;
 }
 
 .variables .toolbar button {
     background-color: transparent;
     border: 0;
-    border-bottom: 2px solid transparent;
-    border-radius: 0;
-    padding: 10px 12px;
+    border-radius: var(--radius-full);
+    color: var(--text-secondary-color);
+    min-height: 26px;
+    padding: 0 12px;
 }
 
 .variables .toolbar button[aria-selected='true'] {
-    border-bottom-color: var(--selection-color);
-    color: var(--selection-color);
+    background-color: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--text-color);
     font-weight: var(--font-weight-semibold);
+}
+
+.variables .search {
+    border-radius: var(--radius-full);
+    flex: 1 1 180px;
+    max-width: 320px;
+    padding: 0 12px;
 }
 
 .workspace {
@@ -162,21 +170,11 @@
     display: none;
 }
 
-.commandBar {
-    align-items: center;
-    border-bottom: 1px solid var(--hairline-color);
-    display: flex;
-    flex-wrap: wrap;
-    flex-shrink: 0;
-    gap: 8px;
-    justify-content: space-between;
-    padding: var(--panel-gap);
-}
-
 .utilities {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    margin-left: auto;
 }
 
 .compactPicker {
@@ -270,12 +268,27 @@
 }
 
 .metadata,
-.resolution,
-.listHeading {
+.resolution {
     color: var(--text-secondary-color);
     font-size: var(--font-size-callout);
     line-height: 1.5;
     overflow-wrap: anywhere;
+}
+
+.listHeading {
+    align-items: center;
+    color: var(--text-secondary-color);
+    display: flex;
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+    gap: 6px;
+    line-height: var(--line-height-caption);
+    padding: 0 8px;
+}
+
+.listCount {
+    font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-regular);
 }
 
 .metadata {
@@ -543,9 +556,10 @@
 
     .variables .item {
         background-color: transparent;
-        border-color: transparent;
+        border-radius: var(--radius-md);
+        font-weight: var(--font-weight-regular);
         justify-content: flex-start;
-        padding: 10px 8px;
+        padding: 8px;
         text-align: left;
         width: 100%;
     }
@@ -562,8 +576,9 @@
     }
 
     .variables .item[aria-pressed='true'] {
-        background-color: var(--tag-blue-background);
+        background-color: color-mix(in srgb, var(--selection-color) 12%, transparent);
         color: var(--selection-color);
+        font-weight: var(--font-weight-semibold);
     }
 
     .detail {

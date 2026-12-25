@@ -3,7 +3,6 @@ declare namespace StylesCssNamespace {
         actionMenu: string;
         actions: string;
         back: string;
-        commandBar: string;
         compactPicker: string;
         defaultChoice: string;
         detail: string;
@@ -15,6 +14,7 @@ declare namespace StylesCssNamespace {
         iconButton: string;
         item: string;
         itemList: string;
+        listCount: string;
         listHeading: string;
         metadata: string;
         modeEdit: string;
@@ -32,11 +32,12 @@ declare namespace StylesCssNamespace {
         resolution: string;
         row: string;
         rowHeader: string;
-        searchBar: string;
+        search: string;
         section: string;
         sectionHeading: string;
         sidebar: string;
         swatch: string;
+        tinted: string;
         toolbar: string;
         utilities: string;
         valueInput: string;
