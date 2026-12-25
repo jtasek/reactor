@@ -32,7 +32,6 @@ declare namespace StylesCssNamespace {
         resolution: string;
         row: string;
         rowHeader: string;
-        saveStatus: string;
         searchBar: string;
         section: string;
         sectionHeading: string;

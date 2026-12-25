@@ -9,6 +9,7 @@ declare namespace StylesCssNamespace {
     name: string;
     page: string;
     primary: string;
+    saveStatus: string;
     separator: string;
     surface: string;
   }

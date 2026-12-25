@@ -23,12 +23,6 @@
     width: 100%;
 }
 
-.saveStatus {
-    color: var(--text-secondary-color);
-    font-size: var(--font-size-callout);
-    margin-right: 4px;
-}
-
 .searchBar {
     align-items: end;
     border-bottom: 1px solid var(--hairline-color);

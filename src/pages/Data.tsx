@@ -3,9 +3,13 @@ import { isReadOnly } from 'src/app/documentAccess';
 import { useAppState, useCurrentDocument, useDocumentHistory, useEffects } from 'src/app/hooks';
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
 import DataView from 'src/ui/components/DataView/DataView';
-import { PageBar, PageBarHistory, usePageHistoryShortcuts } from 'src/ui/components/PageBar';
+import {
+    PageBar,
+    PageBarHistory,
+    PageSaveStatus,
+    usePageHistoryShortcuts
+} from 'src/ui/components/PageBar';
 import { APPLICATION_BAR_STYLE } from 'src/ui/components/PanelLayout/geometry';
-import { SaveStatusInfo } from 'src/ui/components/StatusBar/SaveStatusInfo';
 import { registerEditor } from './registerEditor';
 import { Viewer } from './Viewer';
 import styles from './Data.css';
@@ -61,9 +65,6 @@ function DataWorkspace() {
                 detail={detail}
                 glass
             >
-                <span role="status" className={styles.saveStatus}>
-                    <SaveStatusInfo />
-                </span>
                 <PageBarHistory
                     canUndo={canUndo}
                     canRedo={canRedo}
@@ -74,6 +75,7 @@ function DataWorkspace() {
             <div className={styles.board}>
                 <DataView page />
             </div>
+            <PageSaveStatus />
         </main>
     );
 }

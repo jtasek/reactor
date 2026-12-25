@@ -2,6 +2,7 @@ import { ArrowLeft, Redo2, Undo2 } from 'lucide-react';
 import React, { useEffect, type FC, type MouseEventHandler, type ReactNode } from 'react';
 import { useEffects } from 'src/app/hooks';
 import { Icon } from 'src/ui/components/Icon';
+import { SaveStatusInfo } from '../StatusBar/SaveStatusInfo';
 import styles from './styles.css';
 
 export { styles as pageBarStyles };
@@ -90,6 +91,13 @@ export const PageBarHistory: FC<{
         >
             <Icon icon={{ component: Redo2, size: 18 }} />
         </button>
+    </div>
+);
+
+/** Whether the document is saved, in the window's bottom left corner under the ApplicationBar. */
+export const PageSaveStatus: FC = () => (
+    <div role="status" className={styles.saveStatus}>
+        <SaveStatusInfo />
     </div>
 );
 

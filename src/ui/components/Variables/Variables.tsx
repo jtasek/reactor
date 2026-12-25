@@ -11,8 +11,13 @@ import { DimensionEditor } from './Dimensions';
 import { ModePreview } from './ModePreview';
 import { CreateVariable } from './CreateVariable';
 import { VariableEditor } from './VariableEditor';
-import { PageBar, PageBarHistory, pageBarStyles, usePageHistoryShortcuts } from '../PageBar';
-import { SaveStatusInfo } from '../StatusBar/SaveStatusInfo';
+import {
+    PageBar,
+    PageBarHistory,
+    pageBarStyles,
+    PageSaveStatus,
+    usePageHistoryShortcuts
+} from '../PageBar';
 import styles from './styles.css';
 
 /**
@@ -209,9 +214,6 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                     title="Variables"
                     glass
                 >
-                    <span role="status" className={styles.saveStatus}>
-                        <SaveStatusInfo />
-                    </span>
                     <PageBarHistory
                         canUndo={canUndo}
                         canRedo={canRedo}
@@ -508,6 +510,7 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                     </div>
                 </div>
             </div>
+            {fullPage && <PageSaveStatus />}
         </section>
     );
 }

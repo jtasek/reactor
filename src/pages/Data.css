@@ -8,12 +8,6 @@
     width: 100%;
 }
 
-.saveStatus {
-    color: var(--text-secondary-color);
-    font-size: var(--font-size-callout);
-    margin-right: 4px;
-}
-
 .board {
     container-type: inline-size;
     display: flex;
