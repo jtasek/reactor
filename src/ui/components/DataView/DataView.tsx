@@ -76,6 +76,7 @@ const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.5;
 const ZOOM_STEP = 0.1;
 const ZOOM_PRESETS = [0.5, 1, 1.5];
+const STATIC_ZOOM_STYLE: CSSProperties = { position: 'static' };
 
 export function formatDataSummary(entityCount: number, referenceCount: number) {
     const entities = entityCount === 1 ? 'entity' : 'entities';
@@ -113,13 +114,10 @@ function handleTreeKeyDown(event: React.KeyboardEvent<HTMLElement>) {
 
     const rows = [...outline.querySelectorAll<HTMLElement>(TREE_ROWS)];
     const index = rows.indexOf(target);
-    const entityItem = target.closest<HTMLElement>('[data-tree-entity]');
-    const isEntityRow = Boolean(entityItem && target.closest('[data-tree-entity-row]'));
-    const twisty = isEntityRow
-        ? entityItem?.querySelector<HTMLButtonElement>(
-              ':scope > [data-tree-entity-row] [aria-expanded]'
-          )
-        : null;
+    const item = target.closest<HTMLElement>('[role="treeitem"]');
+    const expanded = item?.getAttribute('aria-expanded');
+    const toggle = () =>
+        item?.querySelector<HTMLButtonElement>(':scope > div > button[aria-expanded]')?.click();
 
     const moveTo = (row: HTMLElement | null | undefined) => {
         if (!row) {
@@ -144,22 +142,22 @@ function handleTreeKeyDown(event: React.KeyboardEvent<HTMLElement>) {
             moveTo(rows.at(-1));
             break;
         case 'ArrowRight':
-            if (twisty?.getAttribute('aria-expanded') === 'false') {
+            if (expanded === 'false') {
                 event.preventDefault();
-                twisty.click();
-            } else if (twisty?.getAttribute('aria-expanded') === 'true') {
-                moveTo(entityItem?.querySelector<HTMLElement>(`:scope > ul ${TREE_ROWS}`));
+                toggle();
+            } else if (expanded === 'true') {
+                moveTo(item?.querySelector<HTMLElement>(`:scope > ul ${TREE_ROWS}`));
             }
             break;
         case 'ArrowLeft':
-            if (twisty?.getAttribute('aria-expanded') === 'true') {
+            if (expanded === 'true') {
                 event.preventDefault();
-                twisty.click();
-            } else if (!isEntityRow && entityItem) {
+                toggle();
+            } else {
                 moveTo(
-                    entityItem.querySelector<HTMLElement>(
-                        ':scope > [data-tree-entity-row] [data-tree-row]'
-                    )
+                    item?.parentElement
+                        ?.closest<HTMLElement>('[role="treeitem"]')
+                        ?.querySelector<HTMLElement>(':scope > div [data-tree-row]')
                 );
             }
             break;
@@ -1161,14 +1159,19 @@ function DataEditorContent({
                             const current = entity.id === entityId;
 
                             return (
-                                <li key={entity.id} data-tree-entity={entity.id}>
+                                <li
+                                    key={entity.id}
+                                    role="treeitem"
+                                    aria-selected={current}
+                                    aria-expanded={open}
+                                >
                                     <div
                                         className={styles.treeRow}
-                                        data-tree-entity-row=""
                                         data-current={current || undefined}
                                     >
                                         <button
                                             type="button"
+                                            tabIndex={-1}
                                             className={styles.twisty}
                                             aria-label={`${open ? 'Hide' : 'Show'} fields of ${entity.name}`}
                                             aria-expanded={open}
@@ -1195,9 +1198,15 @@ function DataEditorContent({
                                         </button>
                                     </div>
                                     {open && (
-                                        <ul className={styles.treeList}>
+                                        <ul className={styles.treeList} role="group">
                                             {fields.map((field) => (
-                                                <li key={field.id}>
+                                                <li
+                                                    key={field.id}
+                                                    role="treeitem"
+                                                    aria-selected={
+                                                        current && field.id === selectedField
+                                                    }
+                                                >
                                                     <button
                                                         type="button"
                                                         className={styles.treeField}
@@ -1231,7 +1240,7 @@ function DataEditorContent({
                                                 </li>
                                             ))}
                                             {!query && (
-                                                <li>
+                                                <li role="treeitem" aria-selected={false}>
                                                     <button
                                                         type="button"
                                                         className={styles.treeField}
@@ -1267,7 +1276,7 @@ function DataEditorContent({
                                 onKeyDown={handleTreeKeyDown}
                             >
                                 {data.rules.map((rule) => (
-                                    <li key={rule.id}>
+                                    <li key={rule.id} role="treeitem" aria-selected={false}>
                                         <button
                                             type="button"
                                             className={styles.treeItem}
@@ -1527,7 +1536,7 @@ function DataEditorContent({
                     </button>
                     <ZoomControl
                         label="Map zoom"
-                        style={{ position: 'static' }}
+                        style={STATIC_ZOOM_STYLE}
                         scale={scale}
                         min={MIN_ZOOM}
                         max={MAX_ZOOM}

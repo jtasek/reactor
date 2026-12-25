@@ -1175,6 +1175,11 @@
         --field-height: 44px;
     }
 
+    .dataView .listAction {
+        width: var(--touch-target);
+        min-height: var(--touch-target);
+    }
+
     .dataView input,
     .dataView select,
     .dataView textarea {
