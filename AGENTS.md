@@ -79,7 +79,7 @@ Guidance for Claude when working in this repository.
 
 **reactor** is a browser-based design and prototyping tool (shapes, frames, components,
 layers, groups and guides on a canvas, played as interactive prototypes). It is a **React 19 + TypeScript** SPA whose entire
-application state lives in a single [Overmind](https://overmindjs.org) store. Bundling is
+application state lives in a single signal-based reactive store (`src/store/`). Bundling is
 done with **webpack + SWC**; it is served by **Express** in dev and a hardened static
 server in production.
 
@@ -108,8 +108,7 @@ The repo uses **pnpm** (`pnpm@11.5.0`, see `pnpm-lock.yaml`). Use `pnpm` for ins
   `tests/browser/support/editor.ts`.
 - **Everything**: `pnpm check` runs the lint gate, type-checks, unit and browser tests.
 - **Production build**: `pnpm build` — `NODE_ENV=production` webpack via `webpack.config.mjs`.
-  Content-hashed JS/CSS, extracted CSS, generated `dist/index.html`. Overmind devtools and
-  source maps off.
+  Content-hashed JS/CSS, extracted CSS, generated `dist/index.html`. Source maps off.
 - **Production server**: `pnpm serve` — hardened static server `server.prod.ts` (helmet/CSP,
   compression, immutable caching, SPA fallback, `/healthz`, graceful shutdown). Never ship
   the dev `server.ts`.
@@ -204,7 +203,7 @@ The repo uses **pnpm** (`pnpm@11.5.0`, see `pnpm-lock.yaml`). Use `pnpm` for ins
 
 ## Architecture
 
-The store is assembled in `src/app/index.ts` via Overmind `merge` + `namespaced`:
+The store is assembled in `src/app/index.ts` via `createStore` (`src/store/`):
 
 - Root namespace: `actions`, `effects`, `state` from `src/app/`.
 - Namespaced modules: `events`, `tools`, `ui` (self-contained under `src/events/`,
@@ -213,13 +212,13 @@ The store is assembled in `src/app/index.ts` via Overmind `merge` + `namespaced`
 So state is reached as `state.events.pointer`, `state.tools`, `state.ui`; document data is
 at the root (`state.currentDocument`, `state.documents`).
 
-Key flow: **React components → hooks (`src/app/hooks.ts`) → actions mutate store → Overmind
-re-renders.** Components never mutate state directly.
+Key flow: **React components → hooks (`src/app/hooks.ts`) → actions mutate store → reactive
+store re-renders subscribed components.** Components never mutate state directly.
 
 - **State** (`src/app/state.ts`, `src/app/types.ts`): an `Application` holding `documents`
   keyed by id; each `Document` holds dictionaries of `shapes`, `links`, `layers`, `groups`,
   `guides` keyed by id, plus `*Ids` arrays (derived, except `shapesIds`; see below).
-- **Computed/derived** (`src/app/computed/`, `src/events/computed/`): Overmind `derived(...)`.
+- **Computed/derived** (`src/app/computed/`, `src/events/computed/`): `derived(...)` from `src/store/`.
   `*Ids` (except `shapesIds`) and `selected*` fields are wired to these — keep derivations
   here, not in components.
   Selecting shapes: change it only through `src/app/shapeSelection.ts`, which keeps each
@@ -242,7 +241,7 @@ re-renders.** Components never mutate state directly.
   The pointer drag model lives in `src/events/computed/pointer.ts` (`topLeft`, `size`,
   `bottomRight`, `center`, `radius`, `offset`).
 - **Actions** (`src/app/actions/`): one file per domain (`shape.ts`, `group.ts`, …),
-  re-exported from `actions/index.ts`. Actions receive the Overmind `Context` and mutate
+  re-exported from `actions/index.ts`. Actions receive the store `Context` and mutate
   state in place. `src/app/shapeEdits.ts` is the canonical editor action pattern (private
   `getShape`/`putOnTop`/`deleteShape` helpers + exported actions).
 - **Effects** (`src/app/effects.ts`): impure helpers (`newId`, localStorage, routing,
@@ -367,7 +366,7 @@ re-renders.** Components never mutate state directly.
 - **Document database** (`src/app/services/documentDatabase.ts`): IndexedDB with an index of
   documents and each document's Yjs updates as records of their own; `compact` merges them in
   one transaction. Unit tests run it on `fake-indexeddb`.
-- **Document sync** (`src/app/services/documentSync.ts`): started by `onInitializeOvermind`, which
+- **Document sync** (`src/app/services/documentSync.ts`): started by `onInitialize`, which
   the pages wait for (`state.loading`). It loads the documents from the database (the first
   time, moving the local storage save there, backed up first), then saves each change, shares
   changes and created or deleted documents through tab sync, and keeps the document shown and
@@ -395,8 +394,8 @@ re-renders.** Components never mutate state directly.
 - **Renderers**: SVG export (`src/commands/export.ts`) and the standalone web package
   (`src/preview/standalonePackage.ts`) are built. `APPLICATION_PLAN.md` does not plan XML,
   Canvas or plugin hosting, so do not build plugins or other renderers.
-- Entry: `src/index.tsx` creates the Overmind instance and wraps `<Shell>` in the
-  overmind-react `<Provider>`. `Shell` switches between `Designer` and `Documents` pages.
+- Entry: `src/index.tsx` creates the store via `createAppStore` and wraps `<Shell>` in
+  `<StoreProvider>`. `Shell` switches between `Designer` and `Documents` pages.
 
 ## Tool lifecycle (read before touching tools)
 
@@ -1047,9 +1046,9 @@ and disappear on release/cancel. Tests: `guideInspector` and `guideIntersections
 
 ## Conventions
 
-- **`useAppState(select)`** runs `select` after overmind-react starts tracking the component;
-  overmind-react's own selector runs before, which subscribes the component rendered before
-  it instead, so a selector computing a value never re-rendered its component.
+- **`useAppState(select)`** (`useTrackedState` in `src/store/bindings.tsx`) subscribes the
+  component only to the exact signals accessed inside `select(state)` and any nested properties
+  read during render.
 - A component that passes store objects to children without hooks of their own reads the
   fields they show itself and passes plain values: what such a child reads while rendering
   is not reliably tracked for any component, so it may not render again when it changes.
@@ -1063,13 +1062,11 @@ and disappear on release/cancel. Tests: `guideInspector` and `guideIntersections
   `usePointerPosition`) rather than a whole store object, and what changes on every pointer
   move is read by a component of its own, as the status bar's `MouseInfo`, so the rest does
   not render again.
-- **Async work and state**: in production Overmind, a change an action makes after an
-  `await` reaches components only with a later top-level action, and actions called through
-  an action's own `actions` never count as top-level. Keep async work (requests, IndexedDB)
-  outside actions, in services, and apply its results through synchronous actions called on
-  the root actions (`useActions()` in components, `instance.actions` in startup). A change
-  while a lazily loaded page first renders can miss its components, so startup applies what
-  the pages first show (documents, the account) before `loading` ends.
+- **Async work and state**: keep async work (requests, IndexedDB) outside actions, in
+  services, and apply its results through synchronous actions called on the root actions
+  (`useActions()` in components, `instance.actions` in startup). A change while a lazily loaded
+  page first renders can miss its components, so startup applies what the pages first show
+  (documents, the account) before `loading` ends.
 - **Accounts**: `effects.accounts` talks to `/api/auth`; `state.account` is `loading`,
   `unavailable` (server without accounts), `signedOut` or `signedIn`. Signing in or out
   reloads the editor (`effects.reload`), so everything shown belongs to the new account;
@@ -1187,9 +1184,8 @@ and disappear on release/cancel. Tests: `guideInspector` and `guideIntersections
   a function that returns that result instead; retain mutation where it makes the code clearer.
 - Extract **magic numbers into named constants** that explain their purpose. When TypeScript
   and CSS need the same value, define it once and share it through CSS custom properties.
-- Listen to store mutations through the `addMutationListener` that `onInitializeOvermind`
-  passes on (`listenToMutations`, `src/app/services/mutations.ts`), not the instance's own:
-  Overmind drops a derived value's listener while calling listeners, which skips the one after.
+- Listen to store mutations through `listenToMutations` (`src/app/services/mutations.ts`),
+  which multiplexes `addMutationListener` so listeners can unsubscribe safely during notification.
 
 ## Workflow expectations
 
@@ -1302,7 +1298,7 @@ Schema v11 adds optional `RoleSettings.navigateTo`, naming a screen frame ID for
 Missing/hidden targets stay durable and diagnosable; never repair them into another screen.
 The lazy `src/preview/project.ts` reads geometry through `layoutDocument`, visibility and resolved
 component overrides. `src/preview/hooks.ts` reads it inside `useAppState` to track dependencies;
-`overmind.json` alone bypasses tracking. Only the validated `PreviewApplication` DTO crosses the
+`snapshot` (`src/store`) alone bypasses tracking. Only the validated `PreviewApplication` DTO crosses the
 MessageChannel. The iframe has `sandbox="allow-scripts"`, no same-origin access; bootstrap checks
 both the parent Window and configured editor origin. The static `server.preview.ts` runtime
 requires a configured separate site, with an explicit two-loopback-origin opt-in for local tests.
@@ -1376,7 +1372,7 @@ undoable. Concurrent record cells use the existing nested-map merge. Records kee
 (added order; ties fall back to ID). Concurrent deletes can leave fields/records without an
 entity or values without a field; `dataLeftovers` finds them and `removeLeftovers` (Data View's
 "Remove leftovers") deletes them as one undoable edit. Data View loads its UI
-on demand and owns only drafts/selection locally. List/form/runtime bindings are not yet built.
+on demand and owns only drafts/selection locally.
 
 
 Schema v32 adds `choice` fields (`options`) and `reference` fields (`targetEntityId`), and
@@ -1393,8 +1389,8 @@ Schema v33 adds `dataRules` (validation rules per entity). Conditions live in
 `conditionProblems(condition, scope)` where the scope offers only what that place has, and run
 them with `evaluateCondition`. Use `runnableRules`/`breaksRule`/`ruleTarget` from
 `src/app/data.ts` rather than evaluating rules directly, so rules that can't run never block.
-Forms check drafts through `checkRecordDraft` in `src/preview/recordForms.ts`. Overmind state
-is proxied: copy rules for React with JSON, not `structuredClone`, which throws on proxies.
+Forms check drafts through `checkRecordDraft` in `src/preview/recordForms.ts`. Reactive store
+state is proxied: copy rules for React with JSON, not `structuredClone`, which throws on proxies.
 
 Schema v34 types named prototype state and reads older forms into the new ones. A
 `prototypeBooleans` record (the collection keeps its name) has `type: 'text' | 'number'` or no
@@ -1465,7 +1461,7 @@ Tests: `tests/recordDetails.test.ts` and `tests/browser/recordDetails.spec.ts`.
 
 `preview/recordForms.ts` holds the local record-session overlay, typed form parsing and atomic
 validation against the authored entity schema. `InteractivePreview` owns that session in React
-state, separate from Overmind/document persistence and collaboration. The runtime reports its
+state, separate from the store/document persistence and collaboration. The runtime reports its
 selected record on the existing channel; `shownRecord` accepts it only for a matching detail
 alternative in the latest drawing. Edit record opens the shared Dialog with generated fields.
 Save prepares a candidate drawing before committing local state; changes while editing or

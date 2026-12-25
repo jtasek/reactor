@@ -341,7 +341,7 @@ function useDataEditorSnapshot(selectedId: string, deletion: DataEdit | undefine
                 .filter((field) => field.type === 'choice' || field.type === 'reference')
                 .map((field) => [field.id, fieldChoices(document, field)])
         );
-        // Overmind state is proxied, which structuredClone refuses.
+        // Reactive store state is proxied, which structuredClone refuses.
         const rules = dataRules(document, entity?.id ?? '').map(
             (rule): DataRule => JSON.parse(JSON.stringify(rule))
         );
