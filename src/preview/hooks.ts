@@ -16,7 +16,7 @@ export interface PreviewProjection {
     diagnostics: PreviewDiagnostic[];
 }
 
-/** Read the drawing while Overmind tracks its actual dependencies. Image preparation
+/** Read the drawing while the reactive store tracks its actual dependencies. Image preparation
  * and final validation happen before transmission. Serialization avoids rebuilding an
  * unchanged view after selection-only edits. */
 export const usePreviewProjection = (

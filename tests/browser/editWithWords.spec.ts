@@ -320,6 +320,10 @@ test('pasted CSV becomes an entity with valid records once accepted, as one undo
 
     await chat.getByRole('button', { name: 'Accept' }).click();
     await expect(chat).toContainText(/Applied \d+ changes?\./);
+    await panel
+        .getByRole('navigation', { name: 'Entities', exact: true })
+        .getByRole('button', { name: /^Products/ })
+        .click();
     await showDataTab(panel, 'Records');
     await expect(panel.getByRole('textbox', { name: 'SKU, record 4', exact: true })).toHaveValue(
         '00042'

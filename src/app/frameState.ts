@@ -73,7 +73,7 @@ export function projectFrameStates(frames: Record<string, Frame>): Record<string
     return Object.fromEntries(states);
 }
 
-/** Plain hydrated documents have not evaluated Overmind's derived fields yet. */
+/** Plain hydrated documents have not evaluated derived store fields yet. */
 export const frameStatesOf = (document: Pick<Document, 'frames' | 'frameStates'>) =>
     typeof document.frameStates === 'object'
         ? document.frameStates

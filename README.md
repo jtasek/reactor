@@ -155,8 +155,9 @@ and add a row here each time.
 ## Architecture
 
 - **Editor** (`src/`): a React 19 and TypeScript single-page app whose state lives in one
-  Overmind store (`src/app/`), with `src/events/`, `src/tools/` and `src/ui/` as its
-  namespaces. Pages are in `src/pages/`, AI in `src/ai/`, export in `src/export/`.
+  signal-based reactive store (`src/store/`, assembled in `src/app/`), with `src/events/`,
+  `src/tools/` and `src/ui/` as its namespaces. Pages are in `src/pages/`, AI in `src/ai/`,
+  export in `src/export/`.
   Bundled with webpack and SWC; the production build fails beyond the bundle budget in
   `webpack.config.mjs`.
 - **Saving**: each document is a Yjs document kept in the browser's `reactor` IndexedDB

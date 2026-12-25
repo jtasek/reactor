@@ -43,7 +43,7 @@ function records<T extends object>(items: Record<string, T>): Record<string, T> 
 }
 
 /**
- * Called by an Overmind derived value: authored changes invalidate the snapshot,
+ * Called by a derived store value: authored changes invalidate the snapshot,
  * and cache hits replay its dependencies to every reader. Never memoize a mutable
  * document's identity.
  *
@@ -112,7 +112,7 @@ export function resolveScreenViewGeometry(document: Document, simulation?: Varia
         isolatedLayerId: document.isolatedLayerId
     };
 
-    // Adding/removing a local document field invalidates Overmind's parent path.
+    // Adding/removing a local document field invalidates the reactive store's parent path.
     // Compare authored inputs only on those derived misses, never on every render.
     const modes = snapshot(simulation);
     const key = signature(geometryKey([inputs, modes]));
