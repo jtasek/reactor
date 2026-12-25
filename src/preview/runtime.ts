@@ -681,7 +681,12 @@ function playerId() {
 /** Public links load one immutable validated snapshot, without cookies or an editor channel. */
 async function openSharedPrototype() {
     root.textContent = 'Loading shared prototype…';
-    const token = window.location.hash.slice(1);
+    const [token, ...params] = window.location.hash.slice(1).split('&');
+    const author = params.find((part) => part.startsWith('author='))?.slice('author='.length);
+    if (author) {
+        // Strip the single-use author claim immediately so copying the URL never shares it.
+        window.history.replaceState(null, '', `#${token}`);
+    }
     const controller = new AbortController();
     window.addEventListener('pagehide', () => controller.abort(), { once: true });
     try {
@@ -694,7 +699,7 @@ async function openSharedPrototype() {
             cache: 'no-store',
             referrerPolicy: 'no-referrer',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token, player: playerId() }),
+            body: JSON.stringify({ token, player: playerId(), ...(author ? { author } : {}) }),
             signal: controller.signal
         });
         if (!response.ok) {

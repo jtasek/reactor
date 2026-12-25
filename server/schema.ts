@@ -74,6 +74,8 @@ export interface Database {
         document_id: string;
         name: string;
         token_hash: string;
+        /** Single-use hash proving the browser that opens the link belongs to its author. */
+        author_claim_hash: string | null;
         snapshot: string;
         /** The preview protocol the snapshot was written for. */
         version: number;
@@ -128,6 +130,12 @@ export interface Database {
         last_opened_at: Date;
         /** Opened by the person who shared the link. */
         by_author: Generated<boolean>;
+    };
+    prototype_authors: {
+        user_id: string;
+        /** Hash of `user_id` and the player id kept by the author's browser. */
+        player_hash: string;
+        created_at: Generated<Date>;
     };
     ai_requests: {
         id: string;

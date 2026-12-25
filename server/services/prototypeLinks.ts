@@ -13,6 +13,9 @@ const OLDEST_START_MS = 365 * 24 * 60 * 60 * 1000;
 const FIRST_LINK_BUCKETS = [60, 300, 600, 1800, 3600, 7200, 21600, 86400, 604800];
 /** Distinct players counted per link; anyone with the link can claim to be a new one. */
 const MAX_PLAYERS_PER_LINK = 10_000;
+/** Browsers remembered as belonging to one author. */
+const MAX_AUTHOR_PLAYERS = 50;
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const PLAYER = /^[A-Za-z0-9_-]{16,64}$/;
 
 /** How R7's beta measures count prototype sessions and new people. */
@@ -72,18 +75,51 @@ export function createPrototypeLinkService(
         return { ok: true as const, workspaceId: document.workspace_id };
     }
 
-    async function countPlayer(linkId: string, player: string, now: Date) {
+    async function countPlayer(linkId: string, player: string, byAuthor: boolean, now: Date) {
         if (!(await repository.recordPlayer(db, linkId, player, MAX_PLAYERS_PER_LINK, now))) {
             return;
         }
         const since = new Date(now.getTime() - BETA_MEASURES.sessionGapMs);
-        if (await repository.recordSession(db, { linkId, player, byAuthor: false }, since, now)) {
+        if (await repository.recordSession(db, { linkId, player, byAuthor }, since, now)) {
             metrics.count(
                 'reactor_prototype_sessions_total',
                 'Sessions of shared prototypes, by who ran them.',
-                { by: 'others' }
+                { by: byAuthor ? 'author' : 'others' }
             );
         }
+    }
+
+    async function isAuthorOpen(
+        link: { id: string; created_by: string | null; author_claim_hash: string | null },
+        player: string | undefined,
+        author: unknown
+    ) {
+        if (!link.created_by) {
+            return false;
+        }
+
+        const playerHash = player ? tokenHash(`${link.created_by}:${player}`) : undefined;
+        if (typeof author === 'string' && TOKEN.test(author) && link.author_claim_hash) {
+            const claimed = await repository.consumeAuthorClaim(db, link.id, tokenHash(author));
+            if (claimed) {
+                if (playerHash) {
+                    await repository.recordAuthorPlayer(
+                        db,
+                        link.created_by,
+                        playerHash,
+                        MAX_AUTHOR_PLAYERS
+                    );
+                }
+
+                return true;
+            }
+        }
+
+        if (!playerHash) {
+            return false;
+        }
+
+        return repository.isAuthorPlayer(db, link.created_by, playerHash);
     }
 
     /** Snapshots from another protocol can't be drawn by the deployed runtime. */
@@ -170,12 +206,14 @@ export function createPrototypeLinkService(
                     return failed('SHARE_LIMIT');
                 }
                 const token = randomBytes(32).toString('base64url');
+                const authorClaim = randomBytes(32).toString('base64url');
                 const link = await repository.insertLink(tx, {
                     id,
                     document_id: documentId,
                     workspace_id: permitted.workspaceId,
                     name,
                     token_hash: tokenHash(token),
+                    author_claim_hash: tokenHash(authorClaim),
                     snapshot,
                     version: PREVIEW_PROTOCOL_VERSION,
                     size,
@@ -211,7 +249,7 @@ export function createPrototypeLinkService(
                     );
                 }
 
-                return { ok: true as const, link: described(link), token };
+                return { ok: true as const, link: described(link), token, authorClaim };
             });
         },
         revoke: (actorId: string, documentId: string, id: string) =>
@@ -227,7 +265,8 @@ export function createPrototypeLinkService(
         /** `player` is the id the player's browser keeps, to count distinct players. */
         open: async (
             token: unknown,
-            player?: unknown
+            player?: unknown,
+            author?: unknown
         ): Promise<{ snapshot: string } | 'OUTDATED' | null> => {
             const opened = (result: string) =>
                 metrics.count(
@@ -235,7 +274,7 @@ export function createPrototypeLinkService(
                     'Prototype links opened, by result.',
                     { result }
                 );
-            if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+            if (typeof token !== 'string' || !TOKEN.test(token)) {
                 opened('missing');
 
                 return null;
@@ -253,12 +292,14 @@ export function createPrototypeLinkService(
                 return 'OUTDATED';
             }
             opened('shown');
-            if (typeof player === 'string' && PLAYER.test(player)) {
-                const hashed = tokenHash(`${link.id}:${player}`);
+            const validPlayer =
+                typeof player === 'string' && PLAYER.test(player) ? player : undefined;
+            if (validPlayer) {
+                const hashed = tokenHash(`${link.id}:${validPlayer}`);
                 // Counting must never keep the prototype from opening.
-                await countPlayer(link.id, hashed, now).catch((error: unknown) =>
-                    log.warn(error, 'A player was not counted')
-                );
+                await isAuthorOpen(link, validPlayer, author)
+                    .then((byAuthor) => countPlayer(link.id, hashed, byAuthor, now))
+                    .catch((error: unknown) => log.warn(error, 'A player was not counted'));
             }
 
             return { snapshot: link.snapshot };

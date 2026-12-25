@@ -86,7 +86,7 @@ export function publicPrototypeLinks(
         next();
     });
     api.post('/prototype-links/open', express.json({ limit: '1kb' }), async (req, res) => {
-        const opened = await service.open(req.body?.token, req.body?.player);
+        const opened = await service.open(req.body?.token, req.body?.player, req.body?.author);
         if (!opened) {
             res.status(404).json({ code: 'NOT_FOUND' });
 
@@ -143,7 +143,11 @@ export function prototypeLinks(db: Db, previewOrigin?: string, measured?: Measur
 
             return;
         }
-        res.status(201).json({ ...result.link, url: `${previewOrigin}/share#${result.token}` });
+        res.status(201).json({
+            ...result.link,
+            url: `${previewOrigin}/share#${result.token}`,
+            openUrl: `${previewOrigin}/share#${result.token}&author=${result.authorClaim}`
+        });
     });
     api.delete(`${PATH}/:linkId`, async (req, res) => {
         const result = await service.revoke(req.userId, req.params.documentId, req.params.linkId);
