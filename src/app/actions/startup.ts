@@ -80,6 +80,7 @@ function registerRoutes(effects: Context['effects'], actions: Context['actions']
         '/': actions.showDesigner,
         '/documents': actions.showDocuments,
         '/variables': actions.showVariables,
+        '/data': actions.showData,
         '/flow': actions.showFlow,
         '/prototype': actions.showPrototype,
         '/account': () => actions.showAccount('account'),

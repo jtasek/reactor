@@ -1,5 +1,6 @@
 import React, { FC } from 'react';
 import {
+    Database,
     FolderOpen,
     ListTree,
     LibraryBig,
@@ -23,7 +24,7 @@ import { SendFeedback } from '../Feedback';
 import { dockGeometryStyle } from '../PanelLayout/geometry';
 import styles from './styles.css';
 
-export type ApplicationBarPage = 'canvas' | 'flow' | 'prototype';
+export type ApplicationBarPage = 'canvas' | 'flow' | 'prototype' | 'variables' | 'data';
 
 interface Props {
     page?: ApplicationBarPage;
@@ -157,8 +158,23 @@ export const ApplicationBar: FC<Props> = ({ page = 'canvas' }) => {
                 </a>
             )}
             <span className={styles.divider} aria-hidden="true" />
-            <a className={styles.button} href="/variables" aria-label="Variables" title="Variables">
+            <a
+                className={styles.button}
+                href="/variables"
+                aria-label="Variables"
+                title="Variables"
+                aria-current={page === 'variables' ? 'page' : undefined}
+            >
                 <Icon icon={{ component: Braces, size: 20 }} />
+            </a>
+            <a
+                className={styles.button}
+                href="/data"
+                aria-label="Data"
+                title="Data"
+                aria-current={page === 'data' ? 'page' : undefined}
+            >
+                <Icon icon={{ component: Database, size: 20 }} />
             </a>
             {isCanvas && <CanvasPanelButtons />}
             {account.kind === 'signedIn' && (

@@ -236,6 +236,7 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                     }}
                     name={document.name}
                     title="Variables"
+                    glass
                 >
                     <span role="status" className={styles.saveStatus}>
                         <SaveStatusInfo />
@@ -248,279 +249,292 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                     />
                 </PageBar>
             )}
-            <div className={styles.panelToolbar}>
-                <div
-                    ref={tabs}
-                    className={styles.toolbar}
-                    role="tablist"
-                    aria-label="Variable editor sections"
-                >
-                    {(['variables', 'dimensions'] as const).map((section) => (
-                        <button
-                            key={section}
-                            type="button"
-                            role="tab"
-                            id={`${tabsId}-${section}`}
-                            aria-selected={view.section === section}
-                            aria-controls={`${tabsId}-workspace`}
-                            tabIndex={tabFocus === section ? 0 : -1}
-                            onKeyDown={(event) => {
-                                const buttons = Array.from(
-                                    tabs.current?.querySelectorAll<HTMLButtonElement>(
-                                        '[role="tab"]'
-                                    ) ?? []
-                                );
-                                const current = buttons.indexOf(event.target as HTMLButtonElement);
-                                const destinations: Record<string, number> = {
-                                    ArrowRight: (current + 1) % 2,
-                                    ArrowLeft: (current + 1) % 2,
-                                    Home: 0,
-                                    End: 1
-                                };
-                                const next = destinations[event.key];
-                                if (next === undefined) {
-                                    return;
-                                }
-                                event.preventDefault();
-                                event.stopPropagation();
-                                buttons[next]?.focus();
-                            }}
-                            onFocus={() => setTabFocus(section)}
-                            onClick={() => navigate({ section })}
-                        >
-                            {section === 'variables' ? 'Variables' : 'Dimensions'}
-                        </button>
-                    ))}
+            <div className={fullPage ? styles.pageSurface : styles.workspacePanel}>
+                <div className={styles.panelToolbar}>
+                    <div
+                        ref={tabs}
+                        className={styles.toolbar}
+                        role="tablist"
+                        aria-label="Variable editor sections"
+                    >
+                        {(['variables', 'dimensions'] as const).map((section) => (
+                            <button
+                                key={section}
+                                type="button"
+                                role="tab"
+                                id={`${tabsId}-${section}`}
+                                aria-selected={view.section === section}
+                                aria-controls={`${tabsId}-workspace`}
+                                tabIndex={tabFocus === section ? 0 : -1}
+                                onKeyDown={(event) => {
+                                    const buttons = Array.from(
+                                        tabs.current?.querySelectorAll<HTMLButtonElement>(
+                                            '[role="tab"]'
+                                        ) ?? []
+                                    );
+                                    const current = buttons.indexOf(
+                                        event.target as HTMLButtonElement
+                                    );
+                                    const destinations: Record<string, number> = {
+                                        ArrowRight: (current + 1) % 2,
+                                        ArrowLeft: (current + 1) % 2,
+                                        Home: 0,
+                                        End: 1
+                                    };
+                                    const next = destinations[event.key];
+                                    if (next === undefined) {
+                                        return;
+                                    }
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    buttons[next]?.focus();
+                                }}
+                                onFocus={() => setTabFocus(section)}
+                                onClick={() => navigate({ section })}
+                            >
+                                {section === 'variables' ? 'Variables' : 'Dimensions'}
+                            </button>
+                        ))}
+                    </div>
                 </div>
-            </div>
-            <div className={styles.commandBar}>
-                <button type="button" data-variable-new onClick={create} disabled={document.locked}>
-                    <Icon icon={{ component: Plus, size: 16 }} />
-                    New {title}
-                </button>
-                <div className={styles.utilities}>
-                    {!fullPage && <ModePreview />}
+                <div className={styles.commandBar}>
                     <button
                         type="button"
-                        onClick={() => setPackageMode('import')}
+                        data-variable-new
+                        onClick={create}
                         disabled={document.locked}
                     >
-                        Import
+                        <Icon icon={{ component: Plus, size: 16 }} />
+                        New {title}
                     </button>
-                    <button type="button" onClick={() => setPackageMode('export')}>
-                        Export
-                    </button>
-                </div>
-            </div>
-            {fullPage && (
-                <div className={styles.searchBar}>
-                    <label className={styles.formField}>
-                        Search {view.section}
-                        <input
-                            type="search"
-                            value={query}
-                            placeholder={
-                                view.section === 'variables'
-                                    ? 'Name or path, e.g. color/'
-                                    : 'Dimension name'
-                            }
-                            onChange={(event) => setQuery(event.target.value)}
-                        />
-                    </label>
-                    <span role="status" className={styles.resolution}>
-                        {query.trim() ? `${matches.length} of ${items.length}` : items.length}{' '}
-                        {items.length === 1 ? title : view.section}
-                    </span>
-                </div>
-            )}
-            <div className={styles.compactPicker}>
-                <select
-                    data-variable-picker
-                    aria-label={`Selected ${title}`}
-                    value={view.creating ? '' : (selected?.id ?? '')}
-                    onChange={(event) =>
-                        navigate({
-                            section: view.section,
-                            id: event.target.value,
-                            returnId: view.returnId
-                        })
-                    }
-                >
-                    {(view.creating || !selected) && (
-                        <option value="">
-                            {view.creating ? `New ${title}` : `No ${view.section} yet`}
-                        </option>
-                    )}
-                    {selected && !matches.some((item) => item.id === selected.id) && (
-                        <option value={selected.id}>{selected.name} (current)</option>
-                    )}
-                    {matches.map((item) => (
-                        <option key={item.id} value={item.id}>
-                            {item.name}
-                        </option>
-                    ))}
-                </select>
-            </div>
-            {packageMode && (
-                <Packages mode={packageMode} onClose={() => setPackageMode(undefined)} />
-            )}
-            {discarded && (
-                <div className={styles.notice} role="status">
-                    <p>
-                        The {title} you were editing was deleted elsewhere, so your unsaved changes
-                        were discarded.
-                    </p>
-                    <div className={styles.actions}>
-                        <button type="button" onClick={() => setDiscarded(false)}>
-                            OK
+                    <div className={styles.utilities}>
+                        {!fullPage && <ModePreview />}
+                        <button
+                            type="button"
+                            onClick={() => setPackageMode('import')}
+                            disabled={document.locked}
+                        >
+                            Import
+                        </button>
+                        <button type="button" onClick={() => setPackageMode('export')}>
+                            Export
                         </button>
                     </div>
                 </div>
-            )}
-            {pending && (
-                <Dialog
-                    visible
-                    title="Discard unfinished changes?"
-                    description="You have unfinished changes. Keep editing or discard them to continue."
-                    onClose={() => setPending(undefined)}
-                    actions={
-                        <>
-                            <Button onClick={() => setPending(undefined)}>Keep editing</Button>
-                            <Button
-                                kind="destructive"
-                                onClick={() =>
-                                    pending === 'canvas' ? returnToCanvas() : show(pending)
+                {fullPage && (
+                    <div className={styles.searchBar}>
+                        <label className={styles.formField}>
+                            Search {view.section}
+                            <input
+                                type="search"
+                                value={query}
+                                placeholder={
+                                    view.section === 'variables'
+                                        ? 'Name or path, e.g. color/'
+                                        : 'Dimension name'
                                 }
-                            >
-                                Discard changes
-                            </Button>
-                        </>
-                    }
-                />
-            )}
-            <div
-                className={styles.workspace}
-                role="tabpanel"
-                id={`${tabsId}-workspace`}
-                aria-labelledby={`${tabsId}-${view.section}`}
-            >
-                <aside
-                    className={styles.sidebar}
-                    aria-label={`${view.section === 'variables' ? 'Variable' : 'Dimension'} list`}
-                >
-                    <p className={styles.listHeading}>
-                        {items.length} {items.length === 1 ? title : view.section}
-                    </p>
-                    <ul className={styles.itemList}>
-                        {matches.map((item) => {
-                            const entry = byId[item.id];
-                            const split = item.name.lastIndexOf('/');
-                            const color =
-                                view.section === 'variables' && entry?.type === 'color'
-                                    ? entry.values.default
-                                    : undefined;
-                            const symbol =
-                                view.section === 'dimensions'
-                                    ? Layers
-                                    : entry?.type === 'number'
-                                      ? Hash
-                                      : entry?.type === 'boolean'
-                                        ? ToggleLeft
-                                        : Type;
-
-                            return (
-                                <li key={item.id}>
-                                    <button
-                                        type="button"
-                                        className={styles.item}
-                                        aria-label={`Edit ${title} ${item.name}`}
-                                        aria-pressed={!view.creating && selected?.id === item.id}
-                                        onClick={() =>
-                                            navigate({
-                                                section: view.section,
-                                                id: item.id,
-                                                returnId: view.returnId
-                                            })
-                                        }
-                                    >
-                                        {color ? (
-                                            <span
-                                                className={styles.swatch}
-                                                style={{ backgroundColor: color }}
-                                            />
-                                        ) : (
-                                            <Icon icon={{ component: symbol, size: 16 }} />
-                                        )}
-                                        <span>
-                                            {item.name.slice(split + 1)}
-                                            <small>
-                                                {view.section === 'dimensions'
-                                                    ? ordered(document.dimensions[item.id].modes)
-                                                          .map((mode) => mode.name)
-                                                          .join(' · ')
-                                                    : split < 0
-                                                      ? entry.type
-                                                      : item.name.slice(0, split)}
-                                            </small>
-                                        </span>
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                    {items.length > 0 && matches.length === 0 && (
-                        <p className={styles.resolution}>No matching {view.section}.</p>
-                    )}
-                </aside>
-                <div className={styles.detail}>
-                    {view.section === 'dimensions' && returnId && byId[returnId] && (
-                        <button
-                            type="button"
-                            className={styles.back}
-                            onClick={() => navigate({ section: 'variables', id: returnId })}
-                        >
-                            <Icon icon={{ component: ChevronLeft, size: 16 }} />
-                            Back to {byId[returnId].name}
-                        </button>
-                    )}
-                    {view.creating && view.section === 'variables' && (
-                        <CreateVariable
-                            key={`create-${revision}`}
-                            onDirty={setDirty}
-                            onCancel={cancel}
-                            onCreated={(id) => show({ section: 'variables', id })}
-                        />
-                    )}
-                    {view.section === 'dimensions' && (dimension || view.creating) && (
-                        <DimensionEditor
-                            key={`${view.creating ? 'new' : dimension?.id}-${revision}`}
-                            dimension={view.creating ? undefined : dimension}
-                            onDirty={setDirty}
-                            onCancel={cancel}
-                            onSaved={dimensionSaved}
-                            onDeleted={keepFocus}
-                        />
-                    )}
-                    {!view.creating && variable && (
-                        <VariableEditor
-                            key={variable.id}
-                            variable={variable}
-                            variables={byId}
-                            uses={uses[variable.id] ?? 0}
-                            onManageDimension={editDimension}
-                            onDeleted={keepFocus}
-                        />
-                    )}
-                    {!view.creating && !selected && (
-                        <div className={styles.empty}>
-                            <h3>No {view.section} yet</h3>
-                            <p>
-                                {view.section === 'variables'
-                                    ? 'Create a named value to reuse across your designs. Modes are optional.'
-                                    : 'Add a dimension when you need different values for Theme, Brand or Density.'}
-                            </p>
+                                onChange={(event) => setQuery(event.target.value)}
+                            />
+                        </label>
+                        <span role="status" className={styles.resolution}>
+                            {query.trim() ? `${matches.length} of ${items.length}` : items.length}{' '}
+                            {items.length === 1 ? title : view.section}
+                        </span>
+                    </div>
+                )}
+                <div className={styles.compactPicker}>
+                    <select
+                        data-variable-picker
+                        aria-label={`Selected ${title}`}
+                        value={view.creating ? '' : (selected?.id ?? '')}
+                        onChange={(event) =>
+                            navigate({
+                                section: view.section,
+                                id: event.target.value,
+                                returnId: view.returnId
+                            })
+                        }
+                    >
+                        {(view.creating || !selected) && (
+                            <option value="">
+                                {view.creating ? `New ${title}` : `No ${view.section} yet`}
+                            </option>
+                        )}
+                        {selected && !matches.some((item) => item.id === selected.id) && (
+                            <option value={selected.id}>{selected.name} (current)</option>
+                        )}
+                        {matches.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.name}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+                {packageMode && (
+                    <Packages mode={packageMode} onClose={() => setPackageMode(undefined)} />
+                )}
+                {discarded && (
+                    <div className={styles.notice} role="status">
+                        <p>
+                            The {title} you were editing was deleted elsewhere, so your unsaved
+                            changes were discarded.
+                        </p>
+                        <div className={styles.actions}>
+                            <button type="button" onClick={() => setDiscarded(false)}>
+                                OK
+                            </button>
                         </div>
-                    )}
+                    </div>
+                )}
+                {pending && (
+                    <Dialog
+                        visible
+                        title="Discard unfinished changes?"
+                        description="You have unfinished changes. Keep editing or discard them to continue."
+                        onClose={() => setPending(undefined)}
+                        actions={
+                            <>
+                                <Button onClick={() => setPending(undefined)}>Keep editing</Button>
+                                <Button
+                                    kind="destructive"
+                                    onClick={() =>
+                                        pending === 'canvas' ? returnToCanvas() : show(pending)
+                                    }
+                                >
+                                    Discard changes
+                                </Button>
+                            </>
+                        }
+                    />
+                )}
+                <div
+                    className={styles.workspace}
+                    role="tabpanel"
+                    id={`${tabsId}-workspace`}
+                    aria-labelledby={`${tabsId}-${view.section}`}
+                >
+                    <aside
+                        className={styles.sidebar}
+                        aria-label={`${view.section === 'variables' ? 'Variable' : 'Dimension'} list`}
+                    >
+                        <p className={styles.listHeading}>
+                            {items.length} {items.length === 1 ? title : view.section}
+                        </p>
+                        <ul className={styles.itemList}>
+                            {matches.map((item) => {
+                                const entry = byId[item.id];
+                                const split = item.name.lastIndexOf('/');
+                                const color =
+                                    view.section === 'variables' && entry?.type === 'color'
+                                        ? entry.values.default
+                                        : undefined;
+                                const symbol =
+                                    view.section === 'dimensions'
+                                        ? Layers
+                                        : entry?.type === 'number'
+                                          ? Hash
+                                          : entry?.type === 'boolean'
+                                            ? ToggleLeft
+                                            : Type;
+
+                                return (
+                                    <li key={item.id}>
+                                        <button
+                                            type="button"
+                                            className={styles.item}
+                                            aria-label={`Edit ${title} ${item.name}`}
+                                            aria-pressed={
+                                                !view.creating && selected?.id === item.id
+                                            }
+                                            onClick={() =>
+                                                navigate({
+                                                    section: view.section,
+                                                    id: item.id,
+                                                    returnId: view.returnId
+                                                })
+                                            }
+                                        >
+                                            {color ? (
+                                                <span
+                                                    className={styles.swatch}
+                                                    style={{ backgroundColor: color }}
+                                                />
+                                            ) : (
+                                                <Icon icon={{ component: symbol, size: 16 }} />
+                                            )}
+                                            <span>
+                                                {item.name.slice(split + 1)}
+                                                <small>
+                                                    {view.section === 'dimensions'
+                                                        ? ordered(
+                                                              document.dimensions[item.id].modes
+                                                          )
+                                                              .map((mode) => mode.name)
+                                                              .join(' · ')
+                                                        : split < 0
+                                                          ? entry.type
+                                                          : item.name.slice(0, split)}
+                                                </small>
+                                            </span>
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                        {items.length > 0 && matches.length === 0 && (
+                            <p className={styles.resolution}>No matching {view.section}.</p>
+                        )}
+                    </aside>
+                    <div className={styles.detail}>
+                        {view.section === 'dimensions' && returnId && byId[returnId] && (
+                            <button
+                                type="button"
+                                className={styles.back}
+                                onClick={() => navigate({ section: 'variables', id: returnId })}
+                            >
+                                <Icon icon={{ component: ChevronLeft, size: 16 }} />
+                                Back to {byId[returnId].name}
+                            </button>
+                        )}
+                        {view.creating && view.section === 'variables' && (
+                            <CreateVariable
+                                key={`create-${revision}`}
+                                onDirty={setDirty}
+                                onCancel={cancel}
+                                onCreated={(id) => show({ section: 'variables', id })}
+                            />
+                        )}
+                        {view.section === 'dimensions' && (dimension || view.creating) && (
+                            <DimensionEditor
+                                key={`${view.creating ? 'new' : dimension?.id}-${revision}`}
+                                dimension={view.creating ? undefined : dimension}
+                                onDirty={setDirty}
+                                onCancel={cancel}
+                                onSaved={dimensionSaved}
+                                onDeleted={keepFocus}
+                            />
+                        )}
+                        {!view.creating && variable && (
+                            <VariableEditor
+                                key={variable.id}
+                                variable={variable}
+                                variables={byId}
+                                uses={uses[variable.id] ?? 0}
+                                onManageDimension={editDimension}
+                                onDeleted={keepFocus}
+                            />
+                        )}
+                        {!view.creating && !selected && (
+                            <div className={styles.empty}>
+                                <h3>No {view.section} yet</h3>
+                                <p>
+                                    {view.section === 'variables'
+                                        ? 'Create a named value to reuse across your designs. Modes are optional.'
+                                        : 'Add a dimension when you need different values for Theme, Brand or Density.'}
+                                </p>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
         </section>

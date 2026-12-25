@@ -16,9 +16,27 @@
 }
 
 .pageWorkspace {
-    background: var(--panel-content-background);
+    background: var(--documents-background);
     height: 100dvh;
     width: 100%;
+}
+
+.pageSurface {
+    background: var(--surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    margin: var(--panel-gap) var(--panel-gap) var(--panel-gap) var(--application-bar-space);
+    min-height: 0;
+    overflow: hidden;
+}
+
+@media (max-width: 600px) {
+    .pageSurface {
+        margin: var(--panel-gap);
+    }
 }
 
 .saveStatus {

@@ -23,6 +23,9 @@ const Documents = lazy(() =>
 const Variables = lazy(() =>
     import('../../pages/Variables').then((module) => ({ default: module.VariablesPage }))
 );
+const Data = lazy(() =>
+    import('../../pages/Data').then((module) => ({ default: module.DataPage }))
+);
 
 const Flow = lazy(() =>
     import(/* webpackChunkName: "flow" */ '../../pages/Flow').then((module) => ({
@@ -81,6 +84,7 @@ export const Shell: FC = () => {
                     {currentPage === 'designer' && <Designer />}
                     {currentPage === 'documents' && <Documents />}
                     {currentPage === 'variables' && <Variables />}
+                    {currentPage === 'data' && <Data />}
                     {currentPage === 'flow' && <Flow />}
                     {currentPage === 'prototype' && <Prototype />}
                     {(currentPage === 'account' || currentPage === 'login') && (
