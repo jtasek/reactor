@@ -125,9 +125,9 @@ export function VariableBindings({
                         />
                     )}
                     {!dimension && (
-                        <button type="button" onClick={() => onManageDimension()}>
+                        <Button className={styles.newDimension} onClick={() => onManageDimension()}>
                             New dimension…
-                        </button>
+                        </Button>
                     )}
                 </>
             )}

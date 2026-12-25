@@ -48,7 +48,10 @@
     min-width: 0;
 }
 
-.variables input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='color']),
+.variables
+    input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='color']):not(
+        .search
+    ),
 .variables select {
     background-color: var(--field-background);
     border: 1px solid var(--hairline-color);
@@ -74,7 +77,7 @@
     flex: none;
 }
 
-.variables button {
+.variables button:where(:not([data-kind])) {
     align-items: center;
     background-color: var(--field-background);
     border: 0;
@@ -99,7 +102,7 @@
     background-color: color-mix(in srgb, var(--selection-color) 20%, transparent);
 }
 
-.variables button:disabled {
+.variables button:where(:not([data-kind])):disabled {
     cursor: default;
     opacity: 0.5;
 }
@@ -152,10 +155,22 @@
 }
 
 .variables .search {
+    background-color: var(--field-background);
+    border: 1px solid var(--hairline-color);
     border-radius: var(--radius-full);
     flex: 1 1 180px;
+    height: var(--field-height);
     max-width: 320px;
     padding: 0 12px;
+}
+
+.visuallyHidden {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
 }
 
 .workspace {
@@ -234,6 +249,10 @@
     color: var(--text-color-hover);
     font-size: var(--font-size-title-3);
     margin-bottom: 6px;
+}
+
+.newDimension {
+    justify-self: start;
 }
 
 .row,
@@ -495,11 +514,11 @@
     width: 100%;
 }
 
-.variables button:hover:not(:disabled) {
+.variables button:where(:not([data-kind])):hover:not(:disabled) {
     background-color: var(--menu-hover);
 }
 
-.variables button:active:not(:disabled) {
+.variables button:where(:not([data-kind])):active:not(:disabled) {
     background-color: var(--menu-pressed);
 }
 

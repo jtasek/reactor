@@ -164,6 +164,9 @@ test('navigates the Variables sidebar with arrow keys like the Explorer', async 
     await page.goto('/variables');
     const workspace = page.getByRole('region', { name: 'Variables', exact: true });
     await workspace.getByLabel('Search variables').fill('palette/00');
+    await expect(workspace.getByRole('status').filter({ hasText: 'variables' })).toHaveText(
+        /^10 of \d+ variables$/
+    );
     const first = workspace.getByRole('button', { name: 'Edit variable palette/000', exact: true });
     const second = workspace.getByRole('button', {
         name: 'Edit variable palette/001',
