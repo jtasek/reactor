@@ -137,7 +137,7 @@ test('Documents header accommodates long document names and signed-out actions',
     await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
 });
 
-for (const path of ['/flow', '/prototype', '/variables', '/login']) {
+for (const path of ['/flow', '/prototype', '/variables', '/data', '/login']) {
     test(`${path} keeps its shared header readable`, async ({ page }) => {
         await openPage(page, path, false, true);
         for (const width of [701, 1024, 390]) {
@@ -157,7 +157,7 @@ function readSurface(control: Locator) {
     });
 }
 
-test('the rail lists the same pages in the same order on Canvas, Flow and Prototype', async ({
+test('the rail lists the same pages in the same order on Canvas, Flow, Prototype, Variables and Data', async ({
     page
 }) => {
     const pages = ['Documents', 'Canvas', 'Open flow', 'Open prototype'];
@@ -167,7 +167,9 @@ test('the rail lists the same pages in the same order on Canvas, Flow and Protot
     for (const [path, current] of [
         ['/', 'Canvas'],
         ['/flow', 'Open flow'],
-        ['/prototype', 'Open prototype']
+        ['/prototype', 'Open prototype'],
+        ['/variables', 'Variables'],
+        ['/data', 'Data']
     ]) {
         if (path !== '/') {
             await page.goto(path);
@@ -179,6 +181,7 @@ test('the rail lists the same pages in the same order on Canvas, Flow and Protot
             items.map((item) => item.getAttribute('aria-label'))
         );
         expect(names.slice(0, pages.length)).toEqual(pages);
+        expect(names.slice(-2)).toEqual(['Variables', 'Data']);
         await expect(rail.locator('[aria-current="page"]')).toHaveAccessibleName(current);
     }
 });
@@ -306,4 +309,20 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     const hovered = await readSurface(device);
     expect(hovered.backdropFilter).toBe('none');
     expect(hovered.backgroundColor).toMatch(OPAQUE_COLOR_PATTERN);
+
+    for (const [path, activeLink] of [
+        ['/variables', 'Variables'],
+        ['/data', 'Data']
+    ]) {
+        await page.goto(path);
+        const { nav, headerY } = await expectNavigationRail(activeLink);
+        expect(headerY).toBe(flowHeaderY);
+        await expectGlassAndSolid(
+            nav,
+            back,
+            header.getByRole('button', { name: 'Undo' }),
+            header.getByRole('button', { name: 'Redo' })
+        );
+        await expectDetachedHeader();
+    }
 });

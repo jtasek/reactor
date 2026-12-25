@@ -1,5 +1,6 @@
 import { ArrowLeft, Redo2, Undo2 } from 'lucide-react';
-import React, { type FC, type MouseEventHandler, type ReactNode } from 'react';
+import React, { useEffect, type FC, type MouseEventHandler, type ReactNode } from 'react';
+import { useEffects } from 'src/app/hooks';
 import { Icon } from 'src/ui/components/Icon';
 import styles from './styles.css';
 
@@ -91,3 +92,48 @@ export const PageBarHistory: FC<{
         </button>
     </div>
 );
+
+/** Binds Ctrl/⌘ Z and Shift+Z / Y to document undo/redo outside text fields on standalone pages. */
+export function usePageHistoryShortcuts(
+    documentId: string,
+    canUndo: boolean,
+    canRedo: boolean,
+    enabled = true
+) {
+    const effects = useEffects();
+
+    useEffect(() => {
+        if (!enabled) {
+            return;
+        }
+
+        const onKeyDown = (event: KeyboardEvent) => {
+            const target = event.target as HTMLElement | null;
+            if (
+                !(event.metaKey || event.ctrlKey) ||
+                event.altKey ||
+                target?.closest('input, textarea, select, [contenteditable="true"]')
+            ) {
+                return;
+            }
+
+            const key = event.key.toLowerCase();
+            if (key !== 'z' && key !== 'y') {
+                return;
+            }
+
+            const redo = key === 'y' || (key === 'z' && event.shiftKey);
+            event.preventDefault();
+
+            if (redo && canRedo) {
+                effects.collaboration.redo(documentId);
+            } else if (!redo && canUndo) {
+                effects.collaboration.undo(documentId);
+            }
+        };
+
+        window.addEventListener('keydown', onKeyDown);
+
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [enabled, canUndo, canRedo, effects, documentId]);
+}

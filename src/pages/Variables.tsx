@@ -1,6 +1,8 @@
 import React from 'react';
 import { useAppState } from 'src/app/hooks';
 import { isReadOnly } from 'src/app/documentAccess';
+import { ApplicationBar } from 'src/ui/components/ApplicationBar';
+import { APPLICATION_BAR_STYLE } from 'src/ui/components/PanelLayout/geometry';
 import { Variables } from 'src/ui/components/Variables/Variables';
 import { registerEditor } from './registerEditor';
 import { Viewer } from './Viewer';
@@ -20,7 +22,8 @@ export function VariablesPage() {
     }
 
     return (
-        <main>
+        <main style={APPLICATION_BAR_STYLE}>
+            <ApplicationBar page="variables" />
             <Variables fullPage />
         </main>
     );

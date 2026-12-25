@@ -20,6 +20,10 @@ export const showVariables: Action = ({ state }) => {
     state.currentPage = 'variables';
 };
 
+export const showData: Action = ({ state }) => {
+    state.currentPage = 'data';
+};
+
 export const showSharing: Action = ({ state }) => {
     state.currentPage = 'sharing';
 };
