@@ -73,6 +73,8 @@ const TABS = ['records', 'fields', 'rules'] as const;
 type Tab = (typeof TABS)[number];
 const TAB_NAMES: Record<Tab, string> = { records: 'Records', fields: 'Fields', rules: 'Rules' };
 
+export type DataViewMode = 'map' | 'split' | 'table';
+
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.5;
 const ZOOM_STEP = 0.1;
@@ -304,13 +306,36 @@ function DeleteConfirmation({
 }
 
 /** `page` lays the editor out for the Data page: a floating entity list, zoom in the corner. */
-export default function DataView({ page = false }: { page?: boolean }) {
+export default function DataView({
+    page = false,
+    viewMode = 'split',
+    onViewModeChange
+}: {
+    page?: boolean;
+    viewMode?: DataViewMode;
+    onViewModeChange?: (mode: DataViewMode) => void;
+}) {
     const documentId = useAppState((state) => state.currentDocumentId);
 
-    return <DataEditor key={documentId} page={page} />;
+    return (
+        <DataEditor
+            key={documentId}
+            page={page}
+            viewMode={viewMode}
+            onViewModeChange={onViewModeChange}
+        />
+    );
 }
 
-function DataEditor({ page }: { page: boolean }) {
+function DataEditor({
+    page,
+    viewMode,
+    onViewModeChange
+}: {
+    page: boolean;
+    viewMode: DataViewMode;
+    onViewModeChange?: (mode: DataViewMode) => void;
+}) {
     const [selectedId, setSelectedId] = useState('');
     const [deletion, setDeletion] = useState<DataEdit>();
     const data = useDataEditorSnapshot(selectedId, deletion);
@@ -318,6 +343,8 @@ function DataEditor({ page }: { page: boolean }) {
     return (
         <DataEditorContent
             page={page}
+            viewMode={viewMode}
+            onViewModeChange={onViewModeChange}
             data={data}
             selectedId={selectedId}
             setSelectedId={setSelectedId}
@@ -462,6 +489,8 @@ type DataEditorSnapshot = ReturnType<typeof useDataEditorSnapshot>;
 
 function DataEditorContent({
     page,
+    viewMode,
+    onViewModeChange,
     data,
     selectedId,
     setSelectedId,
@@ -469,6 +498,8 @@ function DataEditorContent({
     setDeletion
 }: {
     page: boolean;
+    viewMode: DataViewMode;
+    onViewModeChange?: (mode: DataViewMode) => void;
     data: DataEditorSnapshot;
     selectedId: string;
     setSelectedId: (id: string) => void;
@@ -476,7 +507,7 @@ function DataEditorContent({
     setDeletion: (deletion: DataEdit | undefined) => void;
 }) {
     const actions = useActions();
-    const [drawerClosed, setDrawerClosed] = useState(false);
+    const activeMode: DataViewMode = page ? viewMode : 'split';
     const [drawerHeight, setDrawerHeight] = useState(0);
     const drawer = useRef<HTMLDivElement>(null);
 
@@ -570,7 +601,7 @@ function DataEditorContent({
         requestAnimationFrame(focusEntityName);
     };
     const closeDrawer = () => {
-        setDrawerClosed(true);
+        onViewModeChange?.('map');
         const target =
             panel.current?.querySelector<HTMLElement>('nav [aria-current]') ??
             panel.current?.querySelector<HTMLElement>(
@@ -579,8 +610,8 @@ function DataEditorContent({
         target?.focus();
     };
     const choose = (id: string, open = true) => {
-        if (open) {
-            setDrawerClosed(false);
+        if (open && activeMode === 'map') {
+            onViewModeChange?.('split');
         }
         if (id !== entityId) {
             setSelectedField(undefined);
@@ -1219,7 +1250,9 @@ function DataEditorContent({
                                             className={styles.treeItem}
                                             data-explorer-row=""
                                             onClick={() => {
-                                                setDrawerClosed(false);
+                                                if (activeMode === 'map') {
+                                                    onViewModeChange?.('split');
+                                                }
                                                 setTab('rules');
                                             }}
                                         >
@@ -1235,7 +1268,7 @@ function DataEditorContent({
                 <div
                     className={styles.workArea}
                     data-empty={data.entities.length === 0 || undefined}
-                    data-closed={(drawerClosed && data.entities.length > 0) || undefined}
+                    data-mode={page && data.entities.length > 0 ? activeMode : undefined}
                 >
                     {!page && data.entities.length > 0 && (
                         <div className={styles.commandBar}>
@@ -1287,7 +1320,7 @@ function DataEditorContent({
                             )}
                         </div>
                     )}
-                    {data.entities.length > 0 && (
+                    {data.entities.length > 0 && activeMode !== 'table' && (
                         <DataMap
                             ref={map}
                             scale={scale}
@@ -1407,7 +1440,7 @@ function DataEditorContent({
                                             </button>
                                         ))}
                                     </div>
-                                    {page && (
+                                    {page && activeMode === 'split' && (
                                         <CloseButton
                                             label={`Close ${data.entity.name}`}
                                             className={styles.closeDrawer}
@@ -1452,7 +1485,7 @@ function DataEditorContent({
                     </div>
                 </div>
             </section>
-            {page && data.entities.length > 0 && (
+            {page && data.entities.length > 0 && activeMode !== 'table' && (
                 <div
                     className={styles.mapZoom}
                     style={
