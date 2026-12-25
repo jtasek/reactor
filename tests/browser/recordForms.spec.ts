@@ -244,3 +244,61 @@ test('refuses a record that breaks a rule and shows each message where it belong
         'Ada (inactive)'
     );
 });
+
+test('updates a record field from a control action on the detail screen and resets it', async ({
+    page
+}) => {
+    const preview = await openFormPlayer(page, (document) => {
+        const template = document.shapes.name;
+        if (template.type !== 'instance') {
+            throw new Error('Expected instance');
+        }
+        document.shapes.promote = {
+            ...structuredClone(template),
+            id: 'promote',
+            name: 'Promote',
+            order: 'a6',
+            parentFrameId: 'details',
+            position: { x: 424, y: 180 },
+            dataList: undefined,
+            overrides: { label: 'Promote' },
+            interactions: {
+                activate: {
+                    type: 'recordField',
+                    change: 'set',
+                    entityId: 'customers',
+                    fieldId: 'name',
+                    value: 'VIP Ada'
+                }
+            }
+        };
+        document.shapes.resetName = {
+            ...structuredClone(template),
+            id: 'resetName',
+            name: 'Reset name',
+            order: 'a7',
+            parentFrameId: 'details',
+            position: { x: 424, y: 240 },
+            dataList: undefined,
+            overrides: { label: 'Reset name' },
+            interactions: {
+                activate: {
+                    type: 'recordField',
+                    change: 'reset',
+                    entityId: 'customers',
+                    fieldId: 'name'
+                }
+            }
+        };
+        document.shapesIds.push('promote', 'resetName');
+    });
+
+    await preview.getByRole('button', { name: 'Ada', exact: true }).click();
+    await expect(preview.getByRole('textbox', { name: 'Ada', exact: true })).toHaveValue('Ada');
+    await preview.getByRole('button', { name: 'Promote', exact: true }).click();
+    await expect(preview.getByRole('textbox', { name: 'VIP Ada', exact: true })).toHaveValue(
+        'VIP Ada'
+    );
+    await preview.getByRole('button', { name: 'Reset name', exact: true }).click();
+    await expect(preview.getByRole('textbox', { name: 'Ada', exact: true })).toHaveValue('Ada');
+});

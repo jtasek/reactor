@@ -5,6 +5,8 @@ import { useEffects, useCurrentDocument } from 'src/app/hooks';
 import { dataFields } from 'src/app/data';
 import { projectPreview } from 'src/preview/project';
 import {
+    actionableRecordChange,
+    applyRecordFieldAction,
     hasRecordDetails,
     sessionDocument,
     saveRecord,
@@ -52,12 +54,15 @@ export default function InteractivePreview({
         documentId: document.id,
         records: {}
     }));
+    const recordsRef = useRef(records);
+    recordsRef.current = records;
     const [activeRecord, setActiveRecord] = useState<{ id: string; entityId: string }>();
     const [editing, setEditing] = useState(false);
     useEffect(() => {
         setRecords({ documentId: document.id, records: {} });
         setActiveRecord(undefined);
         setEditing(false);
+        setActionProblem(null);
     }, [document.id]);
     const diagnosticId = useId();
     const prepare = useMemo(() => createPreviewResources(assets), [assets]);
@@ -77,6 +82,7 @@ export default function InteractivePreview({
     const [origin, setOrigin] = useState<string | null>(null);
     const [availability, setAvailability] = useState('Loading prototype…');
     const [runtimeProblem, setProblem] = useState<string | null>(null);
+    const [actionProblem, setActionProblem] = useState<string | null>(null);
     const [preparing, setPreparing] = useState(false);
     /** Edit record shows only for drawings with a selected-record binding. */
     const [recordDetails, setRecordDetails] = useState(false);
@@ -230,8 +236,37 @@ export default function InteractivePreview({
         setCurrentScreen(undefined);
         setActiveRecord(undefined);
         setEditing(false);
+        setActionProblem(null);
         channel.port1.onmessage = (event) => {
+            if (event.data?.type === 'record-action') {
+                const verified = actionableRecordChange(
+                    latest.current,
+                    event.data.screenId,
+                    event.data.record,
+                    event.data.action
+                );
+                if (!verified) {
+                    return;
+                }
+                const result = applyRecordFieldAction(
+                    documentRef.current,
+                    recordsRef.current,
+                    verified.record.id,
+                    verified.action
+                );
+                const firstProblem = Object.values(result.problems)[0];
+                if (firstProblem) {
+                    setActionProblem(firstProblem);
+
+                    return;
+                }
+                setActionProblem(null);
+                setRecords(result.session);
+
+                return;
+            }
             if (event.data?.type === 'current-screen') {
+                setActionProblem(null);
                 const record = shownRecord(latest.current, event.data.screenId, event.data.record);
                 setActiveRecord((previous) =>
                     previous?.id === record?.id && previous?.entityId === record?.entityId
@@ -432,6 +467,7 @@ export default function InteractivePreview({
                                 entityId: record.entityId
                             });
                         }
+                        setActionProblem(null);
                         setRecords(result.session);
 
                         return {};
@@ -456,6 +492,7 @@ export default function InteractivePreview({
                     )}
                 </div>
             )}
+            {!problem && actionProblem && <p role="status">{actionProblem}</p>}
             {!problem && projection.warnings.length > 0 && (
                 <div role="status">
                     <strong>Prototype needs attention</strong>

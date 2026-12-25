@@ -693,6 +693,8 @@ export function readInteractions(value: unknown): import('../types').Interaction
         instanceId,
         variantId,
         stateId,
+        entityId,
+        fieldId,
         value: stateValue
     } = record(activate ?? {});
     if (
@@ -704,7 +706,8 @@ export function readInteractions(value: unknown): import('../types').Interaction
                 'toggleVisibility',
                 'state',
                 'toggleState',
-                'setState'
+                'setState',
+                'recordField'
             ].includes(type as string))
     ) {
         throw new Error('Invalid interactions');
@@ -741,6 +744,32 @@ export function readInteractions(value: unknown): import('../types').Interaction
         }
 
         return { activate: { type, change, stateId: id(stateId) } };
+    }
+    if (type === 'recordField') {
+        const change = record(activate).change;
+        if (change === 'set') {
+            return {
+                activate: {
+                    type,
+                    change,
+                    entityId: id(entityId),
+                    fieldId: id(fieldId),
+                    value: stateValue === null ? null : readStateValue(stateValue)
+                }
+            };
+        }
+        if (change !== 'toggle' && change !== 'reset') {
+            throw new Error('Invalid record field action');
+        }
+
+        return {
+            activate: {
+                type,
+                change,
+                entityId: id(entityId),
+                fieldId: id(fieldId)
+            }
+        };
     }
 
     return activate === undefined

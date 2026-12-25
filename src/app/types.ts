@@ -4,7 +4,7 @@ import type { AccessibilityRules } from '../preview/accessibilityRules';
 import type { ErrorReportConfiguration } from './services/errorReport';
 import type { ContainerStates } from './containerState';
 import type { projectScreenViews } from './screenProjection';
-import type { DataEntity, DataField, DataRecord, DataRule } from './dataTypes';
+import type { DataEntity, DataField, DataRecord, DataRule, DataValue } from './dataTypes';
 import type { EditorSession } from './session';
 import type { Condition } from '../shared/conditions';
 import type { FrameLayout } from './frameLayout';
@@ -355,11 +355,34 @@ export type PrototypeValue =
     | { id: string; name: string; type: 'text'; initial: string }
     | { id: string; name: string; type: 'number'; initial: number };
 
+/**
+ * Changes a field of the player's current record in session memory: `set` to a value of its
+ * type, `toggle` a yes/no field, or `reset` back to the authored value.
+ */
+export type RecordFieldAction =
+    | {
+          type: 'recordField';
+          change: 'set';
+          entityId: string;
+          fieldId: string;
+          value: DataValue;
+          screenId?: never;
+      }
+    | {
+          type: 'recordField';
+          change: 'toggle' | 'reset';
+          entityId: string;
+          fieldId: string;
+          value?: never;
+          screenId?: never;
+      };
+
 export type ActivationAction =
     | NavigateAction
     | ChangeVariantAction
     | ToggleVisibilityAction
-    | StateAction;
+    | StateAction
+    | RecordFieldAction;
 
 export interface InteractionSettings {
     activate?: ActivationAction | null;

@@ -1,6 +1,10 @@
 import type { Document } from '../app/types';
 import type { DataField, DataRecord, DataValue } from '../app/dataTypes';
-import type { PreviewDrawing, PreviewNode } from '../shared/previewProtocol';
+import type {
+    PreviewDrawing,
+    PreviewNode,
+    PreviewRecordFieldChange
+} from '../shared/previewProtocol';
 import { breaksRule, dataFields, dataValueProblem, ruleTarget, runnableRules } from '../app/data';
 
 /** Lives in one mounted player only. Never enters the document, undo or collaboration. */
@@ -186,4 +190,122 @@ export function saveRecord(
         },
         problems
     };
+}
+
+const draftText = (value: DataValue | undefined) =>
+    value === null || value === undefined ? '' : String(value);
+
+/**
+ * Applies a single record-field action (`set`, `toggle`, or `reset`) to `recordId` in local
+ * session memory, checking the field type and every entity rule atomically via `saveRecord`.
+ */
+export function applyRecordFieldAction(
+    document: Document,
+    session: RecordSession,
+    recordId: string,
+    action: PreviewRecordFieldChange
+): { session: RecordSession; problems: Record<string, string> } {
+    const current = sessionDocument(document, session).dataRecords[recordId];
+    if (
+        !current ||
+        current.entityId !== action.entityId ||
+        !document.dataEntities[action.entityId]
+    ) {
+        return { session, problems: { record: 'This record is no longer available.' } };
+    }
+    const field = document.dataFields[action.fieldId];
+    if (!field || field.entityId !== action.entityId) {
+        return { session, problems: { record: 'This field is no longer available.' } };
+    }
+    if (action.change === 'toggle' && field.type !== 'boolean') {
+        return {
+            session,
+            problems: {
+                record: `Only a yes/no field can be switched; ${field.name} holds ${field.type}.`
+            }
+        };
+    }
+
+    const authored = document.dataRecords[recordId]?.values[field.id] ?? null;
+    const nextValue: DataValue =
+        action.change === 'set'
+            ? action.value
+            : action.change === 'toggle'
+              ? current.values[field.id] !== true
+              : authored;
+
+    const draft = Object.fromEntries(
+        dataFields(document, action.entityId).map((item) => [
+            item.id,
+            draftText(item.id === field.id ? nextValue : current.values[item.id])
+        ])
+    );
+
+    return saveRecord(document, session, recordId, draft);
+}
+
+const sameRecordAction = (
+    authored: PreviewRecordFieldChange,
+    incoming: Record<string, unknown>
+): boolean => {
+    if (
+        authored.entityId !== incoming.entityId ||
+        authored.fieldId !== incoming.fieldId ||
+        authored.change !== incoming.change
+    ) {
+        return false;
+    }
+    if (authored.change === 'set') {
+        return authored.value === incoming.value;
+    }
+
+    return true;
+};
+
+/**
+ * Verifies an untrusted runtime `record-action` message against the host's projected drawing,
+ * returning the trusted target record and authored `PreviewRecordFieldChange` if allowed.
+ */
+export function actionableRecordChange(
+    drawing: PreviewDrawing | null,
+    screenId: unknown,
+    record: unknown,
+    action: unknown
+): { record: { id: string; entityId: string }; action: PreviewRecordFieldChange } | undefined {
+    if (!record || typeof record !== 'object' || !action || typeof action !== 'object') {
+        return undefined;
+    }
+    const { id, entityId } = record as Record<string, unknown>;
+    if (typeof id !== 'string' || typeof entityId !== 'string') {
+        return undefined;
+    }
+    const incoming = action as Record<string, unknown>;
+    const screen = drawing?.screens.find((item) => item.id === screenId);
+    if (!screen) {
+        return undefined;
+    }
+    const detail = shownRecord(drawing, screenId, record);
+    let matched: PreviewRecordFieldChange | undefined;
+    const matchesControl = (item: PreviewNode): boolean => {
+        const candidate = item.control?.changeRecordField;
+        if (
+            !candidate ||
+            candidate.entityId !== entityId ||
+            !sameRecordAction(candidate, incoming)
+        ) {
+            return false;
+        }
+        const allowed = candidate.recordId ? candidate.recordId === id : Boolean(detail);
+        if (allowed) {
+            matched = candidate;
+        }
+
+        return allowed;
+    };
+    screen.nodes.some((node) => someNode(node, matchesControl));
+    if (!matched) {
+        return undefined;
+    }
+
+    return { record: { id, entityId }, action: matched };
 }

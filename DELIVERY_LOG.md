@@ -1277,6 +1277,24 @@ counts `reactor_feedback_total`. `GET /metrics/feedback` lists the newest 200 wi
 email address. The Privacy policy says what is kept. Signed-out people have no button. Covered by
 `tests/server/feedback.test.ts` and `tests/browser/feedback.spec.ts`.
 
+## Record-field actions
+
+_Recorded 2026-12-25._
+
+Controls can now run `set`, `toggle` (boolean fields) and `reset` actions on a field of the
+player's current record, extending the shared `ActivationAction` vocabulary (`type: 'recordField'`,
+`src/app/types.ts`, `src/app/prototypeState.ts`, `src/app/interactionEdits.ts`,
+`src/app/services/documentStorage.ts`). Inspector exposes a **Change record** action kind in
+`ComponentInteractions` with entity/field pickers and inline value editors (`src/app/roleHooks.ts`).
+Preview projection (`src/preview/project.ts`, `src/preview/dataLists.ts`,
+`src/shared/previewProtocol.ts`) keeps Protocol v3 compatibility via optional
+`control.changeRecordField`, attaching each repeated list row's `recordId` automatically while
+detail-screen controls target the currently selected record at runtime (`src/preview/runtime.ts`).
+`InteractivePreview` applies actions through `applyRecordFieldAction` (`src/preview/recordForms.ts`),
+enforcing all field types and entity `dataRules` atomically inside the player's local
+`RecordSession` without mutating authored document data. Covered by
+`tests/recordFieldActions.test.ts` and `tests/browser/recordForms.spec.ts`.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._
