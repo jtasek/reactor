@@ -496,3 +496,50 @@ test('the Data explorer uses an Entities header with + button and arrow-key navi
     await search.fill('');
     await expect(titleField).toBeVisible();
 });
+
+test('the Data page switches between Map, Split and Table view modes', async ({ page }) => {
+    await page.goto('/data');
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
+    await addDataEntity(panel, 'Companies');
+    await addDataEntity(panel, 'Customers');
+
+    const modes = page.getByRole('group', { name: 'View mode', exact: true });
+    const mapButton = modes.getByRole('button', { name: 'Map', exact: true });
+    const splitButton = modes.getByRole('button', { name: 'Split', exact: true });
+    const tableButton = modes.getByRole('button', { name: 'Table', exact: true });
+    const map = panel.getByRole('group', { name: 'Data model map' });
+    const zoom = page.getByRole('group', { name: 'Map zoom' });
+    const tabs = panel.getByRole('tablist');
+
+    await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(map).toBeVisible();
+    await expect(tabs).toBeVisible();
+
+    await tableButton.click();
+    await expect(tableButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(map).toHaveCount(0);
+    await expect(zoom).toHaveCount(0);
+    await expect(tabs).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Close Customers', exact: true })).toHaveCount(
+        0
+    );
+
+    // Switching entities in Table mode stays in Table mode.
+    await panel
+        .getByRole('navigation', { name: 'Entities', exact: true })
+        .getByRole('button', { name: /^Companies/ })
+        .click();
+    await expect(tableButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(map).toHaveCount(0);
+
+    await mapButton.click();
+    await expect(mapButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(map).toBeVisible();
+    await expect(zoom).toBeVisible();
+    await expect(tabs).toBeHidden();
+
+    await splitButton.click();
+    await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(map).toBeVisible();
+    await expect(tabs).toBeVisible();
+});

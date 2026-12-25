@@ -16,3 +16,53 @@
     flex: 1;
     min-height: 0;
 }
+
+.viewModes {
+    composes: glass from global;
+    border-radius: var(--radius-full);
+    box-shadow: var(--shadow-sm);
+    display: inline-flex;
+    padding: 2px;
+}
+
+.viewModes button {
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-full);
+    color: var(--text-secondary-color);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--font-size-callout);
+    font-weight: var(--font-weight-medium);
+    min-height: 28px;
+    padding: 0 10px;
+}
+
+.viewModes button:hover:not([aria-pressed='true']) {
+    background: var(--control-hover-background);
+    color: var(--text-color);
+}
+
+.viewModes button[aria-pressed='true'] {
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+    color: var(--text-color);
+    font-weight: var(--font-weight-semibold);
+}
+
+.viewModes button:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 1px;
+}
+
+@media (max-width: 639px) {
+    .viewModes {
+        display: none;
+    }
+}
+
+@media (pointer: coarse) {
+    .viewModes button {
+        min-height: 40px;
+    }
+}
