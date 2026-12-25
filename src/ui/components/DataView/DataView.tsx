@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import {
     Check,
     ChevronDown,
@@ -30,6 +30,7 @@ import {
 import { DataRules } from './DataRules';
 import { DataMap, layoutEntities, type MapEntity } from './DataMap';
 import { TypeIcon } from './TypeIcon';
+import { CloseButton } from '../Controls';
 import { ZoomControl } from '../ZoomControl';
 import { conditionFields } from 'src/app/expressions';
 import { listsUsing } from 'src/app/dataLists';
@@ -465,6 +466,20 @@ function DataEditorContent({
     setDeletion: (deletion: DataEdit | undefined) => void;
 }) {
     const actions = useActions();
+    const [drawerClosed, setDrawerClosed] = useState(false);
+    const drawer = useRef<HTMLDivElement>(null);
+    const [drawerHeight, setDrawerHeight] = useState(0);
+    useEffect(() => {
+        const element = drawer.current;
+        if (!page || !element) {
+            return;
+        }
+        // The zoom control is fixed to the window, so it is lifted to the map's own corner.
+        const observer = new ResizeObserver(() => setDrawerHeight(element.offsetHeight));
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, [page]);
     const [name, setName] = useState('');
     const [fieldName, setFieldName] = useState('');
     const [type, setType] = useState<DataType>('text');
@@ -521,7 +536,10 @@ function DataEditorContent({
         );
 
     const entity = data.entity;
-    const choose = (id: string) => {
+    const choose = (id: string, dragged = false) => {
+        if (!dragged) {
+            setDrawerClosed(false);
+        }
         if (id !== entityId) {
             setSelectedField(undefined);
         }
@@ -981,197 +999,239 @@ function DataEditorContent({
     );
 
     return (
-        <section
-            ref={panel}
-            className={styles.dataView}
-            data-page={page || undefined}
-            aria-label="Data"
-        >
-            <nav className={styles.tree} aria-label="Entities">
-                <form
-                    className={styles.newEntity}
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        const typed = name.trim();
-                        const result = edit({
-                            kind: 'addEntity',
-                            name: typed || unusedEntityName(data.entities)
-                        });
-                        if (result.applied) {
-                            setSelectedId(result.id!);
-                            setSelectedField(undefined);
-                            setName('');
-                            setFilter('');
-                            setTab('fields');
-                            if (!typed) {
-                                requestAnimationFrame(() =>
-                                    panel.current
-                                        ?.querySelector<HTMLInputElement>(
-                                            'input[aria-label="Entity name"]'
-                                        )
-                                        ?.select()
-                                );
+        <>
+            <section
+                ref={panel}
+                className={styles.dataView}
+                data-page={page || undefined}
+                aria-label="Data"
+            >
+                <nav className={styles.tree} aria-label="Entities">
+                    <form
+                        className={styles.newEntity}
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            const typed = name.trim();
+                            const result = edit({
+                                kind: 'addEntity',
+                                name: typed || unusedEntityName(data.entities)
+                            });
+                            if (result.applied) {
+                                choose(result.id!);
+                                setSelectedField(undefined);
+                                setName('');
+                                setFilter('');
+                                setTab('fields');
+                                if (!typed) {
+                                    requestAnimationFrame(() =>
+                                        panel.current
+                                            ?.querySelector<HTMLInputElement>(
+                                                'input[aria-label="Entity name"]'
+                                            )
+                                            ?.select()
+                                    );
+                                }
                             }
-                        }
-                    }}
-                >
-                    <input
-                        ref={newEntity}
-                        aria-label="New entity"
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                        disabled={data.disabled}
-                        placeholder="New entity"
-                    />
-                    <button
-                        className={styles.primary}
-                        aria-label="Add entity"
-                        title="Add entity"
-                        disabled={data.disabled}
+                        }}
                     >
-                        <Plus aria-hidden size={16} />
-                        Add
-                    </button>
-                </form>
-                {data.entities.length > 0 && (
-                    <input
-                        type="search"
-                        aria-label="Filter entities and fields"
-                        placeholder="Filter"
-                        value={filter}
-                        onChange={(event) => setFilter(event.target.value)}
-                    />
-                )}
-                <p className={styles.listHeading}>
-                    Entities <span>{data.entities.length}</span>
-                </p>
-                <ul className={styles.treeList}>
-                    {shownEntities.map(({ entity, fields }) => {
-                        const open =
-                            Boolean(query) || (expanded[entity.id] ?? entity.id === entityId);
-                        const current = entity.id === entityId;
-
-                        return (
-                            <li key={entity.id}>
-                                <div className={styles.treeRow} data-current={current || undefined}>
-                                    <button
-                                        type="button"
-                                        className={styles.twisty}
-                                        aria-label={`${open ? 'Hide' : 'Show'} fields of ${entity.name}`}
-                                        aria-expanded={open}
-                                        onClick={() =>
-                                            setExpanded({ ...expanded, [entity.id]: !open })
-                                        }
-                                    >
-                                        {open ? (
-                                            <ChevronDown aria-hidden size={12} />
-                                        ) : (
-                                            <ChevronRight aria-hidden size={12} />
-                                        )}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className={styles.treeItem}
-                                        aria-current={current || undefined}
-                                        onClick={() => choose(entity.id)}
-                                    >
-                                        <Table2 aria-hidden size={14} />
-                                        <span>{entity.name}</span>
-                                        <small>{entity.records}</small>
-                                    </button>
-                                </div>
-                                {open && (
-                                    <ul className={styles.treeList}>
-                                        {fields.map((field) => (
-                                            <li key={field.id}>
-                                                <button
-                                                    type="button"
-                                                    className={styles.treeField}
-                                                    aria-pressed={
-                                                        current && field.id === selectedField
-                                                    }
-                                                    onClick={() => selectField(entity.id, field.id)}
-                                                >
-                                                    <TypeIcon type={field.type} />
-                                                    <span>
-                                                        {field.name}
-                                                        {field.required && (
-                                                            <span className={styles.required}>
-                                                                {' *'}
-                                                            </span>
-                                                        )}
-                                                    </span>
-                                                    {current && data.fieldProblems[field.id] ? (
-                                                        <small data-problem>
-                                                            ⚠ {data.fieldProblems[field.id]}
-                                                        </small>
-                                                    ) : (
-                                                        field.id === entity.labelFieldId && (
-                                                            <small>names</small>
-                                                        )
-                                                    )}
-                                                </button>
-                                            </li>
-                                        ))}
-                                        {!query && (
-                                            <li>
-                                                <button
-                                                    type="button"
-                                                    className={styles.treeField}
-                                                    aria-label={`Add field to ${entity.name}`}
-                                                    disabled={data.disabled}
-                                                    onClick={() => addFieldTo(entity.id)}
-                                                >
-                                                    <Plus aria-hidden size={12} />
-                                                    <span className={styles.muted}>Add field</span>
-                                                </button>
-                                            </li>
-                                        )}
-                                    </ul>
-                                )}
-                            </li>
-                        );
-                    })}
-                </ul>
-                {data.entity && data.rules.length > 0 && (
-                    <>
-                        <p className={styles.listHeading}>
-                            Rules <span>{data.rules.length}</span>
-                        </p>
-                        <ul className={styles.treeList}>
-                            {data.rules.map((rule) => (
-                                <li key={rule.id}>
-                                    <button
-                                        type="button"
-                                        className={styles.treeItem}
-                                        onClick={() => setTab('rules')}
-                                    >
-                                        <Check aria-hidden size={14} />
-                                        <span>{rule.message}</span>
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    </>
-                )}
-            </nav>
-            <div className={styles.workArea} data-empty={data.entities.length === 0 || undefined}>
-                {page && data.entities.length > 0 && (
-                    <div className={styles.mapZoom}>
-                        <ZoomControl
-                            label="Map zoom"
-                            scale={scale}
-                            min={MIN_ZOOM}
-                            max={MAX_ZOOM}
-                            presets={ZOOM_PRESETS}
-                            onZoomIn={() => zoom(scale + ZOOM_STEP)}
-                            onZoomOut={() => zoom(scale - ZOOM_STEP)}
-                            onChange={zoom}
-                            onFit={fit}
+                        <input
+                            ref={newEntity}
+                            aria-label="New entity"
+                            value={name}
+                            onChange={(event) => setName(event.target.value)}
+                            disabled={data.disabled}
+                            placeholder="New entity"
+                        />
+                        <button
+                            className={styles.primary}
+                            aria-label="Add entity"
+                            title="Add entity"
+                            disabled={data.disabled}
                         >
+                            <Plus aria-hidden size={16} />
+                            Add
+                        </button>
+                    </form>
+                    {data.entities.length > 0 && (
+                        <input
+                            type="search"
+                            aria-label="Filter entities and fields"
+                            placeholder="Filter"
+                            value={filter}
+                            onChange={(event) => setFilter(event.target.value)}
+                        />
+                    )}
+                    <p className={styles.listHeading}>
+                        Entities <span>{data.entities.length}</span>
+                    </p>
+                    <ul className={styles.treeList}>
+                        {shownEntities.map(({ entity, fields }) => {
+                            const open =
+                                Boolean(query) || (expanded[entity.id] ?? entity.id === entityId);
+                            const current = entity.id === entityId;
+
+                            return (
+                                <li key={entity.id}>
+                                    <div
+                                        className={styles.treeRow}
+                                        data-current={current || undefined}
+                                    >
+                                        <button
+                                            type="button"
+                                            className={styles.twisty}
+                                            aria-label={`${open ? 'Hide' : 'Show'} fields of ${entity.name}`}
+                                            aria-expanded={open}
+                                            onClick={() =>
+                                                setExpanded({ ...expanded, [entity.id]: !open })
+                                            }
+                                        >
+                                            {open ? (
+                                                <ChevronDown aria-hidden size={12} />
+                                            ) : (
+                                                <ChevronRight aria-hidden size={12} />
+                                            )}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={styles.treeItem}
+                                            aria-current={current || undefined}
+                                            onClick={() => choose(entity.id)}
+                                        >
+                                            <Table2 aria-hidden size={14} />
+                                            <span>{entity.name}</span>
+                                            <small>{entity.records}</small>
+                                        </button>
+                                    </div>
+                                    {open && (
+                                        <ul className={styles.treeList}>
+                                            {fields.map((field) => (
+                                                <li key={field.id}>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.treeField}
+                                                        aria-pressed={
+                                                            current && field.id === selectedField
+                                                        }
+                                                        onClick={() =>
+                                                            selectField(entity.id, field.id)
+                                                        }
+                                                    >
+                                                        <TypeIcon type={field.type} />
+                                                        <span>
+                                                            {field.name}
+                                                            {field.required && (
+                                                                <span className={styles.required}>
+                                                                    {' *'}
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                        {current && data.fieldProblems[field.id] ? (
+                                                            <small data-problem>
+                                                                ⚠ {data.fieldProblems[field.id]}
+                                                            </small>
+                                                        ) : (
+                                                            field.id === entity.labelFieldId && (
+                                                                <small>names</small>
+                                                            )
+                                                        )}
+                                                    </button>
+                                                </li>
+                                            ))}
+                                            {!query && (
+                                                <li>
+                                                    <button
+                                                        type="button"
+                                                        className={styles.treeField}
+                                                        aria-label={`Add field to ${entity.name}`}
+                                                        disabled={data.disabled}
+                                                        onClick={() => addFieldTo(entity.id)}
+                                                    >
+                                                        <Plus aria-hidden size={12} />
+                                                        <span className={styles.muted}>
+                                                            Add field
+                                                        </span>
+                                                    </button>
+                                                </li>
+                                            )}
+                                        </ul>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    {data.entity && data.rules.length > 0 && (
+                        <>
+                            <p className={styles.listHeading}>
+                                Rules <span>{data.rules.length}</span>
+                            </p>
+                            <ul className={styles.treeList}>
+                                {data.rules.map((rule) => (
+                                    <li key={rule.id}>
+                                        <button
+                                            type="button"
+                                            className={styles.treeItem}
+                                            onClick={() => {
+                                                setDrawerClosed(false);
+                                                setTab('rules');
+                                            }}
+                                        >
+                                            <Check aria-hidden size={14} />
+                                            <span>{rule.message}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </>
+                    )}
+                </nav>
+                <div
+                    className={styles.workArea}
+                    data-empty={data.entities.length === 0 || undefined}
+                    data-closed={(drawerClosed && data.entities.length > 0) || undefined}
+                >
+                    {!page && data.entities.length > 0 && (
+                        <div className={styles.commandBar}>
+                            <b>Data model</b>
+                            <span className={styles.muted}>
+                                {data.entities.length}{' '}
+                                {data.entities.length === 1 ? 'entity' : 'entities'} · {references}{' '}
+                                {references === 1 ? 'reference' : 'references'}
+                            </span>
+                            {
+                                <span className={styles.zoom} role="group" aria-label="Map zoom">
+                                    <button
+                                        type="button"
+                                        aria-label="Zoom out"
+                                        disabled={scale <= MIN_ZOOM}
+                                        onClick={() => zoom(scale - ZOOM_STEP)}
+                                    >
+                                        <Minus aria-hidden size={14} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-label="Actual size"
+                                        title="Actual size"
+                                        onClick={() => zoom(1)}
+                                    >
+                                        {Math.round(scale * 100)}%
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-label="Zoom in"
+                                        disabled={scale >= MAX_ZOOM}
+                                        onClick={() => zoom(scale + ZOOM_STEP)}
+                                    >
+                                        <Plus aria-hidden size={14} />
+                                    </button>
+                                    <button type="button" onClick={fit}>
+                                        Fit
+                                    </button>
+                                </span>
+                            }
                             {placed && (
                                 <button
                                     type="button"
+                                    className={styles.plain}
                                     disabled={data.disabled}
                                     title="Let the map place every entity again"
                                     onClick={() => edit({ kind: 'arrangeEntities' })}
@@ -1179,52 +1239,208 @@ function DataEditorContent({
                                     Auto layout
                                 </button>
                             )}
-                        </ZoomControl>
+                        </div>
+                    )}
+                    {data.entities.length > 0 && (
+                        <DataMap
+                            ref={map}
+                            scale={scale}
+                            disabled={data.disabled}
+                            move={(id, position) => edit({ kind: 'moveEntity', id, position })}
+                            entities={data.model}
+                            selectedEntityId={entityId}
+                            selectedFieldId={selectedField}
+                            problems={data.fieldProblems}
+                            selectEntity={choose}
+                            selectField={selectField}
+                            addField={addFieldTo}
+                        />
+                    )}
+                    <div ref={drawer} className={styles.drawer}>
+                        {!data.entity ? (
+                            <div className={styles.emptyState}>
+                                {notices}
+                                <h3>No entities yet.</h3>
+                                <p>
+                                    An entity is a kind of thing your prototype shows, like
+                                    Customers or Orders. Use Add at the top left to create one, then
+                                    define its fields and sample records.
+                                </p>
+                                <p>
+                                    To repeat a component over records, select an instance and use
+                                    Inspector → Repeat with data.
+                                </p>
+                            </div>
+                        ) : (
+                            <>
+                                <div ref={header} className={styles.drawerHeader}>
+                                    <ValueEditor
+                                        key={data.entity.id}
+                                        variant="title"
+                                        label="Entity name"
+                                        value={data.entity.name}
+                                        disabled={data.disabled}
+                                        save={(name) =>
+                                            edit({
+                                                kind: 'renameEntity',
+                                                id: data.entity!.id,
+                                                name: String(name)
+                                            })
+                                        }
+                                    />
+                                    <button
+                                        type="button"
+                                        className={styles.iconButton}
+                                        aria-label="Rename entity"
+                                        title="Rename entity"
+                                        disabled={data.disabled}
+                                        onClick={() => {
+                                            const input =
+                                                header.current?.querySelector<HTMLInputElement>(
+                                                    'input[aria-label="Entity name"]'
+                                                );
+                                            input?.focus();
+                                            input?.select();
+                                        }}
+                                    >
+                                        <Pencil aria-hidden size={15} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={styles.iconButton}
+                                        aria-label="Delete entity…"
+                                        title="Delete entity…"
+                                        disabled={data.disabled}
+                                        onClick={() =>
+                                            setDeletion({
+                                                kind: 'deleteEntity',
+                                                id: data.entity!.id,
+                                                documentId: data.documentId
+                                            })
+                                        }
+                                    >
+                                        <Trash2 aria-hidden size={15} />
+                                    </button>
+                                    <span className={styles.spacer} />
+                                    <div
+                                        ref={tabList}
+                                        className={styles.tabs}
+                                        role="tablist"
+                                        aria-label="Entity sections"
+                                    >
+                                        {TABS.map((section) => (
+                                            <button
+                                                key={section}
+                                                type="button"
+                                                role="tab"
+                                                id={`${tabsId}-${section}`}
+                                                aria-selected={tab === section}
+                                                aria-controls={`${tabsId}-panel`}
+                                                tabIndex={tab === section ? 0 : -1}
+                                                onKeyDown={(event) => {
+                                                    const at = TABS.indexOf(section);
+                                                    const next =
+                                                        event.key === 'ArrowRight'
+                                                            ? TABS[(at + 1) % TABS.length]
+                                                            : event.key === 'ArrowLeft'
+                                                              ? TABS[
+                                                                    (at + TABS.length - 1) %
+                                                                        TABS.length
+                                                                ]
+                                                              : undefined;
+                                                    if (next) {
+                                                        event.preventDefault();
+                                                        event.stopPropagation();
+                                                        setTab(next);
+                                                        tabList.current
+                                                            ?.querySelector<HTMLButtonElement>(
+                                                                `#${CSS.escape(`${tabsId}-${next}`)}`
+                                                            )
+                                                            ?.focus();
+                                                    }
+                                                }}
+                                                onClick={() => setTab(section)}
+                                            >
+                                                {TAB_NAMES[section]}
+                                                <span className={styles.count}>
+                                                    {tabCounts[section]}
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                    {page && (
+                                        <CloseButton
+                                            label={`Close ${data.entity.name}`}
+                                            className={styles.closeDrawer}
+                                            onClick={() => {
+                                                setDrawerClosed(true);
+                                                panel.current
+                                                    ?.querySelector<HTMLElement>(
+                                                        'nav [aria-current]'
+                                                    )
+                                                    ?.focus();
+                                            }}
+                                        />
+                                    )}
+                                </div>
+                                {confirmation('deleteEntity', data.entity.id)}
+                                {notices}
+                                <div
+                                    className={styles.tabPanel}
+                                    role="tabpanel"
+                                    id={`${tabsId}-panel`}
+                                    aria-labelledby={`${tabsId}-${tab}`}
+                                >
+                                    {tab === 'records' && records}
+                                    {tab === 'fields' && fieldsPanel}
+                                    {tab === 'rules' && (
+                                        <DataRules
+                                            key={data.entity.id}
+                                            rules={data.rules}
+                                            fields={data.fields}
+                                            choices={data.choices}
+                                            problems={data.brokenRules}
+                                            disabled={data.disabled}
+                                            add={(rule) =>
+                                                edit({
+                                                    kind: 'addRule',
+                                                    entityId: data.entity!.id,
+                                                    rule
+                                                })
+                                            }
+                                            update={(id, rule) =>
+                                                edit({ kind: 'updateRule', id, rule })
+                                            }
+                                            remove={(id) => edit({ kind: 'deleteRule', id })}
+                                        />
+                                    )}
+                                </div>
+                            </>
+                        )}
                     </div>
-                )}
-                {!page && data.entities.length > 0 && (
-                    <div className={styles.commandBar}>
-                        <b>Data model</b>
-                        <span className={styles.muted}>
-                            {data.entities.length}{' '}
-                            {data.entities.length === 1 ? 'entity' : 'entities'} · {references}{' '}
-                            {references === 1 ? 'reference' : 'references'}
-                        </span>
-                        {
-                            <span className={styles.zoom} role="group" aria-label="Map zoom">
-                                <button
-                                    type="button"
-                                    aria-label="Zoom out"
-                                    disabled={scale <= MIN_ZOOM}
-                                    onClick={() => zoom(scale - ZOOM_STEP)}
-                                >
-                                    <Minus aria-hidden size={14} />
-                                </button>
-                                <button
-                                    type="button"
-                                    aria-label="Actual size"
-                                    title="Actual size"
-                                    onClick={() => zoom(1)}
-                                >
-                                    {Math.round(scale * 100)}%
-                                </button>
-                                <button
-                                    type="button"
-                                    aria-label="Zoom in"
-                                    disabled={scale >= MAX_ZOOM}
-                                    onClick={() => zoom(scale + ZOOM_STEP)}
-                                >
-                                    <Plus aria-hidden size={14} />
-                                </button>
-                                <button type="button" onClick={fit}>
-                                    Fit
-                                </button>
-                            </span>
+                </div>
+            </section>
+            {page && data.entities.length > 0 && (
+                <div className={styles.mapZoom}>
+                    <ZoomControl
+                        label="Map zoom"
+                        style={
+                            {
+                                '--zoom-bottom': `calc(${drawerHeight}px + var(--panel-gap))`
+                            } as CSSProperties
                         }
+                        scale={scale}
+                        min={MIN_ZOOM}
+                        max={MAX_ZOOM}
+                        presets={ZOOM_PRESETS}
+                        onZoomIn={() => zoom(scale + ZOOM_STEP)}
+                        onZoomOut={() => zoom(scale - ZOOM_STEP)}
+                        onChange={zoom}
+                        onFit={fit}
+                    >
                         {placed && (
                             <button
                                 type="button"
-                                className={styles.plain}
                                 disabled={data.disabled}
                                 title="Let the map place every entity again"
                                 onClick={() => edit({ kind: 'arrangeEntities' })}
@@ -1232,172 +1448,10 @@ function DataEditorContent({
                                 Auto layout
                             </button>
                         )}
-                    </div>
-                )}
-                {data.entities.length > 0 && (
-                    <DataMap
-                        ref={map}
-                        scale={scale}
-                        disabled={data.disabled}
-                        move={(id, position) => edit({ kind: 'moveEntity', id, position })}
-                        entities={data.model}
-                        selectedEntityId={entityId}
-                        selectedFieldId={selectedField}
-                        problems={data.fieldProblems}
-                        selectEntity={choose}
-                        selectField={selectField}
-                        addField={addFieldTo}
-                    />
-                )}
-                <div className={styles.drawer}>
-                    {!data.entity ? (
-                        <div className={styles.emptyState}>
-                            {notices}
-                            <h3>No entities yet.</h3>
-                            <p>
-                                An entity is a kind of thing your prototype shows, like Customers or
-                                Orders. Use Add at the top left to create one, then define its
-                                fields and sample records.
-                            </p>
-                            <p>
-                                To repeat a component over records, select an instance and use
-                                Inspector → Repeat with data.
-                            </p>
-                        </div>
-                    ) : (
-                        <>
-                            <div ref={header} className={styles.drawerHeader}>
-                                <ValueEditor
-                                    key={data.entity.id}
-                                    variant="title"
-                                    label="Entity name"
-                                    value={data.entity.name}
-                                    disabled={data.disabled}
-                                    save={(name) =>
-                                        edit({
-                                            kind: 'renameEntity',
-                                            id: data.entity!.id,
-                                            name: String(name)
-                                        })
-                                    }
-                                />
-                                <button
-                                    type="button"
-                                    className={styles.iconButton}
-                                    aria-label="Rename entity"
-                                    title="Rename entity"
-                                    disabled={data.disabled}
-                                    onClick={() => {
-                                        const input =
-                                            header.current?.querySelector<HTMLInputElement>(
-                                                'input[aria-label="Entity name"]'
-                                            );
-                                        input?.focus();
-                                        input?.select();
-                                    }}
-                                >
-                                    <Pencil aria-hidden size={15} />
-                                </button>
-                                <button
-                                    type="button"
-                                    className={styles.iconButton}
-                                    aria-label="Delete entity…"
-                                    title="Delete entity…"
-                                    disabled={data.disabled}
-                                    onClick={() =>
-                                        setDeletion({
-                                            kind: 'deleteEntity',
-                                            id: data.entity!.id,
-                                            documentId: data.documentId
-                                        })
-                                    }
-                                >
-                                    <Trash2 aria-hidden size={15} />
-                                </button>
-                                <span className={styles.spacer} />
-                                <div
-                                    ref={tabList}
-                                    className={styles.tabs}
-                                    role="tablist"
-                                    aria-label="Entity sections"
-                                >
-                                    {TABS.map((section) => (
-                                        <button
-                                            key={section}
-                                            type="button"
-                                            role="tab"
-                                            id={`${tabsId}-${section}`}
-                                            aria-selected={tab === section}
-                                            aria-controls={`${tabsId}-panel`}
-                                            tabIndex={tab === section ? 0 : -1}
-                                            onKeyDown={(event) => {
-                                                const at = TABS.indexOf(section);
-                                                const next =
-                                                    event.key === 'ArrowRight'
-                                                        ? TABS[(at + 1) % TABS.length]
-                                                        : event.key === 'ArrowLeft'
-                                                          ? TABS[
-                                                                (at + TABS.length - 1) % TABS.length
-                                                            ]
-                                                          : undefined;
-                                                if (next) {
-                                                    event.preventDefault();
-                                                    event.stopPropagation();
-                                                    setTab(next);
-                                                    tabList.current
-                                                        ?.querySelector<HTMLButtonElement>(
-                                                            `#${CSS.escape(`${tabsId}-${next}`)}`
-                                                        )
-                                                        ?.focus();
-                                                }
-                                            }}
-                                            onClick={() => setTab(section)}
-                                        >
-                                            {TAB_NAMES[section]}
-                                            <span className={styles.count}>
-                                                {tabCounts[section]}
-                                            </span>
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                            {confirmation('deleteEntity', data.entity.id)}
-                            {notices}
-                            <div
-                                className={styles.tabPanel}
-                                role="tabpanel"
-                                id={`${tabsId}-panel`}
-                                aria-labelledby={`${tabsId}-${tab}`}
-                            >
-                                {tab === 'records' && records}
-                                {tab === 'fields' && fieldsPanel}
-                                {tab === 'rules' && (
-                                    <DataRules
-                                        key={data.entity.id}
-                                        rules={data.rules}
-                                        fields={data.fields}
-                                        choices={data.choices}
-                                        problems={data.brokenRules}
-                                        disabled={data.disabled}
-                                        add={(rule) =>
-                                            edit({
-                                                kind: 'addRule',
-                                                entityId: data.entity!.id,
-                                                rule
-                                            })
-                                        }
-                                        update={(id, rule) =>
-                                            edit({ kind: 'updateRule', id, rule })
-                                        }
-                                        remove={(id) => edit({ kind: 'deleteRule', id })}
-                                    />
-                                )}
-                            </div>
-                        </>
-                    )}
+                    </ZoomControl>
                 </div>
-            </div>
-        </section>
+            )}
+        </>
     );
 }
 

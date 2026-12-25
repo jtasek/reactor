@@ -327,7 +327,7 @@ test('the Data page renames an entity from its pencil button', async ({ page }) 
     await expect(name).toHaveValue('Clients');
 });
 
-test('the Data page shows counts in its header and the map zoom in the corner', async ({
+test('the Data page shows counts in its header and the zoom in the corner of the map', async ({
     page
 }) => {
     await page.goto('/data');
@@ -335,21 +335,58 @@ test('the Data page shows counts in its header and the map zoom in the corner', 
     await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
     await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
     await expect(page.locator('header').first()).toContainText('Data · 1 entity · 0 references');
-    const zoom = panel.getByRole('group', { name: 'Map zoom' });
+    const zoom = page.getByRole('group', { name: 'Map zoom' });
     await zoom.getByRole('button', { name: 'Zoom out' }).click();
     await expect(zoom.getByRole('button', { name: 'Zoom 90%' })).toBeVisible();
-    const box = (await zoom.boundingBox())!;
     const viewport = page.viewportSize()!;
-    expect(box.x + box.width).toBeGreaterThan(viewport.width - 24);
-    expect(box.y + box.height).toBeGreaterThan(viewport.height - 24);
+    const bottomRight = async () => {
+        const box = (await zoom.boundingBox())!;
+
+        return { x: Math.round(box.x + box.width), y: Math.round(box.y + box.height) };
+    };
 
     const entities = panel.getByRole('navigation', { name: 'Entities' });
     const map = panel.getByRole('group', { name: 'Data model map' });
-    expect((await map.boundingBox())!.y).toBeLessThan((await entities.boundingBox())!.y + 24);
+    const mapBox = (await map.boundingBox())!;
+    expect(mapBox.y).toBeLessThan((await entities.boundingBox())!.y + 24);
+    const corner = { x: viewport.width - 8, y: Math.round(mapBox.y + mapBox.height) - 8 };
+    await expect.poll(bottomRight).toEqual(corner);
+    await panel.getByRole('button', { name: 'Close Customers', exact: true }).click();
+    await expect.poll(bottomRight).toEqual({ x: corner.x, y: viewport.height - 8 });
 
     await page.setViewportSize({ width: 500, height: 800 });
     await expect(zoom).toBeHidden();
     const list = (await entities.boundingBox())!;
     const tabs = (await panel.getByRole('tablist').boundingBox())!;
     expect(tabs.y).toBeGreaterThan(list.y + list.height);
+});
+
+test('the Data page closes the entity panel and opens it again from the list or map', async ({
+    page
+}) => {
+    await page.goto('/data');
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
+    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
+    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    const tabs = panel.getByRole('tablist');
+    const close = panel.getByRole('button', { name: 'Close Customers', exact: true });
+    const row = panel.getByRole('navigation').getByRole('button', { name: /^Customers/ });
+    const card = panel.getByRole('button', { name: 'Show Customers', exact: true });
+
+    await close.click();
+    await expect(tabs).toBeHidden();
+    await expect(row).toBeFocused();
+    await row.click();
+    await expect(tabs).toBeVisible();
+
+    await close.click();
+    const box = (await card.boundingBox())!;
+    await page.mouse.move(box.x + 20, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + 60, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => (await card.boundingBox())!.x).toBeGreaterThan(box.x + 80);
+    await expect(tabs).toBeHidden();
+    await card.click();
+    await expect(tabs).toBeVisible();
 });

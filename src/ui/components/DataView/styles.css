@@ -1051,18 +1051,34 @@
     background: none;
 }
 
-.dataView[data-page] .workArea[data-empty] {
+.dataView[data-page] .workArea:is([data-empty], [data-closed]) {
     grid-template-rows: minmax(0, 1fr);
 }
 
 .dataView[data-page] .drawer {
     margin-left: var(--panel-gap);
-    padding-bottom: calc(var(--touch-target) + 2 * var(--panel-gap));
 }
 
-/* Its control is fixed to the window, so the wrapper must not take a grid row. */
-.mapZoom {
-    display: contents;
+.workArea[data-closed] {
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.workArea[data-closed] .drawer {
+    display: none;
+}
+
+/* The shared close button draws its own circle. */
+.dataView .closeDrawer,
+.dataView .closeDrawer:hover:not(:disabled),
+.dataView .closeDrawer:active:not(:disabled) {
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--close-color);
+}
+
+.dataView .closeDrawer:focus-visible {
+    outline: none;
 }
 
 @media (max-width: 600px) {
@@ -1090,8 +1106,13 @@
 
     .map,
     .commandBar,
-    .mapZoom {
+    .mapZoom,
+    .dataView .closeDrawer {
         display: none;
+    }
+
+    .workArea[data-closed] .drawer {
+        display: flex;
     }
 
     .dataView[data-page] .tree {
@@ -1105,7 +1126,6 @@
 
     .dataView[data-page] .drawer {
         margin-left: 0;
-        padding-bottom: 16px;
     }
 
     .drawer {

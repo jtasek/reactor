@@ -6,6 +6,7 @@ declare namespace StylesCssNamespace {
     cardField: string;
     cardHeader: string;
     checkbox: string;
+    closeDrawer: string;
     columnName: string;
     commandBar: string;
     condition: string;

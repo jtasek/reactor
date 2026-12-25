@@ -103,7 +103,7 @@ export const DataMap = forwardRef<
         problems: Record<string, number>;
         scale: number;
         disabled: boolean;
-        selectEntity: (id: string) => void;
+        selectEntity: (id: string, dragged: boolean) => void;
         selectField: (entityId: string, fieldId: string) => void;
         addField: (entityId: string) => void;
         move: (entityId: string, position: { x: number; y: number }) => void;
@@ -124,6 +124,7 @@ export const DataMap = forwardRef<
     ref
 ) {
     const [drag, setDrag] = useState<{ id: string; dx: number; dy: number }>();
+    const dragged = useRef(false);
     const press = useRef<{ id: string; x: number; y: number; moved: boolean } | undefined>(
         undefined
     );
@@ -234,6 +235,7 @@ export const DataMap = forwardRef<
                                         if (disabled || event.button !== 0) {
                                             return;
                                         }
+                                        dragged.current = false;
                                         event.currentTarget.setPointerCapture(event.pointerId);
                                         press.current = {
                                             id: entity.id,
@@ -261,6 +263,7 @@ export const DataMap = forwardRef<
                                     onPointerUp={() => {
                                         const start = press.current;
                                         press.current = undefined;
+                                        dragged.current = Boolean(start?.moved);
                                         // The click that ends the press selects the card.
                                         if (start?.moved && drag) {
                                             const from = placeOf(entity.id);
@@ -275,7 +278,10 @@ export const DataMap = forwardRef<
                                         press.current = undefined;
                                         setDrag(undefined);
                                     }}
-                                    onClick={() => selectEntity(entity.id)}
+                                    onClick={() => {
+                                        selectEntity(entity.id, dragged.current);
+                                        dragged.current = false;
+                                    }}
                                     onKeyDown={(event) => {
                                         const step = {
                                             ArrowLeft: [-KEY_STEP, 0],
