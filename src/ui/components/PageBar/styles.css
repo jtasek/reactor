@@ -27,6 +27,19 @@
     top: var(--panel-gap);
     margin: var(--panel-gap) var(--panel-gap) 0 var(--application-bar-space);
 }
+/* The page body beside the ApplicationBar, under a glass header. */
+.surface {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin: var(--panel-gap) var(--panel-gap) var(--panel-gap) var(--application-bar-space);
+    overflow: hidden;
+    container-type: inline-size;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+}
 .bar :is(.back, .action, .primary),
 .bar .history button {
     display: inline-flex;
@@ -153,6 +166,9 @@
     .bar[data-glass] {
         display: flex;
         margin: 8px 8px 0;
+    }
+    .surface {
+        margin: var(--panel-gap);
     }
     .identity {
         flex: 1;

@@ -13,21 +13,3 @@
     font-size: var(--font-size-callout);
     margin-right: 4px;
 }
-
-.surface {
-    background: var(--surface);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-sm);
-    container-type: inline-size;
-    display: flex;
-    flex: 1;
-    margin: var(--panel-gap) var(--panel-gap) var(--panel-gap) var(--application-bar-space);
-    min-height: 0;
-    overflow: hidden;
-}
-
-@media (max-width: 600px) {
-    .surface {
-        margin: var(--panel-gap);
-    }
-}

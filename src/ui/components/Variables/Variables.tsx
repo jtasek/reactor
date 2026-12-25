@@ -11,7 +11,7 @@ import { DimensionEditor } from './Dimensions';
 import { ModePreview } from './ModePreview';
 import { CreateVariable } from './CreateVariable';
 import { VariableEditor } from './VariableEditor';
-import { PageBar, PageBarHistory, usePageHistoryShortcuts } from '../PageBar';
+import { PageBar, PageBarHistory, pageBarStyles, usePageHistoryShortcuts } from '../PageBar';
 import { SaveStatusInfo } from '../StatusBar/SaveStatusInfo';
 import styles from './styles.css';
 
@@ -220,7 +220,7 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                     />
                 </PageBar>
             )}
-            <div className={fullPage ? styles.pageSurface : styles.workspacePanel}>
+            <div className={fullPage ? pageBarStyles.surface : styles.workspacePanel}>
                 <div className={styles.panelToolbar}>
                     <div
                         ref={tabs}

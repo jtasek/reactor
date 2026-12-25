@@ -10,6 +10,7 @@ declare namespace StylesCssNamespace {
     page: string;
     primary: string;
     separator: string;
+    surface: string;
   }
 }
 

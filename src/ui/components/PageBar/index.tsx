@@ -8,7 +8,7 @@ export { styles as pageBarStyles };
 
 /**
  * The header of every page: back on the left, the page centred, actions on the right.
- * Glass only where it floats over a board or player; solid on pages.
+ * Glass where it floats over a board or player or sits beside the ApplicationBar; solid elsewhere.
  */
 export const PageBar: FC<{
     back?: {

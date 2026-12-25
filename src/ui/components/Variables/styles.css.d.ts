@@ -24,8 +24,7 @@ declare namespace StylesCssNamespace {
         note: string;
         notice: string;
         packageContent: string;
-        pageSurface: string;
-    pageWorkspace: string;
+        pageWorkspace: string;
         panelToolbar: string;
         previewPopover: string;
         primary: string;

@@ -3,7 +3,12 @@ import { isReadOnly } from 'src/app/documentAccess';
 import { useAppState, useCurrentDocument, useDocumentHistory, useEffects } from 'src/app/hooks';
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
 import DataView from 'src/ui/components/DataView/DataView';
-import { PageBar, PageBarHistory, usePageHistoryShortcuts } from 'src/ui/components/PageBar';
+import {
+    PageBar,
+    PageBarHistory,
+    pageBarStyles,
+    usePageHistoryShortcuts
+} from 'src/ui/components/PageBar';
 import { APPLICATION_BAR_STYLE } from 'src/ui/components/PanelLayout/geometry';
 import { SaveStatusInfo } from 'src/ui/components/StatusBar/SaveStatusInfo';
 import { registerEditor } from './registerEditor';
@@ -52,7 +57,7 @@ function DataWorkspace() {
                     onRedo={() => effects.collaboration.redo(document.id)}
                 />
             </PageBar>
-            <div className={styles.surface}>
+            <div className={pageBarStyles.surface}>
                 <DataView />
             </div>
         </main>
