@@ -34,7 +34,8 @@ import { hideAction, lockAction, useItemCommandActions } from '../ItemMenu';
 import { Icon } from '../Icon';
 import { ObjectTypeSymbol } from '../ObjectTypeSymbol';
 import { SourceItem } from './SourceItem';
-import { Section, REVEAL_ROW, focusOutlineRow } from './Section';
+import { Section } from './Section';
+import { REVEAL_ROW, focusOutlineRow } from './outlineKeys';
 import { ComponentFocus, type Press } from './ComponentFocus';
 import { byDrawingOrder } from 'src/app/drawOrder';
 import {

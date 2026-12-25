@@ -308,10 +308,14 @@ test('pasted CSV becomes an entity with valid records once accepted, as one undo
     await addDataEntity(panel, 'Products');
     await expect(chat.getByRole('status')).toContainText('the entity name Products is taken.');
     await expect(chat.getByRole('button', { name: 'Accept' })).toBeDisabled();
-    await page
-        .getByRole('list', { name: 'Commands' })
-        .getByRole('button', { name: 'Undo', exact: true })
-        .click();
+    // Adding and renaming the entity are two steps.
+    for (let step = 0; step < 2; step++) {
+        await page
+            .getByRole('list', { name: 'Commands' })
+            .getByRole('button', { name: 'Undo', exact: true })
+            .click();
+    }
+    await expect(panel.getByRole('treeitem')).toHaveCount(0);
     await expect(chat.getByRole('button', { name: 'Accept' })).toBeEnabled();
 
     await chat.getByRole('button', { name: 'Accept' }).click();

@@ -37,6 +37,7 @@ import { conditionFields } from 'src/app/expressions';
 import { listsUsing } from 'src/app/dataLists';
 import type { DataChange, DataEdit, DataEditResult } from 'src/app/dataEdits';
 import type { DataRule, DataType, DataValue } from 'src/app/dataTypes';
+import { handleOutlineKeys } from '../Explorer/outlineKeys';
 import styles from './styles.css';
 
 const TYPES: DataType[] = ['text', 'number', 'boolean', 'choice', 'reference'];
@@ -87,82 +88,6 @@ export function formatDataSummary(entityCount: number, referenceCount: number) {
 
 /** Needs attention lists this many problems; the count above it says how many there are. */
 const MAX_LISTED_PROBLEMS = 20;
-
-const TREE_ROWS = '[data-tree-row]:not(:disabled)';
-
-function focusTreeRow(row: HTMLElement | null | undefined) {
-    if (!row) {
-        return;
-    }
-
-    row.focus();
-    row.scrollIntoView?.({ block: 'nearest' });
-
-    // Moving focus selects entities, fields, and rules; action rows wait for Enter.
-    if (!row.hasAttribute('data-tree-action')) {
-        row.click();
-    }
-}
-
-/** Moves keyboard focus through the Entities/Rules sidebar, matching the canvas Explorer. */
-function handleTreeKeyDown(event: React.KeyboardEvent<HTMLElement>) {
-    const target = event.target as HTMLElement;
-    const outline = event.currentTarget.closest('[data-tree-outline]');
-    if (!target.matches('[data-tree-row]') || !outline) {
-        return;
-    }
-
-    const rows = [...outline.querySelectorAll<HTMLElement>(TREE_ROWS)];
-    const index = rows.indexOf(target);
-    const item = target.closest<HTMLElement>('[role="treeitem"]');
-    const expanded = item?.getAttribute('aria-expanded');
-    const toggle = () =>
-        item?.querySelector<HTMLButtonElement>(':scope > div > button[aria-expanded]')?.click();
-
-    const moveTo = (row: HTMLElement | null | undefined) => {
-        if (!row) {
-            return;
-        }
-
-        event.preventDefault();
-        focusTreeRow(row);
-    };
-
-    switch (event.key) {
-        case 'ArrowDown':
-            moveTo(rows[index + 1]);
-            break;
-        case 'ArrowUp':
-            moveTo(rows[index - 1]);
-            break;
-        case 'Home':
-            moveTo(rows[0]);
-            break;
-        case 'End':
-            moveTo(rows.at(-1));
-            break;
-        case 'ArrowRight':
-            if (expanded === 'false') {
-                event.preventDefault();
-                toggle();
-            } else if (expanded === 'true') {
-                moveTo(item?.querySelector<HTMLElement>(`:scope > ul ${TREE_ROWS}`));
-            }
-            break;
-        case 'ArrowLeft':
-            if (expanded === 'true') {
-                event.preventDefault();
-                toggle();
-            } else {
-                moveTo(
-                    item?.parentElement
-                        ?.closest<HTMLElement>('[role="treeitem"]')
-                        ?.querySelector<HTMLElement>(':scope > div [data-tree-row]')
-                );
-            }
-            break;
-    }
-}
 
 /** One option per line; blank lines are ignored, the rest checked when saved. */
 const optionLines = (draft: string) =>
@@ -1123,7 +1048,7 @@ function DataEditorContent({
                 data-page={page || undefined}
                 aria-label="Data"
             >
-                <nav className={styles.tree} aria-label="Entities" data-tree-outline="">
+                <nav className={styles.tree} aria-label="Entities" data-explorer-outline="">
                     {data.entities.length > 0 && (
                         <input
                             type="search"
@@ -1151,7 +1076,7 @@ function DataEditorContent({
                         className={styles.treeList}
                         role="tree"
                         aria-label="Entities"
-                        onKeyDown={handleTreeKeyDown}
+                        onKeyDown={handleOutlineKeys}
                     >
                         {shownEntities.map(({ entity, fields }) => {
                             const open =
@@ -1162,6 +1087,7 @@ function DataEditorContent({
                                 <li
                                     key={entity.id}
                                     role="treeitem"
+                                    aria-label={entity.name}
                                     aria-selected={current}
                                     aria-expanded={open}
                                 >
@@ -1171,8 +1097,9 @@ function DataEditorContent({
                                     >
                                         <button
                                             type="button"
-                                            tabIndex={-1}
                                             className={styles.twisty}
+                                            tabIndex={-1}
+                                            data-open={query ? undefined : open}
                                             aria-label={`${open ? 'Hide' : 'Show'} fields of ${entity.name}`}
                                             aria-expanded={open}
                                             onClick={() =>
@@ -1188,7 +1115,7 @@ function DataEditorContent({
                                         <button
                                             type="button"
                                             className={styles.treeItem}
-                                            data-tree-row=""
+                                            data-explorer-row=""
                                             aria-current={current || undefined}
                                             onClick={() => choose(entity.id)}
                                         >
@@ -1203,6 +1130,7 @@ function DataEditorContent({
                                                 <li
                                                     key={field.id}
                                                     role="treeitem"
+                                                    aria-label={field.name}
                                                     aria-selected={
                                                         current && field.id === selectedField
                                                     }
@@ -1210,7 +1138,7 @@ function DataEditorContent({
                                                     <button
                                                         type="button"
                                                         className={styles.treeField}
-                                                        data-tree-row=""
+                                                        data-explorer-row=""
                                                         aria-pressed={
                                                             current && field.id === selectedField
                                                         }
@@ -1240,12 +1168,16 @@ function DataEditorContent({
                                                 </li>
                                             ))}
                                             {!query && (
-                                                <li role="treeitem" aria-selected={false}>
+                                                <li
+                                                    role="treeitem"
+                                                    aria-label={`Add field to ${entity.name}`}
+                                                    aria-selected={false}
+                                                >
                                                     <button
                                                         type="button"
                                                         className={styles.treeField}
-                                                        data-tree-row=""
-                                                        data-tree-action=""
+                                                        data-explorer-row=""
+                                                        data-explorer-action=""
                                                         aria-label={`Add field to ${entity.name}`}
                                                         disabled={data.disabled}
                                                         onClick={() => addFieldTo(entity.id)}
@@ -1273,14 +1205,19 @@ function DataEditorContent({
                                 className={styles.treeList}
                                 role="tree"
                                 aria-label="Rules"
-                                onKeyDown={handleTreeKeyDown}
+                                onKeyDown={handleOutlineKeys}
                             >
                                 {data.rules.map((rule) => (
-                                    <li key={rule.id} role="treeitem" aria-selected={false}>
+                                    <li
+                                        key={rule.id}
+                                        role="treeitem"
+                                        aria-label={rule.message}
+                                        aria-selected={false}
+                                    >
                                         <button
                                             type="button"
                                             className={styles.treeItem}
-                                            data-tree-row=""
+                                            data-explorer-row=""
                                             onClick={() => {
                                                 setDrawerClosed(false);
                                                 setTab('rules');

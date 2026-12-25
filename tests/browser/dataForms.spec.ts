@@ -483,4 +483,16 @@ test('the Data explorer uses an Entities header with + button and arrow-key navi
     await page.keyboard.press('ArrowRight');
     await expect(titleField).toBeVisible();
     await expect(companiesRow).toBeFocused();
+    await expect(nav.getByRole('treeitem', { name: 'Companies', exact: true })).toHaveAttribute(
+        'aria-expanded',
+        'true'
+    );
+
+    // A search holds matching entities open; the arrows leave their own state alone.
+    const search = nav.getByRole('searchbox');
+    await search.fill('Title');
+    await companiesRow.focus();
+    await page.keyboard.press('ArrowLeft');
+    await search.fill('');
+    await expect(titleField).toBeVisible();
 });
