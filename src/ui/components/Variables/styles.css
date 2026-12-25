@@ -31,9 +31,13 @@
     overflow: auto;
 }
 
-.pageWorkspace .detail > * {
+.detailInner {
+    min-width: 0;
+}
+
+.pageWorkspace .detailInner {
     margin-inline: auto;
-    max-width: 880px;
+    max-width: 680px;
 }
 
 .pageWorkspace .sidebar {
@@ -89,6 +93,21 @@
     justify-content: center;
     min-height: var(--field-height);
     padding: 0 12px;
+}
+
+.variables [data-kind] {
+    --button-height: var(--field-height);
+    --button-min-width: 0;
+    --button-padding: 0 12px;
+}
+
+.variables .ghost {
+    background-color: transparent;
+    color: var(--text-secondary-color);
+}
+
+.variables .ghost:hover:not(:disabled) {
+    color: var(--text-color);
 }
 
 .variables .tinted {
@@ -259,7 +278,7 @@
 .editorFields {
     border: 0;
     display: grid;
-    gap: 12px;
+    gap: 16px;
     margin: 0;
     min-width: 0;
     padding: 0;
@@ -267,8 +286,25 @@
 
 .formField {
     display: grid;
-    gap: 7px;
+    gap: 6px;
     min-width: 0;
+}
+
+.fieldCaption {
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-callout);
+}
+
+.bindingRow {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--panel-gap);
+}
+
+.bindingRow > select {
+    flex: 1 1 180px;
+    width: auto;
 }
 
 .rowHeader {
@@ -284,6 +320,28 @@
 
 .rowHeader input {
     font-weight: var(--font-weight-semibold);
+}
+
+.variables .titleField input {
+    background-color: transparent;
+    border-color: transparent;
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-title-3);
+    font-weight: var(--font-weight-semibold);
+    height: auto;
+    letter-spacing: var(--tracking-title);
+    margin-left: -8px;
+    padding: 4px 8px;
+    width: calc(100% + 8px);
+}
+
+.variables .titleField input:hover {
+    background-color: var(--field-background);
+}
+
+.variables .titleField input:focus-visible {
+    background-color: var(--surface);
+    border-color: var(--hairline-color);
 }
 
 .metadata,
@@ -311,10 +369,20 @@
 }
 
 .metadata {
+    align-items: center;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    justify-content: space-between;
+    gap: 6px;
+    margin-top: -8px;
+}
+
+.badge {
+    background-color: var(--field-background);
+    border-radius: var(--radius-full);
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-medium);
+    padding: 2px 8px;
 }
 
 .fieldLabel {
@@ -346,38 +414,48 @@
 
 .modeValues {
     border: 1px solid var(--hairline-color);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
 }
 
 .modeValue {
-    align-items: start;
+    align-items: center;
     display: grid;
-    gap: 8px;
-    grid-template-columns: minmax(0, 1fr) var(--field-height);
-    padding: 12px;
+    gap: var(--panel-gap);
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 14px;
 }
 
 .modeValue + .modeValue {
     border-top: 1px solid var(--hairline-color);
 }
 
+.modeControl {
+    align-items: center;
+    display: flex;
+    gap: var(--panel-gap);
+    min-width: 0;
+}
+
+.modeControl > :first-child {
+    flex: 1;
+    min-width: 0;
+}
+
 .modeName {
-    align-items: baseline;
+    align-items: center;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    grid-column: 1 / -1;
+    gap: 6px;
     font-weight: var(--font-weight-semibold);
     overflow-wrap: anywhere;
 }
 
-.modeName small {
-    font-weight: 400;
-}
-
 .section {
     border-top: 1px solid var(--hairline-color);
-    padding-top: 12px;
+    display: grid;
+    gap: 12px;
+    padding-top: 16px;
 }
 
 .actions {
@@ -453,13 +531,22 @@
     color: var(--text-secondary-color);
 }
 
+.modeList {
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
 .modeEdit {
     align-items: center;
-    border-bottom: 1px solid var(--hairline-color);
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 10px 0;
+    gap: var(--panel-gap);
+    padding: 10px 12px;
+}
+
+.modeEdit + .modeEdit {
+    border-top: 1px solid var(--hairline-color);
 }
 
 .modeEdit > input {
@@ -544,11 +631,7 @@
         grid-template-columns: minmax(240px, 24%) minmax(0, 1fr);
     }
     .modeValue {
-        grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr) var(--field-height);
-    }
-
-    .modeName {
-        grid-column: auto;
+        grid-template-columns: minmax(100px, 140px) minmax(0, 1fr);
     }
 
     .workspace {

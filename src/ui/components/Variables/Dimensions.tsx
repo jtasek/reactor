@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { snapshot as json } from 'src/store';
+import { Button } from '../Controls';
 import { ActionsMenu } from './ActionsMenu';
 import { useActions, useCurrentDocument, useEffects } from 'src/app/hooks';
 import { minWidthProblem, ordered, readDimension, sizesDimension } from 'src/app/variableModes';
@@ -167,7 +168,13 @@ export function DimensionEditor({
                     </div>
                 )}
                 <div className={styles.rowHeader}>
-                    <label className={styles.formField}>
+                    <label
+                        className={
+                            dimension
+                                ? `${styles.formField} ${styles.titleField}`
+                                : styles.formField
+                        }
+                    >
                         Dimension name
                         <input
                             ref={nameInput}
@@ -228,7 +235,10 @@ export function DimensionEditor({
                 </div>
                 {dimension ? (
                     <div className={styles.metadata}>
-                        <span>{sizes?.id === dimension.id ? 'Sizes' : 'Dimension'}</span>
+                        <span className={styles.badge}>
+                            {sizes?.id === dimension.id ? 'Sizes' : 'Dimension'}
+                        </span>
+                        <span aria-hidden="true">·</span>
                         <span>
                             {modes.length} {modes.length === 1 ? 'mode' : 'modes'}
                         </span>
@@ -298,97 +308,103 @@ export function DimensionEditor({
                         Modes are choices within this dimension. The default supplies the value for
                         modes you haven’t customized.
                     </p>
-                    {modes.map((mode, index) => (
-                        <div className={styles.modeEdit} key={mode.id}>
-                            <input
-                                aria-label={`Name of mode ${dimension?.modes[mode.id]?.name ?? mode.name} in ${dimension?.name ?? 'new dimension'}`}
-                                value={mode.name}
-                                placeholder="Mode name"
-                                required
-                                maxLength={200}
-                                onChange={(event) =>
-                                    change({
-                                        ...draft,
-                                        modes: {
-                                            ...draft.modes,
-                                            [mode.id]: { ...mode, name: event.target.value }
-                                        }
-                                    })
-                                }
-                            />
-                            <label className={styles.defaultChoice}>
+                    <div className={styles.modeList}>
+                        {modes.map((mode, index) => (
+                            <div className={styles.modeEdit} key={mode.id}>
                                 <input
-                                    type="radio"
-                                    name={`default-${draft.id}`}
-                                    aria-label={`Use ${mode.name} as default`}
-                                    checked={draft.defaultModeId === mode.id}
-                                    onChange={() => change({ ...draft, defaultModeId: mode.id })}
-                                />{' '}
-                                Default
-                            </label>
-                            <ActionsMenu label={`Actions for mode ${mode.name}`}>
-                                <button
-                                    type="button"
-                                    disabled={index === 0}
-                                    onClick={() => move(mode.id, -1)}
-                                >
-                                    Move up
-                                </button>
-                                <button
-                                    type="button"
-                                    disabled={index === modes.length - 1}
-                                    onClick={() => move(mode.id, 1)}
-                                >
-                                    Move down
-                                </button>
-                                {dimension?.modes[mode.id] ? (
-                                    <button
-                                        type="button"
-                                        disabled={dirty || modes.length === 1 || changedElsewhere}
-                                        onClick={() => setDeleting(mode.id)}
-                                    >
-                                        Delete mode {mode.name}
-                                    </button>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        disabled={modes.length === 1}
-                                        onClick={() => removeUnsavedMode(mode.id)}
-                                    >
-                                        Remove unsaved mode {mode.name}
-                                    </button>
-                                )}
-                            </ActionsMenu>
-                            {draft.selection === 'width' && (
-                                <label className={`${styles.formField} ${styles.widthRule}`}>
-                                    Minimum page width (px)
+                                    aria-label={`Name of mode ${dimension?.modes[mode.id]?.name ?? mode.name} in ${dimension?.name ?? 'new dimension'}`}
+                                    value={mode.name}
+                                    placeholder="Mode name"
+                                    required
+                                    maxLength={200}
+                                    onChange={(event) =>
+                                        change({
+                                            ...draft,
+                                            modes: {
+                                                ...draft.modes,
+                                                [mode.id]: { ...mode, name: event.target.value }
+                                            }
+                                        })
+                                    }
+                                />
+                                <label className={styles.defaultChoice}>
                                     <input
-                                        type="number"
-                                        min="0"
-                                        step="any"
-                                        aria-label={`Minimum page width for ${mode.name}`}
-                                        placeholder="Manual only"
-                                        value={mode.minWidth ?? ''}
-                                        onChange={(event) =>
-                                            change({
-                                                ...draft,
-                                                modes: {
-                                                    ...draft.modes,
-                                                    [mode.id]: {
-                                                        ...mode,
-                                                        minWidth:
-                                                            event.target.value === ''
-                                                                ? undefined
-                                                                : event.target.valueAsNumber
-                                                    }
-                                                }
-                                            })
+                                        type="radio"
+                                        name={`default-${draft.id}`}
+                                        aria-label={`Use ${mode.name} as default`}
+                                        checked={draft.defaultModeId === mode.id}
+                                        onChange={() =>
+                                            change({ ...draft, defaultModeId: mode.id })
                                         }
-                                    />
+                                    />{' '}
+                                    Default
                                 </label>
-                            )}
-                        </div>
-                    ))}
+                                <ActionsMenu label={`Actions for mode ${mode.name}`}>
+                                    <button
+                                        type="button"
+                                        disabled={index === 0}
+                                        onClick={() => move(mode.id, -1)}
+                                    >
+                                        Move up
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={index === modes.length - 1}
+                                        onClick={() => move(mode.id, 1)}
+                                    >
+                                        Move down
+                                    </button>
+                                    {dimension?.modes[mode.id] ? (
+                                        <button
+                                            type="button"
+                                            disabled={
+                                                dirty || modes.length === 1 || changedElsewhere
+                                            }
+                                            onClick={() => setDeleting(mode.id)}
+                                        >
+                                            Delete mode {mode.name}
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            disabled={modes.length === 1}
+                                            onClick={() => removeUnsavedMode(mode.id)}
+                                        >
+                                            Remove unsaved mode {mode.name}
+                                        </button>
+                                    )}
+                                </ActionsMenu>
+                                {draft.selection === 'width' && (
+                                    <label className={`${styles.formField} ${styles.widthRule}`}>
+                                        Minimum page width (px)
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="any"
+                                            aria-label={`Minimum page width for ${mode.name}`}
+                                            placeholder="Manual only"
+                                            value={mode.minWidth ?? ''}
+                                            onChange={(event) =>
+                                                change({
+                                                    ...draft,
+                                                    modes: {
+                                                        ...draft.modes,
+                                                        [mode.id]: {
+                                                            ...mode,
+                                                            minWidth:
+                                                                event.target.value === ''
+                                                                    ? undefined
+                                                                    : event.target.valueAsNumber
+                                                        }
+                                                    }
+                                                })
+                                            }
+                                        />
+                                    </label>
+                                )}
+                            </div>
+                        ))}
+                    </div>
                 </div>
                 {problem && (
                     <p className={styles.problem} role="alert">
@@ -413,16 +429,14 @@ export function DimensionEditor({
                     </div>
                 )}
                 <div className={styles.formActions}>
-                    <button type="button" onClick={onCancel}>
-                        Cancel
-                    </button>
-                    <button
+                    <Button onClick={onCancel}>Cancel</Button>
+                    <Button
                         type="submit"
-                        className={styles.primary}
+                        kind="primary"
                         disabled={changedElsewhere || Boolean(dimension && !dirty)}
                     >
                         {dimension ? 'Save changes' : 'Create dimension'}
-                    </button>
+                    </Button>
                 </div>
             </fieldset>
         </form>

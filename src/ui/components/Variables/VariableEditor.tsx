@@ -41,7 +41,10 @@ export const VariableEditor: FC<{
     return (
         <fieldset disabled={document.locked} className={styles.row}>
             <div className={styles.rowHeader}>
-                <label className={styles.formField} htmlFor={`variable-name-${variable.id}`}>
+                <label
+                    className={`${styles.formField} ${styles.titleField}`}
+                    htmlFor={`variable-name-${variable.id}`}
+                >
                     Name
                     <DraftField
                         id={`variable-name-${variable.id}`}
@@ -79,7 +82,10 @@ export const VariableEditor: FC<{
                 </div>
             )}
             <div className={styles.metadata}>
-                <span>{TYPES.find((item) => item.type === variable.type)?.label}</span>
+                <span className={styles.badge}>
+                    {TYPES.find((item) => item.type === variable.type)?.label}
+                </span>
+                <span aria-hidden="true">·</span>
                 <span>
                     {uses === 0 ? 'Not used yet' : `${uses} ${uses === 1 ? 'use' : 'uses'}`}
                 </span>
@@ -100,9 +106,6 @@ export const VariableEditor: FC<{
                 <section key={dimension.id} aria-label={`Values for ${dimension.name}`}>
                     <div className={styles.sectionHeading}>
                         <h4>{dimension.name} values</h4>
-                        <button type="button" onClick={() => onManageDimension(dimension.id)}>
-                            Manage modes
-                        </button>
                     </div>
                     <div className={styles.modeValues}>
                         {ordered(dimension.modes).map((mode) => {
@@ -131,45 +134,47 @@ export const VariableEditor: FC<{
                                     >
                                         {mode.name}
                                         {isDefault && (
-                                            <small className={styles.resolution}>Default</small>
+                                            <small className={styles.badge}>Default</small>
                                         )}
                                     </label>
                                     <div className={styles.formField}>
-                                        <ValueField
-                                            variable={variable}
-                                            variables={variables}
-                                            mode={isDefault ? undefined : mode}
-                                            describedBy={
-                                                isDefault
-                                                    ? `${variable.id}-default-mode-name`
-                                                    : undefined
-                                            }
-                                        />
+                                        <div className={styles.modeControl}>
+                                            <ValueField
+                                                variable={variable}
+                                                variables={variables}
+                                                mode={isDefault ? undefined : mode}
+                                                describedBy={
+                                                    isDefault
+                                                        ? `${variable.id}-default-mode-name`
+                                                        : undefined
+                                                }
+                                            />
+                                            {!isDefault && !inherited && (
+                                                <ActionsMenu
+                                                    label={`Actions for ${mode.name} value of ${variable.name}`}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setVariableModeValue({
+                                                                variableId: variable.id,
+                                                                modeId: mode.id,
+                                                                value: null
+                                                            });
+                                                            focusValue(mode.id);
+                                                        }}
+                                                    >
+                                                        Reset to {defaultName} value
+                                                    </button>
+                                                </ActionsMenu>
+                                            )}
+                                        </div>
                                         {inherited && (
                                             <small className={styles.resolution}>
                                                 Uses {defaultName} value
                                             </small>
                                         )}
                                     </div>
-                                    {!isDefault && !inherited && (
-                                        <ActionsMenu
-                                            label={`Actions for ${mode.name} value of ${variable.name}`}
-                                        >
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setVariableModeValue({
-                                                        variableId: variable.id,
-                                                        modeId: mode.id,
-                                                        value: null
-                                                    });
-                                                    focusValue(mode.id);
-                                                }}
-                                            >
-                                                Reset to {defaultName} value
-                                            </button>
-                                        </ActionsMenu>
-                                    )}
                                 </div>
                             );
                         })}
