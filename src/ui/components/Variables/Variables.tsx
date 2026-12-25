@@ -64,6 +64,7 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
     const dimension =
         view.section === 'dimensions' && selected ? document.dimensions[selected.id] : undefined;
     const title = view.section === 'variables' ? 'variable' : 'dimension';
+    const count = query.trim() ? `${matches.length} of ${items.length}` : `${items.length}`;
 
     useEffect(() => {
         if (!fullPage || !dirty) {
@@ -284,6 +285,11 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                             onChange={(event) => setQuery(event.target.value)}
                         />
                     )}
+                    {fullPage && (
+                        <span role="status" className={styles.visuallyHidden}>
+                            {count} {items.length === 1 ? title : view.section}
+                        </span>
+                    )}
                     <div className={styles.utilities}>
                         <button
                             type="button"
@@ -386,14 +392,7 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                     >
                         <div className={styles.listHeading}>
                             <span>{view.section === 'variables' ? 'Variables' : 'Dimensions'}</span>
-                            <span
-                                role={fullPage ? 'status' : undefined}
-                                className={styles.listCount}
-                            >
-                                {query.trim()
-                                    ? `${matches.length} of ${items.length}`
-                                    : items.length}
-                            </span>
+                            <span className={styles.listCount}>{count}</span>
                         </div>
                         <ul
                             className={styles.itemList}

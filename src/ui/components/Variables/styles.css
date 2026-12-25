@@ -48,7 +48,7 @@
     min-width: 0;
 }
 
-.variables input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='color']),
+.variables input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='color']):not(.search),
 .variables select {
     background-color: var(--field-background);
     border: 1px solid var(--hairline-color);
@@ -152,10 +152,22 @@
 }
 
 .variables .search {
+    background-color: var(--field-background);
+    border: 1px solid var(--hairline-color);
     border-radius: var(--radius-full);
     flex: 1 1 180px;
+    height: var(--field-height);
     max-width: 320px;
     padding: 0 12px;
+}
+
+.visuallyHidden {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
 }
 
 .workspace {

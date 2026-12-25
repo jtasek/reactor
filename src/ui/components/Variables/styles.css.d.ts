@@ -42,6 +42,7 @@ declare namespace StylesCssNamespace {
         utilities: string;
         valueInput: string;
         variables: string;
+        visuallyHidden: string;
         widthRule: string;
         workspace: string;
         workspacePanel: string;
