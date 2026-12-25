@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import {
     ArrowRight,
+    Database,
     Eye,
     MoreHorizontal,
     MousePointerClick,
@@ -50,7 +51,8 @@ const EFFECT_ICONS: Record<Effect['kind'], typeof Eye> = {
     toggleVisibility: Eye,
     setState: ToggleRight,
     resetState: ToggleRight,
-    toggleState: ToggleRight
+    toggleState: ToggleRight,
+    recordField: Database
 };
 
 /**

@@ -5,6 +5,7 @@ import {
     Check,
     ChevronRight,
     CornerDownLeft,
+    Database,
     Eye,
     Info,
     Layers,
@@ -210,6 +211,8 @@ export function FlowInspector({
                       : typeof value.value === 'boolean'
                         ? `Turn ${stateName(value.stateId)} ${value.value ? 'on' : 'off'}`
                         : `Set ${stateName(value.stateId)} to ${typeof value.value === 'string' ? `“${value.value}”` : value.value}`;
+            case 'recordField':
+                return data.recordChange ?? 'Change record';
             default:
                 return 'No action';
         }
@@ -488,7 +491,9 @@ export function FlowInspector({
                                                   ? Layers
                                                   : action?.type === 'toggleVisibility'
                                                     ? Eye
-                                                    : ToggleRight,
+                                                    : action?.type === 'recordField'
+                                                      ? Database
+                                                      : ToggleRight,
                                         size: 16
                                     }}
                                 />

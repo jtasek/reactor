@@ -1,4 +1,5 @@
 import { recordDetailFixture } from './support/dataList';
+import { effectText, flowMachine } from 'src/app/flowMachine';
 import { describeRecordFieldAction, recordFieldActionProblem } from 'src/app/prototypeState';
 import {
     migratePersistedState,
@@ -262,4 +263,76 @@ it('projects record-field actions on detail screens and list rows and validates 
             { change: 'toggle', entityId: 'customers', fieldId: 'active' }
         )
     ).toBeUndefined();
+});
+
+it('shows record-field actions in Flow and marks them broken once the field is gone', () => {
+    const { document, listRow } = fixture();
+    addDetailActionButton(document, listRow, 'toggleDetail', {
+        type: 'recordField',
+        change: 'toggle',
+        entityId: 'customers',
+        fieldId: 'active'
+    });
+    document.groupsIds = Object.keys(document.groups);
+    document.layersIds = Object.keys(document.layers);
+    document.componentsIds = Object.keys(document.components);
+    const transition = () =>
+        flowMachine(document)
+            .states.flatMap((state) => state.transitions)
+            .find((item) => item.instanceId === 'toggleDetail');
+
+    expect(transition()?.effect).toEqual({ kind: 'recordField', text: 'toggles Active' });
+    expect(effectText(transition()!.effect)).toBe('toggles Active');
+    expect(transition()?.broken).toBeUndefined();
+    expect(
+        flowMachine(document).states.some((state) =>
+            state.idle.some((item) => item.instanceId === 'toggleDetail')
+        )
+    ).toBe(false);
+
+    delete document.dataFields.active;
+    expect(transition()?.broken).toBe(
+        'The record field it changes is gone or its value no longer fits'
+    );
+});
+
+it('names a referenced record instead of showing its ID', () => {
+    const { document } = fixture();
+    document.dataFields.manager = {
+        id: 'manager',
+        name: 'Manager',
+        entityId: 'customers',
+        type: 'reference',
+        targetEntityId: 'customers',
+        required: false
+    };
+    const action: RecordFieldAction = {
+        type: 'recordField',
+        change: 'set',
+        entityId: 'customers',
+        fieldId: 'manager',
+        value: 'grace'
+    };
+    expect(describeRecordFieldAction(document, action)).toBe('Set Manager to “Grace”');
+    expect(describeRecordFieldAction(document, action, true)).toBe('sets Manager to “Grace”');
+});
+
+it('warns when the page shows no record for the control to change', () => {
+    const { document, listRow } = fixture();
+    addDetailActionButton(document, listRow, 'toggleDetail', {
+        type: 'recordField',
+        change: 'toggle',
+        entityId: 'customers',
+        fieldId: 'active'
+    });
+    const warned = () => {
+        const warnings: string[] = [];
+        projectPreview(document, {}, warnings);
+
+        return warnings.some((warning) => warning.includes('this page shows none'));
+    };
+    expect(warned()).toBe(false);
+    const detail = document.shapes.detail as InstanceShape;
+    delete detail.dataList;
+    expect(warned()).toBe(true);
 });

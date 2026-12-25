@@ -7,16 +7,18 @@ import {
     startingRoleLinks,
     ROLE_PROPERTIES
 } from './componentRoles';
-import type { ComponentRole } from './types';
+import type { ComponentRole, Document } from './types';
+import type { DataField, DataValue } from './dataTypes';
 import { resolveComponentProp } from './componentProps';
 import { isReadOnly } from './documentAccess';
 import { isShapeLocked } from './utils';
 import { screenFrames } from './screens';
 import { effectiveActivation, inheritedActivation } from './screenInteractions';
-import { fieldChoices } from './data';
+import { dataFields, fieldChoices } from './data';
 import {
     booleanVisibility,
     describeCondition,
+    describeRecordFieldAction,
     stateEquals,
     stateType,
     visibilityProblems,
@@ -25,6 +27,26 @@ import {
     conditionDecidesVisibility
 } from './prototypeState';
 import type { Condition } from '../shared/conditions';
+
+/** What a new “Set to” action starts with; never empty when there is a value, as fields can be required. */
+function initialActionValue(document: Document, field: DataField): DataValue {
+    switch (field.type) {
+        case 'boolean':
+            return true;
+        case 'number':
+            return 0;
+        case 'choice':
+            return field.options?.[0] ?? null;
+        case 'reference':
+            return (
+                Object.values(document.dataRecords).find(
+                    (record) => record.entityId === field.targetEntityId
+                )?.id ?? null
+            );
+        default:
+            return field.name;
+    }
+}
 
 export const useRoleEditor = (componentId?: string, instanceId?: string) =>
     useAppState((state) => {
@@ -53,23 +75,28 @@ export const useRoleEditor = (componentId?: string, instanceId?: string) =>
             ? prototypeTargets(document, owner, instance?.parentFrameId)
             : [];
 
+        const activation = effectiveActivation(family ?? component, instance);
+        const recordAction = activation?.type === 'recordField' ? activation : undefined;
+
         return {
             states: Object.values(document.prototypeBooleans).map((value) => ({ ...value })),
             recordEntities: Object.values(document.dataEntities).map((entity) => ({
                 id: entity.id,
                 name: entity.name,
-                fields: Object.values(document.dataFields)
-                    .filter((field) => field.entityId === entity.id)
-                    .map((field) => ({
-                        id: field.id,
-                        name: field.name,
-                        type: field.type,
-                        choices:
-                            field.type === 'choice' || field.type === 'reference'
-                                ? fieldChoices(document, field)
-                                : undefined
-                    }))
+                fields: dataFields(document, entity.id).map((field) => ({
+                    id: field.id,
+                    name: field.name,
+                    type: field.type,
+                    initial: initialActionValue(document, field),
+                    // Listing records is slow, so only the field being set gets its choices.
+                    choices:
+                        recordAction?.fieldId === field.id &&
+                        (field.type === 'choice' || field.type === 'reference')
+                            ? fieldChoices(document, field)
+                            : undefined
+                }))
             })),
+            recordChange: recordAction && describeRecordFieldAction(document, recordAction),
             visibleWhen: instance?.prototypeVisibleWhen
                 ? (JSON.parse(JSON.stringify(instance.prototypeVisibleWhen)) as Condition)
                 : undefined,
@@ -118,7 +145,7 @@ export const useRoleEditor = (componentId?: string, instanceId?: string) =>
                     ? (instance.prototypeVisible ?? true)
                     : undefined,
             settings: { ...settings, props: { ...settings.props } },
-            activation: effectiveActivation(family ?? component, instance),
+            activation,
             sourceActivation: effectiveActivation(family ?? component),
             variantTargets: (owner
                 ? variantTargets(document, owner, instance?.parentFrameId)

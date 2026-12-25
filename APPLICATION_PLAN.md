@@ -584,8 +584,8 @@ team can then send a working prototype link to others.
    actions on named state and on fields of the player's current record, visibility conditions
    and text properties bound to state; see the
    [delivery log](DELIVERY_LOG.md#typed-state-and-actions) and
-   [record-field actions](DELIVERY_LOG.md#record-field-actions). Not yet: arithmetic (such as
-   adding one to a number), state-driven property bindings beyond text, and recreating the
+   [record-field actions](DELIVERY_LOG.md#record-field-actions). Not yet: record-field
+   actions in shared links and downloaded packages, arithmetic (such as adding one to a number), state-driven property bindings beyond text, and recreating the
    variable-editor comparison as a starter.
 3. **Portable interactive output (built, R5.4).** See the
    [delivery log](DELIVERY_LOG.md#r54-standalone-web-package). Add a small embedding/event

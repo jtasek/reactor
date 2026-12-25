@@ -11,7 +11,8 @@ export type Effect =
     | { kind: 'toggleVisibility'; target: string }
     | { kind: 'setState'; state: string; value: StateValue }
     | { kind: 'resetState'; state: string }
-    | { kind: 'toggleState'; state: string };
+    | { kind: 'toggleState'; state: string }
+    | { kind: 'recordField'; text: string };
 
 /** When the control is there to act: once something shows it, or while a condition holds. */
 export type Guard = { kind: 'hiddenAtStart' } | { kind: 'state'; text: string };
@@ -82,6 +83,9 @@ function effectOf(control: Control, names: Map<string, string>): Effect | undefi
     if (control.changes) {
         return { kind: 'variant', ...control.changes };
     }
+    if (control.changesRecord) {
+        return { kind: 'recordField', text: control.changesRecord.text };
+    }
     if (control.toggles !== undefined) {
         return control.toggleTarget
             ? { kind: 'toggleVisibility', target: control.toggles }
@@ -102,6 +106,8 @@ function brokenReason(control: Control, effect: Effect, names: Map<string, strin
                 : 'The page it goes to was deleted';
         case 'toggleVisibility':
             return 'What it shows or hides is no longer on this page';
+        case 'recordField':
+            return 'The record field it changes is gone or its value no longer fits';
         default:
             return 'The state it uses was deleted';
     }
@@ -215,6 +221,8 @@ export function effectText(effect: Effect): string {
             return `resets ${effect.state}`;
         case 'toggleState':
             return `switches ${effect.state}`;
+        case 'recordField':
+            return effect.text;
     }
 }
 

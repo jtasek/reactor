@@ -10,6 +10,8 @@ import { evaluateCondition } from '../shared/conditions';
 import {
     booleanVisibility,
     describeCondition,
+    describeRecordFieldAction,
+    recordFieldActionProblem,
     simpleCondition,
     visibilityProblems,
     visibilityStates
@@ -39,6 +41,8 @@ export function projectFlow(document: Document) {
         toggleStateId?: string;
         sets?: { id: string; name: string; value: StateValue };
         resets?: { id: string; name: string };
+        /** A record-field action in words, and whether its entity or field is gone. */
+        changesRecord?: { text: string; missing: boolean };
         /** The screen instance holding it starts hidden in the prototype. */
         startsHidden?: string;
         /** States whose change may reveal it when its condition is more than one comparison. */
@@ -118,6 +122,14 @@ export function projectFlow(document: Document) {
                       toggles: document.shapes[activation.instanceId]?.name ?? 'Missing instance',
                       toggleTarget: activation.instanceId,
                       toggleStateId: visibilityState?.id
+                  }
+                : {}),
+            ...(activation?.type === 'recordField'
+                ? {
+                      changesRecord: {
+                          text: describeRecordFieldAction(document, activation, true),
+                          missing: Boolean(recordFieldActionProblem(document, activation))
+                      }
                   }
                 : {}),
             ...(activation?.type === 'changeVariant'
@@ -203,7 +215,8 @@ export function projectFlow(document: Document) {
                     (control.toggleStateId !== undefined &&
                         !document.prototypeBooleans[control.toggleStateId]) ||
                     (control.toggleTarget !== undefined &&
-                        !isTarget(control.toggleTarget, control.screenId))
+                        !isTarget(control.toggleTarget, control.screenId)) ||
+                    control.changesRecord?.missing
                 )
             }))
     }));

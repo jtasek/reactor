@@ -234,7 +234,7 @@ function actionDescription(
                 ? `${control} sets ${state(action.stateId)} to ${JSON.stringify(action.value)}`
                 : `${control} ${action.change === 'toggle' ? 'switches' : 'resets'} ${state(action.stateId)}`;
         case 'recordField':
-            return `${control} ${describeRecordFieldAction(document, action).toLowerCase()}`;
+            return `${control} ${describeRecordFieldAction(document, action, true)}`;
         default:
             return `${control} does nothing`;
     }
