@@ -22,6 +22,7 @@ declare namespace StylesCssNamespace {
         modeValue: string;
         modeValues: string;
         note: string;
+        newDimension: string;
         notice: string;
         packageContent: string;
         pageWorkspace: string;
