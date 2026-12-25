@@ -308,3 +308,17 @@ test('the downloaded package plays list and details offline, as the preview does
     expect(errors).toEqual([]);
     await offline.close();
 });
+
+test('the Data page renames an entity from its pencil button', async ({ page }) => {
+    await page.goto('/data');
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
+    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
+    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await panel.getByRole('button', { name: 'Rename entity', exact: true }).click();
+    const name = panel.getByRole('textbox', { name: 'Entity name', exact: true });
+    await expect(name).toBeFocused();
+    await page.keyboard.type('Clients');
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('navigation', { name: 'Entities' })).toContainText('Clients');
+    await expect(name).toHaveValue('Clients');
+});

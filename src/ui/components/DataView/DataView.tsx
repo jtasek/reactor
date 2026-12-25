@@ -4,6 +4,7 @@ import {
     ChevronDown,
     ChevronRight,
     Minus,
+    Pencil,
     Plus,
     Table2,
     Trash2,
@@ -468,6 +469,7 @@ function DataEditorContent({
     const [tab, setTab] = useState<Tab>('records');
     const tabsId = useId();
     const tabList = useRef<HTMLDivElement>(null);
+    const header = useRef<HTMLDivElement>(null);
     const newEntity = useRef<HTMLInputElement>(null);
     const newField = useRef<HTMLInputElement>(null);
     const panel = useRef<HTMLElement>(null);
@@ -1207,7 +1209,7 @@ function DataEditorContent({
                         </div>
                     ) : (
                         <>
-                            <div className={styles.drawerHeader}>
+                            <div ref={header} className={styles.drawerHeader}>
                                 <ValueEditor
                                     key={data.entity.id}
                                     variant="title"
@@ -1222,6 +1224,23 @@ function DataEditorContent({
                                         })
                                     }
                                 />
+                                <button
+                                    type="button"
+                                    className={styles.iconButton}
+                                    aria-label="Rename entity"
+                                    title="Rename entity"
+                                    disabled={data.disabled}
+                                    onClick={() => {
+                                        const input =
+                                            header.current?.querySelector<HTMLInputElement>(
+                                                'input[aria-label="Entity name"]'
+                                            );
+                                        input?.focus();
+                                        input?.select();
+                                    }}
+                                >
+                                    <Pencil aria-hidden size={15} />
+                                </button>
                                 <div
                                     ref={tabList}
                                     className={styles.tabs}
