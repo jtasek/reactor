@@ -181,7 +181,7 @@ test('the rail lists the same pages in the same order on Canvas, Flow, Prototype
             items.map((item) => item.getAttribute('aria-label'))
         );
         expect(names.slice(0, pages.length)).toEqual(pages);
-        expect(names).toEqual(expect.arrayContaining(['Variables', 'Data']));
+        expect(names.slice(-2)).toEqual(['Variables', 'Data']);
         await expect(rail.locator('[aria-current="page"]')).toHaveAccessibleName(current);
     }
 });

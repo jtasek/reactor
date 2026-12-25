@@ -17,7 +17,9 @@
 
 .pageWorkspace {
     background: var(--documents-background);
+    box-sizing: border-box;
     height: 100dvh;
+    overflow: hidden;
     width: 100%;
 }
 
@@ -25,6 +27,7 @@
     background: var(--surface);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
+    container-type: inline-size;
     display: flex;
     flex: 1;
     flex-direction: column;

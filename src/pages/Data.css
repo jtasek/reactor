@@ -18,6 +18,7 @@
     background: var(--surface);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
+    container-type: inline-size;
     display: flex;
     flex: 1;
     margin: var(--panel-gap) var(--panel-gap) var(--panel-gap) var(--application-bar-space);

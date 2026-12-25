@@ -11,7 +11,7 @@ import { DimensionEditor } from './Dimensions';
 import { ModePreview } from './ModePreview';
 import { CreateVariable } from './CreateVariable';
 import { VariableEditor } from './VariableEditor';
-import { PageBar, PageBarHistory } from '../PageBar';
+import { PageBar, PageBarHistory, usePageHistoryShortcuts } from '../PageBar';
 import { SaveStatusInfo } from '../StatusBar/SaveStatusInfo';
 import styles from './styles.css';
 
@@ -82,36 +82,7 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
     const history = useDocumentHistory(document.id);
     const canUndo = !document.locked && !dirty && history.canUndo;
     const canRedo = !document.locked && !dirty && history.canRedo;
-    useEffect(() => {
-        if (!fullPage) {
-            return;
-        }
-        // Canvas shortcuts are off on this page; the history keys work outside text fields.
-        const onKeyDown = (event: KeyboardEvent) => {
-            const target = event.target as HTMLElement | null;
-            if (
-                !(event.metaKey || event.ctrlKey) ||
-                event.altKey ||
-                target?.closest('input, textarea, select, [contenteditable="true"]')
-            ) {
-                return;
-            }
-            const key = event.key.toLowerCase();
-            const redo = key === 'y' || (key === 'z' && event.shiftKey);
-            if (key !== 'z' && key !== 'y') {
-                return;
-            }
-            event.preventDefault();
-            if (redo && canRedo) {
-                effects.collaboration.redo(document.id);
-            } else if (!redo && canUndo) {
-                effects.collaboration.undo(document.id);
-            }
-        };
-        window.addEventListener('keydown', onKeyDown);
-
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [fullPage, canUndo, canRedo, effects, document.id]);
+    usePageHistoryShortcuts(document.id, canUndo, canRedo, fullPage);
 
     useEffect(() => {
         if (view.creating) {

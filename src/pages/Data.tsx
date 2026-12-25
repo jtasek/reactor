@@ -1,9 +1,9 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { isReadOnly } from 'src/app/documentAccess';
 import { useAppState, useCurrentDocument, useDocumentHistory, useEffects } from 'src/app/hooks';
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
 import DataView from 'src/ui/components/DataView/DataView';
-import { PageBar, PageBarHistory } from 'src/ui/components/PageBar';
+import { PageBar, PageBarHistory, usePageHistoryShortcuts } from 'src/ui/components/PageBar';
 import { APPLICATION_BAR_STYLE } from 'src/ui/components/PanelLayout/geometry';
 import { SaveStatusInfo } from 'src/ui/components/StatusBar/SaveStatusInfo';
 import { registerEditor } from './registerEditor';
@@ -14,6 +14,7 @@ import styles from './Data.css';
 registerEditor();
 
 export function DataPage() {
+    const documentId = useAppState((state) => state.currentDocumentId);
     const readOnly = useAppState(isReadOnly);
     const checking = useAppState(
         (state) =>
@@ -25,7 +26,7 @@ export function DataPage() {
         return <Viewer checking={checking} />;
     }
 
-    return <DataWorkspace />;
+    return <DataWorkspace key={documentId} />;
 }
 
 function DataWorkspace() {
@@ -35,37 +36,7 @@ function DataWorkspace() {
     const canUndo = !document.locked && history.canUndo;
     const canRedo = !document.locked && history.canRedo;
 
-    useEffect(() => {
-        // Canvas shortcuts are off on this page; history keys work outside text fields.
-        const onKeyDown = (event: KeyboardEvent) => {
-            const target = event.target as HTMLElement | null;
-            if (
-                !(event.metaKey || event.ctrlKey) ||
-                event.altKey ||
-                target?.closest('input, textarea, select, [contenteditable="true"]')
-            ) {
-                return;
-            }
-
-            const key = event.key.toLowerCase();
-            if (key !== 'z' && key !== 'y') {
-                return;
-            }
-
-            const redo = key === 'y' || (key === 'z' && event.shiftKey);
-            event.preventDefault();
-
-            if (redo && canRedo) {
-                effects.collaboration.redo(document.id);
-            } else if (!redo && canUndo) {
-                effects.collaboration.undo(document.id);
-            }
-        };
-
-        window.addEventListener('keydown', onKeyDown);
-
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [canUndo, canRedo, effects, document.id]);
+    usePageHistoryShortcuts(document.id, canUndo, canRedo);
 
     return (
         <main className={styles.page} style={APPLICATION_BAR_STYLE}>
