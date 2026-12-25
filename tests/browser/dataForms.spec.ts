@@ -478,4 +478,8 @@ test('the Data explorer uses an Entities header with + button and arrow-key navi
     await page.keyboard.press('ArrowRight');
     await expect(titleField).toBeVisible();
     await expect(companiesRow).toBeFocused();
+    await expect(nav.getByRole('treeitem', { name: 'Companies', exact: true })).toHaveAttribute(
+        'aria-expanded',
+        'true'
+    );
 });
