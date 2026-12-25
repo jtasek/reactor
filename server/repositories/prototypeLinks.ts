@@ -44,6 +44,7 @@ export const insertLink = (
         document_id: string;
         name: string;
         token_hash: string;
+        author_claim_hash: string | null;
         snapshot: string;
         version: number;
         size: number;
@@ -66,11 +67,66 @@ export const deleteLink = (db: Db, documentId: string, id: string) =>
 
 export const snapshotForToken = (db: Db, hash: string, now: Date) =>
     db
-        .selectFrom('prototype_links')
-        .select(['id', 'snapshot', 'version'])
-        .where('token_hash', '=', hash)
-        .where('expires_at', '>', now)
+        .selectFrom('prototype_links as links')
+        .leftJoin('shared_prototypes as shared', 'shared.link_id', 'links.id')
+        .select([
+            'links.id',
+            'links.snapshot',
+            'links.version',
+            'links.author_claim_hash',
+            'shared.created_by'
+        ])
+        .where('links.token_hash', '=', hash)
+        .where('links.expires_at', '>', now)
         .executeTakeFirst();
+
+/** Consumes a single-use author claim on a link; returns whether it matched. */
+export async function consumeAuthorClaim(db: Db, linkId: string, claimHash: string) {
+    const consumed = await db
+        .updateTable('prototype_links')
+        .set({ author_claim_hash: null })
+        .where('id', '=', linkId)
+        .where('author_claim_hash', '=', claimHash)
+        .returning('id')
+        .executeTakeFirst();
+
+    return consumed !== undefined;
+}
+
+/** Whether `playerHash` is already known to belong to `userId`. */
+export async function isAuthorPlayer(db: Db, userId: string, playerHash: string) {
+    const found = await db
+        .selectFrom('prototype_authors')
+        .select('user_id')
+        .where('user_id', '=', userId)
+        .where('player_hash', '=', playerHash)
+        .executeTakeFirst();
+
+    return found !== undefined;
+}
+
+/** Remembers `playerHash` as belonging to `userId`, capped at `limit` browsers per account. */
+export async function recordAuthorPlayer(
+    db: Db,
+    userId: string,
+    playerHash: string,
+    limit: number
+) {
+    const { count } = await db
+        .selectFrom('prototype_authors')
+        .select((eb) => eb.fn.countAll<number>().as('count'))
+        .where('user_id', '=', userId)
+        .executeTakeFirstOrThrow();
+    if (Number(count) >= limit) {
+        return;
+    }
+
+    await db
+        .insertInto('prototype_authors')
+        .values({ user_id: userId, player_hash: playerHash })
+        .onConflict((conflict) => conflict.doNothing())
+        .execute();
+}
 
 /** Expired snapshots have no remaining consumers and contain their own image bytes. */
 export const deleteExpiredLinks = (db: Db, now: Date) =>

@@ -1194,8 +1194,12 @@ many of them shared a prototype with two screens or more within a day of signing
 that week's count is final, and sessions started by others and by authors, with the links
 others played. `/metrics` counts `reactor_prototype_sessions_total{by}`. The windows live in
 `BETA_MEASURES` (`server/services/prototypeLinks.ts`). Covered by
-`tests/server/betaMeasures.test.ts`. Not yet: telling the author's own sessions apart, so every
-session counts as by others for now (`by_author` stays false); and a dashboard.
+`tests/server/betaMeasures.test.ts`. Updated 2026-12-25 (migration `0015_prototype_authors`):
+sharing a link also issues a single-use `author` claim on `openUrl`; opening via the Share
+dialog's Open link strips the claim from the hash, records `(created_by, hash(player))` in
+`prototype_authors` (cascading on account deletion), and marks that browser's sessions of the
+author's links as `by_author = true` (`reactor_prototype_sessions_total{by="author"}`) without
+cookies on `/share`.
 
 
 ## R7 step 2: Delete my account

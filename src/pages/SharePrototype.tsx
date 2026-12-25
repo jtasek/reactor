@@ -1,4 +1,4 @@
-import { Check, Copy, Link2, Share } from 'lucide-react';
+import { Check, Copy, ExternalLink, Link2, Share } from 'lucide-react';
 import { Icon } from 'src/ui/components/Icon';
 import { Button, Problem } from 'src/ui/components/Controls';
 import { Dialog } from 'src/ui/components/Dialog';
@@ -301,6 +301,16 @@ export function SharePrototype({
                                                 {copied ? 'Copied' : 'Copy'}
                                             </span>
                                         </button>
+                                        <a
+                                            className={styles.copy}
+                                            href={created.openUrl ?? created.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            aria-label="Open link"
+                                        >
+                                            <Icon icon={{ component: ExternalLink, size: 18 }} />
+                                            <span className={styles.copyLabel}>Open</span>
+                                        </a>
                                     </div>
                                     <p className={styles.shareNote}>
                                         Copy it now: saved links can be revoked, but not shown

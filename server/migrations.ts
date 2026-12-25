@@ -426,6 +426,25 @@ const migrations: Record<string, Migration> = {
                 .column('created_at')
                 .execute();
         }
+    },
+    '0015_prototype_authors': {
+        async up(db) {
+            // Single-use claim on a link + per-user hashed browser ids so an author's own
+            // preview opens are told apart from other people's without cookies on /share.
+            await db.schema
+                .alterTable('prototype_links')
+                .addColumn('author_claim_hash', 'text')
+                .execute();
+            await db.schema
+                .createTable('prototype_authors')
+                .addColumn('user_id', 'text', (c) =>
+                    c.notNull().references('auth.user.id').onDelete('cascade')
+                )
+                .addColumn('player_hash', 'text', (c) => c.notNull())
+                .addColumn('created_at', 'timestamptz', (c) => c.notNull().defaultTo(sql`now()`))
+                .addPrimaryKeyConstraint('prototype_authors_pkey', ['user_id', 'player_hash'])
+                .execute();
+        }
     }
 };
 

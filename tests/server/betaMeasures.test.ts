@@ -51,9 +51,11 @@ async function setup() {
                     }
                 }
             );
-            const link = (await response.json()) as { id: string; url: string };
+            const link = (await response.json()) as { id: string; url: string; openUrl: string };
+            const [token] = new URL(link.url).hash.slice(1).split('&');
+            const author = new URL(link.openUrl).hash.slice(1).split('&author=')[1];
 
-            return { ...link, token: new URL(link.url).hash.slice(1) };
+            return { ...link, token, author };
         };
         /** Moves the account's sign-up `by` milliseconds earlier. */
         const signedUpEarlier = (by: number) =>
@@ -62,9 +64,9 @@ async function setup() {
 
         return { ...account, share, signedUpEarlier };
     };
-    const open = (token: string, player?: string) =>
+    const open = (token: string, player?: string, author?: string) =>
         server.call('POST', '/prototype-links/open', {
-            body: { token, player },
+            body: { token, player, ...(author ? { author } : {}) },
             headers: { origin: PREVIEW }
         });
     const read = (path: string) =>
@@ -141,6 +143,37 @@ describe('prototype sessions', () => {
             expect.objectContaining({ sessionsByOthers: 1, linksPlayedByOthers: 1 })
         );
         expect(earlier.every((week) => week.sessionsByOthers === 0)).toBe(true);
+    });
+
+    it('tells the author’s own sessions apart from other people’s across links', async () => {
+        const server = await setup();
+        const designer = await server.person('designer@example.com');
+        const reviewer = await server.person('reviewer@example.com');
+        const first = await designer.share(['home', 'details']);
+        const second = await designer.share(['home', 'checkout']);
+        const reviewerLink = await reviewer.share(['home', 'settings']);
+
+        // Opening via the author claim marks this browser as the author's and consumes the claim.
+        await server.open(first.token, PLAYER_A, first.author);
+        // Subsequent opens of another link by the same author in that browser need no claim.
+        await server.open(second.token, PLAYER_A);
+        // Replaying the consumed claim from another browser still counts as others.
+        await server.open(first.token, PLAYER_B, first.author);
+        // Another author's browser counts as an author on their own link, and as others on designer's.
+        await server.open(reviewerLink.token, PLAYER_B, reviewerLink.author);
+        await server.open(second.token, PLAYER_B);
+
+        const [thisWeek] = await server.weeks();
+        expect(thisWeek).toEqual(
+            expect.objectContaining({
+                sessionsByAuthors: 3,
+                sessionsByOthers: 2,
+                linksPlayedByOthers: 2
+            })
+        );
+        const metrics = await (await server.read('/metrics')).text();
+        expect(metrics).toContain('reactor_prototype_sessions_total{by="author"} 3');
+        expect(metrics).toContain('reactor_prototype_sessions_total{by="others"} 2');
     });
 });
 

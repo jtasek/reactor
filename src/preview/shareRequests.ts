@@ -8,6 +8,8 @@ export interface PrototypeLink {
     /** Written for an older preview version, so it no longer opens. */
     outdated: boolean;
     url?: string;
+    /** Includes a single-use claim so opening from this browser counts as an author session. */
+    openUrl?: string;
 }
 
 const messages: Record<string, string> = {
