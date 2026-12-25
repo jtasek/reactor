@@ -1320,7 +1320,7 @@ function DataEditorContent({
                             )}
                         </div>
                     )}
-                    {data.entities.length > 0 && activeMode !== 'table' && (
+                    {data.entities.length > 0 && (
                         <DataMap
                             ref={map}
                             scale={scale}

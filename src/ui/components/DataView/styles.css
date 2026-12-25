@@ -1058,6 +1058,11 @@
     display: none;
 }
 
+/* Hidden rather than removed, so the map keeps where it was scrolled. */
+.workArea[data-mode='table'] .map {
+    display: none;
+}
+
 /* The shared close button draws its own circle. */
 .dataView .closeDrawer,
 .dataView .closeDrawer:hover:not(:disabled),
