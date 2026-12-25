@@ -324,6 +324,19 @@ function reportSection(report: AuditReport) {
     return section;
 }
 
+/** A record's inputs show it as the action leaves it, not what was typed before. */
+function forgetTyped(node: PreviewNode, record: { id: string; entityId: string }) {
+    const input = node.control?.inputRecord;
+    if (input?.id === record.id && input.entityId === record.entityId) {
+        values.delete(node.control!.stateKey ?? node.key);
+    }
+    [
+        ...(node.children ?? []),
+        ...Object.values(node.variants ?? {}),
+        ...Object.values(node.records ?? {})
+    ].forEach((child) => forgetTyped(child, record));
+}
+
 function activate(control: NonNullable<PreviewNode['control']>) {
     if (
         !control.changeVariant &&
@@ -356,10 +369,14 @@ function activate(control: NonNullable<PreviewNode['control']>) {
                 ? selectedRecord.id
                 : undefined);
         if (targetId) {
+            const { entityId } = control.changeRecordField;
+            application?.screens.forEach((screen) =>
+                screen.nodes.forEach((node) => forgetTyped(node, { id: targetId, entityId }))
+            );
             port.postMessage({
                 type: 'record-action',
                 screenId: currentScreen,
-                record: { id: targetId, entityId: control.changeRecordField.entityId },
+                record: { id: targetId, entityId },
                 action: control.changeRecordField
             });
         }

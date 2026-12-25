@@ -49,6 +49,13 @@ export const ComponentInteractions: FC<{
         recordAction && data.recordEntities.find((entity) => entity.id === recordAction.entityId);
     const actedField =
         actedEntity && actedEntity.fields.find((field) => field.id === recordAction.fieldId);
+    // A field whose type changed no longer offers the change the action makes.
+    const recordOffered =
+        actedField &&
+        (recordAction?.change === 'reset' ||
+            (recordAction?.change === 'set' && typeof recordAction.value !== 'boolean'
+                ? actedField.type !== 'boolean'
+                : actedField.type === 'boolean'));
     const followed = new Set(data.followed ? [data.followed.stateId] : []);
     const visibilityAction =
         data.activation?.type === 'toggleVisibility' ? data.activation : undefined;
@@ -250,9 +257,7 @@ export const ComponentInteractions: FC<{
                                                         : recordField
                                                           ? {
                                                                 ...parsed,
-                                                                value: initialFieldValue(
-                                                                    recordField
-                                                                )
+                                                                value: recordField.initial
                                                             }
                                                           : parsed
                                         });
@@ -278,9 +283,11 @@ export const ComponentInteractions: FC<{
                                         </option>
                                     )}
                                     <option value="none">No action</option>
-                                    {recordAction && !actedField && (
+                                    {recordAction && !recordOffered && (
                                         <option value={recordFieldChoice(recordAction)}>
-                                            Missing record field
+                                            {actedField
+                                                ? 'Unavailable record change'
+                                                : 'Missing record field'}
                                         </option>
                                     )}
                                     {instanceId &&
@@ -632,26 +639,9 @@ const ACTION_KINDS: { id: ActionKind; name: string; icon: LucideIcon }[] = [
     { id: 'record', name: 'Change record', icon: Database }
 ];
 
-function initialFieldValue(field: {
-    type: string;
-    choices?: { value: string; label: string }[];
-}): DataValue {
-    if (field.type === 'boolean') {
-        return true;
-    }
-    if (field.type === 'number') {
-        return 0;
-    }
-    if (field.type === 'choice' || field.type === 'reference') {
-        return field.choices?.[0]?.value ?? null;
-    }
-
-    return '';
-}
-
 function defaultRecordFieldAction(
     entityId: string,
-    field: { id: string; type: string; choices?: { value: string; label: string }[] }
+    field: { id: string; type: string; initial: DataValue }
 ): RecordFieldAction {
     if (field.type === 'boolean') {
         return { type: 'recordField', change: 'toggle', entityId, fieldId: field.id };
@@ -662,7 +652,7 @@ function defaultRecordFieldAction(
         change: 'set',
         entityId,
         fieldId: field.id,
-        value: initialFieldValue(field)
+        value: field.initial
     };
 }
 

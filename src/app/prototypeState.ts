@@ -1,7 +1,7 @@
 import type { Condition, ConditionValue } from '../shared/conditions';
 import { conditionOperands } from '../shared/conditions';
 import { conditionProblems } from './expressions';
-import { dataValueProblem } from './data';
+import { dataValueProblem, recordLabel } from './data';
 import { resolveComponentProp } from './componentProps';
 import type {
     Document,
@@ -141,31 +141,28 @@ export function recordFieldActionProblem(
     return undefined;
 }
 
-/** Human-readable description of a record-field action, for Flow and Inspector summaries. */
+/** What a record-field action does: “Set Age to 40”, or “sets Age to 40” inside a sentence. */
 export function describeRecordFieldAction(
-    document: Pick<Document, 'dataEntities' | 'dataFields'>,
-    action: RecordFieldAction
+    document: Document,
+    action: RecordFieldAction,
+    inSentence = false
 ): string {
     const field = document.dataFields[action.fieldId];
-    const name = field?.name ?? 'deleted field';
-    if (action.change === 'toggle') {
-        return `Toggle ${name}`;
+    const name = field?.name ?? 'a missing field';
+    const verb = { set: 'Set', toggle: 'Toggle', reset: 'Reset' }[action.change];
+    const start = `${inSentence ? `${verb.toLowerCase()}s` : verb} ${name}`;
+    if (action.change !== 'set') {
+        return start;
     }
-    if (action.change === 'reset') {
-        return `Reset ${name}`;
+    const { value } = action;
+    if (value === null) {
+        return `${start} to empty`;
     }
-    const value =
-        action.value === null
-            ? 'empty'
-            : typeof action.value === 'boolean'
-              ? action.value
-                  ? 'True'
-                  : 'False'
-              : typeof action.value === 'string'
-                ? `“${action.value}”`
-                : String(action.value);
+    if (typeof value !== 'string') {
+        return `${start} to ${value}`;
+    }
 
-    return `Set ${name} to ${value}`;
+    return `${start} to “${field?.type === 'reference' ? recordLabel(document, value) : value}”`;
 }
 
 const COMPARISON_WORDS: Record<string, string> = {

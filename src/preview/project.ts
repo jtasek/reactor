@@ -345,6 +345,7 @@ export function projectPreview(
     };
     drawing.screens.forEach((screen) => screen.nodes.forEach(clearDuplicateInputs));
     fitRecordAlternatives(drawing, warnings);
+    warnUnshownRecords(drawing, document, warnings);
 
     return drawing;
 }
@@ -356,6 +357,34 @@ const subtreeSize = (node: PreviewNode): number =>
         ...Object.values(node.variants ?? {}),
         ...Object.values(node.records ?? {})
     ].reduce((total, child) => total + subtreeSize(child), 0);
+
+/** A control outside a list changes the record its page shows, so a page that shows none can't. */
+function warnUnshownRecords(drawing: PreviewDrawing, document: Document, warnings: string[]) {
+    for (const screen of drawing.screens) {
+        const shown = new Set<string>();
+        const changed = new Set<string>();
+        const collect = (node: PreviewNode) => {
+            if (node.recordEntity) {
+                shown.add(node.recordEntity);
+            }
+            const change = node.control?.changeRecordField;
+            if (change && !change.recordId) {
+                changed.add(change.entityId);
+            }
+            node.children?.forEach(collect);
+            Object.values(node.variants ?? {}).forEach(collect);
+            Object.values(node.records ?? {}).forEach(collect);
+        };
+        screen.nodes.forEach(collect);
+        for (const id of changed) {
+            if (!shown.has(id)) {
+                warnings.push(
+                    `${screen.name}: a control changes a ${document.dataEntities[id].name} record, but this page shows none. Bind something on it to the selected record.`
+                );
+            }
+        }
+    }
+}
 
 /** Selected record alternatives fill whatever the node limit leaves, earliest records first
  * across all bindings; the rest show the component values instead of stopping Preview. */

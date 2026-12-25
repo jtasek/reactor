@@ -56,6 +56,7 @@ export default function InteractivePreview({
     }));
     const recordsRef = useRef(records);
     recordsRef.current = records;
+    const lastShown = useRef<string | undefined>(undefined);
     const [activeRecord, setActiveRecord] = useState<{ id: string; entityId: string }>();
     const [editing, setEditing] = useState(false);
     useEffect(() => {
@@ -261,13 +262,20 @@ export default function InteractivePreview({
                     return;
                 }
                 setActionProblem(null);
+                // Another press can arrive before the next render.
+                recordsRef.current = result.session;
                 setRecords(result.session);
 
                 return;
             }
             if (event.data?.type === 'current-screen') {
-                setActionProblem(null);
                 const record = shownRecord(latest.current, event.data.screenId, event.data.record);
+                // The runtime reports its screen after every press, also the one just refused.
+                const shownNow = JSON.stringify([event.data.screenId, record?.id]);
+                if (shownNow !== lastShown.current) {
+                    lastShown.current = shownNow;
+                    setActionProblem(null);
+                }
                 setActiveRecord((previous) =>
                     previous?.id === record?.id && previous?.entityId === record?.entityId
                         ? previous

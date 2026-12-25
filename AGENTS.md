@@ -1531,3 +1531,11 @@ Documents card, `saveAsTemplate`) is a copy kept out of the Documents list and o
 (`newDocumentFromSavedTemplate`) copies it into a new document without the mark; new document
 names and the document opened after a delete skip templates. Templates sync, move and delete as
 documents do; a deleted one waits in Recently Deleted.
+
+Schema v37 adds the `recordField` action (`set`/`toggle`/`reset` on a field of the player's
+current record; `recordFieldActionProblem` in src/app/prototypeState.ts). Repeated list rows carry
+their `recordId`; detail controls use the selected record. Only the editor-connected Prototype
+page applies it (through `applyRecordFieldAction` and the whole-record check of `saveRecord`);
+shared links and downloaded packages draw the control but it does nothing. The runtime reports
+its screen after every press, so a refusal message clears only when the screen or record changes.
+A page that shows no record of the entity gets a warning.

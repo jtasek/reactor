@@ -1292,7 +1292,8 @@ Preview projection (`src/preview/project.ts`, `src/preview/dataLists.ts`,
 detail-screen controls target the currently selected record at runtime (`src/preview/runtime.ts`).
 `InteractivePreview` applies actions through `applyRecordFieldAction` (`src/preview/recordForms.ts`),
 enforcing all field types and entity `dataRules` atomically inside the player's local
-`RecordSession` without mutating authored document data. Covered by
+`RecordSession` without mutating authored document data. Shared links and downloaded packages
+draw these controls but don't run them, as there is no editor to check the record. Covered by
 `tests/recordFieldActions.test.ts` and `tests/browser/recordForms.spec.ts`.
 
 ## Earlier audits and measurements

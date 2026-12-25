@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { recordDetailFixture } from '../support/dataList';
 import { serializePersistedState } from 'src/app/services/documentStorage';
-import { openEditor } from './support/editor';
+import { expandExplorer, openEditor } from './support/editor';
 import { openPrototype } from './support/prototypeControls';
 
 async function openFormPlayer(
@@ -301,4 +301,112 @@ test('updates a record field from a control action on the detail screen and rese
     );
     await preview.getByRole('button', { name: 'Reset name', exact: true }).click();
     await expect(preview.getByRole('textbox', { name: 'Ada', exact: true })).toHaveValue('Ada');
+});
+
+test('keeps a refused record action’s message, drops typed text and applies quick presses', async ({
+    page
+}) => {
+    const preview = await openFormPlayer(page, (document) => {
+        const template = document.shapes.name;
+        if (template.type !== 'instance') {
+            throw new Error('Expected instance');
+        }
+        const button = (
+            id: string,
+            y: number,
+            action: { change: 'toggle' } | { change: 'set'; value: number } | { change: 'reset' },
+            fieldId: string
+        ) => {
+            document.shapes[id] = {
+                ...structuredClone(template),
+                id,
+                name: id,
+                order: `a${id}`,
+                parentFrameId: 'details',
+                position: { x: 424, y },
+                dataList: undefined,
+                overrides: { label: id },
+                interactions: {
+                    activate: { type: 'recordField', entityId: 'customers', fieldId, ...action }
+                }
+            };
+            document.shapesIds.push(id);
+        };
+        button('Younger', 180, { change: 'set', value: 12 }, 'age');
+        button('Switch', 240, { change: 'toggle' }, 'active');
+        button('Restore', 300, { change: 'reset' }, 'name');
+        document.dataRules.adult = {
+            id: 'adult',
+            entityId: 'customers',
+            check: {
+                kind: 'greater',
+                left: { kind: 'field', fieldId: 'age' },
+                right: { kind: 'value', value: 17 }
+            },
+            message: 'Customers must be adults.',
+            fieldId: 'age',
+            order: 0
+        };
+    });
+    await preview.getByRole('button', { name: 'Ada', exact: true }).click();
+    const input = preview.getByRole('textbox', { name: 'Ada', exact: true });
+    await preview.getByRole('button', { name: 'Younger', exact: true }).click();
+    await expect(page.getByText('Customers must be adults.', { exact: true })).toBeVisible();
+
+    await input.fill('Typed over');
+    await preview.getByRole('button', { name: 'Restore', exact: true }).click();
+    await expect(input).toHaveValue('Ada');
+    await expect(page.getByText('Customers must be adults.', { exact: true })).toHaveCount(0);
+
+    // Both presses land before the player renders again; the second undoes the first.
+    await preview.getByRole('button', { name: 'Switch', exact: true }).evaluate((element) => {
+        const key = (element as HTMLElement).dataset.key;
+        (element as HTMLElement).click();
+        document.querySelector<HTMLElement>(`button[data-key="${key}"]`)!.click();
+    });
+    await page.getByRole('button', { name: 'Edit record', exact: true }).click();
+    await expect(
+        page.getByRole('dialog', { name: 'Edit Customers record' }).getByLabel('Active')
+    ).toHaveValue('true');
+});
+
+test('starts a record change on a required text field from the Inspector', async ({ page }) => {
+    const { document } = recordDetailFixture();
+    const template = document.shapes.name;
+    if (template.type !== 'instance') {
+        throw new Error('Expected instance');
+    }
+    document.shapes.rename = {
+        ...structuredClone(template),
+        id: 'rename',
+        name: 'Rename button',
+        order: 'a6',
+        parentFrameId: 'details',
+        position: { x: 424, y: 180 },
+        dataList: undefined,
+        interactions: {}
+    };
+    document.shapesIds.push('rename');
+    await page.addInitScript(
+        (saved) => localStorage.setItem('reactor', saved),
+        JSON.stringify(
+            serializePersistedState({
+                currentDocumentId: document.id,
+                documents: { [document.id]: document }
+            })
+        )
+    );
+    await openEditor(page, ['Inspector', 'Explorer']);
+    await expandExplorer(page);
+    await page
+        .getByRole('region', { name: 'Explorer', exact: true })
+        .getByRole('button', { name: 'Rename button', exact: true })
+        .first()
+        .click();
+    await page.getByRole('button', { name: 'Change record', exact: true }).click();
+    const value = page.getByLabel('Value to set Name to', { exact: true });
+    await expect(value).toHaveValue('Name');
+    await value.fill('Countess');
+    await value.press('Tab');
+    await expect(value).toHaveValue('Countess');
 });
