@@ -1298,6 +1298,22 @@ function DataEditorContent({
                                 >
                                     <Pencil aria-hidden size={15} />
                                 </button>
+                                <button
+                                    type="button"
+                                    className={styles.iconButton}
+                                    aria-label="Delete entity…"
+                                    title="Delete entity…"
+                                    disabled={data.disabled}
+                                    onClick={() =>
+                                        setDeletion({
+                                            kind: 'deleteEntity',
+                                            id: data.entity!.id,
+                                            documentId: data.documentId
+                                        })
+                                    }
+                                >
+                                    <Trash2 aria-hidden size={15} />
+                                </button>
                                 <span className={styles.spacer} />
                                 <div
                                     ref={tabList}
@@ -1344,22 +1360,6 @@ function DataEditorContent({
                                         </button>
                                     ))}
                                 </div>
-                                <button
-                                    type="button"
-                                    className={styles.iconButton}
-                                    aria-label="Delete entity…"
-                                    title="Delete entity…"
-                                    disabled={data.disabled}
-                                    onClick={() =>
-                                        setDeletion({
-                                            kind: 'deleteEntity',
-                                            id: data.entity!.id,
-                                            documentId: data.documentId
-                                        })
-                                    }
-                                >
-                                    <Trash2 aria-hidden size={15} />
-                                </button>
                             </div>
                             {confirmation('deleteEntity', data.entity.id)}
                             {notices}
