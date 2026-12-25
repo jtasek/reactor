@@ -206,17 +206,28 @@
 
 .listHeading {
     display: flex;
-    margin: 10px 8px 4px;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 4px 4px 8px;
     color: var(--text-secondary-color);
     font-size: var(--font-size-caption);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
+    line-height: var(--line-height-caption);
 }
 
-.listHeading span {
-    margin-left: auto;
+.listCount {
     font-variant-numeric: tabular-nums;
+    font-weight: var(--font-weight-regular);
+}
+
+.dataView .listAction {
+    width: 24px;
+    min-height: 24px;
+    margin-left: auto;
+    padding: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary-color);
 }
 
 .treeList {
@@ -314,24 +325,6 @@
 .treeField small[data-problem],
 .cardField small[data-problem] {
     color: var(--warning-color);
-}
-
-.newEntity {
-    display: flex;
-    flex: none;
-    gap: 6px;
-    margin-bottom: 8px;
-}
-
-.dataView .newEntity input {
-    flex: 1 1 0;
-    border-radius: var(--radius-full);
-    background-color: var(--glass-background);
-    box-shadow: var(--shadow-sm);
-}
-
-.dataView .newEntity button {
-    padding: 0 12px 0 9px;
 }
 
 /* Work area: summary bar, the map, and the sheet of records below it. */

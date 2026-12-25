@@ -86,6 +86,85 @@ export function formatDataSummary(entityCount: number, referenceCount: number) {
 /** Needs attention lists this many problems; the count above it says how many there are. */
 const MAX_LISTED_PROBLEMS = 20;
 
+const TREE_ROWS = '[data-tree-row]:not(:disabled)';
+
+function focusTreeRow(row: HTMLElement | null | undefined) {
+    if (!row) {
+        return;
+    }
+
+    row.focus();
+    row.scrollIntoView?.({ block: 'nearest' });
+
+    // Moving focus selects entities, fields, and rules; action rows wait for Enter.
+    if (!row.hasAttribute('data-tree-action')) {
+        row.click();
+    }
+}
+
+/** Moves keyboard focus through the Entities/Rules sidebar, matching the canvas Explorer. */
+function handleTreeKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    const target = event.target as HTMLElement;
+    const outline = event.currentTarget.closest('[data-tree-outline]');
+    if (!target.matches('[data-tree-row]') || !outline) {
+        return;
+    }
+
+    const rows = [...outline.querySelectorAll<HTMLElement>(TREE_ROWS)];
+    const index = rows.indexOf(target);
+    const entityItem = target.closest<HTMLElement>('[data-tree-entity]');
+    const isEntityRow = Boolean(entityItem && target.closest('[data-tree-entity-row]'));
+    const twisty = isEntityRow
+        ? entityItem?.querySelector<HTMLButtonElement>(
+              ':scope > [data-tree-entity-row] [aria-expanded]'
+          )
+        : null;
+
+    const moveTo = (row: HTMLElement | null | undefined) => {
+        if (!row) {
+            return;
+        }
+
+        event.preventDefault();
+        focusTreeRow(row);
+    };
+
+    switch (event.key) {
+        case 'ArrowDown':
+            moveTo(rows[index + 1]);
+            break;
+        case 'ArrowUp':
+            moveTo(rows[index - 1]);
+            break;
+        case 'Home':
+            moveTo(rows[0]);
+            break;
+        case 'End':
+            moveTo(rows.at(-1));
+            break;
+        case 'ArrowRight':
+            if (twisty?.getAttribute('aria-expanded') === 'false') {
+                event.preventDefault();
+                twisty.click();
+            } else if (twisty?.getAttribute('aria-expanded') === 'true') {
+                moveTo(entityItem?.querySelector<HTMLElement>(`:scope > ul ${TREE_ROWS}`));
+            }
+            break;
+        case 'ArrowLeft':
+            if (twisty?.getAttribute('aria-expanded') === 'true') {
+                event.preventDefault();
+                twisty.click();
+            } else if (!isEntityRow && entityItem) {
+                moveTo(
+                    entityItem.querySelector<HTMLElement>(
+                        ':scope > [data-tree-entity-row] [data-tree-row]'
+                    )
+                );
+            }
+            break;
+    }
+}
+
 /** One option per line; blank lines are ignored, the rest checked when saved. */
 const optionLines = (draft: string) =>
     draft
@@ -490,7 +569,6 @@ function DataEditorContent({
         return () => observer.disconnect();
     }, [page]);
 
-    const [name, setName] = useState('');
     const [fieldName, setFieldName] = useState('');
     const [type, setType] = useState<DataType>('text');
     const [required, setRequired] = useState(false);
@@ -501,7 +579,6 @@ function DataEditorContent({
     const tabsId = useId();
     const tabList = useRef<HTMLDivElement>(null);
     const header = useRef<HTMLDivElement>(null);
-    const newEntity = useRef<HTMLInputElement>(null);
     const newField = useRef<HTMLInputElement>(null);
     const panel = useRef<HTMLElement>(null);
     const [selectedField, setSelectedField] = useState<string>();
@@ -553,11 +630,28 @@ function DataEditorContent({
         input?.focus();
         input?.select();
     };
+    const addEntity = () => {
+        const result = edit({
+            kind: 'addEntity',
+            name: unusedEntityName(data.entities)
+        });
+        if (!result.applied) {
+            return;
+        }
+
+        choose(result.id!);
+        setSelectedField(undefined);
+        setFilter('');
+        setTab('fields');
+        requestAnimationFrame(focusEntityName);
+    };
     const closeDrawer = () => {
         setDrawerClosed(true);
         const target =
             panel.current?.querySelector<HTMLElement>('nav [aria-current]') ??
-            panel.current?.querySelector<HTMLElement>('nav input[type="search"], nav input');
+            panel.current?.querySelector<HTMLElement>(
+                'nav input[type="search"], nav button[aria-label="Add entity"]'
+            );
         target?.focus();
     };
     const choose = (id: string, open = true) => {
@@ -1030,52 +1124,7 @@ function DataEditorContent({
                 data-page={page || undefined}
                 aria-label="Data"
             >
-                <nav className={styles.tree} aria-label="Entities">
-                    <form
-                        className={styles.newEntity}
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            const typed = name.trim();
-                            const result = edit({
-                                kind: 'addEntity',
-                                name: typed || unusedEntityName(data.entities)
-                            });
-                            if (result.applied) {
-                                choose(result.id!);
-                                setSelectedField(undefined);
-                                setName('');
-                                setFilter('');
-                                setTab('fields');
-                                if (!typed) {
-                                    requestAnimationFrame(() =>
-                                        panel.current
-                                            ?.querySelector<HTMLInputElement>(
-                                                'input[aria-label="Entity name"]'
-                                            )
-                                            ?.select()
-                                    );
-                                }
-                            }
-                        }}
-                    >
-                        <input
-                            ref={newEntity}
-                            aria-label="New entity"
-                            value={name}
-                            onChange={(event) => setName(event.target.value)}
-                            disabled={data.disabled}
-                            placeholder="New entity"
-                        />
-                        <button
-                            className={styles.primary}
-                            aria-label="Add entity"
-                            title="Add entity"
-                            disabled={data.disabled}
-                        >
-                            <Plus aria-hidden size={16} />
-                            Add
-                        </button>
-                    </form>
+                <nav className={styles.tree} aria-label="Entities" data-tree-outline="">
                     {data.entities.length > 0 && (
                         <input
                             type="search"
@@ -1085,19 +1134,36 @@ function DataEditorContent({
                             onChange={(event) => setFilter(event.target.value)}
                         />
                     )}
-                    <p className={styles.listHeading}>
-                        Entities <span>{data.entities.length}</span>
-                    </p>
-                    <ul className={styles.treeList}>
+                    <div className={styles.listHeading}>
+                        <span>Entities</span>
+                        <span className={styles.listCount}>{data.entities.length}</span>
+                        <button
+                            type="button"
+                            className={styles.listAction}
+                            aria-label="Add entity"
+                            title="Add entity"
+                            disabled={data.disabled}
+                            onClick={addEntity}
+                        >
+                            <Plus aria-hidden size={14} />
+                        </button>
+                    </div>
+                    <ul
+                        className={styles.treeList}
+                        role="tree"
+                        aria-label="Entities"
+                        onKeyDown={handleTreeKeyDown}
+                    >
                         {shownEntities.map(({ entity, fields }) => {
                             const open =
                                 Boolean(query) || (expanded[entity.id] ?? entity.id === entityId);
                             const current = entity.id === entityId;
 
                             return (
-                                <li key={entity.id}>
+                                <li key={entity.id} data-tree-entity={entity.id}>
                                     <div
                                         className={styles.treeRow}
+                                        data-tree-entity-row=""
                                         data-current={current || undefined}
                                     >
                                         <button
@@ -1118,6 +1184,7 @@ function DataEditorContent({
                                         <button
                                             type="button"
                                             className={styles.treeItem}
+                                            data-tree-row=""
                                             aria-current={current || undefined}
                                             onClick={() => choose(entity.id)}
                                         >
@@ -1133,6 +1200,7 @@ function DataEditorContent({
                                                     <button
                                                         type="button"
                                                         className={styles.treeField}
+                                                        data-tree-row=""
                                                         aria-pressed={
                                                             current && field.id === selectedField
                                                         }
@@ -1166,6 +1234,8 @@ function DataEditorContent({
                                                     <button
                                                         type="button"
                                                         className={styles.treeField}
+                                                        data-tree-row=""
+                                                        data-tree-action=""
                                                         aria-label={`Add field to ${entity.name}`}
                                                         disabled={data.disabled}
                                                         onClick={() => addFieldTo(entity.id)}
@@ -1185,15 +1255,22 @@ function DataEditorContent({
                     </ul>
                     {data.entity && data.rules.length > 0 && (
                         <>
-                            <p className={styles.listHeading}>
-                                Rules <span>{data.rules.length}</span>
-                            </p>
-                            <ul className={styles.treeList}>
+                            <div className={styles.listHeading}>
+                                <span>Rules</span>
+                                <span className={styles.listCount}>{data.rules.length}</span>
+                            </div>
+                            <ul
+                                className={styles.treeList}
+                                role="tree"
+                                aria-label="Rules"
+                                onKeyDown={handleTreeKeyDown}
+                            >
                                 {data.rules.map((rule) => (
                                     <li key={rule.id}>
                                         <button
                                             type="button"
                                             className={styles.treeItem}
+                                            data-tree-row=""
                                             onClick={() => {
                                                 setDrawerClosed(false);
                                                 setTab('rules');
@@ -1285,7 +1362,7 @@ function DataEditorContent({
                                 <h3>No entities yet.</h3>
                                 <p>
                                     An entity is a kind of thing your prototype shows, like
-                                    Customers or Orders. Use Add at the top left to create one, then
+                                    Customers or Orders. Use + beside Entities to create one, then
                                     define its fields and sample records.
                                 </p>
                                 <p>

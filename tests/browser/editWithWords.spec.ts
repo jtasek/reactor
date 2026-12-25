@@ -4,7 +4,7 @@ import { createVariable } from './support/variables';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { MAX_CONTEXT_BYTES } from '../../src/ai/context';
 import { drawRect, openEditor, shapes } from './support/editor';
-import { showDataTab } from './support/dataView';
+import { addDataEntity, showDataTab } from './support/dataView';
 import { buildStarterTemplate } from 'src/templates/build';
 import { createDocument } from 'src/app/factories';
 import { Collaboration } from 'src/app/services/collaboration';
@@ -305,8 +305,7 @@ test('pasted CSV becomes an entity with valid records once accepted, as one undo
     await expect(panel.getByRole('textbox', { name: 'SKU, record 4', exact: true })).toHaveCount(0);
 
     // A data edit made meanwhile is checked against the proposal again.
-    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Products');
-    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await addDataEntity(panel, 'Products');
     await expect(chat.getByRole('status')).toContainText('the entity name Products is taken.');
     await expect(chat.getByRole('button', { name: 'Accept' })).toBeDisabled();
     await page
@@ -317,6 +316,10 @@ test('pasted CSV becomes an entity with valid records once accepted, as one undo
 
     await chat.getByRole('button', { name: 'Accept' }).click();
     await expect(chat).toContainText(/Applied \d+ changes?\./);
+    await panel
+        .getByRole('navigation', { name: 'Entities', exact: true })
+        .getByRole('button', { name: /^Products/ })
+        .click();
     await showDataTab(panel, 'Records');
     await expect(panel.getByRole('textbox', { name: 'SKU, record 4', exact: true })).toHaveValue(
         '00042'

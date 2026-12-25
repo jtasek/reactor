@@ -3,15 +3,14 @@ import { expect, test } from '@playwright/test';
 import { recordDetailFixture } from '../support/dataList';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { openEditor } from './support/editor';
-import { showDataTab } from './support/dataView';
+import { addDataEntity, showDataTab } from './support/dataView';
 
 test('authors typed data, preserves values when fields change, reloads and undoes', async ({
     page
 }, testInfo) => {
     await openEditor(page, ['Data']);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
-    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
-    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await addDataEntity(panel, 'Customers');
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
     await showDataTab(panel, 'Records');
@@ -70,8 +69,7 @@ test('authors typed data, preserves values when fields change, reloads and undoe
     // Enter saves an unchanged value again, converted to the field's new type.
     await panel.getByRole('textbox', { name: 'Full name, record 1', exact: true }).press('Enter');
     await expect(panel.getByRole('region', { name: 'Data diagnostics' })).toHaveCount(0);
-    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Zed');
-    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await addDataEntity(panel, 'Zed');
     await expect(page.locator('#status-save')).toHaveText('Saved');
     await page.reload();
     await openEditor(page, ['Data']);
@@ -94,11 +92,7 @@ test('authors typed data, preserves values when fields change, reloads and undoe
 test('authors choice and reference fields and names referenced records', async ({ page }) => {
     await openEditor(page, ['Data']);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
-    const addEntity = async (name: string) => {
-        await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill(name);
-        await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
-    };
-    await addEntity('Customers');
+    await addDataEntity(panel, 'Customers');
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
     await showDataTab(panel, 'Records');
@@ -106,7 +100,7 @@ test('authors choice and reference fields and names referenced records', async (
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).fill('Ada');
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).press('Enter');
 
-    await addEntity('Orders');
+    await addDataEntity(panel, 'Orders');
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Status');
     await panel.getByRole('combobox', { name: 'Field type', exact: true }).selectOption('choice');
     await panel
@@ -163,8 +157,7 @@ test('authors rules with conditions, lists records that break them, edits and de
 }, info) => {
     await openEditor(page, ['Data']);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
-    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
-    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await addDataEntity(panel, 'Customers');
     for (const [name, type] of [
         ['Name', 'text'],
         ['Age', 'number']
@@ -316,8 +309,7 @@ test('the downloaded package plays list and details offline, as the preview does
 test('the Data page renames an entity from its pencil button', async ({ page }) => {
     await page.goto('/data');
     const panel = page.getByRole('region', { name: 'Data', exact: true });
-    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
-    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await addDataEntity(panel, 'Customers');
     await panel.getByRole('button', { name: 'Rename entity', exact: true }).click();
     const name = panel.getByRole('textbox', { name: 'Entity name', exact: true });
     await expect(name).toBeFocused();
@@ -332,8 +324,7 @@ test('the Data page shows counts in its header and the zoom in the corner of the
 }) => {
     await page.goto('/data');
     const panel = page.getByRole('region', { name: 'Data', exact: true });
-    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
-    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await addDataEntity(panel, 'Customers');
     await expect(page.locator('header').first()).toContainText('Data · 1 entity · 0 references');
     const zoom = page.getByRole('group', { name: 'Map zoom' });
     await zoom.getByRole('button', { name: 'Zoom out' }).click();
@@ -372,8 +363,7 @@ test('the Data page closes the entity panel and opens it again from the list or 
 }) => {
     await page.goto('/data');
     const panel = page.getByRole('region', { name: 'Data', exact: true });
-    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
-    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await addDataEntity(panel, 'Customers');
     const tabs = panel.getByRole('tablist');
     const close = panel.getByRole('button', { name: 'Close Customers', exact: true });
     const row = panel.getByRole('navigation').getByRole('button', { name: /^Customers/ });
@@ -410,4 +400,82 @@ test('the Data page closes the entity panel and opens it again from the list or 
     await expect
         .poll(async () => Math.round((await card.boundingBox())!.x))
         .toBe(Math.round(box.x));
+});
+
+test('the Data explorer uses an Entities header with + button and arrow-key navigation', async ({
+    page
+}) => {
+    await page.goto('/data');
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
+    const nav = panel.getByRole('navigation', { name: 'Entities', exact: true });
+    const heading = nav.getByText('Entities', { exact: true });
+    const addButton = nav.getByRole('button', { name: 'Add entity', exact: true });
+
+    await expect(heading).toHaveCSS('text-transform', 'none');
+    const headingBox = (await heading.boundingBox())!;
+    const addBox = (await addButton.boundingBox())!;
+    expect(addBox.x).toBeGreaterThan(headingBox.x + headingBox.width);
+    expect(
+        Math.abs(addBox.y + addBox.height / 2 - (headingBox.y + headingBox.height / 2))
+    ).toBeLessThanOrEqual(4);
+
+    await addButton.click();
+    const entityName = panel.getByRole('textbox', { name: 'Entity name', exact: true });
+    await expect(entityName).toBeFocused();
+    await page.keyboard.type('Companies');
+    await page.keyboard.press('Enter');
+    await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Title');
+    await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+
+    await addDataEntity(panel, 'Customers');
+    await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
+    await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+
+    const companiesRow = nav.getByRole('button', { name: /^Companies/ });
+    const customersRow = nav.getByRole('button', { name: /^Customers/ });
+    const titleField = nav.getByRole('button', { name: /^Title/ });
+    const addFieldToCompanies = nav.getByRole('button', {
+        name: 'Add field to Companies',
+        exact: true
+    });
+    const nameField = nav.getByRole('button', { name: /^Name/ });
+    const addFieldToCustomers = nav.getByRole('button', {
+        name: 'Add field to Customers',
+        exact: true
+    });
+
+    await companiesRow.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(titleField).toBeVisible();
+    await expect(companiesRow).toBeFocused();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(titleField).toBeFocused();
+    await expect(titleField).toHaveAttribute('aria-pressed', 'true');
+
+    await page.keyboard.press('ArrowDown');
+    await expect(addFieldToCompanies).toBeFocused();
+
+    await page.keyboard.press('ArrowLeft');
+    await expect(companiesRow).toBeFocused();
+
+    await page.keyboard.press('ArrowLeft');
+    await expect(titleField).toHaveCount(0);
+
+    await page.keyboard.press('ArrowDown');
+    await expect(customersRow).toBeFocused();
+    await expect(customersRow).toHaveAttribute('aria-current', 'true');
+
+    await page.keyboard.press('ArrowDown');
+    await expect(nameField).toBeFocused();
+
+    await page.keyboard.press('End');
+    await expect(addFieldToCustomers).toBeFocused();
+
+    await page.keyboard.press('Home');
+    await expect(companiesRow).toBeFocused();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(titleField).toBeVisible();
+    await expect(companiesRow).toBeFocused();
 });

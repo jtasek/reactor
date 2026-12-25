@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { openEditor } from './support/editor';
+import { addDataEntity } from './support/dataView';
 
 test('drags an entity on the data map, keeps its place after reload, zooms and lays out again', async ({
     page
@@ -7,8 +8,7 @@ test('drags an entity on the data map, keeps its place after reload, zooms and l
     await openEditor(page, ['Data']);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     for (const name of ['Companies', 'Customers']) {
-        await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill(name);
-        await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+        await addDataEntity(panel, name);
     }
     const map = panel.getByRole('group', { name: 'Data model map' });
     const header = map.getByRole('button', { name: 'Show Customers', exact: true });
