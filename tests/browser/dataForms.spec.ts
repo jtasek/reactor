@@ -515,9 +515,13 @@ test('the Data page switches between Map, Split and Table view modes', async ({ 
     await expect(map).toBeVisible();
     await expect(tabs).toBeVisible();
 
+    await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+    await page.setViewportSize({ width: 700, height: 500 });
+    await map.evaluate((element) => (element.scrollTop = 30));
+
     await tableButton.click();
     await expect(tableButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(map).toHaveCount(0);
+    await expect(map).toBeHidden();
     await expect(zoom).toHaveCount(0);
     await expect(tabs).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Close Customers', exact: true })).toHaveCount(
@@ -530,7 +534,12 @@ test('the Data page switches between Map, Split and Table view modes', async ({ 
         .getByRole('button', { name: /^Companies/ })
         .click();
     await expect(tableButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(map).toHaveCount(0);
+    await expect(map).toBeHidden();
+
+    // The map comes back where it was scrolled.
+    await splitButton.click();
+    await expect(map).toBeVisible();
+    expect(await map.evaluate((element) => element.scrollTop)).toBe(30);
 
     await mapButton.click();
     await expect(mapButton).toHaveAttribute('aria-pressed', 'true');
