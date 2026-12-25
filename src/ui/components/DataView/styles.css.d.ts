@@ -30,6 +30,7 @@ declare namespace StylesCssNamespace {
     map: string;
     mapCanvas: string;
     mapSize: string;
+    mapZoom: string;
     message: string;
     muted: string;
     newEntity: string;
@@ -38,6 +39,7 @@ declare namespace StylesCssNamespace {
     plain: string;
     primary: string;
     records: string;
+    recordsBar: string;
     required: string;
     rowActions: string;
     rowNumber: string;

@@ -30,6 +30,7 @@ import {
 import { DataRules } from './DataRules';
 import { DataMap, layoutEntities, type MapEntity } from './DataMap';
 import { TypeIcon } from './TypeIcon';
+import { ZoomControl } from '../ZoomControl';
 import { conditionFields } from 'src/app/expressions';
 import { listsUsing } from 'src/app/dataLists';
 import type { DataChange, DataEdit, DataEditResult } from 'src/app/dataEdits';
@@ -72,6 +73,7 @@ const TAB_NAMES: Record<Tab, string> = { records: 'Records', fields: 'Fields', r
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.5;
 const ZOOM_STEP = 0.1;
+const ZOOM_PRESETS = [0.5, 1, 1.5];
 
 /** Needs attention lists this many problems; the count above it says how many there are. */
 const MAX_LISTED_PROBLEMS = 20;
@@ -290,19 +292,21 @@ function DeleteConfirmation({
     );
 }
 
-export default function DataView() {
+/** `page` lays the editor out for the Data page: a floating entity list, zoom in the corner. */
+export default function DataView({ page = false }: { page?: boolean }) {
     const documentId = useAppState((state) => state.currentDocumentId);
 
-    return <DataEditor key={documentId} />;
+    return <DataEditor key={documentId} page={page} />;
 }
 
-function DataEditor() {
+function DataEditor({ page }: { page: boolean }) {
     const [selectedId, setSelectedId] = useState('');
     const [deletion, setDeletion] = useState<DataEdit>();
     const data = useDataEditorSnapshot(selectedId, deletion);
 
     return (
         <DataEditorContent
+            page={page}
             data={data}
             selectedId={selectedId}
             setSelectedId={setSelectedId}
@@ -446,12 +450,14 @@ function useDataEditorSnapshot(selectedId: string, deletion: DataEdit | undefine
 type DataEditorSnapshot = ReturnType<typeof useDataEditorSnapshot>;
 
 function DataEditorContent({
+    page,
     data,
     selectedId,
     setSelectedId,
     deletion,
     setDeletion
 }: {
+    page: boolean;
     data: DataEditorSnapshot;
     selectedId: string;
     setSelectedId: (id: string) => void;
@@ -625,103 +631,123 @@ function DataEditorContent({
                     </button>
                 </div>
             ) : (
-                <div className={styles.records}>
-                    <table>
-                        <caption className={styles.visuallyHidden}>
-                            {entity.name} sample records
-                        </caption>
-                        <thead>
-                            <tr>
-                                <th scope="col" className={styles.rowNumber}>
-                                    <span className={styles.visuallyHidden}>Record</span>
-                                </th>
-                                {columns.map((field) => (
-                                    <th key={field.id} scope="col">
-                                        <span className={styles.columnName}>
-                                            <TypeIcon type={field.type} />
-                                            {field.name}
-                                            {field.required && (
-                                                <abbr title="Required" className={styles.required}>
-                                                    {' *'}
-                                                </abbr>
-                                            )}
-                                        </span>
-                                    </th>
-                                ))}
-                                <th scope="col" className={styles.rowActions}>
-                                    <span className={styles.visuallyHidden}>Actions</span>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {data.records.map((record, index) => (
-                                <tr key={record.id}>
-                                    <th
-                                        scope="row"
-                                        title={record.id}
-                                        className={styles.rowNumber}
-                                        data-problem={
-                                            data.cellProblems[record.id]?.record ? true : undefined
-                                        }
-                                    >
-                                        {index + 1}
-                                        {data.cellProblems[record.id]?.record && (
-                                            <small>{data.cellProblems[record.id].record}</small>
-                                        )}
+                <>
+                    <div className={styles.recordsBar}>
+                        <button
+                            type="button"
+                            className={styles.tinted}
+                            disabled={
+                                data.disabled || data.records.length >= MAX_RECORDS_PER_ENTITY
+                            }
+                            onClick={() => edit({ kind: 'addRecord', entityId: entity.id })}
+                        >
+                            <Plus aria-hidden size={16} />
+                            Add record
+                        </button>
+                    </div>
+                    <div className={styles.records}>
+                        <table>
+                            <caption className={styles.visuallyHidden}>
+                                {entity.name} sample records
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col" className={styles.rowNumber}>
+                                        <span className={styles.visuallyHidden}>Record</span>
                                     </th>
                                     {columns.map((field) => (
-                                        <td
-                                            key={field.id}
+                                        <th key={field.id} scope="col">
+                                            <span className={styles.columnName}>
+                                                <TypeIcon type={field.type} />
+                                                {field.name}
+                                                {field.required && (
+                                                    <abbr
+                                                        title="Required"
+                                                        className={styles.required}
+                                                    >
+                                                        {' *'}
+                                                    </abbr>
+                                                )}
+                                            </span>
+                                        </th>
+                                    ))}
+                                    <th scope="col" className={styles.rowActions}>
+                                        <span className={styles.visuallyHidden}>Actions</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {data.records.map((record, index) => (
+                                    <tr key={record.id}>
+                                        <th
+                                            scope="row"
+                                            title={record.id}
+                                            className={styles.rowNumber}
                                             data-problem={
-                                                data.cellProblems[record.id]?.[field.id]
+                                                data.cellProblems[record.id]?.record
                                                     ? true
                                                     : undefined
                                             }
                                         >
-                                            <ValueEditor
-                                                value={record.values[field.id]}
-                                                type={field.type}
-                                                choices={data.choices[field.id]}
-                                                label={`${field.name}, record ${index + 1}`}
-                                                disabled={data.disabled}
-                                                save={(value) =>
-                                                    edit({
-                                                        kind: 'setValue',
-                                                        recordId: record.id,
-                                                        fieldId: field.id,
-                                                        value
-                                                    })
+                                            {index + 1}
+                                            {data.cellProblems[record.id]?.record && (
+                                                <small>{data.cellProblems[record.id].record}</small>
+                                            )}
+                                        </th>
+                                        {columns.map((field) => (
+                                            <td
+                                                key={field.id}
+                                                data-problem={
+                                                    data.cellProblems[record.id]?.[field.id]
+                                                        ? true
+                                                        : undefined
                                                 }
-                                            />
-                                            <small>
-                                                {data.cellProblems[record.id]?.[field.id]}
-                                            </small>
+                                            >
+                                                <ValueEditor
+                                                    value={record.values[field.id]}
+                                                    type={field.type}
+                                                    choices={data.choices[field.id]}
+                                                    label={`${field.name}, record ${index + 1}`}
+                                                    disabled={data.disabled}
+                                                    save={(value) =>
+                                                        edit({
+                                                            kind: 'setValue',
+                                                            recordId: record.id,
+                                                            fieldId: field.id,
+                                                            value
+                                                        })
+                                                    }
+                                                />
+                                                <small>
+                                                    {data.cellProblems[record.id]?.[field.id]}
+                                                </small>
+                                            </td>
+                                        ))}
+                                        <td className={styles.rowActions}>
+                                            <button
+                                                className={styles.iconButton}
+                                                aria-label={`Delete record ${index + 1}`}
+                                                title={`Delete record ${index + 1}`}
+                                                disabled={data.disabled}
+                                                onClick={() =>
+                                                    edit({ kind: 'deleteRecord', id: record.id })
+                                                }
+                                            >
+                                                <Trash2 aria-hidden size={14} />
+                                            </button>
                                         </td>
-                                    ))}
-                                    <td className={styles.rowActions}>
-                                        <button
-                                            className={styles.iconButton}
-                                            aria-label={`Delete record ${index + 1}`}
-                                            title={`Delete record ${index + 1}`}
-                                            disabled={data.disabled}
-                                            onClick={() =>
-                                                edit({ kind: 'deleteRecord', id: record.id })
-                                            }
-                                        >
-                                            <Trash2 aria-hidden size={14} />
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                    {!data.records.length && (
-                        <p className={styles.tableEmpty}>
-                            No sample records yet. Use Add record, then type values into the cells;
-                            Enter saves.
-                        </p>
-                    )}
-                </div>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                        {!data.records.length && (
+                            <p className={styles.tableEmpty}>
+                                No sample records yet. Use Add record, then type values into the
+                                cells; Enter saves.
+                            </p>
+                        )}
+                    </div>
+                </>
             )}
             <p className={styles.hint}>
                 To repeat a component over these records, select an instance and use Inspector →
@@ -955,7 +981,12 @@ function DataEditorContent({
     );
 
     return (
-        <section ref={panel} className={styles.dataView} aria-label="Data">
+        <section
+            ref={panel}
+            className={styles.dataView}
+            data-page={page || undefined}
+            aria-label="Data"
+        >
             <nav className={styles.tree} aria-label="Entities">
                 <form
                     className={styles.newEntity}
@@ -1125,7 +1156,33 @@ function DataEditorContent({
                 )}
             </nav>
             <div className={styles.workArea} data-empty={data.entities.length === 0 || undefined}>
-                {data.entities.length > 0 && (
+                {page && data.entities.length > 0 && (
+                    <div className={styles.mapZoom}>
+                        <ZoomControl
+                            label="Map zoom"
+                            scale={scale}
+                            min={MIN_ZOOM}
+                            max={MAX_ZOOM}
+                            presets={ZOOM_PRESETS}
+                            onZoomIn={() => zoom(scale + ZOOM_STEP)}
+                            onZoomOut={() => zoom(scale - ZOOM_STEP)}
+                            onChange={zoom}
+                            onFit={fit}
+                        >
+                            {placed && (
+                                <button
+                                    type="button"
+                                    disabled={data.disabled}
+                                    title="Let the map place every entity again"
+                                    onClick={() => edit({ kind: 'arrangeEntities' })}
+                                >
+                                    Auto layout
+                                </button>
+                            )}
+                        </ZoomControl>
+                    </div>
+                )}
+                {!page && data.entities.length > 0 && (
                     <div className={styles.commandBar}>
                         <b>Data model</b>
                         <span className={styles.muted}>
@@ -1241,6 +1298,7 @@ function DataEditorContent({
                                 >
                                     <Pencil aria-hidden size={15} />
                                 </button>
+                                <span className={styles.spacer} />
                                 <div
                                     ref={tabList}
                                     className={styles.tabs}
@@ -1286,24 +1344,6 @@ function DataEditorContent({
                                         </button>
                                     ))}
                                 </div>
-                                <span className={styles.spacer} />
-                                <button
-                                    type="button"
-                                    className={styles.tinted}
-                                    title={data.fields.length ? undefined : 'Add a field first'}
-                                    disabled={
-                                        data.disabled ||
-                                        !data.fields.length ||
-                                        data.records.length >= MAX_RECORDS_PER_ENTITY
-                                    }
-                                    onClick={() => {
-                                        setTab('records');
-                                        edit({ kind: 'addRecord', entityId: data.entity!.id });
-                                    }}
-                                >
-                                    <Plus aria-hidden size={16} />
-                                    Add record
-                                </button>
                                 <button
                                     type="button"
                                     className={styles.iconButton}

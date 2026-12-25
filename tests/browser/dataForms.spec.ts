@@ -14,6 +14,7 @@ test('authors typed data, preserves values when fields change, reloads and undoe
     await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+    await showDataTab(panel, 'Records');
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).fill('Ada');
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).press('Enter');
@@ -100,6 +101,7 @@ test('authors choice and reference fields and names referenced records', async (
     await addEntity('Customers');
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+    await showDataTab(panel, 'Records');
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).fill('Ada');
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).press('Enter');
@@ -119,6 +121,7 @@ test('authors choice and reference fields and names referenced records', async (
         .getByRole('combobox', { name: 'Refers to', exact: true })
         .selectOption({ label: 'Customers' });
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+    await showDataTab(panel, 'Records');
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
 
     const status = panel.getByRole('combobox', { name: 'Status, record 1', exact: true });
@@ -170,6 +173,7 @@ test('authors rules with conditions, lists records that break them, edits and de
         await panel.getByRole('combobox', { name: 'Field type', exact: true }).selectOption(type);
         await panel.getByRole('button', { name: 'Add field', exact: true }).click();
     }
+    await showDataTab(panel, 'Records');
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Age, record 1', exact: true }).fill('12');
     await panel.getByRole('textbox', { name: 'Age, record 1', exact: true }).press('Enter');
@@ -321,4 +325,31 @@ test('the Data page renames an entity from its pencil button', async ({ page }) 
     await page.keyboard.press('Enter');
     await expect(panel.getByRole('navigation', { name: 'Entities' })).toContainText('Clients');
     await expect(name).toHaveValue('Clients');
+});
+
+test('the Data page shows counts in its header and the map zoom in the corner', async ({
+    page
+}) => {
+    await page.goto('/data');
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
+    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
+    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await expect(page.locator('header').first()).toContainText('Data · 1 entity · 0 references');
+    const zoom = panel.getByRole('group', { name: 'Map zoom' });
+    await zoom.getByRole('button', { name: 'Zoom out' }).click();
+    await expect(zoom.getByRole('button', { name: 'Zoom 90%' })).toBeVisible();
+    const box = (await zoom.boundingBox())!;
+    const viewport = page.viewportSize()!;
+    expect(box.x + box.width).toBeGreaterThan(viewport.width - 24);
+    expect(box.y + box.height).toBeGreaterThan(viewport.height - 24);
+
+    const entities = panel.getByRole('navigation', { name: 'Entities' });
+    const map = panel.getByRole('group', { name: 'Data model map' });
+    expect((await map.boundingBox())!.y).toBeLessThan((await entities.boundingBox())!.y + 24);
+
+    await page.setViewportSize({ width: 500, height: 800 });
+    await expect(zoom).toBeHidden();
+    const list = (await entities.boundingBox())!;
+    const tabs = (await panel.getByRole('tablist').boundingBox())!;
+    expect(tabs.y).toBeGreaterThan(list.y + list.height);
 });

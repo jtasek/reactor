@@ -1,5 +1,6 @@
 declare namespace DataCssNamespace {
   export interface IDataCss {
+    board: string;
     page: string;
     saveStatus: string;
   }
