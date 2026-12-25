@@ -82,10 +82,7 @@ export function VariableBindings({
             {variable.type !== 'boolean' && variable.alias === undefined && (
                 <>
                     <div className={styles.formField}>
-                        <label
-                            className={styles.fieldCaption}
-                            htmlFor={`variable-dimension-${variable.id}`}
-                        >
+                        <label htmlFor={`variable-dimension-${variable.id}`}>
                             Values depend on
                         </label>
                         <div className={styles.bindingRow}>
