@@ -4,6 +4,7 @@ import { useActions, useCurrentDocument } from 'src/app/hooks';
 import { isVariableName } from 'src/app/variables';
 import { ordered } from 'src/app/variableModes';
 import { ColorInput } from '../ColorInput';
+import { Button } from '../Controls';
 import styles from './styles.css';
 
 export const TYPES: { type: VariableType; label: string; value: Variable['values']['default'] }[] =
@@ -154,12 +155,10 @@ export function CreateVariable({
                     </p>
                 )}
                 <div className={styles.formActions}>
-                    <button type="button" onClick={onCancel}>
-                        Cancel
-                    </button>
-                    <button type="submit" className={styles.primary}>
+                    <Button onClick={onCancel}>Cancel</Button>
+                    <Button type="submit" kind="primary">
                         Create variable
-                    </button>
+                    </Button>
                 </div>
             </fieldset>
         </form>

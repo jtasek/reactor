@@ -44,7 +44,7 @@
     overflow: auto;
 }
 
-.variables button,
+.variables button:where(:not([data-kind])),
 .variables input,
 .variables select {
     color: var(--text-color-hover);
@@ -290,11 +290,6 @@
     min-width: 0;
 }
 
-.fieldCaption {
-    color: var(--text-secondary-color);
-    font-size: var(--font-size-callout);
-}
-
 .bindingRow {
     align-items: center;
     display: flex;
@@ -323,25 +318,9 @@
 }
 
 .variables .titleField input {
-    background-color: transparent;
-    border-color: transparent;
-    border-radius: var(--radius-md);
     font-size: var(--font-size-title-3);
     font-weight: var(--font-weight-semibold);
-    height: auto;
     letter-spacing: var(--tracking-title);
-    margin-left: -8px;
-    padding: 4px 8px;
-    width: calc(100% + 8px);
-}
-
-.variables .titleField input:hover {
-    background-color: var(--field-background);
-}
-
-.variables .titleField input:focus-visible {
-    background-color: var(--surface);
-    border-color: var(--hairline-color);
 }
 
 .metadata,
@@ -464,12 +443,6 @@
     gap: 8px;
     justify-content: flex-end;
     margin-top: 8px;
-}
-
-.variables .primary {
-    background-color: var(--selection-color);
-    color: var(--panel-content-background);
-    font-weight: var(--font-weight-semibold);
 }
 
 .variables .back {
@@ -607,12 +580,6 @@
 
 .variables button:where(:not([data-kind])):active:not(:disabled) {
     background-color: var(--menu-pressed);
-}
-
-.variables .primary:hover:not(:disabled),
-.variables .primary:active:not(:disabled) {
-    background-color: var(--selection-color);
-    opacity: 0.85;
 }
 
 .swatch {
