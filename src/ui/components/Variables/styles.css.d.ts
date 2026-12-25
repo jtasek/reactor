@@ -24,8 +24,7 @@ declare namespace StylesCssNamespace {
         note: string;
         notice: string;
         packageContent: string;
-        pageSurface: string;
-    pageWorkspace: string;
+        pageWorkspace: string;
         panelToolbar: string;
         previewPopover: string;
         primary: string;
@@ -33,7 +32,6 @@ declare namespace StylesCssNamespace {
         resolution: string;
         row: string;
         rowHeader: string;
-        saveStatus: string;
         searchBar: string;
         section: string;
         sectionHeading: string;

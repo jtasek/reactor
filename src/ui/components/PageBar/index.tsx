@@ -2,13 +2,14 @@ import { ArrowLeft, Redo2, Undo2 } from 'lucide-react';
 import React, { useEffect, type FC, type MouseEventHandler, type ReactNode } from 'react';
 import { useEffects } from 'src/app/hooks';
 import { Icon } from 'src/ui/components/Icon';
+import { SaveStatusInfo } from '../StatusBar/SaveStatusInfo';
 import styles from './styles.css';
 
 export { styles as pageBarStyles };
 
 /**
  * The header of every page: back on the left, the page centred, actions on the right.
- * Glass only where it floats over a board or player; solid on pages.
+ * Glass where it floats over a board or player or sits beside the ApplicationBar; solid elsewhere.
  */
 export const PageBar: FC<{
     back?: {
@@ -90,6 +91,13 @@ export const PageBarHistory: FC<{
         >
             <Icon icon={{ component: Redo2, size: 18 }} />
         </button>
+    </div>
+);
+
+/** Whether the document is saved, in the window's bottom left corner under the ApplicationBar. */
+export const PageSaveStatus: FC = () => (
+    <div role="status" className={styles.saveStatus}>
+        <SaveStatusInfo />
     </div>
 );
 

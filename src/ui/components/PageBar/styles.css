@@ -27,6 +27,29 @@
     top: var(--panel-gap);
     margin: var(--panel-gap) var(--panel-gap) 0 var(--application-bar-space);
 }
+/* As wide as the ApplicationBar above it, so a longer status wraps instead of meeting the page. */
+.saveStatus {
+    position: fixed;
+    bottom: var(--panel-gap);
+    left: var(--panel-gap);
+    width: calc(var(--application-bar-space) - 2 * var(--panel-gap));
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-callout);
+    text-align: center;
+}
+/* The page body beside the ApplicationBar, under a glass header. */
+.surface {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin: var(--panel-gap) var(--panel-gap) var(--panel-gap) var(--application-bar-space);
+    overflow: hidden;
+    container-type: inline-size;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+}
 .bar :is(.back, .action, .primary),
 .bar .history button {
     display: inline-flex;
@@ -153,6 +176,17 @@
     .bar[data-glass] {
         display: flex;
         margin: 8px 8px 0;
+    }
+    .surface {
+        margin: var(--panel-gap);
+    }
+    /* No ApplicationBar to sit under: the status takes a line below the page. */
+    .saveStatus {
+        position: static;
+        flex: none;
+        width: auto;
+        padding: var(--panel-gap);
+        text-align: left;
     }
     .identity {
         flex: 1;

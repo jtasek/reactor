@@ -9,6 +9,7 @@ test('keeps records in added order and confirms deletes beside the button', asyn
     await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+    await showDataTab(panel, 'Records');
     const names = ['Ada', 'Bob', 'Cy', 'Dee', 'Eve', 'Fay'];
     for (const [index, name] of names.entries()) {
         await panel.getByRole('button', { name: 'Add record', exact: true }).click();

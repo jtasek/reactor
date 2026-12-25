@@ -103,7 +103,7 @@ export const DataMap = forwardRef<
         problems: Record<string, number>;
         scale: number;
         disabled: boolean;
-        selectEntity: (id: string) => void;
+        selectEntity: (id: string, open: boolean) => void;
         selectField: (entityId: string, fieldId: string) => void;
         addField: (entityId: string) => void;
         move: (entityId: string, position: { x: number; y: number }) => void;
@@ -219,6 +219,7 @@ export const DataMap = forwardRef<
                                 data-selected={selected || undefined}
                                 data-dragging={drag?.id === entity.id || undefined}
                                 style={{ left: place.x, top: place.y, width: CARD_WIDTH }}
+                                onDoubleClick={() => selectEntity(entity.id, true)}
                             >
                                 <button
                                     type="button"
@@ -275,7 +276,8 @@ export const DataMap = forwardRef<
                                         press.current = undefined;
                                         setDrag(undefined);
                                     }}
-                                    onClick={() => selectEntity(entity.id)}
+                                    // A key press has no double-click, so it opens the entity at once.
+                                    onClick={(event) => selectEntity(entity.id, event.detail === 0)}
                                     onKeyDown={(event) => {
                                         const step = {
                                             ArrowLeft: [-KEY_STEP, 0],

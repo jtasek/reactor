@@ -14,6 +14,7 @@ test('authors typed data, preserves values when fields change, reloads and undoe
     await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+    await showDataTab(panel, 'Records');
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).fill('Ada');
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).press('Enter');
@@ -100,6 +101,7 @@ test('authors choice and reference fields and names referenced records', async (
     await addEntity('Customers');
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+    await showDataTab(panel, 'Records');
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).fill('Ada');
     await panel.getByRole('textbox', { name: 'Name, record 1', exact: true }).press('Enter');
@@ -119,6 +121,7 @@ test('authors choice and reference fields and names referenced records', async (
         .getByRole('combobox', { name: 'Refers to', exact: true })
         .selectOption({ label: 'Customers' });
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+    await showDataTab(panel, 'Records');
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
 
     const status = panel.getByRole('combobox', { name: 'Status, record 1', exact: true });
@@ -170,6 +173,7 @@ test('authors rules with conditions, lists records that break them, edits and de
         await panel.getByRole('combobox', { name: 'Field type', exact: true }).selectOption(type);
         await panel.getByRole('button', { name: 'Add field', exact: true }).click();
     }
+    await showDataTab(panel, 'Records');
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Age, record 1', exact: true }).fill('12');
     await panel.getByRole('textbox', { name: 'Age, record 1', exact: true }).press('Enter');
@@ -307,4 +311,87 @@ test('the downloaded package plays list and details offline, as the preview does
     );
     expect(errors).toEqual([]);
     await offline.close();
+});
+
+test('the Data page renames an entity from its pencil button', async ({ page }) => {
+    await page.goto('/data');
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
+    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
+    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await panel.getByRole('button', { name: 'Rename entity', exact: true }).click();
+    const name = panel.getByRole('textbox', { name: 'Entity name', exact: true });
+    await expect(name).toBeFocused();
+    await page.keyboard.type('Clients');
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('navigation', { name: 'Entities' })).toContainText('Clients');
+    await expect(name).toHaveValue('Clients');
+});
+
+test('the Data page shows counts in its header and the zoom in the corner of the map', async ({
+    page
+}) => {
+    await page.goto('/data');
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
+    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
+    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await expect(page.locator('header').first()).toContainText('Data · 1 entity · 0 references');
+    const zoom = page.getByRole('group', { name: 'Map zoom' });
+    await zoom.getByRole('button', { name: 'Zoom out' }).click();
+    await expect(zoom.getByRole('button', { name: 'Zoom 90%' })).toBeVisible();
+    const viewport = page.viewportSize()!;
+    const bottomRight = async () => {
+        const box = (await zoom.boundingBox())!;
+
+        return { x: Math.round(box.x + box.width), y: Math.round(box.y + box.height) };
+    };
+
+    const entities = panel.getByRole('navigation', { name: 'Entities' });
+    const map = panel.getByRole('group', { name: 'Data model map' });
+    const mapBox = (await map.boundingBox())!;
+    expect(mapBox.y).toBeLessThan((await entities.boundingBox())!.y + 24);
+    const corner = { x: viewport.width - 8, y: Math.round(mapBox.y + mapBox.height) - 8 };
+    await expect.poll(bottomRight).toEqual(corner);
+    await panel.getByRole('button', { name: 'Close Customers', exact: true }).click();
+    await expect.poll(bottomRight).toEqual({ x: corner.x, y: viewport.height - 8 });
+
+    await page.setViewportSize({ width: 500, height: 800 });
+    await expect(zoom).toBeHidden();
+    const list = (await entities.boundingBox())!;
+    const tabs = (await panel.getByRole('tablist').boundingBox())!;
+    expect(tabs.y).toBeGreaterThan(list.y + list.height);
+});
+
+test('the Data page closes the entity panel and opens it again from the list or map', async ({
+    page
+}) => {
+    await page.goto('/data');
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
+    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
+    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    const tabs = panel.getByRole('tablist');
+    const close = panel.getByRole('button', { name: 'Close Customers', exact: true });
+    const row = panel.getByRole('navigation').getByRole('button', { name: /^Customers/ });
+    const card = panel.getByRole('button', { name: 'Show Customers', exact: true });
+
+    await close.click();
+    await expect(tabs).toBeHidden();
+    await expect(row).toBeFocused();
+    await row.click();
+    await expect(tabs).toBeVisible();
+
+    await close.click();
+    const box = (await card.boundingBox())!;
+    await page.mouse.move(box.x + 20, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 120, box.y + 60, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => (await card.boundingBox())!.x).toBeGreaterThan(box.x + 80);
+    await card.click();
+    await expect(tabs).toBeHidden();
+    await card.dblclick();
+    await expect(tabs).toBeVisible();
+
+    await close.click();
+    await card.press('Enter');
+    await expect(tabs).toBeVisible();
 });

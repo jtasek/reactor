@@ -627,6 +627,12 @@
 }
 
 /* Records */
+.recordsBar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 8px;
+}
+
 .records {
     overflow: auto;
     border-radius: var(--radius-lg);
@@ -743,12 +749,15 @@
 }
 
 .valueEditor[data-variant='title'] {
-    flex: 1 1 120px;
+    flex: 0 1 auto;
+    min-width: 48px;
     max-width: 260px;
     margin-left: -10px;
 }
 
 .dataView .valueEditor[data-variant='title'] input {
+    field-sizing: content;
+    max-width: 100%;
     background-color: transparent;
     font-size: var(--font-size-title-3);
     font-weight: var(--font-weight-semibold);
@@ -1018,6 +1027,66 @@
     gap: 8px;
 }
 
+/* The Data page: the entity list floats over the map like the canvas Explorer. */
+.dataView[data-page] {
+    padding-left: var(--application-bar-space);
+    background-color: var(--documents-background);
+    background-image: var(--dv-dots);
+    background-size: 16px 16px;
+}
+
+.dataView[data-page] .tree {
+    align-self: start;
+    max-height: calc(100% - 2 * var(--panel-gap));
+    margin: var(--panel-gap) 0;
+    border-right: 0;
+    border-radius: var(--radius-lg);
+    background: var(--glass-background);
+    backdrop-filter: var(--glass-filter);
+    box-shadow: var(--shadow-sm);
+}
+
+.dataView[data-page] .workArea {
+    grid-template-rows: minmax(150px, 2fr) minmax(240px, 3fr);
+    background: none;
+}
+
+.dataView[data-page] .workArea:is([data-empty], [data-closed]) {
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.dataView[data-page] .drawer {
+    margin-left: var(--panel-gap);
+}
+
+.workArea[data-closed] {
+    grid-template-rows: minmax(0, 1fr);
+}
+
+.workArea[data-closed] .drawer {
+    display: none;
+}
+
+/* The shared close button draws its own circle. */
+.dataView .closeDrawer,
+.dataView .closeDrawer:hover:not(:disabled),
+.dataView .closeDrawer:active:not(:disabled) {
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--close-color);
+}
+
+.dataView .closeDrawer:focus-visible {
+    outline: none;
+}
+
+@media (max-width: 600px) {
+    .dataView[data-page] {
+        padding-left: 0;
+    }
+}
+
 /* Narrow panels: the sidebar sits above, and the map gives its room to the records. */
 @container (width < 640px) {
     .dataView {
@@ -1036,8 +1105,27 @@
     }
 
     .map,
-    .commandBar {
+    .commandBar,
+    .mapZoom,
+    .dataView .closeDrawer {
         display: none;
+    }
+
+    .workArea[data-closed] .drawer {
+        display: flex;
+    }
+
+    .dataView[data-page] .tree {
+        max-height: 220px;
+        margin: var(--panel-gap);
+    }
+
+    .dataView[data-page] .workArea {
+        grid-template-rows: minmax(0, 1fr);
+    }
+
+    .dataView[data-page] .drawer {
+        margin-left: 0;
     }
 
     .drawer {
@@ -1045,7 +1133,6 @@
     }
 
     .valueEditor[data-variant='title'] {
-        flex-basis: 100%;
         max-width: none;
     }
 }

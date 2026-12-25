@@ -326,3 +326,17 @@ test('floating controls share the Canvas glass and respect reduced transparency'
         await expectDetachedHeader();
     }
 });
+
+for (const path of ['/variables', '/data']) {
+    test(`${path} shows the save status in the bottom left corner`, async ({ page }) => {
+        await openPage(page, path, false);
+        const status = page.getByRole('status').filter({ hasText: /^Saved$/ });
+        for (const width of [1280, 390]) {
+            await page.setViewportSize({ width, height: 800 });
+            await expect(status).toBeInViewport({ ratio: 1 });
+            const box = (await status.boundingBox())!;
+            expect(box.x).toBeLessThanOrEqual(8);
+            expect(box.y + box.height).toBeGreaterThanOrEqual(792);
+        }
+    });
+}

@@ -3,9 +3,13 @@ import { isReadOnly } from 'src/app/documentAccess';
 import { useAppState, useCurrentDocument, useDocumentHistory, useEffects } from 'src/app/hooks';
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
 import DataView from 'src/ui/components/DataView/DataView';
-import { PageBar, PageBarHistory, usePageHistoryShortcuts } from 'src/ui/components/PageBar';
+import {
+    PageBar,
+    PageBarHistory,
+    PageSaveStatus,
+    usePageHistoryShortcuts
+} from 'src/ui/components/PageBar';
 import { APPLICATION_BAR_STYLE } from 'src/ui/components/PanelLayout/geometry';
-import { SaveStatusInfo } from 'src/ui/components/StatusBar/SaveStatusInfo';
 import { registerEditor } from './registerEditor';
 import { Viewer } from './Viewer';
 import styles from './Data.css';
@@ -36,15 +40,31 @@ function DataWorkspace() {
     const canUndo = !document.locked && history.canUndo;
     const canRedo = !document.locked && history.canRedo;
 
+    const detail = useAppState(({ currentDocument: { dataEntities, dataFields } }) => {
+        const entities = Object.keys(dataEntities).length;
+        const references = Object.values(dataFields).filter(
+            (field) => field.type === 'reference' && dataEntities[field.entityId]
+        ).length;
+
+        return entities
+            ? `${entities} ${entities === 1 ? 'entity' : 'entities'} · ${references} ${
+                  references === 1 ? 'reference' : 'references'
+              }`
+            : undefined;
+    });
+
     usePageHistoryShortcuts(document.id, canUndo, canRedo);
 
     return (
         <main className={styles.page} style={APPLICATION_BAR_STYLE}>
             <ApplicationBar page="data" />
-            <PageBar back={{ href: '/', label: 'Canvas' }} name={document.name} title="Data" glass>
-                <span role="status" className={styles.saveStatus}>
-                    <SaveStatusInfo />
-                </span>
+            <PageBar
+                back={{ href: '/', label: 'Canvas' }}
+                name={document.name}
+                title="Data"
+                detail={detail}
+                glass
+            >
                 <PageBarHistory
                     canUndo={canUndo}
                     canRedo={canRedo}
@@ -52,9 +72,10 @@ function DataWorkspace() {
                     onRedo={() => effects.collaboration.redo(document.id)}
                 />
             </PageBar>
-            <div className={styles.surface}>
-                <DataView />
+            <div className={styles.board}>
+                <DataView page />
             </div>
+            <PageSaveStatus />
         </main>
     );
 }
