@@ -81,21 +81,41 @@ export function VariableBindings({
             )}
             {variable.type !== 'boolean' && variable.alias === undefined && (
                 <>
-                    <label className={styles.formField}>
-                        Values depend on
-                        <select
-                            aria-label={`Dimension of ${variable.name}`}
-                            value={dimensionId ?? ''}
-                            onChange={(event) => changeDimension(event.target.value)}
+                    <div className={styles.formField}>
+                        <label
+                            className={styles.fieldCaption}
+                            htmlFor={`variable-dimension-${variable.id}`}
                         >
-                            <option value="">Nothing — one value everywhere</option>
-                            {dimensions.map((item) => (
-                                <option key={item.id} value={item.id}>
-                                    {item.name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                            Values depend on
+                        </label>
+                        <div className={styles.bindingRow}>
+                            <select
+                                id={`variable-dimension-${variable.id}`}
+                                aria-label={`Dimension of ${variable.name}`}
+                                value={dimensionId ?? ''}
+                                onChange={(event) => changeDimension(event.target.value)}
+                            >
+                                <option value="">Nothing — one value everywhere</option>
+                                {dimensions.map((item) => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.name}
+                                    </option>
+                                ))}
+                            </select>
+                            {dimension ? (
+                                <Button onClick={() => onManageDimension(dimension.id)}>
+                                    Manage modes
+                                </Button>
+                            ) : (
+                                <Button
+                                    className={styles.newDimension}
+                                    onClick={() => onManageDimension()}
+                                >
+                                    New dimension…
+                                </Button>
+                            )}
+                        </div>
+                    </div>
                     {confirmation && (
                         <Dialog
                             visible
@@ -123,11 +143,6 @@ export function VariableBindings({
                                 </>
                             }
                         />
-                    )}
-                    {!dimension && (
-                        <Button className={styles.newDimension} onClick={() => onManageDimension()}>
-                            New dimension…
-                        </Button>
                     )}
                 </>
             )}

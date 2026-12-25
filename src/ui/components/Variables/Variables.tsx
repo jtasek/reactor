@@ -304,12 +304,17 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                         {!fullPage && <ModePreview />}
                         <button
                             type="button"
+                            className={styles.ghost}
                             onClick={() => setPackageMode('import')}
                             disabled={document.locked}
                         >
                             Import
                         </button>
-                        <button type="button" onClick={() => setPackageMode('export')}>
+                        <button
+                            type="button"
+                            className={styles.ghost}
+                            onClick={() => setPackageMode('export')}
+                        >
                             Export
                         </button>
                     </div>
@@ -470,54 +475,56 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                         )}
                     </aside>
                     <div className={styles.detail}>
-                        {view.section === 'dimensions' && returnId && byId[returnId] && (
-                            <button
-                                type="button"
-                                className={styles.back}
-                                onClick={() => navigate({ section: 'variables', id: returnId })}
-                            >
-                                <Icon icon={{ component: ChevronLeft, size: 16 }} />
-                                Back to {byId[returnId].name}
-                            </button>
-                        )}
-                        {view.creating && view.section === 'variables' && (
-                            <CreateVariable
-                                key={`create-${revision}`}
-                                onDirty={setDirty}
-                                onCancel={cancel}
-                                onCreated={(id) => show({ section: 'variables', id })}
-                            />
-                        )}
-                        {view.section === 'dimensions' && (dimension || view.creating) && (
-                            <DimensionEditor
-                                key={`${view.creating ? 'new' : dimension?.id}-${revision}`}
-                                dimension={view.creating ? undefined : dimension}
-                                onDirty={setDirty}
-                                onCancel={cancel}
-                                onSaved={dimensionSaved}
-                                onDeleted={keepFocus}
-                            />
-                        )}
-                        {!view.creating && variable && (
-                            <VariableEditor
-                                key={variable.id}
-                                variable={variable}
-                                variables={byId}
-                                uses={uses[variable.id] ?? 0}
-                                onManageDimension={editDimension}
-                                onDeleted={keepFocus}
-                            />
-                        )}
-                        {!view.creating && !selected && (
-                            <div className={styles.empty}>
-                                <h3>No {view.section} yet</h3>
-                                <p>
-                                    {view.section === 'variables'
-                                        ? 'Create a named value to reuse across your designs. Modes are optional.'
-                                        : 'Add a dimension when you need different values for Theme, Brand or Density.'}
-                                </p>
-                            </div>
-                        )}
+                        <div className={styles.detailInner}>
+                            {view.section === 'dimensions' && returnId && byId[returnId] && (
+                                <button
+                                    type="button"
+                                    className={styles.back}
+                                    onClick={() => navigate({ section: 'variables', id: returnId })}
+                                >
+                                    <Icon icon={{ component: ChevronLeft, size: 16 }} />
+                                    Back to {byId[returnId].name}
+                                </button>
+                            )}
+                            {view.creating && view.section === 'variables' && (
+                                <CreateVariable
+                                    key={`create-${revision}`}
+                                    onDirty={setDirty}
+                                    onCancel={cancel}
+                                    onCreated={(id) => show({ section: 'variables', id })}
+                                />
+                            )}
+                            {view.section === 'dimensions' && (dimension || view.creating) && (
+                                <DimensionEditor
+                                    key={`${view.creating ? 'new' : dimension?.id}-${revision}`}
+                                    dimension={view.creating ? undefined : dimension}
+                                    onDirty={setDirty}
+                                    onCancel={cancel}
+                                    onSaved={dimensionSaved}
+                                    onDeleted={keepFocus}
+                                />
+                            )}
+                            {!view.creating && variable && (
+                                <VariableEditor
+                                    key={variable.id}
+                                    variable={variable}
+                                    variables={byId}
+                                    uses={uses[variable.id] ?? 0}
+                                    onManageDimension={editDimension}
+                                    onDeleted={keepFocus}
+                                />
+                            )}
+                            {!view.creating && !selected && (
+                                <div className={styles.empty}>
+                                    <h3>No {view.section} yet</h3>
+                                    <p>
+                                        {view.section === 'variables'
+                                            ? 'Create a named value to reuse across your designs. Modes are optional.'
+                                            : 'Add a dimension when you need different values for Theme, Brand or Density.'}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
