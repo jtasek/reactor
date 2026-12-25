@@ -471,6 +471,7 @@
     color: var(--selection-color);
     font: inherit;
     font-weight: var(--font-weight-semibold);
+    text-decoration: none;
     cursor: pointer;
 }
 .linkRow .copy:focus-visible {

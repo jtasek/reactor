@@ -661,7 +661,8 @@ window.addEventListener('pagehide', () => port?.close());
 
 /**
  * A random id this browser keeps on the preview site, so the server counts distinct
- * players per link; it is never sent anywhere else, nor with anything about the player.
+ * players per link and knows an author's own browser after they open a link with its
+ * author claim; it is never sent anywhere else.
  */
 function playerId() {
     try {
@@ -684,7 +685,7 @@ async function openSharedPrototype() {
     const [token, ...params] = window.location.hash.slice(1).split('&');
     const author = params.find((part) => part.startsWith('author='))?.slice('author='.length);
     if (author) {
-        // Strip the single-use author claim immediately so copying the URL never shares it.
+        // A copied address must not carry the claim.
         window.history.replaceState(null, '', `#${token}`);
     }
     const controller = new AbortController();

@@ -13,8 +13,6 @@ const OLDEST_START_MS = 365 * 24 * 60 * 60 * 1000;
 const FIRST_LINK_BUCKETS = [60, 300, 600, 1800, 3600, 7200, 21600, 86400, 604800];
 /** Distinct players counted per link; anyone with the link can claim to be a new one. */
 const MAX_PLAYERS_PER_LINK = 10_000;
-/** Browsers remembered as belonging to one author. */
-const MAX_AUTHOR_PLAYERS = 50;
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const PLAYER = /^[A-Za-z0-9_-]{16,64}$/;
 
@@ -25,7 +23,9 @@ export const BETA_MEASURES = {
     /** New people count as activated by sharing two screens or more this soon after sign-up. */
     activationMs: 24 * 60 * 60 * 1000,
     /** Weeks `/metrics/beta` reports. */
-    weeks: 12
+    weeks: 12,
+    /** Browsers remembered as one author's own. */
+    authorBrowsers: 50
 };
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 export type ShareProblem = 'NOT_FOUND' | 'FORBIDDEN' | 'INVALID_SNAPSHOT' | 'SHARE_LIMIT';
@@ -91,32 +91,27 @@ export function createPrototypeLinkService(
 
     async function isAuthorOpen(
         link: { id: string; created_by: string | null; author_claim_hash: string | null },
-        player: string | undefined,
+        player: string,
         author: unknown
     ) {
         if (!link.created_by) {
             return false;
         }
+        const playerHash = tokenHash(`${link.created_by}:${player}`);
+        if (
+            typeof author === 'string' &&
+            TOKEN.test(author) &&
+            link.author_claim_hash &&
+            (await repository.consumeAuthorClaim(db, link.id, tokenHash(author)))
+        ) {
+            await repository.recordAuthorPlayer(
+                db,
+                link.created_by,
+                playerHash,
+                BETA_MEASURES.authorBrowsers
+            );
 
-        const playerHash = player ? tokenHash(`${link.created_by}:${player}`) : undefined;
-        if (typeof author === 'string' && TOKEN.test(author) && link.author_claim_hash) {
-            const claimed = await repository.consumeAuthorClaim(db, link.id, tokenHash(author));
-            if (claimed) {
-                if (playerHash) {
-                    await repository.recordAuthorPlayer(
-                        db,
-                        link.created_by,
-                        playerHash,
-                        MAX_AUTHOR_PLAYERS
-                    );
-                }
-
-                return true;
-            }
-        }
-
-        if (!playerHash) {
-            return false;
+            return true;
         }
 
         return repository.isAuthorPlayer(db, link.created_by, playerHash);
@@ -292,12 +287,10 @@ export function createPrototypeLinkService(
                 return 'OUTDATED';
             }
             opened('shown');
-            const validPlayer =
-                typeof player === 'string' && PLAYER.test(player) ? player : undefined;
-            if (validPlayer) {
-                const hashed = tokenHash(`${link.id}:${validPlayer}`);
+            if (typeof player === 'string' && PLAYER.test(player)) {
+                const hashed = tokenHash(`${link.id}:${player}`);
                 // Counting must never keep the prototype from opening.
-                await isAuthorOpen(link, validPlayer, author)
+                await isAuthorOpen(link, player, author)
                     .then((byAuthor) => countPlayer(link.id, hashed, byAuthor, now))
                     .catch((error: unknown) => log.warn(error, 'A player was not counted'));
             }
