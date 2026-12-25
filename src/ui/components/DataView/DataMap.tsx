@@ -219,7 +219,6 @@ export const DataMap = forwardRef<
                                 data-selected={selected || undefined}
                                 data-dragging={drag?.id === entity.id || undefined}
                                 style={{ left: place.x, top: place.y, width: CARD_WIDTH }}
-                                onDoubleClick={() => selectEntity(entity.id, true)}
                             >
                                 <button
                                     type="button"
@@ -231,6 +230,7 @@ export const DataMap = forwardRef<
                                             ? undefined
                                             : 'Drag to move · Alt+arrow keys move it too'
                                     }
+                                    onDoubleClick={() => selectEntity(entity.id, true)}
                                     onPointerDown={(event) => {
                                         if (disabled || event.button !== 0) {
                                             return;

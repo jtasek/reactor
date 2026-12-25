@@ -1,5 +1,7 @@
 .page {
-    background: var(--documents-background);
+    background-color: var(--documents-background);
+    background-image: radial-gradient(var(--hairline-color) 1px, transparent 1px);
+    background-size: 16px 16px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;

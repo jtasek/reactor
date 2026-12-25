@@ -8,7 +8,7 @@
     --dv-tint: var(--selection-color);
     --dv-tint-soft: color-mix(in srgb, var(--selection-color) 12%, transparent);
     --dv-tint-ring: color-mix(in srgb, var(--selection-color) 40%, transparent);
-    --dv-dots: radial-gradient(rgb(0 0 0 / 10%) 1px, transparent 1px);
+    --dv-dots: radial-gradient(var(--hairline-color) 1px, transparent 1px);
 
     display: grid;
     grid-template-columns: 236px minmax(0, 1fr);
@@ -1030,9 +1030,7 @@
 /* The Data page: the entity list floats over the map like the canvas Explorer. */
 .dataView[data-page] {
     padding-left: var(--application-bar-space);
-    background-color: var(--documents-background);
-    background-image: var(--dv-dots);
-    background-size: 16px 16px;
+    background: none;
 }
 
 .dataView[data-page] .tree {
@@ -1081,10 +1079,8 @@
     outline: none;
 }
 
-@media (max-width: 600px) {
-    .dataView[data-page] {
-        padding-left: 0;
-    }
+.mapZoomAutoLayout {
+    margin: 0 0 6px -9px;
 }
 
 /* Narrow panels: the sidebar sits above, and the map gives its room to the records. */
@@ -1117,7 +1113,7 @@
 
     .dataView[data-page] .tree {
         max-height: 220px;
-        margin: var(--panel-gap);
+        margin: var(--panel-gap) var(--panel-gap) var(--panel-gap) 0;
     }
 
     .dataView[data-page] .workArea {
@@ -1134,6 +1130,16 @@
 
     .valueEditor[data-variant='title'] {
         max-width: none;
+    }
+}
+
+@media (max-width: 600px) {
+    .dataView[data-page] {
+        padding-left: 0;
+    }
+
+    .dataView[data-page] .tree {
+        margin-left: var(--panel-gap);
     }
 }
 

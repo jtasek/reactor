@@ -354,6 +354,12 @@ test('the Data page shows counts in its header and the zoom in the corner of the
     await panel.getByRole('button', { name: 'Close Customers', exact: true }).click();
     await expect.poll(bottomRight).toEqual({ x: corner.x, y: viewport.height - 8 });
 
+    await page.setViewportSize({ width: 620, height: 800 });
+    await expect(zoom).toBeHidden();
+    const headerBox = (await page.locator('header').first().boundingBox())!;
+    const narrowList = (await entities.boundingBox())!;
+    expect(Math.round(narrowList.x)).toBe(Math.round(headerBox.x));
+
     await page.setViewportSize({ width: 500, height: 800 });
     await expect(zoom).toBeHidden();
     const list = (await entities.boundingBox())!;
@@ -394,4 +400,14 @@ test('the Data page closes the entity panel and opens it again from the list or 
     await close.click();
     await card.press('Enter');
     await expect(tabs).toBeVisible();
+
+    const zoom = page.getByRole('group', { name: 'Map zoom' });
+    await zoom.getByRole('button', { name: 'Zoom 100%' }).click();
+    const autoLayout = page.getByRole('button', { name: 'Auto layout', exact: true });
+    await expect(autoLayout).toBeVisible();
+    await autoLayout.click();
+    await expect(page.getByRole('slider', { name: 'Zoom level' })).toBeHidden();
+    await expect
+        .poll(async () => Math.round((await card.boundingBox())!.x))
+        .toBe(Math.round(box.x));
 });

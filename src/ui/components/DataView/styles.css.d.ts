@@ -32,6 +32,7 @@ declare namespace StylesCssNamespace {
     mapCanvas: string;
     mapSize: string;
     mapZoom: string;
+    mapZoomAutoLayout: string;
     message: string;
     muted: string;
     newEntity: string;

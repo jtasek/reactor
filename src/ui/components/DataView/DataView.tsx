@@ -76,6 +76,13 @@ const MAX_ZOOM = 1.5;
 const ZOOM_STEP = 0.1;
 const ZOOM_PRESETS = [0.5, 1, 1.5];
 
+export function formatDataSummary(entityCount: number, referenceCount: number) {
+    const entities = entityCount === 1 ? 'entity' : 'entities';
+    const references = referenceCount === 1 ? 'reference' : 'references';
+
+    return `${entityCount} ${entities} · ${referenceCount} ${references}`;
+}
+
 /** Needs attention lists this many problems; the count above it says how many there are. */
 const MAX_LISTED_PROBLEMS = 20;
 
@@ -467,19 +474,22 @@ function DataEditorContent({
 }) {
     const actions = useActions();
     const [drawerClosed, setDrawerClosed] = useState(false);
-    const drawer = useRef<HTMLDivElement>(null);
     const [drawerHeight, setDrawerHeight] = useState(0);
+    const drawer = useRef<HTMLDivElement>(null);
+
     useEffect(() => {
         const element = drawer.current;
         if (!page || !element) {
             return;
         }
+
         // The zoom control is fixed to the window, so it is lifted to the map's own corner.
         const observer = new ResizeObserver(() => setDrawerHeight(element.offsetHeight));
         observer.observe(element);
 
         return () => observer.disconnect();
     }, [page]);
+
     const [name, setName] = useState('');
     const [fieldName, setFieldName] = useState('');
     const [type, setType] = useState<DataType>('text');
@@ -536,6 +546,20 @@ function DataEditorContent({
         );
 
     const entity = data.entity;
+    const focusEntityName = () => {
+        const input = header.current?.querySelector<HTMLInputElement>(
+            'input[aria-label="Entity name"]'
+        );
+        input?.focus();
+        input?.select();
+    };
+    const closeDrawer = () => {
+        setDrawerClosed(true);
+        const target =
+            panel.current?.querySelector<HTMLElement>('nav [aria-current]') ??
+            panel.current?.querySelector<HTMLElement>('nav input[type="search"], nav input');
+        target?.focus();
+    };
     const choose = (id: string, open = true) => {
         if (open) {
             setDrawerClosed(false);
@@ -1193,9 +1217,7 @@ function DataEditorContent({
                         <div className={styles.commandBar}>
                             <b>Data model</b>
                             <span className={styles.muted}>
-                                {data.entities.length}{' '}
-                                {data.entities.length === 1 ? 'entity' : 'entities'} · {references}{' '}
-                                {references === 1 ? 'reference' : 'references'}
+                                {formatDataSummary(data.entities.length, references)}
                             </span>
                             {
                                 <span className={styles.zoom} role="group" aria-label="Map zoom">
@@ -1294,14 +1316,7 @@ function DataEditorContent({
                                         aria-label="Rename entity"
                                         title="Rename entity"
                                         disabled={data.disabled}
-                                        onClick={() => {
-                                            const input =
-                                                header.current?.querySelector<HTMLInputElement>(
-                                                    'input[aria-label="Entity name"]'
-                                                );
-                                            input?.focus();
-                                            input?.select();
-                                        }}
+                                        onClick={focusEntityName}
                                     >
                                         <Pencil aria-hidden size={15} />
                                     </button>
@@ -1372,14 +1387,7 @@ function DataEditorContent({
                                         <CloseButton
                                             label={`Close ${data.entity.name}`}
                                             className={styles.closeDrawer}
-                                            onClick={() => {
-                                                setDrawerClosed(true);
-                                                panel.current
-                                                    ?.querySelector<HTMLElement>(
-                                                        'nav [aria-current]'
-                                                    )
-                                                    ?.focus();
-                                            }}
+                                            onClick={closeDrawer}
                                         />
                                     )}
                                 </div>
@@ -1441,9 +1449,15 @@ function DataEditorContent({
                         {placed && (
                             <button
                                 type="button"
+                                className={styles.mapZoomAutoLayout}
                                 disabled={data.disabled}
                                 title="Let the map place every entity again"
-                                onClick={() => edit({ kind: 'arrangeEntities' })}
+                                onClick={(event) => {
+                                    edit({ kind: 'arrangeEntities' });
+                                    event.currentTarget
+                                        .closest<HTMLElement>('[popover]')
+                                        ?.hidePopover?.();
+                                }}
                             >
                                 Auto layout
                             </button>

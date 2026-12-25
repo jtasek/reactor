@@ -2,7 +2,7 @@ import React from 'react';
 import { isReadOnly } from 'src/app/documentAccess';
 import { useAppState, useCurrentDocument, useDocumentHistory, useEffects } from 'src/app/hooks';
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
-import DataView from 'src/ui/components/DataView/DataView';
+import DataView, { formatDataSummary } from 'src/ui/components/DataView/DataView';
 import {
     PageBar,
     PageBarHistory,
@@ -41,16 +41,12 @@ function DataWorkspace() {
     const canRedo = !document.locked && history.canRedo;
 
     const detail = useAppState(({ currentDocument: { dataEntities, dataFields } }) => {
-        const entities = Object.keys(dataEntities).length;
+        const entities = Object.values(dataEntities).length;
         const references = Object.values(dataFields).filter(
             (field) => field.type === 'reference' && dataEntities[field.entityId]
         ).length;
 
-        return entities
-            ? `${entities} ${entities === 1 ? 'entity' : 'entities'} · ${references} ${
-                  references === 1 ? 'reference' : 'references'
-              }`
-            : undefined;
+        return entities > 0 ? formatDataSummary(entities, references) : undefined;
     });
 
     usePageHistoryShortcuts(document.id, canUndo, canRedo);

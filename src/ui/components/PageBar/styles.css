@@ -22,7 +22,7 @@
     background: var(--surface);
     box-shadow: var(--shadow-sm);
 }
-/* Align Flow and Prototype headers with the floating ApplicationBar on the left. */
+/* Align glass page headers with the floating ApplicationBar on the left. */
 .bar[data-glass] {
     top: var(--panel-gap);
     margin: var(--panel-gap) var(--panel-gap) 0 var(--application-bar-space);
@@ -35,6 +35,7 @@
     width: calc(var(--application-bar-space) - 2 * var(--panel-gap));
     color: var(--text-secondary-color);
     font-size: var(--font-size-callout);
+    overflow-wrap: break-word;
     text-align: center;
 }
 /* The page body beside the ApplicationBar, under a glass header. */
@@ -66,7 +67,7 @@
     text-decoration: none;
     cursor: pointer;
 }
-/* On Flow and Prototype only the individual controls float above the workspace. */
+/* With glass headers, only the individual controls float above the workspace. */
 .bar[data-glass] :is(.primary, .back, .action, .history button, .actions > button) {
     box-shadow: var(--shadow-sm);
 }
