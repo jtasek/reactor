@@ -7,7 +7,7 @@ const omissions = new Map<string, ReadonlySet<string>>();
 /** Copies are shared between evaluations, so a write would leave a stale fingerprint. */
 const FREEZE = process.env.NODE_ENV !== 'production';
 
-/** Read every nested field through Overmind, but retain unchanged immutable branches. */
+/** Read every nested field through the reactive store, but retain unchanged immutable branches. */
 export function snapshot<T>(value: T): T {
     if (value instanceof Date) {
         const owner = untracked(value);

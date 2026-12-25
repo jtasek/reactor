@@ -4,7 +4,7 @@ Accepted design · 6 October 2026 · Not implemented; model selection pending be
 
 A lazy dockable panel sends a message and selection context to an in-process server model.
 The model returns an answer, clarification, or one proposed edit. The browser validates and
-applies edits through existing Overmind actions.
+applies edits through existing store actions.
 
 V1 is an editing assistant: one shape creation, property edit, or existing selection command
 per proposal. Reactor owns geometry, validation, and history. Defer complete diagram
@@ -16,7 +16,7 @@ flowchart LR
     Server --> Model[Resident model]
     Model -->|Proposal| Chat
     Chat -->|Apply| Tools[Editor tools]
-    Tools --> Actions[Overmind actions + history]
+    Tools --> Actions[Store actions + history]
 ```
 
 ## Boundaries

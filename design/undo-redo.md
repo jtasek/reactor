@@ -49,7 +49,7 @@ For installed Yjs 13.6.33:
 - `ignoreRemoteMapChanges: false`: preserve superseding remote field values.
 - Exclude initialization, system writes, and incoming updates. The manager owns replay origins.
 
-Keep Yjs objects in the service. Overmind receives `canUndo`, `canRedo`, `undoLabel`, and
+Keep Yjs objects in the service. The store receives `canUndo`, `canRedo`, `undoLabel`, and
 `redoLabel` through synchronous root actions. Components consume hooks.
 
 ## Edit boundary
@@ -103,7 +103,7 @@ That would capture intermediate/canceled drags and clear redo. Change this befor
 | Stage         | Behavior                                                    |
 | ------------- | ----------------------------------------------------------- |
 | Begin         | Capture affected baseline, selection, and gesture intent    |
-| Move          | Update Overmind preview only; Yjs remains committed content |
+| Move          | Update store preview only; Yjs remains committed content |
 | Remote update | Update committed baseline, then reconstruct the preview     |
 | Commit        | Validate and diff against latest baseline; write once       |
 | Cancel        | Restore rebased baseline; write nothing; preserve history   |
