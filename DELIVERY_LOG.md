@@ -1197,9 +1197,9 @@ others played. `/metrics` counts `reactor_prototype_sessions_total{by}`. The win
 `tests/server/betaMeasures.test.ts`. Updated 2026-12-25 (migration `0015_prototype_authors`):
 sharing a link also issues a single-use `author` claim on `openUrl`; opening via the Share
 dialog's Open link strips the claim from the hash, records `(created_by, hash(player))` in
-`prototype_authors` (cascading on account deletion), and marks that browser's sessions of the
-author's links as `by_author = true` (`reactor_prototype_sessions_total{by="author"}`) without
-cookies on `/share`.
+`prototype_authors` (cascading on account deletion, at most `BETA_MEASURES.authorBrowsers` per
+account), and marks that browser's sessions of the author's links as `by_author = true`
+(`reactor_prototype_sessions_total{by="author"}`) without cookies on `/share`.
 
 
 ## R7 step 2: Delete my account

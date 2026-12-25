@@ -7,6 +7,7 @@ import type { PreviewApplication } from 'src/shared/previewProtocol';
 const user = { id: 'prototype-author', name: 'Ada', email: 'ada@example.com' };
 const token = 'a'.repeat(43);
 const shareURL = `http://127.0.0.1:4194/share#${token}`;
+const authorClaim = 'b'.repeat(43);
 
 async function openAuthor(page: Page, role: 'admin' | 'editor' = 'admin') {
     const document = prototypeDocument();
@@ -92,8 +93,10 @@ test('shares the chosen context as an independent snapshot, plays without cookie
         created_at: new Date().toISOString(),
         expires_at: new Date(Date.now() + 86400000).toISOString(),
         outdated: false,
-        url: shareURL
+        url: shareURL,
+        openUrl: `${shareURL}&author=${authorClaim}`
     };
+    const opens: unknown[] = [];
     await page.route('**/api/documents/*/prototype-links', async (route) => {
         if (route.request().method() === 'POST') {
             if (failCreate) {
@@ -124,7 +127,7 @@ test('shares the chosen context as an independent snapshot, plays without cookie
 
             return;
         }
-        expect(route.request().postDataJSON()).toEqual({ token, player: expect.any(String) });
+        opens.push(route.request().postDataJSON());
         expect(route.request().headers().cookie).toBeUndefined();
         await route.fulfill({
             status: revoked ? 404 : 200,
@@ -149,8 +152,18 @@ test('shares the chosen context as an independent snapshot, plays without cookie
     expect(snapshot!.screens[0].width).toBe(640);
     expect(snapshot!.screens.find((screen) => screen.id === 'home')?.layoutChoice).toBe('home');
     await page.screenshot({ path: 'test-results/prototype-sharing-wide.png' });
+    const [authorPage] = await Promise.all([
+        context.waitForEvent('page'),
+        sharing.getByRole('link', { name: 'Open link' }).click()
+    ]);
+    await expect(authorPage.getByLabel('Page', { exact: true })).toHaveValue('details');
+    expect(new URL(authorPage.url()).hash).toBe(`#${token}`);
+    expect(opens).toEqual([{ token, player: expect.any(String), author: authorClaim }]);
+    await authorPage.close();
+    opens.length = 0;
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(sharing.getByRole('button', { name: 'Copy link' })).toBeVisible();
+    await expect(sharing.getByRole('link', { name: 'Open link' })).toBeVisible();
     await page.screenshot({ path: 'test-results/prototype-sharing-narrow.png' });
     await sharing.getByRole('button', { name: 'Close', exact: true }).click();
     await setPrototypeSetting(page, 'Prototype width', '320');
@@ -166,6 +179,7 @@ test('shares the chosen context as an independent snapshot, plays without cookie
     await expect(recipient.locator('svg')).toHaveAttribute('width', '640');
     await expect(recipient.locator('svg text').first()).toHaveCSS('fill', 'rgb(221, 238, 255)');
     await expect(recipient.getByLabel('Design', { exact: true })).toHaveCount(0);
+    expect(opens).toEqual([{ token, player: expect.any(String) }]);
     await recipient.getByLabel('Page', { exact: true }).selectOption('home');
     await recipient.getByRole('textbox', { name: 'Your name' }).fill('Recipient only');
     await recipient.getByRole('button', { name: 'Continue', exact: true }).click();

@@ -429,8 +429,7 @@ const migrations: Record<string, Migration> = {
     },
     '0015_prototype_authors': {
         async up(db) {
-            // Single-use claim on a link + per-user hashed browser ids so an author's own
-            // preview opens are told apart from other people's without cookies on /share.
+            // A single-use claim per link, and the browsers known to be each author's own.
             await db.schema
                 .alterTable('prototype_links')
                 .addColumn('author_claim_hash', 'text')
