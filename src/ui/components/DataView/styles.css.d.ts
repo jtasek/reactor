@@ -1,6 +1,7 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
     attention: string;
+    autoLayout: string;
     card: string;
     cardAdd: string;
     cardField: string;
@@ -27,15 +28,15 @@ declare namespace StylesCssNamespace {
     iconButton: string;
     inline: string;
     links: string;
+    listAction: string;
+    listCount: string;
     listHeading: string;
     map: string;
     mapCanvas: string;
     mapSize: string;
     mapZoom: string;
-    mapZoomAutoLayout: string;
     message: string;
     muted: string;
-    newEntity: string;
     newField: string;
     optionsEditor: string;
     plain: string;

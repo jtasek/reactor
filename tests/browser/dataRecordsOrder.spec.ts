@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { openEditor } from './support/editor';
-import { showDataTab } from './support/dataView';
+import { addDataEntity, showDataTab } from './support/dataView';
 
 test('keeps records in added order and confirms deletes beside the button', async ({ page }) => {
     await openEditor(page, ['Data']);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
-    await panel.getByRole('textbox', { name: 'New entity', exact: true }).fill('Customers');
-    await panel.getByRole('button', { name: 'Add entity', exact: true }).click();
+    await addDataEntity(panel, 'Customers');
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
     await panel.getByRole('button', { name: 'Add field', exact: true }).click();
     await showDataTab(panel, 'Records');
