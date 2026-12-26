@@ -36,7 +36,8 @@ function initialActionValue(document: Document, field: DataField): DataValue {
         case 'number':
             return 0;
         case 'date':
-            return new Date().toISOString().slice(0, 10);
+            // Today where the person is; Swedish writes dates as YYYY-MM-DD.
+            return new Date().toLocaleDateString('sv-SE');
         case 'choice':
             return field.options?.[0] ?? null;
         case 'reference':

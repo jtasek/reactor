@@ -1,7 +1,7 @@
 import { createTestStore } from './support/store';
 import { createCopies, edit, settle, shownDocument, DOCUMENT_ID } from './support/collaboration';
 import { dataLeftovers, dataProblems, dataRecords } from 'src/app/data';
-import { evaluateCondition } from 'src/app/expressions';
+import { evaluateCondition, isIsoDate } from 'src/app/expressions';
 import type { DataChange, DataEditResult } from 'src/app/dataEdits';
 import {
     hydrateDocument,
@@ -261,6 +261,15 @@ it('removes what concurrent deletes leave behind, as one reversible edit', async
     settle(copies);
     expect(dataProblems(shownDocument(b))).toHaveLength(1);
     copies.forEach((copy) => copy.collaboration.dispose());
+});
+
+it('accepts only real calendar dates written YYYY-MM-DD', () => {
+    expect(['2028-02-29', '0002-06-10', '9999-12-31'].filter(isIsoDate)).toHaveLength(3);
+    expect(
+        ['2026-02-29', '2026-13-01', '2026-00-10', '2026-6-1', '2026-06-10T00:00', ''].filter(
+            isIsoDate
+        )
+    ).toEqual([]);
 });
 
 it('validates, persists, compares and saves date fields', () => {

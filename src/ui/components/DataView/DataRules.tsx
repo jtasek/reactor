@@ -1,8 +1,8 @@
 import React, { useId, useState } from 'react';
 import type { DataField, DataRule, DataValue } from 'src/app/dataTypes';
 import type { DataEditResult, RuleContent } from 'src/app/dataEdits';
-import { isIsoDate } from 'src/app/data';
-import type { Comparison, Condition, Operand } from 'src/app/expressions';
+import { isIsoDate, type Comparison, type Condition, type Operand } from 'src/app/expressions';
+import { dateInputProps } from 'src/ui/dateInputProps';
 import styles from './styles.css';
 
 type Choice = { value: string; label: string };
@@ -654,7 +654,7 @@ function ValueInput({
     return (
         <input
             aria-label={label}
-            type={field?.type === 'date' ? 'date' : undefined}
+            {...(field?.type === 'date' && dateInputProps(text))}
             value={text}
             disabled={disabled}
             inputMode={field?.type === 'number' ? 'decimal' : undefined}

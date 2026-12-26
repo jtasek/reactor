@@ -37,6 +37,7 @@ import { conditionFields } from 'src/app/expressions';
 import { listsUsing } from 'src/app/dataLists';
 import type { DataChange, DataEdit, DataEditResult } from 'src/app/dataEdits';
 import type { DataRule, DataType, DataValue } from 'src/app/dataTypes';
+import { dateInputProps } from 'src/ui/dateInputProps';
 import { handleOutlineKeys } from '../Explorer/outlineKeys';
 import styles from './styles.css';
 
@@ -165,6 +166,15 @@ function ValueEditor({
         setDraft(result.applied ? undefined : text);
     };
     const pick = (text: string) => commit(text, true);
+    /** A half-typed date reads as empty; saving that would clear the stored one. */
+    const finish = (input: HTMLInputElement, convert = false) => {
+        if (input.validity.badInput) {
+            input.value = stored;
+            setDraft(undefined);
+        } else {
+            commit(draft, convert);
+        }
+    };
 
     return (
         <div
@@ -211,18 +221,18 @@ function ValueEditor({
                 <input
                     aria-label={label}
                     aria-invalid={problem ? true : undefined}
-                    type={type === 'date' ? 'date' : undefined}
+                    {...(type === 'date' && dateInputProps(draft))}
                     value={draft}
                     disabled={disabled}
                     inputMode={type === 'number' ? 'decimal' : undefined}
                     onChange={(event) => setDraft(event.target.value)}
-                    onBlur={() => commit(draft)}
+                    onBlur={(event) => finish(event.currentTarget)}
                     onKeyDown={(event) => {
                         if (event.nativeEvent.isComposing) {
                             return;
                         }
                         if (event.key === 'Enter') {
-                            commit(draft, true);
+                            finish(event.currentTarget, true);
                         }
                         if (event.key === 'Escape' && typed !== undefined) {
                             event.stopPropagation();
