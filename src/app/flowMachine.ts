@@ -10,6 +10,7 @@ export type Effect =
     | { kind: 'variant'; instance: string; variant: string }
     | { kind: 'toggleVisibility'; target: string }
     | { kind: 'setState'; state: string; value: StateValue }
+    | { kind: 'addState'; state: string; amount: number }
     | { kind: 'resetState'; state: string }
     | { kind: 'toggleState'; state: string }
     | { kind: 'recordField'; text: string };
@@ -76,6 +77,9 @@ function effectOf(control: Control, names: Map<string, string>): Effect | undefi
     }
     if (control.sets) {
         return { kind: 'setState', state: control.sets.name, value: control.sets.value };
+    }
+    if (control.adds) {
+        return { kind: 'addState', state: control.adds.name, amount: control.adds.amount };
     }
     if (control.resets) {
         return { kind: 'resetState', state: control.resets.name };
@@ -217,6 +221,10 @@ export function effectText(effect: Effect): string {
             return typeof effect.value === 'boolean'
                 ? `turns ${effect.state} ${effect.value ? 'on' : 'off'}`
                 : `sets ${effect.state} to ${typeof effect.value === 'string' ? `“${effect.value}”` : effect.value}`;
+        case 'addState':
+            return effect.amount < 0
+                ? `subtracts ${Math.abs(effect.amount)} from ${effect.state}`
+                : `adds ${effect.amount} to ${effect.state}`;
         case 'resetState':
             return `resets ${effect.state}`;
         case 'toggleState':

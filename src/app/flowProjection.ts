@@ -40,6 +40,7 @@ export function projectFlow(document: Document) {
         toggleTarget?: string;
         toggleStateId?: string;
         sets?: { id: string; name: string; value: StateValue };
+        adds?: { id: string; name: string; amount: number };
         resets?: { id: string; name: string };
         /** A record-field action in words, and whether its entity or field is gone. */
         changesRecord?: { text: string; missing: boolean };
@@ -105,6 +106,15 @@ export function projectFlow(document: Document) {
                           id: activation.stateId,
                           name: stateName(activation.stateId),
                           value: activation.value
+                      }
+                  }
+                : {}),
+            ...(activation?.type === 'state' && activation.change === 'add'
+                ? {
+                      adds: {
+                          id: activation.stateId,
+                          name: stateName(activation.stateId),
+                          amount: activation.amount
                       }
                   }
                 : {}),
@@ -210,6 +220,7 @@ export function projectFlow(document: Document) {
                 missing: Boolean(
                     (control.target && !available.has(control.target)) ||
                     (control.sets !== undefined && !document.prototypeBooleans[control.sets.id]) ||
+                    (control.adds !== undefined && !document.prototypeBooleans[control.adds.id]) ||
                     (control.resets !== undefined &&
                         !document.prototypeBooleans[control.resets.id]) ||
                     (control.toggleStateId !== undefined &&
@@ -270,6 +281,9 @@ export function reachableScreens(graph: ReturnType<typeof projectFlow>, start?: 
                 if (control.sets) {
                     revealed.add(stateKey(control.sets.id, control.sets.value));
                     changed.add(control.sets.id);
+                }
+                if (control.adds) {
+                    changed.add(control.adds.id);
                 }
                 if (control.resets) {
                     changed.add(control.resets.id);

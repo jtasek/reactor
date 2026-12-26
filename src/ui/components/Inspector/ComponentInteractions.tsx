@@ -53,9 +53,19 @@ export const ComponentInteractions: FC<{
     const recordOffered =
         actedField &&
         (recordAction?.change === 'reset' ||
-            (recordAction?.change === 'set' && typeof recordAction.value !== 'boolean'
-                ? actedField.type !== 'boolean'
-                : actedField.type === 'boolean'));
+            (recordAction?.change === 'add'
+                ? actedField.type === 'number'
+                : recordAction?.change === 'set' && typeof recordAction.value !== 'boolean'
+                  ? actedField.type !== 'boolean'
+                  : actedField.type === 'boolean'));
+    const stateOffered =
+        actedState &&
+        (stateAction?.change === 'reset' ||
+            (stateAction?.change === 'add'
+                ? stateType(actedState) === 'number'
+                : stateAction?.change === 'set' && typeof stateAction.value !== 'boolean'
+                  ? stateType(actedState) !== 'boolean'
+                  : stateType(actedState) === 'boolean'));
     const followed = new Set(data.followed ? [data.followed.stateId] : []);
     const visibilityAction =
         data.activation?.type === 'toggleVisibility' ? data.activation : undefined;
@@ -371,9 +381,9 @@ export const ComponentInteractions: FC<{
                                                 ])}
                                             </optgroup>
                                         ))}
-                                    {stateAction && !actedState && (
+                                    {stateAction && !stateOffered && (
                                         <option value={stateChoice(stateAction)}>
-                                            Missing state
+                                            {actedState ? 'Incompatible state' : 'Missing state'}
                                         </option>
                                     )}
                                     {instanceId &&

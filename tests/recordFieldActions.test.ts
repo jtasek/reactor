@@ -1,5 +1,6 @@
 import { recordDetailFixture } from './support/dataList';
 import { effectText, flowMachine } from 'src/app/flowMachine';
+import { projectFlow, reachableScreens } from 'src/app/flowProjection';
 import {
     describeRecordFieldAction,
     recordFieldActionProblem,
@@ -462,4 +463,15 @@ it('validates, persists, projects and applies numeric add actions on state and r
             { change: 'add', entityId: 'customers', fieldId: 'age', amount: 99 }
         )
     ).toBeUndefined();
+
+    document.groupsIds = Object.keys(document.groups);
+    document.layersIds = Object.keys(document.layers);
+    document.componentsIds = Object.keys(document.components);
+    const flow = projectFlow(document);
+    const plusTransition = flowMachine(document)
+        .states.flatMap((state) => state.transitions)
+        .find((item) => item.instanceId === 'plusCount');
+    expect(plusTransition?.effect).toEqual({ kind: 'addState', state: 'Count', amount: 1 });
+    expect(plusTransition?.effect && effectText(plusTransition.effect)).toBe('adds 1 to Count');
+    expect(reachableScreens(flow, 'details').has('details')).toBe(true);
 });
