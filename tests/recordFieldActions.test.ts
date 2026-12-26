@@ -1,6 +1,10 @@
 import { recordDetailFixture } from './support/dataList';
 import { effectText, flowMachine } from 'src/app/flowMachine';
-import { describeRecordFieldAction, recordFieldActionProblem } from 'src/app/prototypeState';
+import {
+    describeRecordFieldAction,
+    recordFieldActionProblem,
+    stateActionProblem
+} from 'src/app/prototypeState';
 import {
     migratePersistedState,
     readInteractions,
@@ -335,4 +339,127 @@ it('warns when the page shows no record for the control to change', () => {
     const detail = document.shapes.detail as InstanceShape;
     delete detail.dataList;
     expect(warned()).toBe(true);
+});
+
+it('validates, persists, projects and applies numeric add actions on state and record fields', () => {
+    const { document, listRow, session } = fixture();
+    document.prototypeBooleans.count = { id: 'count', name: 'Count', type: 'number', initial: 2 };
+    document.prototypeBooleans.title = { id: 'title', name: 'Title', type: 'text', initial: 'Hi' };
+    document.dataRules.adult = {
+        id: 'adult',
+        entityId: 'customers',
+        check: {
+            kind: 'greater',
+            left: { kind: 'field', fieldId: 'age' },
+            right: { kind: 'value', value: 17 }
+        },
+        message: 'Customer must be at least 18.',
+        fieldId: 'age',
+        order: 0
+    };
+
+    expect(
+        stateActionProblem(document, { type: 'state', change: 'add', stateId: 'count', amount: 1 })
+    ).toBeUndefined();
+    expect(
+        stateActionProblem(document, { type: 'state', change: 'add', stateId: 'title', amount: 1 })
+    ).toBe('Only a number state can be changed by an amount; Title holds text.');
+    expect(
+        stateActionProblem(document, {
+            type: 'state',
+            change: 'add',
+            stateId: 'count',
+            amount: Number.POSITIVE_INFINITY
+        })
+    ).toBe('Choose a finite number to add to Count.');
+
+    const addAge: RecordFieldAction = {
+        type: 'recordField',
+        change: 'add',
+        entityId: 'customers',
+        fieldId: 'age',
+        amount: 4
+    };
+    const subAge: RecordFieldAction = {
+        type: 'recordField',
+        change: 'add',
+        entityId: 'customers',
+        fieldId: 'age',
+        amount: -25
+    };
+    expect(recordFieldActionProblem(document, addAge)).toBeUndefined();
+    expect(describeRecordFieldAction(document, addAge)).toBe('Add 4 to Age');
+    expect(describeRecordFieldAction(document, addAge, true)).toBe('adds 4 to Age');
+    expect(describeRecordFieldAction(document, subAge)).toBe('Subtract 25 from Age');
+    expect(describeRecordFieldAction(document, subAge, true)).toBe('subtracts 25 from Age');
+    expect(recordFieldActionProblem(document, { ...addAge, fieldId: 'name' })).toBe(
+        'Only a number field can be changed by an amount; Name holds text.'
+    );
+
+    expect(readInteractions({ activate: addAge })).toEqual({ activate: addAge });
+    expect(
+        readInteractions({
+            activate: { type: 'state', change: 'add', stateId: 'count', amount: -2 }
+        })
+    ).toEqual({
+        activate: { type: 'state', change: 'add', stateId: 'count', amount: -2 }
+    });
+    expect(() =>
+        readInteractions({
+            activate: { type: 'recordField', change: 'add', entityId: 'customers', fieldId: 'age' }
+        })
+    ).toThrow();
+
+    const increased = applyRecordFieldAction(document, session, 'ada', {
+        change: 'add',
+        entityId: 'customers',
+        fieldId: 'age',
+        amount: 4
+    });
+    expect(increased.problems).toEqual({});
+    expect(sessionDocument(document, increased.session).dataRecords.ada.values.age).toBe(40);
+
+    const tooYoung = applyRecordFieldAction(document, increased.session, 'ada', {
+        change: 'add',
+        entityId: 'customers',
+        fieldId: 'age',
+        amount: -25
+    });
+    expect(tooYoung.problems.age).toBe('Customer must be at least 18.');
+    expect(tooYoung.session).toBe(increased.session);
+
+    addDetailActionButton(document, listRow, 'plusAge', addAge);
+    addDetailActionButton(document, listRow, 'plusCount', {
+        type: 'recordField',
+        change: 'add',
+        entityId: 'customers',
+        fieldId: 'age',
+        amount: 1
+    });
+    (document.shapes.plusCount as InstanceShape).interactions = {
+        activate: { type: 'state', change: 'add', stateId: 'count', amount: 1 }
+    };
+
+    const drawing = projectPreview(document, {});
+    const checked = readPreview(JSON.parse(JSON.stringify(drawing)));
+    expect(checked).not.toBeNull();
+    expect(
+        actionableRecordChange(
+            checked!,
+            'details',
+            { id: 'ada', entityId: 'customers' },
+            { change: 'add', entityId: 'customers', fieldId: 'age', amount: 4 }
+        )
+    ).toEqual({
+        record: { id: 'ada', entityId: 'customers' },
+        action: { change: 'add', entityId: 'customers', fieldId: 'age', amount: 4 }
+    });
+    expect(
+        actionableRecordChange(
+            checked!,
+            'details',
+            { id: 'ada', entityId: 'customers' },
+            { change: 'add', entityId: 'customers', fieldId: 'age', amount: 99 }
+        )
+    ).toBeUndefined();
 });

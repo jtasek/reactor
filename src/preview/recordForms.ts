@@ -225,14 +225,34 @@ export function applyRecordFieldAction(
             }
         };
     }
+    if (action.change === 'add') {
+        if (field.type !== 'number') {
+            return {
+                session,
+                problems: {
+                    record: `Only a number field can be changed by an amount; ${field.name} holds ${field.type}.`
+                }
+            };
+        }
+        if (typeof action.amount !== 'number' || !Number.isFinite(action.amount)) {
+            return {
+                session,
+                problems: { record: `Choose a finite number to add to ${field.name}.` }
+            };
+        }
+    }
 
     const authored = document.dataRecords[recordId]?.values[field.id] ?? null;
+    const currentValue = current.values[field.id];
+    const baseNumber = typeof currentValue === 'number' ? currentValue : 0;
     const nextValue: DataValue =
         action.change === 'set'
             ? action.value
-            : action.change === 'toggle'
-              ? current.values[field.id] !== true
-              : authored;
+            : action.change === 'add'
+              ? baseNumber + action.amount
+              : action.change === 'toggle'
+                ? currentValue !== true
+                : authored;
 
     const draft = Object.fromEntries(
         dataFields(document, action.entityId).map((item) => [
@@ -257,6 +277,9 @@ const sameRecordAction = (
     }
     if (authored.change === 'set') {
         return authored.value === incoming.value;
+    }
+    if (authored.change === 'add') {
+        return authored.amount === incoming.amount;
     }
 
     return true;

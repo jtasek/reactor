@@ -252,14 +252,17 @@ export const ComponentInteractions: FC<{
                                                     ? null
                                                     : typeof parsed === 'string'
                                                       ? { type: 'navigate', screenId: parsed }
-                                                      : state
-                                                        ? { ...parsed, value: state.initial }
-                                                        : recordField
-                                                          ? {
-                                                                ...parsed,
-                                                                value: recordField.initial
-                                                            }
-                                                          : parsed
+                                                      : parsed.change === 'add' &&
+                                                          parsed.amount === undefined
+                                                        ? { ...parsed, amount: 1 }
+                                                        : state
+                                                          ? { ...parsed, value: state.initial }
+                                                          : recordField
+                                                            ? {
+                                                                  ...parsed,
+                                                                  value: recordField.initial
+                                                              }
+                                                            : parsed
                                         });
                                     }}
                                 >
@@ -337,7 +340,22 @@ export const ComponentInteractions: FC<{
                                                                   })}
                                                               >
                                                                   Set {field.name} to…
-                                                              </option>
+                                                              </option>,
+                                                              ...(field.type === 'number'
+                                                                  ? [
+                                                                        <option
+                                                                            key={`${field.id}-add`}
+                                                                            value={JSON.stringify({
+                                                                                type: 'recordField',
+                                                                                change: 'add',
+                                                                                entityId: entity.id,
+                                                                                fieldId: field.id
+                                                                            })}
+                                                                        >
+                                                                            Add to {field.name}…
+                                                                        </option>
+                                                                    ]
+                                                                  : [])
                                                           ]),
                                                     <option
                                                         key={`${field.id}-reset`}
@@ -404,15 +422,28 @@ export const ComponentInteractions: FC<{
                                                         </option>
                                                     ))
                                                 ) : (
-                                                    <option
-                                                        value={JSON.stringify({
-                                                            type: 'state',
-                                                            change: 'set',
-                                                            stateId: state.id
-                                                        })}
-                                                    >
-                                                        Set {state.name} to…
-                                                    </option>
+                                                    <>
+                                                        <option
+                                                            value={JSON.stringify({
+                                                                type: 'state',
+                                                                change: 'set',
+                                                                stateId: state.id
+                                                            })}
+                                                        >
+                                                            Set {state.name} to…
+                                                        </option>
+                                                        {stateType(state) === 'number' && (
+                                                            <option
+                                                                value={JSON.stringify({
+                                                                    type: 'state',
+                                                                    change: 'add',
+                                                                    stateId: state.id
+                                                                })}
+                                                            >
+                                                                Add to {state.name}…
+                                                            </option>
+                                                        )}
+                                                    </>
                                                 )}
                                                 <option
                                                     value={stateChoice({
@@ -551,6 +582,58 @@ export const ComponentInteractions: FC<{
                                                     }
                                                 />
                                             )}
+                                        </label>
+                                    </div>
+                                )}
+                            {recordAction?.change === 'add' &&
+                                actedField &&
+                                actedField.type === 'number' &&
+                                !data.actionInherited && (
+                                    <div className={styles.interactionField}>
+                                        <label>
+                                            {`Add to ${actedField.name}`}
+                                            <StateValueInput
+                                                type="number"
+                                                value={recordAction.amount}
+                                                label={`Amount to add to ${actedField.name}`}
+                                                disabled={data.disabled}
+                                                onCommit={(value) => {
+                                                    if (typeof value === 'number') {
+                                                        update({
+                                                            activate: {
+                                                                ...recordAction,
+                                                                amount: value
+                                                            }
+                                                        });
+                                                    }
+                                                }}
+                                            />
+                                        </label>
+                                    </div>
+                                )}
+                            {stateAction?.change === 'add' &&
+                                actedState &&
+                                stateType(actedState) === 'number' &&
+                                !data.actionInherited && (
+                                    <div className={styles.interactionField}>
+                                        <label>
+                                            {`Add to ${actedState.name}`}
+                                            <StateValueInput
+                                                type="number"
+                                                value={stateAction.amount}
+                                                label={`Amount to add to ${actedState.name}`}
+                                                disabled={data.disabled}
+                                                onCommit={(value) => {
+                                                    if (typeof value === 'number') {
+                                                        update({
+                                                            activate: {
+                                                                ...stateAction,
+                                                                amount: value
+                                                            }
+                                                        });
+                                                    }
+                                                }}
+                                            />
                                         </label>
                                     </div>
                                 )}

@@ -355,6 +355,14 @@ function activate(control: NonNullable<PreviewNode['control']>) {
     }
     if (change?.change === 'set') {
         states.set(change.key, change.value);
+    } else if (change?.change === 'add') {
+        const current = stateValue(change.key);
+        if (typeof current === 'number') {
+            const next = current + change.amount;
+            if (Number.isFinite(next)) {
+                states.set(change.key, next);
+            }
+        }
     } else if (change?.change === 'reset') {
         states.delete(change.key);
     } else if (change?.change === 'toggle') {

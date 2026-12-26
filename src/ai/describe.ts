@@ -232,7 +232,9 @@ function actionDescription(
         case 'state':
             return action.change === 'set'
                 ? `${control} sets ${state(action.stateId)} to ${JSON.stringify(action.value)}`
-                : `${control} ${action.change === 'toggle' ? 'switches' : 'resets'} ${state(action.stateId)}`;
+                : action.change === 'add'
+                  ? `${control} ${action.amount < 0 ? `subtracts ${Math.abs(action.amount)} from` : `adds ${action.amount} to`} ${state(action.stateId)}`
+                  : `${control} ${action.change === 'toggle' ? 'switches' : 'resets'} ${state(action.stateId)}`;
         case 'recordField':
             return `${control} ${describeRecordFieldAction(document, action, true)}`;
         default:
