@@ -3,6 +3,7 @@ import type { Document } from 'src/app/types';
 import type { DataField, DataRecord } from 'src/app/dataTypes';
 import { fieldChoices } from 'src/app/data';
 import { checkRecordDraft } from 'src/preview/recordForms';
+import { dateInputProps } from 'src/ui/dateInputProps';
 import { Button } from '../Controls';
 import { Dialog } from '../Dialog/Dialog';
 import styles from './recordForm.css';
@@ -158,7 +159,7 @@ export function RecordForm({
                             ) : (
                                 <input
                                     {...common}
-                                    type={field.type === 'date' ? 'date' : undefined}
+                                    {...(field.type === 'date' && dateInputProps(common.value))}
                                     inputMode={field.type === 'number' ? 'decimal' : undefined}
                                 />
                             )}

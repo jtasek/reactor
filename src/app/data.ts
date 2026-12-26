@@ -72,8 +72,6 @@ export const ruleTarget = (document: Pick<Document, 'dataFields'>, rule: DataRul
 const valueType = (field: DataField) =>
     field.type === 'number' || field.type === 'boolean' ? field.type : 'string';
 
-export { isIsoDate };
-
 /** Checks a value against its field; reference values also need the document's records. */
 export function dataValueProblem(
     document: Pick<Document, 'dataRecords'>,

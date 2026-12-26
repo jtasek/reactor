@@ -1,4 +1,4 @@
-import React, { type FC } from 'react';
+import React, { useState, type FC } from 'react';
 import {
     ArrowLeftRight,
     Ban,
@@ -15,6 +15,7 @@ import { useRoleEditor } from 'src/app/roleHooks';
 import type { DataValue } from 'src/app/dataTypes';
 import type { InteractionSettings, RecordFieldAction, StateAction } from 'src/app/types';
 import { stateType } from 'src/app/prototypeState';
+import { dateInputProps } from 'src/ui/dateInputProps';
 import { Icon } from '../Icon';
 import {
     PrototypeState,
@@ -24,6 +25,40 @@ import {
 } from './PrototypeState';
 import { InspectorTable, PropertyGroup } from './PropertyGroup';
 import styles from './styles.css';
+
+/** Saves when it loses focus or on Enter: a year being typed is a date too, such as 0002. */
+const DateValueInput: FC<{
+    value: string;
+    label: string;
+    disabled: boolean;
+    onCommit: (value: string) => void;
+}> = ({ value, label, disabled, onCommit }) => {
+    const [draft, setDraft] = useState(value);
+
+    return (
+        <input
+            {...dateInputProps(draft)}
+            aria-label={label}
+            value={draft}
+            disabled={disabled}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                    event.currentTarget.blur();
+                }
+            }}
+            onBlur={(event) => {
+                if (event.target.validity.badInput) {
+                    event.target.value = value;
+                } else if (draft !== value) {
+                    onCommit(draft);
+                }
+                // A saved value arrives as a new one; a refused or unfinished one goes back.
+                setDraft(value);
+            }}
+        />
+    );
+};
 
 /** Actions belong to the component or instance, independently of its semantic role. */
 export const ComponentInteractions: FC<{
@@ -568,20 +603,20 @@ export const ComponentInteractions: FC<{
                                                     ))}
                                                 </select>
                                             ) : actedField.type === 'date' ? (
-                                                <input
-                                                    aria-label={`Value to set ${actedField.name} to`}
-                                                    type="date"
+                                                <DateValueInput
+                                                    key={String(recordAction.value)}
                                                     value={
                                                         typeof recordAction.value === 'string'
                                                             ? recordAction.value
                                                             : ''
                                                     }
+                                                    label={`Value to set ${actedField.name} to`}
                                                     disabled={data.disabled}
-                                                    onChange={(event) =>
+                                                    onCommit={(value) =>
                                                         update({
                                                             activate: {
                                                                 ...recordAction,
-                                                                value: event.target.value || null
+                                                                value: value || null
                                                             }
                                                         })
                                                     }

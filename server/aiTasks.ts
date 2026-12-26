@@ -143,10 +143,11 @@ variables with existing names or add another frame/view for the same composed sc
   with every field and record. Choose each field's type from its values: number for amounts,
   counts and measures (no units or currency symbols in values); boolean for yes/no or true/false;
   choice when a column repeats a few labels, such as a status, plan or category, with every label
-  as an option; reference when it names records of another entity; text for everything else,
-  including names, emails, phone numbers, codes and dates. Mark a field required only when every
-  record has a value. Without pasted data, make 20 realistic, varied records unless asked for
-  another number; with pasted data keep every row and value, written in the field's type.
+  as an option; reference when it names records of another entity; date for whole calendar dates,
+  written YYYY-MM-DD; text for everything else, including names, emails, phone numbers, codes and
+  times. Mark a field required only when every record has a value. Without pasted data, make 20
+  realistic, varied records unless asked for another number; with pasted data keep every row and
+  value, written in the field's type.
 - A list shows records in Prototype: an instance whose dataList names the entity and maps the
   component's exposed props to fields. Use a component whose props suit the fields, and place it
   in the screen the person means. When no component has suitable props, say so instead.
@@ -365,7 +366,7 @@ const SHAPE = {
                         fields: {
                             type: 'object',
                             description:
-                                'Exposed prop ID to a field ID or key of that entity. Text props take text, choice or reference fields; number and boolean props a field of their type.',
+                                'Exposed prop ID to a field ID or key of that entity. Text props take text, date, choice or reference fields; number and boolean props a field of their type.',
                             additionalProperties: { type: 'string' }
                         },
                         gap: { type: 'number', minimum: 0 },
@@ -433,7 +434,7 @@ const records = {
             values: {
                 type: 'object',
                 description:
-                    'Field key or ID to its value: a number or boolean as JSON, a choice as one of its options, a reference as a record ID or key, text as a string. Leave out unknown optional values.',
+                    'Field key or ID to its value: a number or boolean as JSON, a date as YYYY-MM-DD, a choice as one of its options, a reference as a record ID or key, text as a string. Leave out unknown optional values.',
                 additionalProperties: { type: ['string', 'number', 'boolean', 'null'] }
             }
         },

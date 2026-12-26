@@ -329,8 +329,8 @@ it('reads proposed data operations as untrusted input and describes them', () =>
         fields: members.fields.map((f) => ({ required: false, ...f }))
     });
     expect(() =>
-        readOperation({ ...plans, fields: [{ key: 'a', name: 'A', type: 'date' }] })
-    ).toThrow('date is not a type of field.');
+        readOperation({ ...plans, fields: [{ key: 'a', name: 'A', type: 'datetime' }] })
+    ).toThrow('datetime is not a type of field.');
     expect(() => readOperation({ ...plans, records: [{ values: { title: {} } }] })).toThrow(
         'The value of title is not text, a number or a boolean.'
     );
