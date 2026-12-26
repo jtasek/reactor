@@ -337,12 +337,28 @@ export type StateValue = string | number | boolean;
  * its initial value. Older `toggleState` and `setState` actions are read into this shape.
  */
 export type StateAction =
-    | { type: 'state'; change: 'set'; stateId: string; value: StateValue; screenId?: never }
+    | {
+          type: 'state';
+          change: 'set';
+          stateId: string;
+          value: StateValue;
+          amount?: never;
+          screenId?: never;
+      }
+    | {
+          type: 'state';
+          change: 'add';
+          stateId: string;
+          amount: number;
+          value?: never;
+          screenId?: never;
+      }
     | {
           type: 'state';
           change: 'toggle' | 'reset';
           stateId: string;
           value?: never;
+          amount?: never;
           screenId?: never;
       };
 
@@ -366,6 +382,16 @@ export type RecordFieldAction =
           entityId: string;
           fieldId: string;
           value: DataValue;
+          amount?: never;
+          screenId?: never;
+      }
+    | {
+          type: 'recordField';
+          change: 'add';
+          entityId: string;
+          fieldId: string;
+          amount: number;
+          value?: never;
           screenId?: never;
       }
     | {
@@ -374,6 +400,7 @@ export type RecordFieldAction =
           entityId: string;
           fieldId: string;
           value?: never;
+          amount?: never;
           screenId?: never;
       };
 

@@ -8,9 +8,10 @@ import {
 /** A named state value in the player: yes/no, text or a number. */
 export type PreviewStateValue = string | number | boolean;
 
-/** Changes the state at `key`: set to `value`, toggle a yes/no value or reset to its start. */
+/** Changes the state at `key`: set to `value`, add `amount`, toggle a yes/no value or reset. */
 export type PreviewStateChange =
     | { key: string; change: 'set'; value: PreviewStateValue }
+    | { key: string; change: 'add'; amount: number }
     | { key: string; change: 'toggle' | 'reset' };
 
 /** Changes a field of the player's current record (or a specific list row's `recordId`). */
@@ -20,6 +21,13 @@ export type PreviewRecordFieldChange =
           fieldId: string;
           change: 'set';
           value: PreviewStateValue | null;
+          recordId?: string;
+      }
+    | {
+          entityId: string;
+          fieldId: string;
+          change: 'add';
+          amount: number;
           recordId?: string;
       }
     | {
@@ -225,6 +233,19 @@ const readRecordFieldChange = (value: unknown): PreviewRecordFieldChange => {
             fieldId: change.fieldId,
             change: 'set',
             value: change.value,
+            ...(recordId ? { recordId } : {})
+        };
+    }
+    if (change.change === 'add') {
+        if (!finite(change.amount)) {
+            throw new Error('Invalid record field amount.');
+        }
+
+        return {
+            entityId: change.entityId,
+            fieldId: change.fieldId,
+            change: 'add',
+            amount: change.amount,
             ...(recordId ? { recordId } : {})
         };
     }
@@ -566,7 +587,9 @@ export function readPreview(
                             typeof states[node.control.changeState.key] !== 'boolean') ||
                         (node.control.changeState.change === 'set' &&
                             typeof states[node.control.changeState.key] !==
-                                typeof node.control.changeState.value)))
+                                typeof node.control.changeState.value) ||
+                        (node.control.changeState.change === 'add' &&
+                            typeof states[node.control.changeState.key] !== 'number')))
         )
     ) {
         throw new Error('Unavailable prototype state.');
@@ -642,6 +665,13 @@ function readStateChange(value: unknown): PreviewStateChange {
     const key = stateKey(action.key);
     if (action.change === 'toggle' || action.change === 'reset') {
         return { key, change: action.change };
+    }
+    if (action.change === 'add') {
+        if (!finite(action.amount)) {
+            throw new Error('Invalid state action.');
+        }
+
+        return { key, change: 'add', amount: action.amount };
     }
     if (
         action.change !== 'set' ||

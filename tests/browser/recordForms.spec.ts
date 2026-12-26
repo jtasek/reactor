@@ -410,3 +410,106 @@ test('starts a record change on a required text field from the Inspector', async
     await value.press('Tab');
     await expect(value).toHaveValue('Countess');
 });
+
+test('increments and decrements numeric state and record fields with rule checks', async ({
+    page
+}) => {
+    const preview = await openFormPlayer(page, (document) => {
+        document.prototypeBooleans.clicks = {
+            id: 'clicks',
+            name: 'Clicks',
+            type: 'number',
+            initial: 1
+        };
+        document.dataRules.adult = {
+            id: 'adult',
+            entityId: 'customers',
+            check: {
+                kind: 'greater',
+                left: { kind: 'field', fieldId: 'age' },
+                right: { kind: 'value', value: 17 }
+            },
+            message: 'Customer must be at least 18.',
+            fieldId: 'age',
+            order: 0
+        };
+        const template = document.shapes.name;
+        if (template.type !== 'instance') {
+            throw new Error('Expected instance');
+        }
+        document.shapes.addYear = {
+            ...structuredClone(template),
+            id: 'addYear',
+            name: 'Add year',
+            order: 'a6',
+            parentFrameId: 'details',
+            position: { x: 424, y: 180 },
+            dataList: undefined,
+            overrides: { label: '+1 year' },
+            interactions: {
+                activate: {
+                    type: 'recordField',
+                    change: 'add',
+                    entityId: 'customers',
+                    fieldId: 'age',
+                    amount: 1
+                }
+            }
+        };
+        document.shapes.subYears = {
+            ...structuredClone(template),
+            id: 'subYears',
+            name: 'Subtract 25 years',
+            order: 'a7',
+            parentFrameId: 'details',
+            position: { x: 424, y: 240 },
+            dataList: undefined,
+            overrides: { label: '-25 years' },
+            interactions: {
+                activate: {
+                    type: 'recordField',
+                    change: 'add',
+                    entityId: 'customers',
+                    fieldId: 'age',
+                    amount: -25
+                }
+            }
+        };
+        document.shapes.bumpState = {
+            ...structuredClone(template),
+            id: 'bumpState',
+            name: 'Bump clicks',
+            order: 'a8',
+            parentFrameId: 'details',
+            position: { x: 424, y: 300 },
+            dataList: undefined,
+            stateBindings: { label: 'clicks' },
+            interactions: {
+                activate: {
+                    type: 'state',
+                    change: 'add',
+                    stateId: 'clicks',
+                    amount: 2
+                }
+            }
+        };
+        document.shapesIds.push('addYear', 'subYears', 'bumpState');
+    });
+
+    await preview.getByRole('button', { name: 'Ada', exact: true }).click();
+    await preview.getByRole('button', { name: '+1 year', exact: true }).click();
+    await page.getByRole('button', { name: 'Edit record', exact: true }).click();
+    const form = page.getByRole('dialog', { name: 'Edit Customers record' });
+    await expect(form.getByLabel('Age', { exact: false })).toHaveValue('37');
+    await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(form).toHaveCount(0);
+
+    await preview.getByRole('button', { name: '-25 years', exact: true }).click();
+    await expect(page.getByText('Customer must be at least 18.', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit record', exact: true }).click();
+    await expect(form.getByLabel('Age', { exact: false })).toHaveValue('37');
+    await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    await preview.getByRole('button', { name: '1', exact: true }).click();
+    await expect(preview.getByRole('button', { name: '3', exact: true })).toBeVisible();
+});

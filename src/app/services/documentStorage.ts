@@ -728,7 +728,8 @@ export function readInteractions(value: unknown): import('../types').Interaction
         return { activate: { type: 'state', change: 'toggle', stateId: id(stateId) } };
     }
     if (type === 'state') {
-        const change = record(activate).change;
+        const data = record(activate);
+        const change = data.change;
         if (change === 'set') {
             return {
                 activate: {
@@ -739,6 +740,16 @@ export function readInteractions(value: unknown): import('../types').Interaction
                 }
             };
         }
+        if (change === 'add') {
+            return {
+                activate: {
+                    type,
+                    change,
+                    stateId: id(stateId),
+                    amount: number(data.amount)
+                }
+            };
+        }
         if (change !== 'toggle' && change !== 'reset') {
             throw new Error('Invalid state action');
         }
@@ -746,7 +757,8 @@ export function readInteractions(value: unknown): import('../types').Interaction
         return { activate: { type, change, stateId: id(stateId) } };
     }
     if (type === 'recordField') {
-        const change = record(activate).change;
+        const data = record(activate);
+        const change = data.change;
         if (change === 'set') {
             return {
                 activate: {
@@ -755,6 +767,17 @@ export function readInteractions(value: unknown): import('../types').Interaction
                     entityId: id(entityId),
                     fieldId: id(fieldId),
                     value: stateValue === null ? null : readStateValue(stateValue)
+                }
+            };
+        }
+        if (change === 'add') {
+            return {
+                activate: {
+                    type,
+                    change,
+                    entityId: id(entityId),
+                    fieldId: id(fieldId),
+                    amount: number(data.amount)
                 }
             };
         }

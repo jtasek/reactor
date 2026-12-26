@@ -111,6 +111,16 @@ export function stateActionProblem(
     if (action.change === 'toggle' && stateType(state) !== 'boolean') {
         return `Only a yes/no state can be switched; ${state.name} holds ${stateType(state)}.`;
     }
+    if (action.change === 'add') {
+        if (stateType(state) !== 'number') {
+            return `Only a number state can be changed by an amount; ${state.name} holds ${stateType(state)}.`;
+        }
+        if (typeof action.amount !== 'number' || !Number.isFinite(action.amount)) {
+            return `Choose a finite number to add to ${state.name}.`;
+        }
+
+        return undefined;
+    }
     if (action.change === 'set' && !fitsState(state, action.value)) {
         return `${state.name} holds ${stateType(state) === 'boolean' ? 'yes/no values' : stateType(state)}; set it to one.`;
     }
@@ -134,6 +144,16 @@ export function recordFieldActionProblem(
     if (action.change === 'toggle' && field.type !== 'boolean') {
         return `Only a yes/no field can be switched; ${field.name} holds ${field.type}.`;
     }
+    if (action.change === 'add') {
+        if (field.type !== 'number') {
+            return `Only a number field can be changed by an amount; ${field.name} holds ${field.type}.`;
+        }
+        if (typeof action.amount !== 'number' || !Number.isFinite(action.amount)) {
+            return `Choose a finite number to add to ${field.name}.`;
+        }
+
+        return undefined;
+    }
     if (action.change === 'set') {
         return dataValueProblem(document, field, action.value);
     }
@@ -149,6 +169,20 @@ export function describeRecordFieldAction(
 ): string {
     const field = document.dataFields[action.fieldId];
     const name = field?.name ?? 'a missing field';
+    if (action.change === 'add') {
+        const negative = action.amount < 0;
+        const magnitude = Math.abs(action.amount);
+        const verb = negative
+            ? inSentence
+                ? 'subtracts'
+                : 'Subtract'
+            : inSentence
+              ? 'adds'
+              : 'Add';
+        const prep = negative ? 'from' : 'to';
+
+        return `${verb} ${magnitude} ${prep} ${name}`;
+    }
     const verb = { set: 'Set', toggle: 'Toggle', reset: 'Reset' }[action.change];
     const start = `${inSentence ? `${verb.toLowerCase()}s` : verb} ${name}`;
     if (action.change !== 'set') {

@@ -580,13 +580,13 @@ team can then send a working prototype link to others.
    [delivery log](DELIVERY_LOG.md#interactive-visualization-increments).
 2. **Local boolean visibility (first increment built).** See the same entry.
 
-   **Typed state and actions (built).** Named text and number values, `set`/`toggle`/`reset`
+   **Typed state and actions (built).** Named text and number values, `set`/`add`/`toggle`/`reset`
    actions on named state and on fields of the player's current record, visibility conditions
    and text properties bound to state; see the
    [delivery log](DELIVERY_LOG.md#typed-state-and-actions) and
    [record-field actions](DELIVERY_LOG.md#record-field-actions). Not yet: record-field
-   actions in shared links and downloaded packages, arithmetic (such as adding one to a number), state-driven property bindings beyond text, and recreating the
-   variable-editor comparison as a starter.
+   actions in shared links and downloaded packages, state-driven property bindings beyond text,
+   and recreating the variable-editor comparison as a starter.
 3. **Portable interactive output (built, R5.4).** See the
    [delivery log](DELIVERY_LOG.md#r54-standalone-web-package). Add a small embedding/event
    bridge only when a concrete host needs it.

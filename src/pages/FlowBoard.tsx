@@ -50,6 +50,7 @@ const EFFECT_ICONS: Record<Effect['kind'], typeof Eye> = {
     variant: Replace,
     toggleVisibility: Eye,
     setState: ToggleRight,
+    addState: ToggleRight,
     resetState: ToggleRight,
     toggleState: ToggleRight,
     recordField: Database

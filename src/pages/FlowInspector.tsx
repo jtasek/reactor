@@ -208,9 +208,13 @@ export function FlowInspector({
                     ? `Switch ${stateName(value.stateId)}`
                     : value.change === 'reset'
                       ? `Reset ${stateName(value.stateId)}`
-                      : typeof value.value === 'boolean'
-                        ? `Turn ${stateName(value.stateId)} ${value.value ? 'on' : 'off'}`
-                        : `Set ${stateName(value.stateId)} to ${typeof value.value === 'string' ? `“${value.value}”` : value.value}`;
+                      : value.change === 'add'
+                        ? value.amount < 0
+                            ? `Subtract ${Math.abs(value.amount)} from ${stateName(value.stateId)}`
+                            : `Add ${value.amount} to ${stateName(value.stateId)}`
+                        : typeof value.value === 'boolean'
+                          ? `Turn ${stateName(value.stateId)} ${value.value ? 'on' : 'off'}`
+                          : `Set ${stateName(value.stateId)} to ${typeof value.value === 'string' ? `“${value.value}”` : value.value}`;
             case 'recordField':
                 return data.recordChange ?? 'Change record';
             default:
@@ -298,7 +302,13 @@ export function FlowInspector({
                             setValueStateId(state.id);
                             setStateChange(current?.change ?? (state.type ? 'set' : 'toggle'));
                             setValue(
-                                String(current?.change === 'set' ? current.value : state.initial)
+                                String(
+                                    current?.change === 'set'
+                                        ? current.value
+                                        : current?.change === 'add'
+                                          ? current.amount
+                                          : state.initial
+                                )
                             );
                             setPage('value');
                         }
@@ -413,10 +423,11 @@ export function FlowInspector({
     const currentEvent = data.settings?.role === 'input' ? 'Enter' : 'Tap / Click';
     const valueState = data.states.find((item) => item.id === valueStateId);
     const invalidValue =
-        stateChange === 'set' &&
-        (valueState?.type === 'number'
-            ? !value.trim() || !Number.isFinite(Number(value))
-            : valueState && !valueState.type && value !== 'true' && value !== 'false');
+        (stateChange === 'add' && (!value.trim() || !Number.isFinite(Number(value)))) ||
+        (stateChange === 'set' &&
+            (valueState?.type === 'number'
+                ? !value.trim() || !Number.isFinite(Number(value))
+                : valueState && !valueState.type && value !== 'true' && value !== 'false'));
 
     return (
         <aside className={styles.inspector} aria-label={`Interaction from ${name}`} ref={panel}>
@@ -597,11 +608,18 @@ export function FlowInspector({
                                                         ? value
                                                         : value === 'true'
                                           }
-                                        : {
-                                              type: 'state',
-                                              change: stateChange,
-                                              stateId: valueState.id
-                                          };
+                                        : stateChange === 'add'
+                                          ? {
+                                                type: 'state',
+                                                change: 'add',
+                                                stateId: valueState.id,
+                                                amount: Number(value)
+                                            }
+                                          : {
+                                                type: 'state',
+                                                change: stateChange,
+                                                stateId: valueState.id
+                                            };
                                 const error = act(activate);
                                 if (typeof error !== 'string') {
                                     open('link');
@@ -622,8 +640,22 @@ export function FlowInspector({
                                     <option value="toggle">Toggle on / off</option>
                                 )}
                                 <option value="set">Set value</option>
+                                {valueState?.type === 'number' && (
+                                    <option value="add">Add amount</option>
+                                )}
                                 <option value="reset">Reset to initial value</option>
                             </Select>
+                            {stateChange === 'add' && valueState?.type === 'number' && (
+                                <Field
+                                    label="Amount"
+                                    aria-label="Amount"
+                                    disabled={off || !valueState}
+                                    value={value}
+                                    type="number"
+                                    step="any"
+                                    onChange={(event) => setValue(event.target.value)}
+                                />
+                            )}
                             {stateChange === 'set' &&
                                 (valueState?.type ? (
                                     <Field

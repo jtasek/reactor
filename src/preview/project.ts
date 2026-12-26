@@ -863,10 +863,16 @@ export function createArtworkProjector(
                                       change: 'set',
                                       value: stateAction.value
                                   }
-                                : {
-                                      key: `state:${stateAction.stateId}`,
-                                      change: stateAction.change
-                                  }
+                                : stateAction.change === 'add'
+                                  ? {
+                                        key: `state:${stateAction.stateId}`,
+                                        change: 'add',
+                                        amount: stateAction.amount
+                                    }
+                                  : {
+                                        key: `state:${stateAction.stateId}`,
+                                        change: stateAction.change
+                                    }
                             : followed && document.prototypeBooleans[followed]
                               ? { key: `state:${followed}`, change: 'toggle' }
                               : undefined
@@ -894,11 +900,18 @@ export function createArtworkProjector(
                                   change: 'set',
                                   value: recordAction.value
                               }
-                            : {
-                                  entityId: recordAction.entityId,
-                                  fieldId: recordAction.fieldId,
-                                  change: recordAction.change
-                              }
+                            : recordAction.change === 'add'
+                              ? {
+                                    entityId: recordAction.entityId,
+                                    fieldId: recordAction.fieldId,
+                                    change: 'add',
+                                    amount: recordAction.amount
+                                }
+                              : {
+                                    entityId: recordAction.entityId,
+                                    fieldId: recordAction.fieldId,
+                                    change: recordAction.change
+                                }
                         : undefined;
                 if (recordAction && !changeRecordField) {
                     const message = `${shape.name}: ${recordProblem} Choose a field in Interactions.`;

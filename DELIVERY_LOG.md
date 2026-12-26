@@ -1296,6 +1296,18 @@ enforcing all field types and entity `dataRules` atomically inside the player's 
 draw these controls but don't run them, as there is no editor to check the record. Covered by
 `tests/recordFieldActions.test.ts` and `tests/browser/recordForms.spec.ts`.
 
+## Numeric add actions
+
+_Recorded 2026-12-26._
+
+Extended `StateAction` and `RecordFieldAction` with `change: 'add'` and a finite `amount: number`
+(positive to add/increment, negative to subtract/decrement) across schema, validation, persistence,
+Preview Protocol v3, runtime, Inspector (`ComponentInteractions`) and Flow (`FlowInspector`).
+Numeric state actions update in-place inside `src/preview/runtime.ts`; numeric record-field actions
+update through `applyRecordFieldAction` (`src/preview/recordForms.ts`) so all entity `dataRules`
+are checked atomically in local session memory. Covered by `tests/recordFieldActions.test.ts` and
+`tests/browser/recordForms.spec.ts`.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._
