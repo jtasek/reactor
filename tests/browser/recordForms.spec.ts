@@ -372,6 +372,13 @@ test('keeps a refused record action’s message, drops typed text and applies qu
 
 test('starts a record change on a required text field from the Inspector', async ({ page }) => {
     const { document } = recordDetailFixture();
+    document.dataFields.years = {
+        id: 'years',
+        name: 'Years',
+        entityId: 'customers',
+        type: 'number',
+        required: false
+    };
     const template = document.shapes.name;
     if (template.type !== 'instance') {
         throw new Error('Expected instance');
@@ -409,6 +416,14 @@ test('starts a record change on a required text field from the Inspector', async
     await value.fill('Countess');
     await value.press('Tab');
     await expect(value).toHaveValue('Countess');
+    const action = page.getByLabel('On activation: action', { exact: true });
+    await action.selectOption({ label: 'Add to Years…' });
+    const amount = page.getByLabel('Amount to add to Years', { exact: true });
+    await expect(amount).toHaveValue('1');
+    await amount.fill('-2');
+    await amount.press('Tab');
+    await expect(amount).toHaveValue('-2');
+    await expect(action.locator('option:checked')).toHaveText('Add to Years…');
 });
 
 test('increments and decrements numeric state and record fields with rule checks', async ({
@@ -419,7 +434,7 @@ test('increments and decrements numeric state and record fields with rule checks
             id: 'clicks',
             name: 'Clicks',
             type: 'number',
-            initial: 1
+            initial: 0.1
         };
         document.dataRules.adult = {
             id: 'adult',
@@ -489,7 +504,7 @@ test('increments and decrements numeric state and record fields with rule checks
                     type: 'state',
                     change: 'add',
                     stateId: 'clicks',
-                    amount: 2
+                    amount: 0.2
                 }
             }
         };
@@ -510,6 +525,6 @@ test('increments and decrements numeric state and record fields with rule checks
     await expect(form.getByLabel('Age', { exact: false })).toHaveValue('37');
     await form.getByRole('button', { name: 'Cancel', exact: true }).click();
 
-    await preview.getByRole('button', { name: '1', exact: true }).click();
-    await expect(preview.getByRole('button', { name: '3', exact: true })).toBeVisible();
+    await preview.getByRole('button', { name: '0.1', exact: true }).click();
+    await expect(preview.getByRole('button', { name: '0.3', exact: true })).toBeVisible();
 });
