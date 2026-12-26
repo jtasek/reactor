@@ -6,6 +6,7 @@ import {
     type PreviewNode,
     type PreviewStateValue
 } from '../shared/previewProtocol';
+import { addAmount } from '../shared/addAmount';
 import { evaluateCondition, formatStateValue, type Condition } from '../shared/conditions';
 import { auditScreen, type AuditPick, type AuditReport } from './accessibilityAudit';
 import { DEFAULT_ACCESSIBILITY_RULES, type AccessibilityRules } from './accessibilityRules';
@@ -358,7 +359,7 @@ function activate(control: NonNullable<PreviewNode['control']>) {
     } else if (change?.change === 'add') {
         const current = stateValue(change.key);
         if (typeof current === 'number') {
-            const next = current + change.amount;
+            const next = addAmount(current, change.amount);
             if (Number.isFinite(next)) {
                 states.set(change.key, next);
             }

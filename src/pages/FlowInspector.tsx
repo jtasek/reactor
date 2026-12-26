@@ -18,7 +18,7 @@ import {
 import { useActions, useAppState, useEffects } from 'src/app/hooks';
 import { useRoleEditor } from 'src/app/roleHooks';
 import { isShapeLocked } from 'src/app/utils';
-import type { ActivationAction, InteractionSettings, StateAction } from 'src/app/types';
+import type { ActivationAction, InteractionSettings, StateAction, StateValue } from 'src/app/types';
 import { Button, Field, Problem, Select } from 'src/ui/components/Controls';
 import { Icon } from 'src/ui/components/Icon';
 import styles from './FlowInspector.css';
@@ -191,6 +191,20 @@ export function FlowInspector({
     const act = (activate: ActivationAction) => update({ activate });
     const stateName = (id: string) =>
         data.states.find((value) => value.id === id)?.name ?? 'a missing state';
+    /** What the value field starts with: the control's own value or amount, else a usable one. */
+    const startValue = (
+        state: { id: string; initial: StateValue },
+        change: StateAction['change']
+    ) => {
+        const current =
+            action?.type === 'state' && action.stateId === state.id && action.change === change
+                ? action
+                : undefined;
+
+        return String(
+            change === 'add' ? (current?.amount ?? 1) : (current?.value ?? state.initial)
+        );
+    };
     const describe = (value: ActivationAction | null | undefined) => {
         switch (value?.type) {
             case 'navigate':
@@ -290,26 +304,20 @@ export function FlowInspector({
                     (state): Item => ({
                         id: `state:${state.id}`,
                         label: state.name,
-                        keywords: `change set reset state ${state.type ? '' : 'switch toggle turn on off'}`,
+                        keywords: `change set reset state ${state.type === 'number' ? 'add subtract' : state.type ? '' : 'switch toggle turn on off'}`,
                         checked: explicit?.type === 'state' && explicit.stateId === state.id,
                         disabled: off,
                         keepOpen: true,
                         onRun: () => {
-                            const current =
+                            const change =
                                 action?.type === 'state' && action.stateId === state.id
-                                    ? action
-                                    : undefined;
+                                    ? action.change
+                                    : state.type
+                                      ? 'set'
+                                      : 'toggle';
                             setValueStateId(state.id);
-                            setStateChange(current?.change ?? (state.type ? 'set' : 'toggle'));
-                            setValue(
-                                String(
-                                    current?.change === 'set'
-                                        ? current.value
-                                        : current?.change === 'add'
-                                          ? current.amount
-                                          : state.initial
-                                )
-                            );
+                            setStateChange(change);
+                            setValue(startValue(state, change));
                             setPage('value');
                         }
                     })
@@ -632,9 +640,13 @@ export function FlowInspector({
                                 aria-label="Change"
                                 disabled={off || !valueState}
                                 value={stateChange}
-                                onChange={(event) =>
-                                    setStateChange(event.target.value as StateAction['change'])
-                                }
+                                onChange={(event) => {
+                                    const change = event.target.value as StateAction['change'];
+                                    setStateChange(change);
+                                    if (valueState) {
+                                        setValue(startValue(valueState, change));
+                                    }
+                                }}
                             >
                                 {!valueState?.type && (
                                     <option value="toggle">Toggle on / off</option>

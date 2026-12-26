@@ -1394,7 +1394,7 @@ state is proxied: copy rules for React with JSON, not `structuredClone`, which t
 
 Schema v34 types named prototype state and reads older forms into the new ones. A
 `prototypeBooleans` record (the collection keeps its name) has `type: 'text' | 'number'` or no
-type for yes/no. Actions on state are one `{ type: 'state', change: 'set' | 'toggle' | 'reset' }`
+type for yes/no. Actions on state are one `{ type: 'state', change: 'set' | 'add' | 'toggle' | 'reset' }`
 record; `readInteractions` reads stored `toggleState`/`setState` into it. Instance visibility is
 `prototypeVisibleWhen`, a condition over state values (no record fields); the reader turns the old
 `prototypeVisibilityStateId`/`prototypeVisibilityWhen` pair into `state equals true/false`.
@@ -1539,3 +1539,7 @@ page applies it (through `applyRecordFieldAction` and the whole-record check of 
 shared links and downloaded packages draw the control but it does nothing. The runtime reports
 its screen after every press, so a refusal message clears only when the screen or record changes.
 A page that shows no record of the entity gets a warning.
+
+Schema v38 adds `change: 'add'` with a finite `amount` (negative subtracts) to the `state` and
+`recordField` actions, for number states and fields only. An unset field counts from 0. Sums go
+through `addAmount` in src/shared/addAmount.ts, so decimals don't drift.

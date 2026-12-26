@@ -5,6 +5,7 @@ import type {
     PreviewNode,
     PreviewRecordFieldChange
 } from '../shared/previewProtocol';
+import { addAmount } from '../shared/addAmount';
 import { breaksRule, dataFields, dataValueProblem, ruleTarget, runnableRules } from '../app/data';
 
 /** Lives in one mounted player only. Never enters the document, undo or collaboration. */
@@ -249,7 +250,7 @@ export function applyRecordFieldAction(
         action.change === 'set'
             ? action.value
             : action.change === 'add'
-              ? baseNumber + action.amount
+              ? addAmount(baseNumber, action.amount)
               : action.change === 'toggle'
                 ? currentValue !== true
                 : authored;

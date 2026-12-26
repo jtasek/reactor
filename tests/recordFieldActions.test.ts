@@ -475,3 +475,16 @@ it('validates, persists, projects and applies numeric add actions on state and r
     expect(plusTransition?.effect && effectText(plusTransition.effect)).toBe('adds 1 to Count');
     expect(reachableScreens(flow, 'details').has('details')).toBe(true);
 });
+
+it('adds decimals without drift and counts an unset field from zero', () => {
+    const { document, session } = fixture();
+    document.dataFields.age.required = false;
+    document.dataRecords.ada.values.age = null;
+    const add = { change: 'add', entityId: 'customers', fieldId: 'age', amount: 0.1 } as const;
+    let current = session;
+    for (let press = 0; press < 3; press += 1) {
+        current = applyRecordFieldAction(document, current, 'ada', add).session;
+    }
+
+    expect(sessionDocument(document, current).dataRecords.ada.values.age).toBe(0.3);
+});
