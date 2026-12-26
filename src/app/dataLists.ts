@@ -7,9 +7,11 @@ import { escapeTemplate } from './variables';
 
 export const DEFAULT_LIST_GAP = 8;
 
-/** Choices show their option and references their record's label, both as text. */
+/** Dates, choices and references all show as text in repeated lists and detail screens. */
 const listValueType = (field: DataField) =>
-    field.type === 'choice' || field.type === 'reference' ? 'text' : field.type;
+    field.type === 'choice' || field.type === 'reference' || field.type === 'date'
+        ? 'text'
+        : field.type;
 
 export function compatibleListField(
     document: Document,

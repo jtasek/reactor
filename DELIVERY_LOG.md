@@ -1308,6 +1308,20 @@ update through `applyRecordFieldAction` (`src/preview/recordForms.ts`) so all en
 are checked atomically in local session memory. Covered by `tests/recordFieldActions.test.ts` and
 `tests/browser/recordForms.spec.ts`.
 
+## Data date fields
+
+_Recorded 2026-12-26._
+
+Added `date` to `DataType` (`YYYY-MM-DD` calendar dates, `SCHEMA_VERSION = 39`) with strict
+calendar validation (`isIsoDate` in `src/app/data.ts`), chronological `less`/`greater` condition
+comparisons (`src/shared/conditions.ts`, `src/app/expressions.ts`), repeated-list and detail
+text bindings (`src/app/dataLists.ts`), Prototype record-form and record-field action support
+(`src/preview/recordForms.ts`, `src/ui/components/InteractivePreview/RecordForm.tsx`,
+`src/ui/components/Inspector/ComponentInteractions.tsx`), AI `addEntity` support
+(`src/ai/operations.ts`), and native `<input type="date">` pickers with a Calendar icon in Data
+View and Data Rules (`src/ui/components/DataView/`). Covered by `tests/data.test.ts` and
+`tests/dataRules.test.ts`.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._

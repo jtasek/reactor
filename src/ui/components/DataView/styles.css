@@ -884,6 +884,11 @@
     color: var(--tag-orange-color);
 }
 
+.typeIcon[data-type='date'] {
+    background: var(--tag-pink-background);
+    color: var(--tag-pink-color);
+}
+
 .typeIcon[data-type='choice'] {
     background: var(--tag-purple-background);
     color: var(--tag-purple-color);

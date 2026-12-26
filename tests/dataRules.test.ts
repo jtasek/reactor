@@ -168,7 +168,7 @@ describe('conditions', () => {
                 scope
             )
         ).toEqual([
-            'Only numbers can be less or greater.',
+            'Only numbers or dates can be less or greater.',
             'Only text can contain text.',
             'Plan has no option "Gold".',
             'Compares values of different types.',
@@ -373,7 +373,7 @@ it('lists sample records that break a rule, and rules a schema edit stops', () =
     // Deleting or retyping a field leaves the rule in place and reports it.
     applied(change({ kind: 'updateField', id: seats, changes: { type: 'text' } }));
     expect(ruleProblems(document(), document().dataRules[pro])).toEqual([
-        'Only numbers can be less or greater.'
+        'Only numbers or dates can be less or greater.'
     ]);
     applied(change({ kind: 'deleteField', id: seats }));
     expect(document().dataRules[pro].check).toEqual({

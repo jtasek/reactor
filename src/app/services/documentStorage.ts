@@ -1095,7 +1095,7 @@ function readDataEntity(value: unknown): DataEntity {
     };
 }
 
-const DATA_TYPES = new Set(['text', 'number', 'boolean', 'choice', 'reference']);
+const DATA_TYPES = new Set(['text', 'number', 'boolean', 'date', 'choice', 'reference']);
 export const MAX_CHOICE_OPTIONS = 100;
 
 /** Options are trimmed, distinct and 1–200 characters; an empty list is a diagnostic. */

@@ -110,7 +110,9 @@ export function readOperation(value: unknown): ProposedOperation {
                 fields: operation.fields.map((value) => {
                     const field = fields(value, 'A field');
                     const type = text(field.type, 'Its type');
-                    if (!['text', 'number', 'boolean', 'choice', 'reference'].includes(type)) {
+                    if (
+                        !['text', 'number', 'boolean', 'date', 'choice', 'reference'].includes(type)
+                    ) {
                         throw new Error(`${type} is not a type of field.`);
                     }
 

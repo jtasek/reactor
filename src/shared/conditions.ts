@@ -36,6 +36,24 @@ export const MAX_CONDITION_TEXT = 1000;
 const unset = (value: ConditionValue | undefined) =>
     value === null || value === undefined || (typeof value === 'string' && !value.trim());
 
+/** True only for real calendar dates formatted as YYYY-MM-DD (rejects e.g. 2026-02-30). */
+export function isIsoDate(value: string): boolean {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) {
+        return false;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+    );
+}
+
 /**
  * Runs a condition. Any comparison with an unset value is false, except `notEquals`, which is
  * `not equals`, and `isSet`. Text comparisons ignore surrounding spaces, and `contains` also
@@ -67,11 +85,17 @@ export function evaluateCondition(
         return false;
     }
     if (condition.kind === 'less' || condition.kind === 'greater') {
-        return (
-            typeof left === 'number' &&
-            typeof right === 'number' &&
-            (condition.kind === 'less' ? left < right : left > right)
-        );
+        if (typeof left === 'number' && typeof right === 'number') {
+            return condition.kind === 'less' ? left < right : left > right;
+        }
+        if (typeof left === 'string' && typeof right === 'string') {
+            const a = left.trim();
+            const b = right.trim();
+
+            return isIsoDate(a) && isIsoDate(b) && (condition.kind === 'less' ? a < b : a > b);
+        }
+
+        return false;
     }
     const trim = (item: ConditionValue | undefined) =>
         typeof item === 'string' ? item.trim() : item;

@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import type { DataField, DataRule, DataValue } from 'src/app/dataTypes';
 import type { DataEditResult, RuleContent } from 'src/app/dataEdits';
+import { isIsoDate } from 'src/app/data';
 import type { Comparison, Condition, Operand } from 'src/app/expressions';
 import styles from './styles.css';
 
@@ -31,7 +32,7 @@ const OPERATORS: Record<Operator, string> = {
 const operatorsFor = (field?: DataField): Operator[] => [
     'equals',
     'notEquals',
-    ...(field?.type === 'number' ? (['less', 'greater'] as const) : []),
+    ...(field?.type === 'number' || field?.type === 'date' ? (['less', 'greater'] as const) : []),
     ...(field?.type === 'text' ? (['contains'] as const) : []),
     'isSet',
     'isNotSet'
@@ -47,8 +48,11 @@ const comparableFields = (fields: DataField[], field?: DataField) =>
             other.id !== field?.id &&
             (field?.type === 'reference' || other.type === 'reference'
                 ? other.type === field?.type && other.targetEntityId === field.targetEntityId
-                : field?.type === 'number' || field?.type === 'boolean'
-                  ? other.type === field.type
+                : field?.type === 'number' ||
+                    field?.type === 'boolean' ||
+                    field?.type === 'date' ||
+                    other.type === 'date'
+                  ? other.type === field?.type
                   : other.type === 'text' || other.type === field?.type)
     );
 
@@ -143,6 +147,8 @@ function fromRow(row: Row, fields: DataField[]): Condition {
         }
     } else if (field.type === 'boolean') {
         value = text === 'true';
+    } else if (field.type === 'date' && !isIsoDate(text)) {
+        throw new Error(`${field.name} compares with a date (YYYY-MM-DD).`);
     }
 
     return { kind: row.operator, left, right: { kind: 'value', value } };
@@ -648,6 +654,7 @@ function ValueInput({
     return (
         <input
             aria-label={label}
+            type={field?.type === 'date' ? 'date' : undefined}
             value={text}
             disabled={disabled}
             inputMode={field?.type === 'number' ? 'decimal' : undefined}

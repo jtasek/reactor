@@ -1,6 +1,6 @@
 import type { Document } from './types';
 import type { DataField, DataRecord, DataRule, DataValue } from './dataTypes';
-import { conditionProblems, evaluateCondition, type Operand } from './expressions';
+import { conditionProblems, evaluateCondition, isIsoDate, type Operand } from './expressions';
 
 /** Per entity; more slows Data View and the player without helping a prototype. */
 export const MAX_RECORDS_PER_ENTITY = 1000;
@@ -68,9 +68,11 @@ export const ruleTarget = (document: Pick<Document, 'dataFields'>, rule: DataRul
         ? rule.fieldId
         : 'record';
 
-/** Text, choice and reference values are strings; an empty one counts as not set. */
+/** Text, date, choice and reference values are strings; an empty one counts as not set. */
 const valueType = (field: DataField) =>
     field.type === 'number' || field.type === 'boolean' ? field.type : 'string';
+
+export { isIsoDate };
 
 /** Checks a value against its field; reference values also need the document's records. */
 export function dataValueProblem(
@@ -90,6 +92,9 @@ export function dataValueProblem(
         (typeof value === 'number' && !Number.isFinite(value))
     ) {
         return `${field.name} must be ${field.type === 'reference' ? 'a record' : field.type}.`;
+    }
+    if (field.type === 'date' && !isIsoDate(value as string)) {
+        return `${field.name} must be a date (YYYY-MM-DD).`;
     }
     if (field.type === 'choice' && !field.options?.includes(value as string)) {
         return `${field.name} must be one of its options.`;

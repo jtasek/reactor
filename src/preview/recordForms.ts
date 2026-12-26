@@ -96,8 +96,8 @@ export function formValue(field: DataField, draft: string): DataValue {
     if (!draft.trim()) {
         return null;
     }
-    if (field.type === 'choice' || field.type === 'reference') {
-        return draft;
+    if (field.type === 'choice' || field.type === 'reference' || field.type === 'date') {
+        return field.type === 'date' ? draft.trim() : draft;
     }
     if (field.type === 'boolean') {
         if (draft !== 'true' && draft !== 'false') {

@@ -567,6 +567,25 @@ export const ComponentInteractions: FC<{
                                                         </option>
                                                     ))}
                                                 </select>
+                                            ) : actedField.type === 'date' ? (
+                                                <input
+                                                    aria-label={`Value to set ${actedField.name} to`}
+                                                    type="date"
+                                                    value={
+                                                        typeof recordAction.value === 'string'
+                                                            ? recordAction.value
+                                                            : ''
+                                                    }
+                                                    disabled={data.disabled}
+                                                    onChange={(event) =>
+                                                        update({
+                                                            activate: {
+                                                                ...recordAction,
+                                                                value: event.target.value || null
+                                                            }
+                                                        })
+                                                    }
+                                                />
                                             ) : (
                                                 <StateValueInput
                                                     type={

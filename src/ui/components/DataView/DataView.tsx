@@ -40,11 +40,12 @@ import type { DataRule, DataType, DataValue } from 'src/app/dataTypes';
 import { handleOutlineKeys } from '../Explorer/outlineKeys';
 import styles from './styles.css';
 
-const TYPES: DataType[] = ['text', 'number', 'boolean', 'choice', 'reference'];
+const TYPES: DataType[] = ['text', 'number', 'boolean', 'date', 'choice', 'reference'];
 const TYPE_NAMES: Record<DataType, string> = {
     text: 'Text',
     number: 'Number',
     boolean: 'Yes / No',
+    date: 'Date',
     choice: 'Choice',
     reference: 'Reference'
 };
@@ -156,7 +157,9 @@ function ValueEditor({
                     ? Number(text)
                     : type === 'boolean'
                       ? text === 'true'
-                      : text;
+                      : type === 'date'
+                        ? text.trim()
+                        : text;
         const result = save(next);
         setProblem(result.applied ? '' : result.problem);
         setDraft(result.applied ? undefined : text);
@@ -208,6 +211,7 @@ function ValueEditor({
                 <input
                     aria-label={label}
                     aria-invalid={problem ? true : undefined}
+                    type={type === 'date' ? 'date' : undefined}
                     value={draft}
                     disabled={disabled}
                     inputMode={type === 'number' ? 'decimal' : undefined}
