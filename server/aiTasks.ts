@@ -496,7 +496,7 @@ export const TOOLS = [
                             name: { type: 'string', description: 'Unique within the entity.' },
                             type: {
                                 type: 'string',
-                                enum: ['text', 'number', 'boolean', 'choice', 'reference']
+                                enum: ['text', 'number', 'boolean', 'date', 'choice', 'reference']
                             },
                             required: { type: 'boolean' },
                             options: {

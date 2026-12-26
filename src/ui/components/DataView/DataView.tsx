@@ -157,7 +157,9 @@ function ValueEditor({
                     ? Number(text)
                     : type === 'boolean'
                       ? text === 'true'
-                      : text;
+                      : type === 'date'
+                        ? text.trim()
+                        : text;
         const result = save(next);
         setProblem(result.applied ? '' : result.problem);
         setDraft(result.applied ? undefined : text);

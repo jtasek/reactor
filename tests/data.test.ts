@@ -1,6 +1,7 @@
 import { createTestStore } from './support/store';
 import { createCopies, edit, settle, shownDocument, DOCUMENT_ID } from './support/collaboration';
 import { dataLeftovers, dataProblems, dataRecords } from 'src/app/data';
+import { evaluateCondition } from 'src/app/expressions';
 import type { DataChange, DataEditResult } from 'src/app/dataEdits';
 import {
     hydrateDocument,
@@ -295,6 +296,24 @@ it('validates, persists, compares and saves date fields', () => {
             value: '2026-02-30'
         })
     ).toEqual({ applied: false, problem: 'Start must be a date (YYYY-MM-DD).' });
+    expect(
+        change({
+            kind: 'setValue',
+            recordId,
+            fieldId: startId,
+            value: ' 2026-06-10 '
+        })
+    ).toEqual({ applied: false, problem: 'Start must be a date (YYYY-MM-DD).' });
+    expect(
+        evaluateCondition(
+            {
+                kind: 'less',
+                left: { kind: 'value', value: 'apple' },
+                right: { kind: 'value', value: 'banana' }
+            },
+            () => undefined
+        )
+    ).toBe(false);
 
     applied(
         change({

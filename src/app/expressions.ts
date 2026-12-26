@@ -1,6 +1,5 @@
 import type { DataField } from './dataTypes';
-import type { Condition, Operand } from '../shared/conditions';
-import { isIsoDate } from './data';
+import { isIsoDate, type Condition, type Operand } from '../shared/conditions';
 
 /**
  * The one condition vocabulary for form rules, interactive state and later workflows (see the
@@ -13,6 +12,7 @@ export {
     MAX_CONDITION_DEPTH,
     MAX_CONDITION_NODES,
     evaluateCondition,
+    isIsoDate,
     type Comparison,
     type Condition,
     type Operand
