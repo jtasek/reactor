@@ -67,11 +67,17 @@ export function evaluateCondition(
         return false;
     }
     if (condition.kind === 'less' || condition.kind === 'greater') {
-        return (
-            typeof left === 'number' &&
-            typeof right === 'number' &&
-            (condition.kind === 'less' ? left < right : left > right)
-        );
+        if (typeof left === 'number' && typeof right === 'number') {
+            return condition.kind === 'less' ? left < right : left > right;
+        }
+        if (typeof left === 'string' && typeof right === 'string') {
+            const a = left.trim();
+            const b = right.trim();
+
+            return condition.kind === 'less' ? a < b : a > b;
+        }
+
+        return false;
     }
     const trim = (item: ConditionValue | undefined) =>
         typeof item === 'string' ? item.trim() : item;

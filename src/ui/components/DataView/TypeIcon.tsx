@@ -1,5 +1,5 @@
 import React from 'react';
-import { Hash, Link2, List, ToggleLeft, Type } from 'lucide-react';
+import { Calendar, Hash, Link2, List, ToggleLeft, Type } from 'lucide-react';
 import type { DataType } from 'src/app/dataTypes';
 import styles from './styles.css';
 
@@ -7,6 +7,7 @@ const TYPE_ICONS = {
     text: Type,
     number: Hash,
     boolean: ToggleLeft,
+    date: Calendar,
     choice: List,
     reference: Link2
 };

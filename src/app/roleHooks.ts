@@ -35,6 +35,8 @@ function initialActionValue(document: Document, field: DataField): DataValue {
             return true;
         case 'number':
             return 0;
+        case 'date':
+            return new Date().toISOString().slice(0, 10);
         case 'choice':
             return field.options?.[0] ?? null;
         case 'reference':

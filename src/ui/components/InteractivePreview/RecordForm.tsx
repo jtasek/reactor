@@ -158,6 +158,7 @@ export function RecordForm({
                             ) : (
                                 <input
                                     {...common}
+                                    type={field.type === 'date' ? 'date' : undefined}
                                     inputMode={field.type === 'number' ? 'decimal' : undefined}
                                 />
                             )}

@@ -1,6 +1,6 @@
 import type { Condition } from './expressions';
 /** Stable IDs, rather than names, connect schema fields to record values. */
-export type DataType = 'text' | 'number' | 'boolean' | 'choice' | 'reference';
+export type DataType = 'text' | 'number' | 'boolean' | 'date' | 'choice' | 'reference';
 export type DataValue = string | number | boolean | null;
 /** Document-local bindings; the instance's component is the repeated item template. */
 export interface DataList {

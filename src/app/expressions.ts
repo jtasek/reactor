@@ -1,5 +1,6 @@
 import type { DataField } from './dataTypes';
 import type { Condition, Operand } from '../shared/conditions';
+import { isIsoDate } from './data';
 
 /**
  * The one condition vocabulary for form rules, interactive state and later workflows (see the
@@ -97,20 +98,35 @@ export function conditionProblems(condition: Condition, scope: ConditionScope): 
         if (left.type === 'null' || right.type === 'null') {
             problems.push('Use "is set" to check for a missing value.');
         } else if (node.kind === 'less' || node.kind === 'greater') {
-            if (left.type !== 'number' || right.type !== 'number') {
-                problems.push('Only numbers can be less or greater.');
+            const comparingNumbers = left.type === 'number' && right.type === 'number';
+            const comparingDates =
+                left.type === 'string' &&
+                right.type === 'string' &&
+                (left.field?.type === 'date' || right.field?.type === 'date') &&
+                (!left.field || left.field.type === 'date') &&
+                (!right.field || right.field.type === 'date');
+            if (!comparingNumbers && !comparingDates) {
+                problems.push(
+                    scope.field
+                        ? 'Only numbers or dates can be less or greater.'
+                        : 'Only numbers can be less or greater.'
+                );
             }
         } else if (node.kind === 'contains') {
             if (
                 left.type !== 'string' ||
                 right.type !== 'string' ||
                 left.field?.type === 'reference' ||
-                right.field?.type === 'reference'
+                right.field?.type === 'reference' ||
+                left.field?.type === 'date' ||
+                right.field?.type === 'date'
             ) {
                 problems.push('Only text can contain text.');
             }
         } else if (
             left.type !== right.type ||
+            (left.field?.type === 'date' && right.field && right.field.type !== 'date') ||
+            (right.field?.type === 'date' && left.field && left.field.type !== 'date') ||
             (left.field?.type === 'reference' &&
                 right.field &&
                 right.field.targetEntityId !== left.field.targetEntityId) ||
@@ -132,6 +148,15 @@ export function conditionProblems(condition: Condition, scope: ConditionScope): 
                 !side.field.options?.includes(other.value)
             ) {
                 problems.push(`${side.field.name} has no option "${other.value}".`);
+            }
+            if (
+                side.field?.type === 'date' &&
+                other.kind === 'value' &&
+                typeof other.value === 'string' &&
+                node.kind !== 'contains' &&
+                !isIsoDate(other.value.trim())
+            ) {
+                problems.push(`${side.field.name} must compare with a date (YYYY-MM-DD).`);
             }
         }
     };

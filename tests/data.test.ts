@@ -261,3 +261,92 @@ it('removes what concurrent deletes leave behind, as one reversible edit', async
     expect(dataProblems(shownDocument(b))).toHaveLength(1);
     copies.forEach((copy) => copy.collaboration.dispose());
 });
+
+it('validates, persists, compares and saves date fields', () => {
+    const { store } = createTestStore();
+    const documentId = store.state.currentDocumentId;
+    const change = (input: DataChange) => store.actions.editData({ ...input, documentId });
+    const entityId = applied(change({ kind: 'addEntity', name: 'Events' }));
+    const startId = applied(
+        change({
+            kind: 'addField',
+            entityId,
+            name: 'Start',
+            type: 'date',
+            required: true
+        })
+    );
+    const endId = applied(
+        change({
+            kind: 'addField',
+            entityId,
+            name: 'End',
+            type: 'date',
+            required: false
+        })
+    );
+    const recordId = applied(change({ kind: 'addRecord', entityId }));
+
+    expect(
+        change({
+            kind: 'setValue',
+            recordId,
+            fieldId: startId,
+            value: '2026-02-30'
+        })
+    ).toEqual({ applied: false, problem: 'Start must be a date (YYYY-MM-DD).' });
+
+    applied(
+        change({
+            kind: 'setValue',
+            recordId,
+            fieldId: startId,
+            value: '2026-06-10'
+        })
+    );
+    applied(
+        change({
+            kind: 'setValue',
+            recordId,
+            fieldId: endId,
+            value: '2026-06-20'
+        })
+    );
+
+    const ruleId = applied(
+        change({
+            kind: 'addRule',
+            entityId,
+            rule: {
+                check: {
+                    kind: 'greater',
+                    left: { kind: 'field', fieldId: endId },
+                    right: { kind: 'field', fieldId: startId }
+                },
+                message: 'End must be after start.',
+                fieldId: endId
+            }
+        })
+    );
+    expect(ruleId).toBeDefined();
+    expect(dataProblems(store.state.currentDocument)).toEqual([]);
+
+    const saved = serializePersistedState(store.state);
+    const restored = migratePersistedState(saved);
+    expect(restored?.documents[documentId]?.dataFields[startId]?.type).toBe('date');
+    expect(restored?.documents[documentId]?.dataRecords[recordId]?.values[startId]).toBe(
+        '2026-06-10'
+    );
+
+    applied(
+        change({
+            kind: 'setValue',
+            recordId,
+            fieldId: endId,
+            value: '2026-06-01'
+        })
+    );
+    expect(dataProblems(store.state.currentDocument)).toEqual([
+        'Events record 1: End must be after start.'
+    ]);
+});

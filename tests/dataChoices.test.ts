@@ -182,7 +182,7 @@ it('round trips the new settings through the readers and marks the new format', 
     expect(restored.dataFields[customer].targetEntityId).toBe(customers);
     expect(restored.dataEntities[customers].labelFieldId).toBe(name);
     expect(() =>
-        readEntity('dataFields', { ...restored.dataFields[status], type: 'date' })
+        readEntity('dataFields', { ...restored.dataFields[status], type: 'datetime' })
     ).toThrow('Invalid field type');
     expect(() =>
         readEntity('dataFields', { ...restored.dataFields[status], options: 'Open' })

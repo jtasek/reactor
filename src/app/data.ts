@@ -68,9 +68,27 @@ export const ruleTarget = (document: Pick<Document, 'dataFields'>, rule: DataRul
         ? rule.fieldId
         : 'record';
 
-/** Text, choice and reference values are strings; an empty one counts as not set. */
+/** Text, date, choice and reference values are strings; an empty one counts as not set. */
 const valueType = (field: DataField) =>
     field.type === 'number' || field.type === 'boolean' ? field.type : 'string';
+
+/** True only for real calendar dates formatted as YYYY-MM-DD (rejects e.g. 2026-02-30). */
+export function isIsoDate(value: string): boolean {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) {
+        return false;
+    }
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+    );
+}
 
 /** Checks a value against its field; reference values also need the document's records. */
 export function dataValueProblem(
@@ -90,6 +108,9 @@ export function dataValueProblem(
         (typeof value === 'number' && !Number.isFinite(value))
     ) {
         return `${field.name} must be ${field.type === 'reference' ? 'a record' : field.type}.`;
+    }
+    if (field.type === 'date' && !isIsoDate((value as string).trim())) {
+        return `${field.name} must be a date (YYYY-MM-DD).`;
     }
     if (field.type === 'choice' && !field.options?.includes(value as string)) {
         return `${field.name} must be one of its options.`;
