@@ -132,6 +132,16 @@
     background-color: color-mix(in srgb, var(--selection-color) 20%, transparent);
 }
 
+.dataView select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2355585f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 10px center;
+    background-repeat: no-repeat;
+    background-size: 14px;
+    cursor: pointer;
+    padding-right: 32px;
+}
+
 .dataView select[data-unset] {
     color: var(--text-secondary-color);
 }
@@ -626,10 +636,31 @@
     margin-bottom: 8px;
 }
 
+@property --records-fade {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0;
+}
+
+/* The end of a row fades while there is more to scroll to. */
 .records {
+    animation: records-fade linear;
+    animation-timeline: scroll(self inline);
+    mask-image: linear-gradient(to left, transparent, #000 var(--records-fade));
     overflow: auto;
     border-radius: var(--radius-lg);
     box-shadow: var(--edge);
+}
+
+@keyframes records-fade {
+    from,
+    98% {
+        --records-fade: 16px;
+    }
+
+    to {
+        --records-fade: 0;
+    }
 }
 
 .records table {
@@ -640,7 +671,7 @@
 
 .records th,
 .records td {
-    padding: 3px 4px;
+    padding: 2px 4px;
     border-bottom: 0.5px solid var(--hairline-color);
     text-align: left;
     vertical-align: top;
@@ -657,11 +688,13 @@
     padding: 7px 14px;
     background: var(--documents-background);
     color: var(--text-secondary-color);
-    font-size: var(--font-size-caption);
+    font-size: var(--font-size-callout);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: var(--tracking-caps);
-    text-transform: uppercase;
     white-space: nowrap;
+}
+
+.records thead th[data-type='number'] {
+    text-align: right;
 }
 
 .columnName {
@@ -678,7 +711,7 @@
     font-size: var(--font-size-callout);
     font-variant-numeric: tabular-nums;
     font-weight: var(--font-weight-regular);
-    line-height: var(--field-height);
+    line-height: 28px;
     text-align: right;
 }
 
@@ -689,6 +722,11 @@
     line-height: 1.4;
     text-align: left;
     white-space: normal;
+}
+
+.records .rowActions button {
+    height: 28px;
+    min-height: 0;
 }
 
 .records .rowActions {
@@ -710,7 +748,17 @@
 .dataView .records .valueEditor input,
 .dataView .records .valueEditor select {
     min-width: 120px;
+    min-height: 0;
+    height: 28px;
     background-color: transparent;
+    text-overflow: ellipsis;
+}
+
+/* Digits need less room than words. */
+.dataView .records td[data-type='number'] input {
+    width: 120px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
 
 .dataView .records .valueEditor input:hover,

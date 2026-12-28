@@ -193,13 +193,13 @@ export function buildStarterTemplate(
     };
     const entity = (
         name: string,
-        fields: Omit<DataField, 'id' | 'entityId'>[],
+        fields: Omit<DataField, 'id' | 'entityId' | 'order'>[],
         records: DataValue[][]
     ) => {
         const entityId = newId();
-        const fieldIds = fields.map((field) => {
+        const fieldIds = fields.map((field, order) => {
             const id = newId();
-            dataFields[id] = { ...field, id, entityId };
+            dataFields[id] = { ...field, id, entityId, order };
 
             return id;
         });

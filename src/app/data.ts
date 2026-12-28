@@ -8,10 +8,11 @@ export const MAX_RECORDS_PER_ENTITY = 1000;
 const byName = <T extends { id: string; name: string }>(a: T, b: T) =>
     a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
 
+/** An entity's fields in the order they were added. */
 export const dataFields = (document: Document, entityId: string) =>
     Object.values(document.dataFields)
         .filter((field) => field.entityId === entityId)
-        .sort(byName);
+        .sort((a, b) => a.order - b.order || byName(a, b));
 
 /** An entity's records in the order they were added. */
 export const dataRecords = (document: Document, entityId: string): DataRecord[] =>

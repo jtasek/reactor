@@ -1125,6 +1125,7 @@ function readDataField(value: unknown): DataField {
         entityId: id(data.entityId),
         type: data.type as DataType,
         required: bool(data.required),
+        order: data.order === undefined ? 0 : number(data.order),
         ...(data.options === undefined ? {} : { options: readChoiceOptions(data.options) }),
         ...(data.targetEntityId === undefined ? {} : { targetEntityId: id(data.targetEntityId) })
     };

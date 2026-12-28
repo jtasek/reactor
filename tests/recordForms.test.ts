@@ -15,6 +15,7 @@ function fixture() {
         name: 'Age',
         entityId: 'customers',
         type: 'number',
+        order: 0,
         required: true
     };
     document.dataFields.active = {
@@ -22,6 +23,7 @@ function fixture() {
         name: 'Active',
         entityId: 'customers',
         type: 'boolean',
+        order: 0,
         required: true
     };
     document.dataRecords.ada.values = { name: 'Ada', age: 36, active: true };
@@ -135,6 +137,7 @@ it('keeps only changed fields, so later authored edits to other fields still sho
         name: 'Note',
         entityId: 'customers',
         type: 'text',
+        order: 0,
         required: false
     };
     const saved = saveRecord(document, session, 'ada', {

@@ -761,7 +761,7 @@ function DataEditorContent({
                                         <span className={styles.visuallyHidden}>Record</span>
                                     </th>
                                     {columns.map((field) => (
-                                        <th key={field.id} scope="col">
+                                        <th key={field.id} scope="col" data-type={field.type}>
                                             <span className={styles.columnName}>
                                                 <TypeIcon type={field.type} />
                                                 {field.name}
@@ -802,6 +802,7 @@ function DataEditorContent({
                                         {columns.map((field) => (
                                             <td
                                                 key={field.id}
+                                                data-type={field.type}
                                                 data-problem={
                                                     data.cellProblems[record.id]?.[field.id]
                                                         ? true

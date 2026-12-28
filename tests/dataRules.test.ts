@@ -62,13 +62,14 @@ function setup(store = createTestStore().store) {
 
 describe('conditions', () => {
     const fields: Record<string, DataField> = {
-        name: { id: 'name', entityId: 'e', name: 'Name', type: 'text', required: false },
-        age: { id: 'age', entityId: 'e', name: 'Age', type: 'number', required: false },
+        name: { id: 'name', entityId: 'e', name: 'Name', type: 'text', order: 0, required: false },
+        age: { id: 'age', entityId: 'e', name: 'Age', type: 'number', order: 0, required: false },
         plan: {
             id: 'plan',
             entityId: 'e',
             name: 'Plan',
             type: 'choice',
+            order: 0,
             required: false,
             options: ['Free', 'Pro']
         },
@@ -77,6 +78,7 @@ describe('conditions', () => {
             entityId: 'e',
             name: 'Owner',
             type: 'reference',
+            order: 0,
             required: false,
             targetEntityId: 'e'
         }
@@ -122,6 +124,7 @@ describe('conditions', () => {
             entityId: 'e',
             name: 'Other',
             type: 'reference',
+            order: 0,
             required: false,
             targetEntityId: 'elsewhere'
         };
@@ -395,6 +398,7 @@ it('refuses to save a Prototype form that breaks a rule, showing the message whe
         entityId: 'customers',
         name: 'Age',
         type: 'number',
+        order: 0,
         required: false
     };
     document.dataRules.adult = {

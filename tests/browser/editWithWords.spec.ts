@@ -297,7 +297,7 @@ test('pasted CSV becomes an entity with valid records once accepted, as one undo
     await expect(records).toContainText('Products: 20 records');
     await expect(records.getByRole('row')).toHaveCount(6);
     await expect(records.getByRole('row').nth(4)).toHaveText(
-        'ChairsNoBar stool129.52024-01-0800042'
+        '00042Bar stool129.5NoChairs2024-01-08'
     );
     // Data alone changes nothing a drawing of the canvas could show.
     await expect(chat.getByRole('figure', { name: 'Proposed result' })).toHaveCount(0);

@@ -28,6 +28,7 @@ function fixture() {
         name: 'Age',
         entityId: 'customers',
         type: 'number',
+        order: 0,
         required: true
     };
     document.dataFields.active = {
@@ -35,6 +36,7 @@ function fixture() {
         name: 'Active',
         entityId: 'customers',
         type: 'boolean',
+        order: 0,
         required: true
     };
     document.dataRecords.ada.values = { name: 'Ada', age: 36, active: true };
@@ -308,6 +310,7 @@ it('names a referenced record instead of showing its ID', () => {
         name: 'Manager',
         entityId: 'customers',
         type: 'reference',
+        order: 0,
         targetEntityId: 'customers',
         required: false
     };
