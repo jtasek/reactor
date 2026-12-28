@@ -190,6 +190,10 @@ test('search reveals frame ancestry and matching frame contents without forgetti
     await expect(name(page, 'Loose')).toHaveCount(0);
     await expect(name(page, 'Settings')).toHaveCount(0);
     await search.fill('Home');
+    // A match lists itself; opening it lists what it holds.
+    await expect(name(page, 'Home')).toBeVisible();
+    await expect(name(page, 'Title')).toHaveCount(0);
+    await expand(page, 'Home');
     await expect(name(page, 'Title')).toBeVisible();
     await expect(name(page, 'Button')).toBeVisible();
     await expect(name(page, 'Settings')).toHaveCount(0);

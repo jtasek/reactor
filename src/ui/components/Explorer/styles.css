@@ -7,18 +7,31 @@
     display: flex;
     flex-direction: column;
     min-height: 100%;
-    overflow: auto;
+    overflow: clip;
     padding: var(--panel-gap) 6px;
     position: relative;
     user-select: none;
     width: 100%;
 }
 
+/* Stays in reach while the outline scrolls under it. */
 .header {
     align-items: center;
+    background: var(--surface);
     display: flex;
     gap: 4px;
-    padding: 0 2px 4px;
+    margin: calc(-1 * var(--panel-gap)) -6px 0;
+    padding: var(--panel-gap) 8px 4px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.count {
+    color: var(--text-secondary-color);
+    flex: none;
+    font-size: var(--font-size-callout);
+    white-space: nowrap;
 }
 
 .filterButton {
