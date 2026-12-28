@@ -500,7 +500,12 @@ test('adds a named state from the Inspector and makes the control switch it', as
     );
 });
 
-for (const name of ['List / detail', 'Forms', 'Sign-in', 'Settings']) {
+for (const [name, pages] of [
+    ['List / detail', 3],
+    ['Forms', 4],
+    ['Sign-in', 3],
+    ['Settings', 3]
+] as const) {
     test(`draws ${name} with a picture per screen and no link across a card`, async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto('/documents');
@@ -509,10 +514,8 @@ for (const name of ['List / detail', 'Forms', 'Sign-in', 'Settings']) {
         await page.locator('#screen-views > g').first().waitFor();
         await page.goto('/flow');
         const cards = page.locator('[data-flow-screen]');
-        await expect(cards).toHaveCount(3);
-        await expect(page.locator('[data-flow-screen] svg[role="img"]')).toHaveCount(
-            await cards.count()
-        );
+        await expect(cards).toHaveCount(pages);
+        await expect(page.locator('[data-flow-screen] svg[role="img"]')).toHaveCount(pages);
         await expect(page.locator('[data-flow-start]')).toHaveCount(1);
         const goes = await page.locator('[data-flow-control][data-effect="go"]').count();
         await expect(page.locator('[data-flow-link]')).toHaveCount(goes);
