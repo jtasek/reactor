@@ -1,3 +1,4 @@
+import { frameBox, frameAround, looseFramesOn, looseShapesOn } from './frameAdoption';
 import { screenLayouts, viewLayoutRoot } from './screenLayouts';
 import { screenFrames, startScreen } from './screens';
 import { editableScreenView, sourceOffset } from './screenViewEditing';
@@ -48,15 +49,6 @@ export type FrameEdit =
     | { kind: 'toggle'; id: string; flag: 'locked' | 'visible' }
     | { kind: 'start'; id: string }
     | { kind: 'paste'; frame: Frame; target: Point | null; copied?: CopiedFrame };
-
-export const frameBox = (frame: Frame) => ({
-    topLeft: frame.position,
-    bottomRight: {
-        x: frame.position.x + frame.size.width,
-        y: frame.position.y + frame.size.height
-    },
-    ...frame.size
-});
 
 const frameName = (frames: Record<string, Frame>, name = 'Frame') => {
     const taken = new Set(Object.values(frames).map((frame) => frame.name));
@@ -127,6 +119,21 @@ function addFrame(context: Context, input: Extract<FrameEdit, { kind: 'add' | 'p
             const offset = sourceOffset(placed.view, placed.screen);
             frame.position = { x: frame.position.x + offset.x, y: frame.position.y + offset.y };
             frame.parentFrameId = placed.screen.id;
+        }
+
+        if (!placed && !state.events.keyboard.space) {
+            const around = frameAround(state, frameBox(frame));
+
+            const outer = document.frames[around ?? ''];
+
+            // One the same size lies beside it, not in it.
+            if (
+                outer &&
+                outer.kind !== 'view' &&
+                outer.size.width * outer.size.height > frame.size.width * frame.size.height
+            ) {
+                frame.parentFrameId = around;
+            }
         }
 
         document.frames[frame.id] = frame;
@@ -542,9 +549,25 @@ export function edit(context: Context, input: FrameEdit): string | undefined {
             : undefined;
     }
 
+    // What lies on a frame would be missing when its page is played, so it goes along.
+    const becomesPage = input.changes.kind === 'screen' && frame.kind !== 'screen' && !frame.stack;
+    const looseFrames = becomesPage ? looseFramesOn(document, frame.id) : [];
+    const looseShapes = becomesPage ? looseShapesOn(document, frame.id) : [];
     const result = editorHelpers().operations.stageBatch(
         untracked(document),
-        [{ op: 'updateFrame', frame: frame.id, changes: input.changes }],
+        [
+            ...looseFrames.map((id): import('./operations').UpdateFrame => ({
+                op: 'updateFrame',
+                frame: id,
+                changes: { parentFrameId: frame.id }
+            })),
+            ...looseShapes.map((id): import('./operations').Operation => ({
+                op: 'updateShape',
+                shape: id,
+                changes: { parentFrameId: frame.id }
+            })),
+            { op: 'updateFrame', frame: frame.id, changes: input.changes }
+        ],
         context.effects.newId
     );
 
@@ -553,6 +576,16 @@ export function edit(context: Context, input: FrameEdit): string | undefined {
     }
 
     editorHelpers().operations.writeBatch(document, result.staged);
+
+    if (looseFrames.length + looseShapes.length > 0) {
+        const count = looseFrames.length + looseShapes.length;
+        const what = looseFrames.length > 0 ? 'item' : 'shape';
+        state.session.notice = {
+            documentId: document.id,
+            kind: 'moved',
+            text: `${count} ${what}${count === 1 ? '' : 's'} moved into ${frame.name}`
+        };
+    }
 
     if (
         'layoutId' in input.changes ||

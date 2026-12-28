@@ -503,7 +503,11 @@ whole-selected groups. `selectedFrameId` is local runtime state. The Frame tool 
 synchronously on release; boundaries/labels start `editingFrame` gestures, with owning-pointer
 capture, click slip, cancel and rebasing over remote changes. `frameEdits.ts` loads through
 editor helpers; only a small root action delegates to it. Keep frames out of component-source
-editing. No geometric containment creates membership in this increment.
+editing. `frameAdoption.ts` puts what is drawn or dropped on the canvas into the smallest
+visible, unlocked, unstacked frame, or page view, that it lies fully inside; a dragged shape
+leaves its frame once it no longer touches it, and Space held keeps it out. Turning a frame
+into a page takes in what lies on it. `session.notice` (`notices.ts`, `CanvasNotice`) says so
+with Undo, and offers back what another person deletes while it is selected here.
 
 Schema v12 adds `Frame.kind` (`frame` or `screen`; absent input defaults to frame). Inspector
 converts in place; the frame ID remains the navigation destination. New frames are ordinary.

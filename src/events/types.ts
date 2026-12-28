@@ -100,6 +100,8 @@ export type Gesture =
                     movingIds: string[];
                     /** How far the shapes have been moved so far. */
                     movedBy: Point;
+                    /** The frames the shapes would join if dropped now, outlined meanwhile. */
+                    joining: string[];
                     /** The lines the box snapped to, shown while the drag lasts. */
                     snapLines: SnapLines;
                     /** The gaps in its row equal to the one it snapped to keep. */

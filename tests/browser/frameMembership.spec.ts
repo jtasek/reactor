@@ -36,9 +36,10 @@ test('explicit parents preserve positions, move descendants, and survive boundar
     const outerId = (await frame(page, 'Outer').getAttribute('data-frame'))!;
     const innerId = (await frame(page, 'Inner').getAttribute('data-frame'))!;
 
-    // Being inside another frame does not establish membership.
-    await expect(page.getByLabel('Frame parent', { exact: true })).toHaveValue('');
-    await page.getByLabel('Frame parent', { exact: true }).selectOption({ label: 'Outer' });
+    // Drawn fully inside another frame, it joined it.
+    await expect(
+        page.getByLabel('Frame parent', { exact: true }).locator('option:checked')
+    ).toHaveText('Outer');
     await expect
         .poll(() => geometry(frame(page, 'Inner').locator('rect')))
         .toEqual([200, 220, 300, 200]);
@@ -50,8 +51,9 @@ test('explicit parents preserve positions, move descendants, and survive boundar
     await drawRect(page, { x: 250, y: 260 }, { x: 310, y: 300 });
     await page.getByLabel('Name', { exact: true }).fill('Artwork');
     await page.getByLabel('Name', { exact: true }).press('Enter');
-    await expect(page.getByLabel('Selection parent', { exact: true })).toHaveValue('');
-    await page.getByLabel('Selection parent', { exact: true }).selectOption({ label: 'Inner' });
+    await expect(
+        page.getByLabel('Selection parent', { exact: true }).locator('option:checked')
+    ).toHaveText('Inner');
     await expect.poll(() => geometry(artwork(page))).toEqual([250, 260, 60, 40]);
 
     await explorer(page).getByRole('button', { name: 'Outer', exact: true }).click();

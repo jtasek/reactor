@@ -2,6 +2,7 @@ import { putShape, selectOnlyShapes, setShapeSelected, setShapesSelected } from 
 import { snapshot as json } from 'src/store';
 import { drawingScreen, pointerDocument, screenViewGestureTarget } from './screenViewEditing';
 import { transformComponentShape } from './componentViewTransform';
+import { adoptDrawn } from './frameAdoption';
 import { initializeStackOrder } from './stackEdits';
 import { measureContextualText } from './textMeasurement';
 import { frameLayout, renderedShape, hasLayoutOffset } from './frameLayout';
@@ -214,6 +215,11 @@ export const drawShape: ActionWithParam<ShapeInput> = ({ state, actions }, optio
         state.session.selectedLayerIds[layer.id] = true;
     }
     if (!component) {
+        // Space held keeps it out of the frame it is drawn on.
+        if (!placed && !options.parentFrameId && !state.events.keyboard.space) {
+            adoptDrawn(state, shapeId);
+        }
+
         return;
     }
     component.shapesIds.push(shapeId);

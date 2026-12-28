@@ -1,3 +1,4 @@
+import type { Notice } from './notices';
 import type { UndoHistory } from './types';
 
 export const EMPTY_HISTORY: UndoHistory = { canUndo: false, canRedo: false };
@@ -23,6 +24,8 @@ export interface EditorSession {
     selectedGuideIds: Record<string, true>;
     /** Undo/redo availability per document ID, maintained by Collaboration. */
     historyByDocument: Record<string, UndoHistory>;
+    /** What the canvas tells of now, until it is taken back, closed or gone after a while. */
+    notice: Notice | null;
 }
 
 export function createSession(overrides: Partial<EditorSession> = {}): EditorSession {
@@ -35,6 +38,7 @@ export function createSession(overrides: Partial<EditorSession> = {}): EditorSes
         selectedLayerIds: {},
         selectedGuideIds: {},
         historyByDocument: {},
+        notice: null,
         ...overrides
     };
 }

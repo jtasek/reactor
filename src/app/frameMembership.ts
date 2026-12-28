@@ -4,7 +4,7 @@ import type { Document, Frame } from './types';
 import { frameParents } from './frameState';
 export { frameParents } from './frameState';
 
-/** Children are explicit: geometric overlap never adopts an item. */
+/** Children are explicit: `frameAdoption.ts` adopts as a gesture ends, never as they are read. */
 export function frameContents(document: Pick<Document, 'frames' | 'shapes'>, id: string) {
     const parents = frameParents(document.frames);
     const children = new Map<string, string[]>();

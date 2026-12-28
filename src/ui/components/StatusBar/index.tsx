@@ -15,6 +15,7 @@ import {
 import { accountLabel, loginFrom } from 'src/app/services/accounts';
 import { useSelectionCount } from 'src/app/frameHooks';
 
+import { People } from '../Presence';
 import { Avatars } from '../Avatars';
 import styles from './styles.css';
 
@@ -119,6 +120,7 @@ const SelectionInfo: FC = () => {
 const SLOTS: { name: string; Content: FC; debug?: boolean }[] = [
     { name: 'message', Content: DocumentNameInfo },
     { name: 'save', Content: SaveStatusInfo },
+    { name: 'people', Content: People },
     { name: 'account', Content: AccountInfo },
     { name: 'selection', Content: SelectionInfo, debug: true },
     { name: 'keyboard', Content: KeyboardInfo, debug: true },
