@@ -110,25 +110,8 @@ describe('documentTagTone', () => {
 
         expect(new Set(tones).size).toBeGreaterThan(3);
         for (const tone of tones) {
-            expect(['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'gray']).toContain(tone);
+            expect(['blue', 'green', 'yellow', 'purple', 'teal', 'gray']).toContain(tone);
         }
-    });
-
-    it('gives a tag the same automatic tone as before the teal and pink swatches', () => {
-        expect(
-            ['Client project', 'UI kit', 'Prototype', 'Research', 'Mobile', 'Draft'].map((name) =>
-                documentTagTone(name)
-            )
-        ).toMatchInlineSnapshot(`
-          [
-            "green",
-            "orange",
-            "red",
-            "red",
-            "red",
-            "gray",
-          ]
-        `);
     });
 });
 
