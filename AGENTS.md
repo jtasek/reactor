@@ -723,6 +723,9 @@ Pressing Canvas or No layer selects the canvas (`surfaceSelected`). Dropping on 
 moves the dragged objects into that frame, and on Canvas out of frames, like the Parent picker
 (`reparentShapes`: groups move whole, canvas positions stay); locked frames take no drops. Group drops keep existing group/parent behavior. Search uses the document's runtime
 `filter` (neither saved nor shared), retains ancestors, and includes a matching frame's subtree;
+a row found by its own name starts closed until opened, and the search field stays in view.
+Components are in natural name order with their variants inside them. Choosing a page row slides
+the canvas to it (`showFrame`);
 layer names match only in Layers. Selection survives switching views. Collapse keys distinguish
 frame branches from the Layers view; search temporarily reveals collapsed matches without
 forgetting them. A row's menu
