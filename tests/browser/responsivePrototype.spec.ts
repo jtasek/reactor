@@ -38,7 +38,7 @@ test('launches from a view, carries viewport and modes across navigation and pre
                 .some((entry) => /\/prototype\.[^/]+\.js$/.test(entry.name))
         )
     ).toBe(false);
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     const runtime = player(page);
     await expectPrototypeSetting(page, 'Prototype width', '320');
     await expectPrototypeSetting(page, 'Prototype Theme', 'dark');
@@ -96,7 +96,7 @@ test('launches from a view, carries viewport and modes across navigation and pre
     await expect(
         page.locator('[data-panel="inspector"]').getByLabel('Shown width', { exact: true })
     ).toHaveValue('320');
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     await expect(input).toHaveValue('Your name');
     await expectPrototypeSetting(page, 'Prototype Theme', 'dark');
 });
@@ -109,7 +109,7 @@ test('keeps simultaneous sessions independent and retains valid output through l
     await openEditor(page, ['Inspector', 'Explorer']);
     await page.getByRole('button', { name: 'More panels', exact: true }).click();
     await expect(page.locator('#status-save')).toHaveText('Saved');
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     await player(page).getByRole('textbox', { name: 'Your name', exact: true }).fill('Ada');
     await width(page, '800');
     const second = await context.newPage();
@@ -270,7 +270,7 @@ test('keeps setup out of the player, restores focus and preserves input when cha
     }
     await page.screenshot({ path: 'test-results/prototype-phone.png' });
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await page.getByRole('link', { name: 'Flow', exact: true }).click();
+    await bar.getByRole('link', { name: 'Flow', exact: true }).click();
     // Flow opens its contextual Inspector only after selecting an interaction.
     await expect(page.getByRole('complementary')).toHaveCount(0);
     await expect(page.getByRole('menu')).toHaveCount(0);

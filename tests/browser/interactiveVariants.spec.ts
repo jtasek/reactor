@@ -6,7 +6,7 @@ test('typography switches locally, supports keyboard activation and resets witho
 }) => {
     await openTypography(page);
     await expect(page.locator('#screen-views > g')).toHaveCount(1);
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
     await expect(
         player.getByRole('button', { name: 'Sentence · Medium', exact: true })
@@ -101,7 +101,7 @@ test('authors a variant action in Inspector and preserves it after reload', asyn
     await expect(action.locator('option:checked')).toHaveText(
         'Inspector comparison → Uppercase · Semibold'
     );
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
     await player.getByRole('button', { name: 'Sentence · Regular', exact: true }).click();
     await expect(player.getByText('PROPERTIES', { exact: true })).toHaveAttribute(
