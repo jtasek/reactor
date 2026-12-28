@@ -127,6 +127,7 @@
     background: color-mix(in srgb, var(--selection-color) 88%, #000);
 }
 .identity {
+    grid-column: 2;
     min-width: 0;
     display: flex;
     gap: 4px;
@@ -158,6 +159,7 @@
     font-weight: var(--font-weight-semibold);
 }
 .actions {
+    grid-column: 3;
     display: flex;
     justify-self: end;
     align-items: center;
@@ -227,5 +229,11 @@
 @media (max-width: 380px) {
     .identity {
         visibility: hidden;
+    }
+}
+/* Beside the ApplicationBar, which links to the canvas already. */
+@media (min-width: 601px) {
+    .bar[data-glass] .back {
+        display: none;
     }
 }

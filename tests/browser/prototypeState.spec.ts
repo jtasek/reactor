@@ -43,7 +43,7 @@ test('authors shared boolean state, binds two instances, renames it and reloads'
     await expect(
         page.getByLabel(/^On (activation|Enter): action$/).locator('option:checked')
     ).toHaveText('Toggle state: showDetails');
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
     const toggle = player.getByRole('button', { name: 'About these styles', exact: true });
     await expect(player.getByText('Properties', { exact: true })).toHaveCount(0);
