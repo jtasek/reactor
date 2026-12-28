@@ -381,6 +381,7 @@
     container-type: inline-size;
 }
 .trayLabel {
+    background: var(--documents-background);
     position: absolute;
     margin: 0;
     color: var(--text-secondary-color);
@@ -407,6 +408,9 @@
     touch-action: none;
 }
 .screenName {
+    /* A link that has to pass here goes behind the name. */
+    background: var(--documents-background);
+    border-radius: var(--radius-sm);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -452,6 +456,9 @@
 .flow .more:hover,
 .flow .handle:hover {
     background: var(--menu-hover);
+}
+.handle:hover .screenName {
+    background: none;
 }
 .hidden {
     position: absolute;
@@ -518,19 +525,6 @@
 .ports li[data-side='left'] .dot {
     right: auto;
     left: -10px;
-}
-.ports li:is([data-side='top'], [data-side='bottom']) .dot {
-    right: auto;
-    left: 50%;
-    margin-left: -4.5px;
-    margin-top: 0;
-}
-.ports li[data-side='top'] .dot {
-    top: -10px;
-}
-.ports li[data-side='bottom'] .dot {
-    top: auto;
-    bottom: -10px;
 }
 .dot[data-draggable='true'] {
     pointer-events: auto;
@@ -604,6 +598,9 @@
     grid-template-columns: minmax(0, 1fr);
 }
 .workspace[data-inspecting='true'] {
+    /* The zoom stays on the map, beside the Inspector. */
+    --zoom-right: calc(320px + var(--panel-gap));
+
     grid-template-columns: minmax(0, 1fr) 320px;
 }
 .map {
@@ -618,6 +615,8 @@
 }
 @media (max-width: 699px) {
     .workspace[data-inspecting='true'] {
+        --zoom-right: var(--panel-gap);
+
         grid-template-columns: minmax(0, 1fr);
         grid-template-rows: minmax(120px, 35%) minmax(0, 1fr);
     }
