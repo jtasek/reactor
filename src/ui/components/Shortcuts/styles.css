@@ -1,0 +1,39 @@
+.groups {
+    margin-top: 16px;
+    max-height: 60vh;
+    overflow-y: auto;
+}
+.columns {
+    columns: 2 260px;
+    column-gap: 32px;
+}
+.groups section {
+    margin-bottom: 20px;
+}
+.groups h3 {
+    break-after: avoid;
+    margin: 0 0 4px;
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-callout);
+    font-weight: var(--font-weight-semibold);
+}
+.groups dl {
+    margin: 0;
+}
+.groups dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 28px;
+    break-inside: avoid;
+}
+.groups dd {
+    margin: 0;
+}
+.groups kbd {
+    padding: 2px 6px;
+    border-radius: var(--radius-sm);
+    background: var(--field-background);
+    font: inherit;
+    font-size: var(--font-size-callout);
+}

@@ -295,6 +295,10 @@ export const closeNotice: Action = ({ state }) => {
     state.session.notice = null;
 };
 
+export const showShortcuts: ActionWithParam<boolean> = ({ state }, shown) => {
+    state.session.shortcutsShown = shown;
+};
+
 /** Holds this copy's changes while a control is held, as a drag does, so its result is shared once. */
 export const holdSharing: Action = ({ effects }) => {
     effects.collaboration.pause();

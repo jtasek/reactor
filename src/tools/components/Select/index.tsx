@@ -70,7 +70,7 @@ export const SelectCommand: Command = {
         size: 24
     },
     regex: /(?<toolCode>select)\((?<x1>[\d]+),(?<y1>[\d]+),(?<x2>[\d]+),(?<y2>[\d]+)\)/,
-    shortcut: 's',
+    shortcut: 'v',
     canExecute: ({ state }) => state.events.pointer.background,
     execute: ({ actions }) => {
         actions.selectShapes();
