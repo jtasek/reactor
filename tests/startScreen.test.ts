@@ -1,4 +1,4 @@
-import { pageOrder, startScreen } from 'src/app/screens';
+import { orderedScreens, pageOrder, startScreen } from 'src/app/screens';
 import {
     migratePersistedState,
     restoreDocuments,
@@ -48,7 +48,26 @@ it('lists pages from the start page, then by where they sit on the canvas', () =
     expect(pageOrder(document)).toEqual(['details', 'about', 'home']);
 });
 
-it('places a page by its leftmost design, and lists pages with none last', () => {
+it('reads pages in rows, and keeps a slightly lower page in its row', () => {
+    const document = previewFixture();
+    const page = (id: string, x: number, y: number) => {
+        document.frames[id] = { ...document.frames.details, id, name: id, position: { x, y } };
+    };
+    const { height } = document.frames.home.size;
+    page('second row, first', 0, height + 100);
+    page('second row, second', 900, height + 60);
+    page('first row, last', 1200, height / 2 - 1);
+    expect(pageOrder(document)).toEqual([
+        'home',
+        'details',
+        'first row, last',
+        'second row, first',
+        'second row, second'
+    ]);
+    expect(orderedScreens(document).map(({ id }) => id)).toEqual(pageOrder(document));
+});
+
+it('places a page by its first design, and lists pages with none last', () => {
     const document = previewFixture();
     const view = { ...document.frames.details, kind: 'view' as const, screenId: 'details' };
     document.frames.details.definitionOnly = true;

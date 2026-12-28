@@ -28,7 +28,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import { useAiAvailable } from 'src/app/aiHooks';
 import { useActions, useAppState, useEffects } from 'src/app/hooks';
 import { isReadOnly } from 'src/app/documentAccess';
-import { screenFrames } from 'src/app/screens';
+import { orderedScreens } from 'src/app/screens';
 import { prototypeModes, prototypeSession } from 'src/app/modeEdits';
 import { isSizesDimension, ordered } from 'src/app/variableModes';
 import {
@@ -132,7 +132,7 @@ function PrototypeWorkspace({ sharing }: { sharing: boolean }) {
     const seed: PreviewSession = useAppState(prototypeModes);
     const presets = useAppState((state) => state.config.viewportPresets);
     const rules = useAppState((state) => state.config.accessibility);
-    const screens = screenFrames(document);
+    const screens = orderedScreens(document);
     const effects = useEffects();
     const actions = useActions();
     const [session, setSession] = useState<PreviewSession>(() =>

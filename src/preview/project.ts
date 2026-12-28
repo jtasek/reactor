@@ -34,7 +34,7 @@ import {
 import { layoutDocument } from '../app/frameLayout';
 import { frameVisibility } from '../app/frameState';
 import { projectContextualLayout } from '../app/contextualLayout';
-import { screenFrames } from '../app/screens';
+import { orderedScreens, screenFrames } from '../app/screens';
 import { shownShapesIds } from '../app/membership';
 import {
     instanceComponent,
@@ -208,7 +208,7 @@ export function projectPreview(
         throw new Error(problems.map(({ message }) => message).join(' '));
     }
     const document = layoutDocument(sourceDocument, layout);
-    const roots = screenFrames(document).sort(
+    const roots = orderedScreens(document).sort(
         (a, b) => Number(b.id === session?.screenId) - Number(a.id === session?.screenId)
     );
     const screenIds = new Set(roots.map((frame) => frame.id));
