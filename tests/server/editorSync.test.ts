@@ -134,7 +134,10 @@ async function device(
         storage = new Map<string, string>(),
         user = ada,
         listing,
-        documentSize
+        documentSize,
+        cut = () => false,
+        lag = 0,
+        accepts = true
     }: {
         indexedDB?: IDBFactory;
         online?: () => boolean;
@@ -142,6 +145,12 @@ async function device(
         user?: AccountUser;
         listing?: () => Promise<void>;
         documentSize?: Partial<DocumentSizeConfiguration>;
+        /** Whether the connection is cut: what is sent goes nowhere, and nothing says so. */
+        cut?: () => boolean;
+        /** How long what is sent takes to reach the server. */
+        lag?: number;
+        /** Whether the server takes the documents made here. */
+        accepts?: boolean;
     } = {}
 ) {
     class BrowserSocket extends WebSocket {
@@ -149,6 +158,14 @@ async function device(
             super(address, protocols, { headers: { cookie, origin: ORIGIN } });
             // As in a browser, closing a socket that is still connecting only fails it.
             this.on('error', () => {});
+        }
+
+        override send(data: Parameters<WebSocket['send']>[0]) {
+            if (lag > 0) {
+                setTimeout(() => this.readyState === WebSocket.OPEN && super.send(data), lag);
+            } else if (!cut()) {
+                super.send(data);
+            }
         }
     }
 
@@ -160,7 +177,10 @@ async function device(
             storage,
             accounts: signedInAs(user),
             lastOwner: ada.id,
-            api: apiFor(served, cookie, online, listing),
+            api: {
+                ...apiFor(served, cookie, online, listing),
+                ...(accepts ? {} : { createDocument: async () => false })
+            },
             assetServer: assetServerFor(served, cookie, online),
             serverTransport: { url: served.syncURL, WebSocketPolyfill: BrowserSocket },
             documentSize
@@ -562,6 +582,53 @@ describe('editor sync', () => {
             expect(
                 (await serverDocuments(served, cookie, personal.id)).map(({ id }) => id)
             ).not.toContain(documentId)
+        );
+    });
+
+    it('says offline soon after the connection is cut, though nothing reports it', async () => {
+        const served = await serve();
+        const { cookie } = await served.user('ada@example.com');
+        let cut = false;
+        const { store } = await device(served, cookie, { cut: () => cut });
+        await vi.waitFor(() => expect(store.state.saveStatus).toEqual({ kind: 'saved' }));
+
+        cut = true;
+        store.actions.addShape(rectangle);
+
+        await vi.waitFor(() => expect(store.state.saveStatus).toEqual({ kind: 'offline' }), {
+            timeout: 4000
+        });
+    });
+
+    it('does not say offline while changes keep coming and the server keeps answering', async () => {
+        const served = await serve();
+        const { cookie } = await served.user('ada@example.com');
+        const { store } = await device(served, cookie, { lag: 200 });
+        await vi.waitFor(() => expect(store.state.saveStatus).toEqual({ kind: 'saved' }), {
+            timeout: 4000
+        });
+
+        // Each change is sent before the one before it is answered, so some always wait.
+        const seen = new Set<string>();
+        for (let step = 0; step < 90; step += 1) {
+            store.actions.addShape(rectangle);
+            await new Promise((resolve) => setTimeout(resolve, 40));
+            seen.add(store.state.saveStatus.kind);
+        }
+
+        expect(seen).not.toContain('offline');
+    });
+
+    it('says which documents only this browser has, once the server refuses them', async () => {
+        const served = await serve();
+        const { cookie } = await served.user('ada@example.com');
+        const refused = await device(served, cookie, { accepts: false });
+
+        await vi.waitFor(() =>
+            expect(refused.store.state.saveStatus).toEqual({
+                kind: 'onlyHere',
+                documentIds: documentIds(refused)
+            })
         );
     });
 

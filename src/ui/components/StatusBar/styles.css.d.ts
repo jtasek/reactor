@@ -1,9 +1,11 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
     accountLink: string;
+    reason: string;
     statusBar: string;
     statusBarSlot: string;
     template: string;
+    why: string;
   }
 }
 

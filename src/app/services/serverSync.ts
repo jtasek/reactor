@@ -87,6 +87,9 @@ interface Link {
 const RETRY_FIRST = 1000;
 const RETRY_MOST = 30_000;
 
+/** How long changes may go unanswered before the server counts as out of reach. */
+const SILENCE_MS = 3000;
+
 /** Changes this copy passes to the server, which the link must not pass back. */
 const OUTGOING = Symbol('outgoing');
 
@@ -113,12 +116,19 @@ export class ServerSync {
     private readonly refused = new Map<string, number>();
     /** Documents held back as too large to send, with their size. */
     private readonly oversized = new Map<string, number>();
+    /** Documents the server does not take, so only this browser has them. */
+    private readonly unaccepted = new Set<string>();
     private readonly remeasure = new Map<string, ReturnType<typeof setTimeout>>();
     /** Documents this copy created on the server that have not synced since. */
     private readonly uploading = new Set<string>();
     private socket?: Hocuspocus.HocuspocusProviderWebsocket;
     private connected = false;
     private reachable = true;
+    /** Whether the connection was lost and has not come back, though it may be trying. */
+    private lost = false;
+    private silenceTimer?: ReturnType<typeof setTimeout>;
+    /** The changes unanswered when last counted. */
+    private unanswered = 0;
     private workspaceId?: string;
     private access: Record<string, DocumentAccess> = {};
     private refreshing?: Promise<void>;
@@ -145,6 +155,14 @@ export class ServerSync {
             options.images.use(this.images);
         }
 
+        const changed = () => this.options.events.changed();
+        globalThis.window?.addEventListener('online', changed);
+        globalThis.window?.addEventListener('offline', changed);
+        this.onDispose(() => {
+            globalThis.window?.removeEventListener('online', changed);
+            globalThis.window?.removeEventListener('offline', changed);
+        });
+
         // Documents this device held before it first synced the account were made here.
         if (!options.record.load()) {
             options.record.save({ unsent: options.events.documentIds(), deleting: [] });
@@ -154,11 +172,17 @@ export class ServerSync {
     get status(): SyncStatus {
         const { Disconnected, Connecting } = Hocuspocus.WebSocketStatus;
 
-        if (this.stopped || !this.reachable || this.socket?.status === Disconnected) {
+        if (
+            this.stopped ||
+            !this.reachable ||
+            this.lost ||
+            this.socket?.status === Disconnected ||
+            globalThis.navigator?.onLine === false
+        ) {
             return 'offline';
         }
 
-        const unsynced = [...this.links.values()].some(({ provider }) => provider.unsyncedChanges);
+        const unsynced = this.unsynced > 0;
 
         return this.refreshing ||
             unsynced ||
@@ -167,6 +191,48 @@ export class ServerSync {
             this.socket?.status === Connecting
             ? 'syncing'
             : 'synced';
+    }
+
+    /** Documents the person may think are on the server, though it takes none of them. */
+    get onlyHere(): string[] {
+        const held = new Set(this.options.events.documentIds());
+
+        return [...this.unaccepted].filter((id) => held.has(id));
+    }
+
+    /** How many changes the server has not answered yet. */
+    private get unsynced() {
+        return [...this.links.values()].reduce(
+            (count, { provider }) => count + provider.unsyncedChanges,
+            0
+        );
+    }
+
+    /** A cut connection shows only as silence, so changes unanswered for a while mean offline. */
+    private listen() {
+        const { unsynced } = this;
+
+        // Fewer left means that the server answered, even while new changes keep coming.
+        if (unsynced === 0 || unsynced < this.unanswered) {
+            clearTimeout(this.silenceTimer);
+            this.silenceTimer = undefined;
+
+            if (this.socket?.status === Hocuspocus.WebSocketStatus.Connected) {
+                this.lost = false;
+            }
+        }
+
+        this.unanswered = unsynced;
+
+        if (unsynced > 0) {
+            this.silenceTimer ??= setTimeout(() => {
+                this.silenceTimer = undefined;
+                this.lost = this.unsynced > 0;
+                this.options.events.changed();
+            }, SILENCE_MS);
+        }
+
+        this.options.events.changed();
     }
 
     /**
@@ -325,6 +391,7 @@ export class ServerSync {
         this.stopped = true;
         clearTimeout(this.retryTimer);
         this.retryTimer = undefined;
+        clearTimeout(this.silenceTimer);
         this.remeasure.forEach((timer) => clearTimeout(timer));
         this.remeasure.clear();
         this.oversized.clear();
@@ -461,10 +528,12 @@ export class ServerSync {
 
                     if (!created) {
                         console.warn(`Document ${documentId} is kept only in this browser`);
+                        this.unaccepted.add(documentId);
 
                         return;
                     }
 
+                    this.unaccepted.delete(documentId);
                     this.change(({ unsent, deleting }) => ({
                         unsent: unsent.filter((id) => id !== documentId),
                         deleting
@@ -563,7 +632,7 @@ export class ServerSync {
 
                     settle();
                 },
-                onUnsyncedChanges: () => events.changed(),
+                onUnsyncedChanges: () => this.listen(),
                 onClose: () => {
                     // The server closed this document alone, as when it was deleted.
                     if (
@@ -724,7 +793,17 @@ export class ServerSync {
         this.socket ??= new Hocuspocus.HocuspocusProviderWebsocket({
             ...this.options.transport,
             url: url.href,
-            onStatus: () => this.options.events.changed(),
+            onStatus: ({ status }) => {
+                if (status === Hocuspocus.WebSocketStatus.Disconnected) {
+                    this.lost = true;
+                }
+
+                if (status === Hocuspocus.WebSocketStatus.Connected) {
+                    this.lost = false;
+                }
+
+                this.options.events.changed();
+            },
             onClose: ({ event }) => {
                 if (event.code === MESSAGE_TOO_BIG) {
                     this.holdBackOversized();

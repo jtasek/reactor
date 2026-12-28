@@ -38,6 +38,11 @@
     overflow-wrap: break-word;
     text-align: center;
 }
+@media (min-width: 600px) {
+    .saveStatus [data-save-detail] {
+        display: none;
+    }
+}
 /* The page body beside the ApplicationBar, under a glass header. */
 .surface {
     display: flex;

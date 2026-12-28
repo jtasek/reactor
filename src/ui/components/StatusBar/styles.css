@@ -52,3 +52,25 @@
 .statusBarSlot:empty {
     display: none;
 }
+
+.why {
+    background: none;
+    border: 0;
+    color: var(--selection-color);
+    cursor: pointer;
+    font: inherit;
+    padding: 0;
+}
+
+.reason {
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    color: var(--text-color);
+    font-size: var(--font-size-body);
+    inset: auto auto 40px 16px;
+    line-height: 1.5;
+    max-width: 320px;
+    padding: 12px 14px;
+    white-space: normal;
+}
