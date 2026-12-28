@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { chatFor } from 'src/ai/chat';
 import type { Send } from 'src/ai/client';
 import { ContextTooLarge, documentContext } from 'src/ai/context';
+import type { ProposedOperation } from 'src/ai/operations';
 import type { Document } from 'src/app/types';
 import { useActions, useAppState, useCurrentDocument, useSelectedShapesIds } from 'src/app/hooks';
 import { useSelectedFrameId } from 'src/app/frameHooks';
@@ -100,13 +101,15 @@ export function useChat(documentId: string, page?: ChatPage) {
         return true;
     };
     const accept = useCallback(
-        () =>
-            chat.accept((proposal) =>
-                applyOperations({
-                    documentId,
-                    by: { kind: 'ai', model: proposal.model, requestId: proposal.requestId },
-                    operations: proposal.operations
-                })
+        (operations: ProposedOperation[]) =>
+            chat.accept(
+                (proposal) =>
+                    applyOperations({
+                        documentId,
+                        by: { kind: 'ai', model: proposal.model, requestId: proposal.requestId },
+                        operations: proposal.operations
+                    }),
+                operations
             ),
         [chat, applyOperations, documentId]
     );

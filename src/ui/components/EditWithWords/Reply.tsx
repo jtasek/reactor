@@ -1,8 +1,9 @@
 import { Check, Minus, Plus, X } from 'lucide-react';
-import React, { FC, ReactNode, useState } from 'react';
+import React, { FC, ReactNode, useMemo, useState } from 'react';
 import type { ChatTurn } from 'src/ai/chat';
 import { describeOperation } from 'src/ai/describe';
 import type { ProposedOperation } from 'src/ai/operations';
+import { neededChanges, toggleChange } from 'src/ai/proposalChoice';
 import { useCurrentDocument } from 'src/app/hooks';
 import { ProposalPreview } from './ProposalPreview';
 import styles from './styles.css';
@@ -22,8 +23,12 @@ export type ProposalView = FC<{
     children?: ReactNode;
 }>;
 
-/** A proposal's changes, each marked as an addition, a change or a deletion. */
-const Changes: FC<{ operations: ProposedOperation[] }> = ({ operations }) => {
+/** A proposal's changes, each marked as an addition, a change or a deletion, with a check box to pick it. */
+const Changes: FC<{
+    operations: ProposedOperation[];
+    left?: ReadonlySet<number>;
+    onToggle?: (index: number) => void;
+}> = ({ operations, left, onToggle }) => {
     const document = useCurrentDocument();
 
     return (
@@ -35,8 +40,10 @@ const Changes: FC<{ operations: ProposedOperation[] }> = ({ operations }) => {
                       ? 'delete'
                       : 'change';
 
+                const text = describeOperation(operation, document, operations);
+
                 return (
-                    <li key={index}>
+                    <li key={index} data-left={left?.has(index) || undefined}>
                         <span className={styles.operationKind} data-kind={kind}>
                             {kind === 'add' ? (
                                 <Plus {...ICON} />
@@ -46,11 +53,60 @@ const Changes: FC<{ operations: ProposedOperation[] }> = ({ operations }) => {
                                 <span className={styles.changeDot} />
                             )}
                         </span>
-                        <span>{describeOperation(operation, document, operations)}</span>
+                        {onToggle ? (
+                            <label>
+                                <span>{text}</span>
+                                <input
+                                    type="checkbox"
+                                    checked={!left?.has(index)}
+                                    onChange={() => onToggle(index)}
+                                />
+                            </label>
+                        ) : (
+                            <span>{text}</span>
+                        )}
                     </li>
                 );
             })}
         </ol>
+    );
+};
+
+/** The proposal under review: all its changes are chosen until a person leaves some out. */
+const Proposed: FC<{
+    operations: ProposedOperation[];
+    proposal: ProposalView;
+    onDiscard: () => void;
+    onAccept: (operations: ProposedOperation[]) => boolean;
+}> = ({ operations, proposal: Proposal, onDiscard, onAccept }) => {
+    const [left, setLeft] = useState<ReadonlySet<number>>(new Set());
+    const needed = useMemo(() => neededChanges(operations), [operations]);
+    const chosen = useMemo(
+        () => operations.filter((_, index) => !left.has(index)),
+        [operations, left]
+    );
+
+    return (
+        <div className={styles.card}>
+            <p className={styles.cardTitle}>
+                {left.size > 0 ? `${chosen.length} of ${count(operations)}` : count(operations)}
+            </p>
+            <Proposal
+                operations={chosen}
+                onDiscard={onDiscard}
+                onAccept={() => chosen.length > 0 && onAccept(chosen)}
+            >
+                <Changes
+                    operations={operations}
+                    left={left}
+                    onToggle={
+                        operations.length > 1
+                            ? (index) => setLeft(toggleChange(left, needed, index))
+                            : undefined
+                    }
+                />
+            </Proposal>
+        </div>
     );
 };
 
@@ -95,13 +151,12 @@ const Outcome: FC<{ turn: ChatTurn }> = ({ turn }) => {
 export const Reply: FC<{
     turn: ChatTurn;
     onDiscard: () => void;
-    onAccept: () => boolean;
+    onAccept: (operations: ProposedOperation[]) => boolean;
     /** Puts an example from the answer in the prompt; without it, examples are only shown. */
     onExample?: (example: string) => void;
     /** Where the page draws the proposal itself, as Flow does on its board. */
     proposal?: ProposalView;
 }> = ({ turn, onDiscard, onAccept, onExample, proposal }) => {
-    const Proposal = proposal ?? ProposalPreview;
     // An answer in words only is shown once, as the model's words.
     const failedInWords = turn.status === 'failed' && turn.problem === turn.messages.join('\n');
 
@@ -121,16 +176,13 @@ export const Reply: FC<{
                 </p>
             )}
             {turn.status === 'proposed' && (
-                <div className={styles.card}>
-                    <p className={styles.cardTitle}>{count(turn.operations)}</p>
-                    <Proposal
-                        operations={turn.operations}
-                        onDiscard={onDiscard}
-                        onAccept={onAccept}
-                    >
-                        <Changes operations={turn.operations} />
-                    </Proposal>
-                </div>
+                <Proposed
+                    key={turn.id}
+                    operations={turn.operations}
+                    proposal={proposal ?? ProposalPreview}
+                    onDiscard={onDiscard}
+                    onAccept={onAccept}
+                />
             )}
             {turn.status === 'failed' && !failedInWords && (
                 <p className={styles.problem} role="alert">
