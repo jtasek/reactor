@@ -36,7 +36,10 @@ export const setSaveStatus: ActionWithParam<SaveStatus> = ({ state }, status) =>
         current.kind !== status.kind ||
         (current.kind === 'notSaving' &&
             status.kind === 'notSaving' &&
-            current.reason !== status.reason)
+            current.reason !== status.reason) ||
+        (current.kind === 'onlyHere' &&
+            status.kind === 'onlyHere' &&
+            current.documentIds.join() !== status.documentIds.join())
     ) {
         state.saveStatus = status;
     }
