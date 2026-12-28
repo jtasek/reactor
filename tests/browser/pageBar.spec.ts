@@ -269,7 +269,7 @@ test('floating controls share the Canvas glass and respect reduced transparency'
         header.getByRole('button', { name: 'Add interaction' }),
         header.getByRole('button', { name: 'Undo' }),
         header.getByRole('button', { name: 'Redo' }),
-        header.getByRole('button', { name: 'No problems' }),
+        header.locator('[data-flow-check]'),
         flowZoom,
         page.locator('[popover]:popover-open')
     );
