@@ -29,7 +29,7 @@ export const CanvasNotice: FC = () => {
     }, [notice, closeNotice]);
 
     return (
-        <div className={styles.region} role="status">
+        <div className={styles.region} aria-live="polite">
             {notice && (
                 <div className={styles.notice}>
                     <span>
