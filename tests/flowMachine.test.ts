@@ -78,6 +78,7 @@ describe('flowMachine', () => {
     it('keeps controls without an action apart, to offer when adding a link', () => {
         const [, , form] = flowMachine(template('forms')).states;
         expect(form.transitions.map((transition) => transition.control)).toEqual([
+            'Send request',
             'Back to requests'
         ]);
         expect(form.idle.every((control) => control.event === 'enter')).toBe(true);

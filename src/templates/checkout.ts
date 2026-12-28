@@ -21,6 +21,9 @@ const WHITE = '#ffffff';
 const LINE = '#d5dece';
 const SAGE = '#e9eee1';
 const LIME = '#dff671';
+const CONTROL_RADIUS = 11;
+/** What the starter's variables hold: its button color, text color and button corners. */
+export const CHECKOUT_LOOK = { brand: LIME, text: INK, radius: CONTROL_RADIUS };
 const PRODUCT_DOLLARS = 38;
 const SHIPPING_DOLLARS = 5;
 const dollars = (amount: number) => `$${amount.toFixed(2)}`;
@@ -235,7 +238,14 @@ function createButtonComponent(
     const id = newId();
     const name = primary ? 'Checkout action' : 'Back link';
     const background = primary
-        ? rect(name, { x: 0, y: 0, width: CONTENT, height: BUTTON_HEIGHT, fill: LIME, radius: 11 })
+        ? rect(name, {
+              x: 0,
+              y: 0,
+              width: CONTENT,
+              height: BUTTON_HEIGHT,
+              fill: LIME,
+              radius: CONTROL_RADIUS
+          })
         : rect(name, { x: 0, y: 0, width: 152, height: 40, fill: PAPER });
     const label = primary
         ? text('Add to cart', 16, 30, { size: 16, weight: 700 })
