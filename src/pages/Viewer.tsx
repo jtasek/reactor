@@ -1,8 +1,10 @@
 import React, { FC, useState } from 'react';
+import { Play } from 'lucide-react';
 import { isOutdated } from 'src/app/documentAccess';
 import { useAppState, useCurrentDocument } from 'src/app/hooks';
 import { DocumentThumbnail } from 'src/ui/components/DocumentList/DocumentThumbnail';
 import { Button } from 'src/ui/components/Controls';
+import { Icon } from 'src/ui/components/Icon';
 import { PageBar, pageBarStyles } from 'src/ui/components/PageBar';
 import { ZoomControl } from 'src/ui/components/ZoomControl';
 import styles from './Sharing.css';
@@ -24,8 +26,15 @@ export const Viewer: FC<{ checking: boolean }> = ({ checking }) => {
     return (
         <main className={styles.page}>
             <PageBar back={{ href: '/documents', label: 'Documents' }} title={document.name}>
-                <a className={pageBarStyles.action} href="/account">
-                    Account
+                <span
+                    className={styles.pill}
+                    title="Changes from editors appear here automatically"
+                >
+                    View only
+                </span>
+                <a className={pageBarStyles.primary} href="/prototype">
+                    <Icon icon={{ component: Play, size: 16 }} />
+                    Play
                 </a>
             </PageBar>
             <div className={styles.viewer}>
@@ -40,11 +49,12 @@ export const Viewer: FC<{ checking: boolean }> = ({ checking }) => {
                         </Button>
                     </div>
                 ) : (
-                    <p role="status">
-                        {checking
-                            ? 'Access could not be confirmed yet. This document is read-only until the server can be reached.'
-                            : 'View only — changes from editors appear here automatically.'}
-                    </p>
+                    checking && (
+                        <p role="status">
+                            Access could not be confirmed yet. This document is read-only until the
+                            server can be reached.
+                        </p>
+                    )
                 )}
                 <div
                     className={styles.preview}

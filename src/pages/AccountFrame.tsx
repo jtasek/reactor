@@ -4,14 +4,16 @@ import styles from './Account.css';
 
 export const AccountFrame: FC<{
     children: ReactNode;
+    /** The page's name in the header; left out where the card has its own heading. */
+    title?: string;
     signedIn?: boolean;
     onBack?: MouseEventHandler<HTMLAnchorElement>;
-}> = ({ children, signedIn, onBack }) => (
+}> = ({ children, title, signedIn, onBack }) => (
     <main className={styles.page}>
         <PageBar
             back={{ href: '/documents', label: 'Documents', onClick: onBack }}
-            title="Reactor"
-            heading={false}
+            title={title ?? 'Reactor'}
+            heading={title !== undefined}
         />
         <div className={styles.content}>
             <section className={styles.card}>{children}</section>
