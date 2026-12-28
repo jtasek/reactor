@@ -136,6 +136,7 @@ async function device(
         listing,
         documentSize,
         cut = () => false,
+        lag = 0,
         accepts = true
     }: {
         indexedDB?: IDBFactory;
@@ -146,6 +147,8 @@ async function device(
         documentSize?: Partial<DocumentSizeConfiguration>;
         /** Whether the connection is cut: what is sent goes nowhere, and nothing says so. */
         cut?: () => boolean;
+        /** How long what is sent takes to reach the server. */
+        lag?: number;
         /** Whether the server takes the documents made here. */
         accepts?: boolean;
     } = {}
@@ -158,7 +161,9 @@ async function device(
         }
 
         override send(data: Parameters<WebSocket['send']>[0]) {
-            if (!cut()) {
+            if (lag > 0) {
+                setTimeout(() => this.readyState === WebSocket.OPEN && super.send(data), lag);
+            } else if (!cut()) {
                 super.send(data);
             }
         }
@@ -593,6 +598,25 @@ describe('editor sync', () => {
         await vi.waitFor(() => expect(store.state.saveStatus).toEqual({ kind: 'offline' }), {
             timeout: 4000
         });
+    });
+
+    it('does not say offline while changes keep coming and the server keeps answering', async () => {
+        const served = await serve();
+        const { cookie } = await served.user('ada@example.com');
+        const { store } = await device(served, cookie, { lag: 200 });
+        await vi.waitFor(() => expect(store.state.saveStatus).toEqual({ kind: 'saved' }), {
+            timeout: 4000
+        });
+
+        // Each change is sent before the one before it is answered, so some always wait.
+        const seen = new Set<string>();
+        for (let step = 0; step < 90; step += 1) {
+            store.actions.addShape(rectangle);
+            await new Promise((resolve) => setTimeout(resolve, 40));
+            seen.add(store.state.saveStatus.kind);
+        }
+
+        expect(seen).not.toContain('offline');
     });
 
     it('says which documents only this browser has, once the server refuses them', async () => {
