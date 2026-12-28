@@ -37,10 +37,14 @@
     color: var(--text-color-hover);
 }
 
-.applicationBar .button[aria-pressed='true'],
+/* The page you are on, apart from the panels open on it. */
+.applicationBar .button[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--text-color) 7%, transparent);
+}
+
 .applicationBar .button[aria-current='page'] {
-    background: var(--control-selected-background);
-    color: var(--control-selected-color);
+    background: var(--selection-color);
+    color: var(--on-selection-color);
 }
 
 .applicationBar .button:focus-visible {

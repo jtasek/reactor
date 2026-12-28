@@ -160,14 +160,14 @@ function readSurface(control: Locator) {
 test('the rail lists the same pages in the same order on Canvas, Flow, Prototype, Variables and Data', async ({
     page
 }) => {
-    const pages = ['Documents', 'Canvas', 'Open flow', 'Open prototype'];
+    const pages = ['Documents', 'Canvas', 'Flow', 'Prototype', 'Variables', 'Data'];
     const rail = page.getByRole('navigation', { name: 'Application' });
     await openPage(page, '/');
 
     for (const [path, current] of [
         ['/', 'Canvas'],
-        ['/flow', 'Open flow'],
-        ['/prototype', 'Open prototype'],
+        ['/flow', 'Flow'],
+        ['/prototype', 'Prototype'],
         ['/variables', 'Variables'],
         ['/data', 'Data']
     ]) {
@@ -181,7 +181,6 @@ test('the rail lists the same pages in the same order on Canvas, Flow, Prototype
             items.map((item) => item.getAttribute('aria-label'))
         );
         expect(names.slice(0, pages.length)).toEqual(pages);
-        expect(names.slice(-2)).toEqual(['Variables', 'Data']);
         await expect(rail.locator('[aria-current="page"]')).toHaveAccessibleName(current);
     }
 });
@@ -232,18 +231,18 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     await page.keyboard.press('Escape');
 
     const header = page.locator('header').first();
-    const back = header.getByRole('link', { name: 'Back to canvas' });
     const expectDetachedHeader = async () => {
         await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         await expect(header).toHaveCSS('backdrop-filter', 'none');
         await expect(header).toHaveCSS('box-shadow', 'none');
-        await expect(back).not.toHaveCSS('box-shadow', 'none');
+        // The rail beside it already links to the canvas.
+        await expect(header.getByRole('link', { name: 'Back to canvas' })).toHaveCount(0);
     };
 
     const expectNavigationRail = async (activeLinkName: string) => {
         const nav = page.getByRole('navigation', { name: 'Application' });
         await expect(nav).toBeVisible();
-        await expect(nav.getByRole('link', { name: activeLinkName })).toHaveAttribute(
+        await expect(nav.getByRole('link', { name: activeLinkName, exact: true })).toHaveAttribute(
             'aria-current',
             'page'
         );
@@ -259,13 +258,12 @@ test('floating controls share the Canvas glass and respect reduced transparency'
     };
 
     await page.goto('/flow');
-    const { nav: flowRail, headerY: flowHeaderY } = await expectNavigationRail('Open flow');
+    const { nav: flowRail, headerY: flowHeaderY } = await expectNavigationRail('Flow');
 
     const flowZoom = page.getByRole('group', { name: 'Flow zoom' });
     await flowZoom.getByRole('button', { name: /^Zoom \d+%/ }).click();
     await expectGlassAndSolid(
         flowRail,
-        back,
         header.getByRole('button', { name: 'Add interaction' }),
         header.getByRole('button', { name: 'Undo' }),
         header.getByRole('button', { name: 'Redo' }),
@@ -284,14 +282,13 @@ test('floating controls share the Canvas glass and respect reduced transparency'
 
     await page.goto('/prototype');
     const { nav: prototypeRail, headerY: prototypeHeaderY } =
-        await expectNavigationRail('Open prototype');
+        await expectNavigationRail('Prototype');
     expect(prototypeHeaderY).toBe(flowHeaderY);
 
     const device = page.getByRole('button', { name: 'Device', exact: true });
     await device.press('Enter');
     await expectGlassAndSolid(
         prototypeRail,
-        back,
         header.getByRole('button', { name: 'Prototype settings' }),
         header.getByRole('button', { name: 'Download prototype' }),
         header.getByRole('button', { name: 'Accessibility' }),
@@ -319,7 +316,6 @@ test('floating controls share the Canvas glass and respect reduced transparency'
         expect(headerY).toBe(flowHeaderY);
         await expectGlassAndSolid(
             nav,
-            back,
             header.getByRole('button', { name: 'Undo' }),
             header.getByRole('button', { name: 'Redo' })
         );
