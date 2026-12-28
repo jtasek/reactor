@@ -1,12 +1,14 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Plus, Hash, Type, ToggleLeft, Layers, ChevronLeft } from 'lucide-react';
+import { Plus, ChevronLeft } from 'lucide-react';
 import { useActions, useCurrentDocument, useDocumentHistory, useEffects } from 'src/app/hooks';
 import { useVariables, useVariableUses } from 'src/app/variableHooks';
+import type { Variable } from 'src/app/types';
 import { ordered } from 'src/app/variableModes';
 import { Icon } from '../Icon';
 import { Button } from '../Controls';
 import { Dialog } from '../Dialog';
 import { Packages } from './Packages';
+import { inListOrder, ItemList } from './ItemList';
 import { DimensionEditor } from './Dimensions';
 import { ModePreview } from './ModePreview';
 import { CreateVariable } from './CreateVariable';
@@ -18,7 +20,6 @@ import {
     PageSaveStatus,
     usePageHistoryShortcuts
 } from '../PageBar';
-import { handleOutlineKeys } from '../Explorer/outlineKeys';
 import styles from './styles.css';
 
 /**
@@ -37,7 +38,7 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
     const document = useCurrentDocument();
     const effects = useEffects();
     const { setVariableDimension } = useActions();
-    const variables = useVariables();
+    const variables = inListOrder(useVariables());
     const uses = useVariableUses();
     const dimensions = ordered(document.dimensions);
     const [view, setView] = useState<View>({ section: 'variables' });
@@ -63,6 +64,9 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
     const variable = view.section === 'variables' && selected ? byId[selected.id] : undefined;
     const dimension =
         view.section === 'dimensions' && selected ? document.dimensions[selected.id] : undefined;
+    /** What the variable is while no mode changes it: its value, or the variable it follows. */
+    const defaultText = ({ alias, values }: Variable) =>
+        alias === undefined ? String(values.default) : `→ ${byId[alias]?.name ?? 'missing'}`;
     const title = view.section === 'variables' ? 'variable' : 'dimension';
     const count = query.trim() ? `${matches.length} of ${items.length}` : `${items.length}`;
 
@@ -399,77 +403,26 @@ function VariablePanel({ fullPage = false }: { fullPage?: boolean }) {
                             <span>{view.section === 'variables' ? 'Variables' : 'Dimensions'}</span>
                             <span className={styles.listCount}>{count}</span>
                         </div>
-                        <ul
-                            className={styles.itemList}
-                            role="tree"
-                            aria-label={view.section === 'variables' ? 'Variables' : 'Dimensions'}
-                            onKeyDown={handleOutlineKeys}
-                        >
-                            {matches.map((item) => {
-                                const entry = byId[item.id];
-                                const split = item.name.lastIndexOf('/');
-                                const color =
-                                    view.section === 'variables' && entry?.type === 'color'
-                                        ? entry.values.default
-                                        : undefined;
-                                const symbol =
-                                    view.section === 'dimensions'
-                                        ? Layers
-                                        : entry?.type === 'number'
-                                          ? Hash
-                                          : entry?.type === 'boolean'
-                                            ? ToggleLeft
-                                            : Type;
-                                const isCurrent = !view.creating && selected?.id === item.id;
-
-                                return (
-                                    <li
-                                        key={item.id}
-                                        role="treeitem"
-                                        aria-label={item.name}
-                                        aria-selected={isCurrent}
-                                    >
-                                        <button
-                                            type="button"
-                                            className={styles.item}
-                                            data-explorer-row=""
-                                            aria-label={`Edit ${title} ${item.name}`}
-                                            aria-pressed={isCurrent}
-                                            onClick={() =>
-                                                navigate({
-                                                    section: view.section,
-                                                    id: item.id,
-                                                    returnId: view.returnId
-                                                })
-                                            }
-                                        >
-                                            {color ? (
-                                                <span
-                                                    className={styles.swatch}
-                                                    style={{ backgroundColor: color }}
-                                                />
-                                            ) : (
-                                                <Icon icon={{ component: symbol, size: 16 }} />
-                                            )}
-                                            <span>
-                                                {item.name.slice(split + 1)}
-                                                <small>
-                                                    {view.section === 'dimensions'
-                                                        ? ordered(
-                                                              document.dimensions[item.id].modes
-                                                          )
-                                                              .map((mode) => mode.name)
-                                                              .join(' · ')
-                                                        : split < 0
-                                                          ? entry.type
-                                                          : item.name.slice(0, split)}
-                                                </small>
-                                            </span>
-                                        </button>
-                                    </li>
-                                );
-                            })}
-                        </ul>
+                        <ItemList
+                            label={view.section === 'variables' ? 'Variables' : 'Dimensions'}
+                            title={title}
+                            items={matches.map(({ id, name }) => ({
+                                id,
+                                name,
+                                variable: view.section === 'variables' ? byId[id] : undefined,
+                                note:
+                                    view.section === 'variables'
+                                        ? defaultText(byId[id])
+                                        : ordered(document.dimensions[id].modes)
+                                              .map((mode) => mode.name)
+                                              .join(' · ')
+                            }))}
+                            selectedId={view.creating ? undefined : selected?.id}
+                            searching={query.trim() !== ''}
+                            onSelect={(id) =>
+                                navigate({ section: view.section, id, returnId: view.returnId })
+                            }
+                        />
                         {items.length > 0 && matches.length === 0 && (
                             <p className={styles.resolution}>No matching {view.section}.</p>
                         )}
