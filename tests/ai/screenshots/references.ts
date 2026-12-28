@@ -21,13 +21,18 @@ interface ExpectedControl {
     placeholder?: string;
 }
 
+/** Each starter's views when the baseline was measured; later pages are left out. */
+const BASELINE_VIEWS = 3;
+
 export function screenshotReferences() {
     // Keep the established 30-case baseline independent of newly added examples.
     const templates = ['list-detail', 'forms', 'sign-in', 'settings'] as const;
     const originals = templates.flatMap((id) => {
         let sequence = 0;
         const template = buildStarterTemplate(id, () => `${id}-${++sequence}`);
-        const views = Object.values(template.frames).filter((frame) => frame.kind === 'view');
+        const views = Object.values(template.frames)
+            .filter((frame) => frame.kind === 'view')
+            .slice(0, BASELINE_VIEWS);
 
         return views.map((view, index) => ({ template, view, name: `${id}-${index + 1}` }));
     });
@@ -41,6 +46,8 @@ export function screenshotReferences() {
         const palette = variant === 'palette' ? ALTERNATE : PALETTE;
         const shapes = structuredClone(template.shapes);
         Object.values(shapes).forEach((shape) => {
+            // The starter's own variables give way to the palette's.
+            delete shape.bindings;
             COLOR_FIELDS.forEach((field) => {
                 const key = Object.entries(PALETTE).find(
                     ([, color]) => Reflect.get(shape, field) === color
