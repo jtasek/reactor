@@ -31,7 +31,7 @@ export function selectionOperations(
     const values = binding ? {} : readParameters(` ${input.trim().replace(/^move\s+/i, '')}`);
     const allowed = moving
         ? ['x', 'y']
-        : ['width', 'height', 'radius', 'fill', 'stroke', 'value', 'fontSize'];
+        : ['width', 'height', 'radius', 'fill', 'stroke', 'value', 'fontSize', 'name'];
     const entries = Object.entries(values).map(([key, text]) => {
         if (!allowed.includes(key)) {
             throw new Error(`Unknown parameter ${key}. Available: ${allowed.join(', ')}.`);
@@ -44,9 +44,9 @@ export function selectionOperations(
 
             return [key, text] as const;
         }
-        if (key === 'value') {
+        if (key === 'value' || key === 'name') {
             if (!text.trim()) {
-                throw new Error('Text must not be blank.');
+                throw new Error(`${key === 'name' ? 'Name' : 'Text'} must not be blank.`);
             }
 
             return [key, text] as const;

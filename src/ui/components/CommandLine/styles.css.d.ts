@@ -6,6 +6,7 @@ declare namespace StylesCssNamespace {
     editPreview: string;
     fields: string;
     footer: string;
+    group: string;
     heading: string;
     message: string;
     primary: string;
