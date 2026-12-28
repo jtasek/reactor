@@ -1,15 +1,7 @@
 import React, { type CSSProperties, type FC } from 'react';
-import { canvasExtent } from 'src/app/canvasExtent';
 import { MAX_SCALE, MIN_SCALE } from 'src/app/camera';
-import {
-    useActions,
-    useCameraScale,
-    useControls,
-    useCurrentDocument,
-    useEffects,
-    useGestureInProgress
-} from 'src/app/hooks';
-import { fitCanvas } from '../PanelLayout/fitCanvas';
+import { useActions, useCameraScale, useControls, useGestureInProgress } from 'src/app/hooks';
+import { ZoomFitCommand } from 'src/commands/zoom';
 import { STATUS_BAR_STYLE } from '../PanelLayout/geometry';
 import { ZoomControl } from '../ZoomControl';
 
@@ -21,31 +13,8 @@ const CANVAS_ZOOM_STYLE = {
 export const ZoomSlider: FC = () => {
     const scale = useCameraScale();
     const editing = useGestureInProgress();
-    const { tools, ui } = useActions();
+    const { tools, ui, runCommand } = useActions();
     const { grid } = useControls();
-    const currentDocument = useCurrentDocument();
-    const { viewSize } = useEffects();
-
-    const fit = () => {
-        const bounds = canvasExtent(currentDocument);
-
-        if (!bounds) {
-            tools.zoomReset();
-
-            return;
-        }
-
-        const space = fitCanvas(viewSize(), bounds);
-
-        if (!space) {
-            return;
-        }
-
-        tools.zoomToAnchor({
-            ...space,
-            anchor: { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
-        });
-    };
 
     return (
         <ZoomControl
@@ -58,7 +27,7 @@ export const ZoomSlider: FC = () => {
             onZoomIn={() => tools.zoomIn()}
             onZoomOut={() => tools.zoomOut()}
             onChange={(nextScale) => tools.zoom({ scale: nextScale })}
-            onFit={fit}
+            onFit={() => runCommand(ZoomFitCommand)}
         >
             {grid.visible && (
                 <label>

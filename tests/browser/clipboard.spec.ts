@@ -59,7 +59,7 @@ test('copies the selected shapes after their text was double-clicked or dragged 
     await page.mouse.click(300, 300);
     await page.keyboard.type('Words');
     await page.keyboard.press('Enter');
-    await page.keyboard.press('s');
+    await page.keyboard.press('v');
     await page.mouse.click(600, 600);
     await page.mouse.dblclick(310, 295);
     await page.mouse.move(250, 250);

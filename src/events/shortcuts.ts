@@ -24,7 +24,11 @@ function matchesBinding(binding: string, press: KeyPress): boolean {
     const letterKey =
         press.altKey && /^[a-z]$/.test(key) && press.code === `Key${key.toUpperCase()}`;
 
-    if (press.key.toLowerCase() !== key && !letterKey) {
+    // Shift changes what a digit's key types, as `!` for 1, so with Shift the key counts.
+    const digitKey =
+        modifiers.includes('shift') && /^[0-9]$/.test(key) && press.code === `Digit${key}`;
+
+    if (press.key.toLowerCase() !== key && !letterKey && !digitKey) {
         return false;
     }
 

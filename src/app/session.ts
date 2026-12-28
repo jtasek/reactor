@@ -26,6 +26,8 @@ export interface EditorSession {
     historyByDocument: Record<string, UndoHistory>;
     /** What the canvas tells of now, until it is taken back, closed or gone after a while. */
     notice: Notice | null;
+    /** Whether the list of keyboard shortcuts is open. */
+    shortcutsShown: boolean;
 }
 
 export function createSession(overrides: Partial<EditorSession> = {}): EditorSession {
@@ -39,6 +41,7 @@ export function createSession(overrides: Partial<EditorSession> = {}): EditorSes
         selectedGuideIds: {},
         historyByDocument: {},
         notice: null,
+        shortcutsShown: false,
         ...overrides
     };
 }
