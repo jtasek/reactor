@@ -31,8 +31,12 @@ test('starts from a template, plays it and is asked to sign in to share', async 
     ).toHaveAttribute('href', '/login?returnTo=/');
 
     await page.goto('/prototype');
-    await page.getByRole('button', { name: 'Sign in to share' }).click();
-    await expect(page).toHaveURL(/\/login\?returnTo=%2F$|\/login\?returnTo=\/$/);
+    const share = page.getByRole('button', { name: 'Sign in to share' });
+    // The main action, white on blue.
+    await expect(share).toHaveCSS('background-color', 'rgb(26, 93, 219)');
+    await expect(share).toHaveCSS('color', 'rgb(255, 255, 255)');
+    await share.click();
+    await expect(page).toHaveURL(/\/login\?returnTo=\/prototype$/);
     const documentId = await page.evaluate(
         () => JSON.parse(localStorage.getItem('reactor:open-after-sign-in') ?? '{}').documentId
     );

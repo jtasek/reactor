@@ -2,8 +2,11 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { useActions, useAppState } from 'src/app/hooks';
 import { markStarted, takeOpenAfterSignIn, useStarted } from 'src/app/firstRun';
 
-/** A document whose sharing asked to sign in opens again once it has moved into the account. */
-export function useOpenAfterSignIn() {
+/**
+ * A document whose sharing asked to sign in opens again once it has moved into the
+ * account; `onReopened` then runs with its id.
+ */
+export function useOpenAfterSignIn(onReopened?: (documentId: string) => void) {
     const { openDocument } = useActions();
     const { documentId, signedIn, documentsIds } = useAppState((state) => ({
         documentId: state.currentDocumentId,
@@ -21,7 +24,11 @@ export function useOpenAfterSignIn() {
         if (reopened && reopened !== documentId) {
             openDocument(reopened);
         }
-    }, [signedIn, documentsIds, documentId, openDocument]);
+
+        if (reopened) {
+            onReopened?.(reopened);
+        }
+    }, [signedIn, documentsIds, documentId, openDocument, onReopened]);
 }
 
 const StartPanel = lazy(() => import(/* webpackChunkName: "starter-templates" */ './StartPanel'));

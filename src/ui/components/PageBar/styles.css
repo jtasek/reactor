@@ -77,7 +77,12 @@
     box-shadow: var(--shadow-sm);
 }
 .bar[data-glass]
-    :is(.back, .action, .history button, .actions > button:where(:not([aria-pressed='true']))) {
+    :is(
+        .back,
+        .action,
+        .history button,
+        .actions > button:where(:not(.primary, [aria-pressed='true']))
+    ) {
     background: var(--glass-background);
     backdrop-filter: var(--glass-filter);
 }
@@ -86,7 +91,7 @@
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 1px;
 }
-.bar[data-glass] .actions > button:enabled:hover:where(:not([aria-pressed='true'])),
+.bar[data-glass] .actions > button:enabled:hover:where(:not(.primary, [aria-pressed='true'])),
 .bar :is(.back, .action):hover:not(:disabled),
 .bar .history button:hover:not(:disabled) {
     background: var(--menu-hover);

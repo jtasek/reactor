@@ -78,10 +78,13 @@ function ShareSummary({ session, title }: { session: PreviewSession; title: stri
 
 export function SharePrototype({
     session,
-    inspection
+    inspection,
+    sharing
 }: {
     session: PreviewSession;
     inspection: PreviewInspection;
+    /** Whether signing in to share led back here, so the dialog opens. */
+    sharing: boolean;
 }) {
     const { document, allowed, member, account, busy } = useAppState((state) => ({
         document: state.currentDocument,
@@ -104,6 +107,12 @@ export function SharePrototype({
     const [loaded, setLoaded] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const operation = useRef<AbortController | null>(null);
+
+    useEffect(() => {
+        if (sharing) {
+            setOpened(true);
+        }
+    }, [sharing]);
 
     useEffect(() => {
         if (!opened || !allowed) {
@@ -200,13 +209,12 @@ export function SharePrototype({
         return (
             <button
                 type="button"
-                className={pageBarStyles.action}
-                data-share=""
+                className={pageBarStyles.primary}
                 aria-label="Sign in to share"
                 title="Sign in to share"
                 onClick={() => {
                     openAfterSignIn(document.id);
-                    navigate(loginFrom('designer'));
+                    navigate(loginFrom('prototype'));
                 }}
             >
                 <Icon icon={{ component: Share, size: 18 }} />
@@ -243,13 +251,13 @@ export function SharePrototype({
     return (
         <>
             <button
-                className={styles.roundButton}
-                data-share=""
+                className={pageBarStyles.primary}
                 aria-label="Share prototype"
                 title="Share prototype"
                 onClick={() => setOpened(true)}
             >
                 <Icon icon={{ component: Share, size: 18 }} />
+                <span>Share</span>
             </button>
             <Dialog title="Share prototype" visible={opened} wide onClose={close} actions={actions}>
                 <div className={styles.sharing}>
