@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { recordDetailFixture } from '../support/dataList';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { expandExplorer, openEditor } from './support/editor';
-import { showDataTab } from './support/dataView';
+import { showDataTab, openData } from './support/dataView';
 
 test.use({ locale: 'en-US' });
 
@@ -44,7 +44,7 @@ function savedDates() {
 
 test('shows a value that is not a date, and drops an unfinished one', async ({ page }) => {
     await page.addInitScript((saved) => localStorage.setItem('reactor', saved), savedDates());
-    await openEditor(page, ['Data']);
+    await openData(page);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     await showDataTab(panel, 'Records');
     const ada = panel.getByLabel('Due, record 1', { exact: true });

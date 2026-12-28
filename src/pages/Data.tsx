@@ -93,7 +93,7 @@ function DataWorkspace() {
                 />
             </PageBar>
             <div className={styles.board}>
-                <DataView page viewMode={viewMode} onViewModeChange={setViewMode} />
+                <DataView viewMode={viewMode} onViewModeChange={setViewMode} />
             </div>
             <PageSaveStatus />
         </main>

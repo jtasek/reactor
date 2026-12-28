@@ -4,7 +4,6 @@ import {
     ChevronDown,
     ChevronRight,
     LayoutGrid,
-    Minus,
     Pencil,
     Plus,
     Table2,
@@ -319,36 +318,25 @@ function DeleteConfirmation({
     );
 }
 
-/** `page` lays the editor out for the Data page: a floating entity list, zoom in the corner. */
+/** The Data page's editor: a floating entity list, the map with its zoom, and the records. */
 export default function DataView({
-    page = false,
-    viewMode = 'split',
-    onViewModeChange
-}: {
-    page?: boolean;
-    viewMode?: DataViewMode;
-    onViewModeChange?: (mode: DataViewMode) => void;
-}) {
-    const documentId = useAppState((state) => state.currentDocumentId);
-
-    return (
-        <DataEditor
-            key={documentId}
-            page={page}
-            viewMode={viewMode}
-            onViewModeChange={onViewModeChange}
-        />
-    );
-}
-
-function DataEditor({
-    page,
     viewMode,
     onViewModeChange
 }: {
-    page: boolean;
     viewMode: DataViewMode;
-    onViewModeChange?: (mode: DataViewMode) => void;
+    onViewModeChange: (mode: DataViewMode) => void;
+}) {
+    const documentId = useAppState((state) => state.currentDocumentId);
+
+    return <DataEditor key={documentId} viewMode={viewMode} onViewModeChange={onViewModeChange} />;
+}
+
+function DataEditor({
+    viewMode,
+    onViewModeChange
+}: {
+    viewMode: DataViewMode;
+    onViewModeChange: (mode: DataViewMode) => void;
 }) {
     const [selectedId, setSelectedId] = useState('');
     const [deletion, setDeletion] = useState<DataEdit>();
@@ -356,7 +344,6 @@ function DataEditor({
 
     return (
         <DataEditorContent
-            page={page}
             viewMode={viewMode}
             onViewModeChange={onViewModeChange}
             data={data}
@@ -502,7 +489,6 @@ function useDataEditorSnapshot(selectedId: string, deletion: DataEdit | undefine
 type DataEditorSnapshot = ReturnType<typeof useDataEditorSnapshot>;
 
 function DataEditorContent({
-    page,
     viewMode,
     onViewModeChange,
     data,
@@ -511,9 +497,8 @@ function DataEditorContent({
     deletion,
     setDeletion
 }: {
-    page: boolean;
     viewMode: DataViewMode;
-    onViewModeChange?: (mode: DataViewMode) => void;
+    onViewModeChange: (mode: DataViewMode) => void;
     data: DataEditorSnapshot;
     selectedId: string;
     setSelectedId: (id: string) => void;
@@ -521,13 +506,12 @@ function DataEditorContent({
     setDeletion: (deletion: DataEdit | undefined) => void;
 }) {
     const actions = useActions();
-    const activeMode: DataViewMode = page ? viewMode : 'split';
     const [drawerHeight, setDrawerHeight] = useState(0);
     const drawer = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         const element = drawer.current;
-        if (!page || !element) {
+        if (!element) {
             return;
         }
 
@@ -536,7 +520,7 @@ function DataEditorContent({
         observer.observe(element);
 
         return () => observer.disconnect();
-    }, [page]);
+    }, []);
 
     const [fieldName, setFieldName] = useState('');
     const [type, setType] = useState<DataType>('text');
@@ -615,7 +599,7 @@ function DataEditorContent({
         requestAnimationFrame(focusEntityName);
     };
     const closeDrawer = () => {
-        onViewModeChange?.('map');
+        onViewModeChange('map');
         const target =
             panel.current?.querySelector<HTMLElement>('nav [aria-current]') ??
             panel.current?.querySelector<HTMLElement>(
@@ -624,8 +608,8 @@ function DataEditorContent({
         target?.focus();
     };
     const choose = (id: string, open = true) => {
-        if (open && activeMode === 'map') {
-            onViewModeChange?.('split');
+        if (open && viewMode === 'map') {
+            onViewModeChange('split');
         }
         if (id !== entityId) {
             setSelectedField(undefined);
@@ -673,17 +657,12 @@ function DataEditorContent({
         }
     };
     const placed = data.model.some((entity) => entity.position);
-    const references = data.model.reduce(
-        (count, entity) =>
-            count + entity.fields.filter((field) => field.type === 'reference').length,
-        0
-    );
     const tabCounts: Record<Tab, number> = {
         records: data.records.length,
         fields: data.fields.length,
         rules: data.rules.length
     };
-    // The field that names records leads the table, the rest follow by name.
+    // The field that names records leads the table, the rest follow in the order they were added.
     const columns = [
         ...data.fields.filter((field) => field.id === data.label),
         ...data.fields.filter((field) => field.id !== data.label)
@@ -1088,12 +1067,7 @@ function DataEditorContent({
 
     return (
         <>
-            <section
-                ref={panel}
-                className={styles.dataView}
-                data-page={page || undefined}
-                aria-label="Data"
-            >
+            <section ref={panel} className={styles.dataView} aria-label="Data">
                 <nav className={styles.tree} aria-label="Entities" data-explorer-outline="">
                     {data.entities.length > 0 && (
                         <input
@@ -1265,8 +1239,8 @@ function DataEditorContent({
                                             className={styles.treeItem}
                                             data-explorer-row=""
                                             onClick={() => {
-                                                if (activeMode === 'map') {
-                                                    onViewModeChange?.('split');
+                                                if (viewMode === 'map') {
+                                                    onViewModeChange('split');
                                                 }
                                                 setTab('rules');
                                             }}
@@ -1283,58 +1257,8 @@ function DataEditorContent({
                 <div
                     className={styles.workArea}
                     data-empty={data.entities.length === 0 || undefined}
-                    data-mode={page && data.entities.length > 0 ? activeMode : undefined}
+                    data-mode={data.entities.length > 0 ? viewMode : undefined}
                 >
-                    {!page && data.entities.length > 0 && (
-                        <div className={styles.commandBar}>
-                            <b>Data model</b>
-                            <span className={styles.muted}>
-                                {formatDataSummary(data.entities.length, references)}
-                            </span>
-                            {
-                                <span className={styles.zoom} role="group" aria-label="Map zoom">
-                                    <button
-                                        type="button"
-                                        aria-label="Zoom out"
-                                        disabled={scale <= MIN_ZOOM}
-                                        onClick={() => zoom(scale - ZOOM_STEP)}
-                                    >
-                                        <Minus aria-hidden size={14} />
-                                    </button>
-                                    <button
-                                        type="button"
-                                        aria-label="Actual size"
-                                        title="Actual size"
-                                        onClick={() => zoom(1)}
-                                    >
-                                        {Math.round(scale * 100)}%
-                                    </button>
-                                    <button
-                                        type="button"
-                                        aria-label="Zoom in"
-                                        disabled={scale >= MAX_ZOOM}
-                                        onClick={() => zoom(scale + ZOOM_STEP)}
-                                    >
-                                        <Plus aria-hidden size={14} />
-                                    </button>
-                                    <button type="button" onClick={fit}>
-                                        Fit
-                                    </button>
-                                </span>
-                            }
-                            {placed && (
-                                <button
-                                    type="button"
-                                    className={styles.plain}
-                                    disabled={data.disabled}
-                                    title="Let the map place every entity again"
-                                    onClick={() => edit({ kind: 'arrangeEntities' })}
-                                >
-                                    Auto layout
-                                </button>
-                            )}
-                        </div>
-                    )}
                     {data.entities.length > 0 && (
                         <DataMap
                             ref={map}
@@ -1455,7 +1379,7 @@ function DataEditorContent({
                                             </button>
                                         ))}
                                     </div>
-                                    {page && activeMode === 'split' && (
+                                    {viewMode === 'split' && (
                                         <CloseButton
                                             label={`Close ${data.entity.name}`}
                                             className={styles.closeDrawer}
@@ -1500,7 +1424,7 @@ function DataEditorContent({
                     </div>
                 </div>
             </section>
-            {page && data.entities.length > 0 && activeMode !== 'table' && (
+            {data.entities.length > 0 && viewMode !== 'table' && (
                 <div
                     className={styles.mapZoom}
                     style={

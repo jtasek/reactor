@@ -9,7 +9,6 @@ declare namespace StylesCssNamespace {
     checkbox: string;
     closeDrawer: string;
     columnName: string;
-    commandBar: string;
     condition: string;
     conditions: string;
     confirmation: string;
@@ -67,7 +66,6 @@ declare namespace StylesCssNamespace {
     visuallyHidden: string;
     wide: string;
     workArea: string;
-    zoom: string;
   }
 }
 

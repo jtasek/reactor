@@ -350,24 +350,6 @@
     box-shadow: none;
 }
 
-.commandBar {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    justify-self: start;
-    margin: 10px 12px 0;
-    padding: 5px 14px;
-    border-radius: var(--radius-full);
-    background: var(--glass-background);
-    backdrop-filter: var(--glass-filter);
-    box-shadow: var(--shadow-lg);
-    font-size: var(--font-size-callout);
-}
-
-.commandBar b {
-    font-weight: var(--font-weight-semibold);
-}
-
 .map {
     min-width: 0;
     min-height: 0;
@@ -396,27 +378,6 @@
 .dataView .cardHeader {
     cursor: grab;
     touch-action: none;
-}
-
-.zoom {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px;
-    border-radius: var(--radius-full);
-    background: var(--field-background);
-}
-
-.dataView .zoom button {
-    min-width: 26px;
-    min-height: 22px;
-    padding: 0 8px;
-    background: transparent;
-    font-size: var(--font-size-caption);
-    font-variant-numeric: tabular-nums;
-}
-
-.dataView .zoom button:hover:not(:disabled) {
-    background: var(--surface);
 }
 
 .links {
@@ -1064,12 +1025,12 @@
 }
 
 /* The Data page: the entity list floats over the map like the canvas Explorer. */
-.dataView[data-page] {
+.dataView {
     padding-left: var(--application-bar-space);
     background: none;
 }
 
-.dataView[data-page] .tree {
+.dataView .tree {
     align-self: start;
     max-height: calc(100% - 2 * var(--panel-gap));
     margin: var(--panel-gap) 0;
@@ -1080,20 +1041,20 @@
     box-shadow: var(--shadow-sm);
 }
 
-.dataView[data-page] .workArea {
+.dataView .workArea {
     grid-template-rows: minmax(150px, 2fr) minmax(240px, 3fr);
     background: none;
 }
 
-.dataView[data-page] .workArea:is([data-empty], [data-mode='map'], [data-mode='table']) {
+.dataView .workArea:is([data-empty], [data-mode='map'], [data-mode='table']) {
     grid-template-rows: minmax(0, 1fr);
 }
 
-.dataView[data-page] .drawer {
+.dataView .drawer {
     margin-left: var(--panel-gap);
 }
 
-.dataView[data-page] .workArea[data-mode='table'] .drawer {
+.dataView .workArea[data-mode='table'] .drawer {
     margin-top: var(--panel-gap);
 }
 
@@ -1176,7 +1137,6 @@
     }
 
     .map,
-    .commandBar,
     .mapZoom,
     .dataView .closeDrawer {
         display: none;
@@ -1186,20 +1146,20 @@
         display: flex;
     }
 
-    .dataView[data-page] .workArea[data-mode='table'] .drawer {
+    .dataView .workArea[data-mode='table'] .drawer {
         margin-top: 0;
     }
 
-    .dataView[data-page] .tree {
+    .dataView .tree {
         max-height: 220px;
         margin: var(--panel-gap) var(--panel-gap) var(--panel-gap) 0;
     }
 
-    .dataView[data-page] .workArea {
+    .dataView .workArea {
         grid-template-rows: minmax(0, 1fr);
     }
 
-    .dataView[data-page] .drawer {
+    .dataView .drawer {
         margin-left: 0;
     }
 
@@ -1213,11 +1173,11 @@
 }
 
 @media (max-width: 600px) {
-    .dataView[data-page] {
+    .dataView {
         padding-left: 0;
     }
 
-    .dataView[data-page] .tree {
+    .dataView .tree {
         margin-left: var(--panel-gap);
     }
 }

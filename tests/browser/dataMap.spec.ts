@@ -1,11 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { openEditor } from './support/editor';
-import { addDataEntity } from './support/dataView';
+import { addDataEntity, openData, expectSaved } from './support/dataView';
 
 test('drags an entity on the data map, keeps its place after reload, zooms and lays out again', async ({
     page
 }) => {
-    await openEditor(page, ['Data']);
+    await openData(page);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     for (const name of ['Companies', 'Customers']) {
         await addDataEntity(panel, name);
@@ -24,7 +23,8 @@ test('drags an entity on the data map, keeps its place after reload, zooms and l
         .poll(() => card.evaluate((element) => (element as HTMLElement).style.left))
         .not.toBe(before);
     const moved = await card.evaluate((element) => (element as HTMLElement).style.left);
-    await expect(panel.getByRole('button', { name: 'Auto layout', exact: true })).toBeVisible();
+    const autoLayout = page.getByRole('button', { name: 'Auto layout', exact: true });
+    await expect(autoLayout).toBeEnabled();
 
     await header.focus();
     await page.keyboard.press('Alt+ArrowRight');
@@ -32,22 +32,22 @@ test('drags an entity on the data map, keeps its place after reload, zooms and l
         .poll(() => card.evaluate((element) => parseFloat((element as HTMLElement).style.left)))
         .toBe(parseFloat(moved) + 16);
 
-    await expect(page.locator('#status-save')).toHaveText('Saved');
+    await expectSaved(page);
     await page.reload();
-    await openEditor(page, ['Data']);
+    await openData(page);
     await expect
         .poll(() => card.evaluate((element) => parseFloat((element as HTMLElement).style.left)))
         .toBe(parseFloat(moved) + 16);
 
-    const zoom = panel.getByRole('group', { name: 'Map zoom' });
+    const zoom = page.getByRole('group', { name: 'Map zoom' });
     await zoom.getByRole('button', { name: 'Zoom out', exact: true }).click();
-    await expect(zoom.getByRole('button', { name: 'Actual size' })).toHaveText('90%');
-    await zoom.getByRole('button', { name: 'Actual size' }).click();
-    await expect(zoom.getByRole('button', { name: 'Actual size' })).toHaveText('100%');
+    await zoom.getByRole('button', { name: 'Zoom 90%', exact: true }).click();
+    await zoom.getByRole('button', { name: '100%', exact: true }).click();
+    await expect(zoom.getByRole('button', { name: 'Zoom 100%', exact: true })).toBeVisible();
 
-    await panel.getByRole('button', { name: 'Auto layout', exact: true }).click();
+    await autoLayout.click();
     await expect
         .poll(() => card.evaluate((element) => (element as HTMLElement).style.left))
         .toBe(before);
-    await expect(panel.getByRole('button', { name: 'Auto layout', exact: true })).toHaveCount(0);
+    await expect(autoLayout).toBeDisabled();
 });

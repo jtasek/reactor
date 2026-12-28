@@ -26,11 +26,6 @@ export const state: UI = {
         name: 'Panels',
         visible: false
     },
-    dataView: {
-        id: 'dataView',
-        name: 'Data',
-        visible: false
-    },
     documentInfo: {
         id: 'documentInfo',
         name: 'Document Info',
