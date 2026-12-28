@@ -102,7 +102,7 @@ test('object symbols identify selections, with canvas name labels only for compo
             continue;
         }
 
-        await expect(badge.locator(`svg[data-object-type="${type}"]`)).toHaveCount(1);
+        await expect(badge).toHaveAttribute('data-object-type', type);
         await expect(badge).toContainText(name);
     }
 
