@@ -182,7 +182,28 @@ test('navigates the Variables sidebar with arrow keys like the Explorer', async 
     await expect(last).toBeFocused();
     await expect(last).toHaveAttribute('aria-pressed', 'true');
 
-    await page.keyboard.press('Home');
+    // The group's row comes first; Left closes it, Right opens it and goes in.
+    await workspace.getByLabel('Search variables').fill('');
+    await last.focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(workspace.getByRole('button', { name: /^palette, / })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(first).toHaveCount(0);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
     await expect(first).toBeFocused();
     await expect(first).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('shows on the canvas what uses a variable', async ({ page }) => {
+    await seed(page);
+    await page.goto('/variables');
+    const workspace = page.getByRole('region', { name: 'Variables', exact: true });
+    const show = workspace.getByRole('button', { name: 'Show on canvas', exact: true });
+
+    await expect(show).toBeVisible();
+    await show.click();
+    await expect(page.locator('svg#surface')).toBeVisible();
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('[data-panel="inspector"]')).not.toContainText('No shapes selected');
 });

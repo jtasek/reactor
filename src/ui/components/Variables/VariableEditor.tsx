@@ -2,9 +2,9 @@ import { ordered } from 'src/app/variableModes';
 import React, { FC, useState } from 'react';
 import { ActionsMenu } from './ActionsMenu';
 import type { Variable } from 'src/app/types';
-import { useActions, useVariableContext, useCurrentDocument } from 'src/app/hooks';
+import { useActions, useVariableContext, useCurrentDocument, useEffects } from 'src/app/hooks';
 import { resolveVariable, variableProblems } from 'src/app/variableResolver';
-import { variableChain } from 'src/app/editorVariables';
+import { shapesUsingVariable, variableChain } from 'src/app/editorVariables';
 import styles from './styles.css';
 import { DraftField, ValueField } from './Fields';
 import { TYPES } from './CreateVariable';
@@ -17,7 +17,9 @@ export const VariableEditor: FC<{
     onManageDimension: (id?: string) => void;
     onDeleted: () => void;
 }> = ({ variable, variables, uses, onManageDimension, onDeleted }) => {
-    const { deleteVariable, renameVariable, setVariableModeValue } = useActions();
+    const { deleteVariable, renameVariable, setVariableModeValue, selectVariableUses } =
+        useActions();
+    const effects = useEffects();
     const context = useVariableContext();
     const document = useCurrentDocument();
     const dimension =
@@ -89,6 +91,21 @@ export const VariableEditor: FC<{
                 <span>
                     {uses === 0 ? 'Not used yet' : `${uses} ${uses === 1 ? 'use' : 'uses'}`}
                 </span>
+                {uses > 0 && shapesUsingVariable(document, variable.id).length > 0 && (
+                    <>
+                        <span aria-hidden="true">·</span>
+                        <button
+                            type="button"
+                            className={styles.link}
+                            onClick={() => {
+                                selectVariableUses(variable.id);
+                                effects.navigate('/');
+                            }}
+                        >
+                            Show on canvas
+                        </button>
+                    </>
+                )}
             </div>
             <VariableBindings
                 variable={variable}

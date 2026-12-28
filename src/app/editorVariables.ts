@@ -1,7 +1,13 @@
 // What only the editor page shows of variables, so it loads with the page rather
 // than with the store, which every page needs as it opens.
 import type { Document, Shape, Variable } from './types';
-import { accepts, bindableProperty, bindingHolds } from './variables';
+import {
+    accepts,
+    bindableProperty,
+    bindingHolds,
+    templateVariablesIds,
+    variableDependencies
+} from './variables';
 import { resolveText, resolveVariable } from './variableResolver';
 
 /**
@@ -51,4 +57,51 @@ export function variableChain(
         current = variables[current.alias];
     }
     return names.join(' → ');
+}
+
+/**
+ * The shapes on the canvas a change to the variable shows in: those that follow it, also
+ * through other variables, and the instances of components that hold such shapes.
+ */
+export function shapesUsingVariable(document: Document, variableId: string): string[] {
+    const { shapes, variables, components } = document;
+    const following = new Set(
+        Object.values(variables)
+            .filter(
+                (item) =>
+                    item.id === variableId || variableDependencies(item, variables).has(variableId)
+            )
+            .map((item) => item.id)
+    );
+    const using = new Set(
+        Object.values(shapes)
+            .filter(
+                (shape) =>
+                    Object.values(shape.bindings ?? {}).some((id) => following.has(id)) ||
+                    (shape.type === 'text' &&
+                        shape.template !== undefined &&
+                        [...templateVariablesIds(shape.template, variables)].some((id) =>
+                            following.has(id)
+                        ))
+            )
+            .map((shape) => shape.id)
+    );
+    const sources = Object.values(components).filter((component) => component.sourceOnly);
+    const instances = Object.values(shapes).filter((shape) => shape.type === 'instance');
+
+    // An instance in another component's source makes that component one more user.
+    for (let size = -1; size !== using.size; ) {
+        size = using.size;
+        const changed = new Set(
+            sources
+                .filter((component) => component.shapesIds.some((id) => using.has(id)))
+                .map((component) => component.id)
+        );
+        instances
+            .filter((shape) => changed.has(shape.variantId ?? shape.componentId))
+            .forEach((shape) => using.add(shape.id));
+    }
+    sources.forEach((component) => component.shapesIds.forEach((id) => using.delete(id)));
+
+    return [...using];
 }
