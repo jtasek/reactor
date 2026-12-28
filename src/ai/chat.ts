@@ -177,18 +177,19 @@ export class Chat {
         }
     };
 
-    /** Applies the latest proposal; whether it applied. */
-    accept = (apply: (proposal: Proposal) => BatchResult) => {
+    /** Applies the `chosen` changes of the latest proposal; whether they applied. */
+    accept = (apply: (proposal: Proposal) => BatchResult, chosen?: ProposedOperation[]) => {
         const last = this.state.turns.at(-1);
 
         if (last?.status !== 'proposed' || !last.proposal) {
             return false;
         }
-        const result = apply(last.proposal);
+        const operations = chosen ?? last.operations;
+        const result = apply({ ...last.proposal, operations });
 
         this.update(last.id, (turn) =>
             result.applied
-                ? { ...turn, status: 'accepted', proposal: undefined }
+                ? { ...turn, status: 'accepted', operations, proposal: undefined }
                 : { ...turn, status: 'failed', problem: result.problem, proposal: undefined }
         );
         if (!result.applied && !this.state.draft.trim()) {
