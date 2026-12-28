@@ -1,5 +1,8 @@
 import type { Machine } from './flowMachine';
-import type { Point, Side } from './types';
+import type { Point } from './types';
+
+/** Links leave and arrive at a card's sides, clear of the name under its picture. */
+type Side = 'left' | 'right';
 
 /** Fixed screen-card measures shared with `Flow.css`. */
 export const FLOW = {
@@ -269,54 +272,32 @@ function facing(source: FlowCard, target: FlowCard): [Side, Side] {
     if (source.x >= target.x + target.width) {
         return ['left', 'right'];
     }
-    if (target.y >= source.y + source.height) {
-        return ['bottom', 'top'];
-    }
-    if (source.y >= target.y + target.height) {
-        return ['top', 'bottom'];
+    // One above the other: go round the side.
+    if (target.y >= source.y + source.height || source.y >= target.y + target.height) {
+        return ['right', 'right'];
     }
 
     return target.x > source.x ? ['right', 'left'] : ['left', 'right'];
 }
 
-function port(card: FlowCard, side: Side, at: Point): Point {
-    const inset = FLOW.portInset;
-    if (side === 'left' || side === 'right') {
-        return {
-            x: side === 'left' ? card.x : card.x + card.width,
-            y: clamp(at.y, card.y + inset, card.y + FLOW.thumbHeight - inset)
-        };
-    }
-
+function port(card: FlowCard, side: Side, y: number): Point {
     return {
-        x: clamp(at.x, card.x + inset, card.x + card.width - inset),
-        y: side === 'top' ? card.y : card.y + card.height
+        x: side === 'left' ? card.x : card.x + card.width,
+        y: clamp(y, card.y + FLOW.portInset, card.y + FLOW.thumbHeight - FLOW.portInset)
     };
 }
 
-function lead(point: Point, side: Side) {
-    const offset = FLOW.portLead;
-    const steps: Record<Side, Point> = {
-        left: { x: -offset, y: 0 },
-        right: { x: offset, y: 0 },
-        top: { x: 0, y: -offset },
-        bottom: { x: 0, y: offset }
-    };
-
-    return { x: point.x + steps[side].x, y: point.y + steps[side].y };
-}
+const lead = (point: Point, side: Side) => ({
+    x: point.x + (side === 'left' ? -FLOW.portLead : FLOW.portLead),
+    y: point.y
+});
 
 /** Prefer the nearby gap. Only an obstructed link needs a lane around other cards. */
 function between(start: Point, end: Point, from: Side, to: Side, cards: readonly FlowCard[]) {
-    const horizontal = from === 'left' || from === 'right';
-    const mid = horizontal ? (start.x + end.x) / 2 : (start.y + end.y) / 2;
-    const direct = horizontal
-        ? [start, { x: mid, y: start.y }, { x: mid, y: end.y }, end]
-        : [start, { x: start.x, y: mid }, { x: end.x, y: mid }, end];
+    const mid = from === to ? Math.max(start.x, end.x) + FLOW.portLead * 2 : (start.x + end.x) / 2;
+    const direct = [start, { x: mid, y: start.y }, { x: mid, y: end.y }, end];
     if (clear(direct, cards)) {
-        const path = horizontal
-            ? `M ${start.x} ${start.y} C ${mid} ${start.y} ${mid} ${end.y} ${end.x} ${end.y}`
-            : `M ${start.x} ${start.y} C ${start.x} ${mid} ${end.x} ${mid} ${end.x} ${end.y}`;
+        const path = `M ${start.x} ${start.y} C ${mid} ${start.y} ${mid} ${end.y} ${end.x} ${end.y}`;
 
         const envelopeClear = cards.every(
             (card) =>
@@ -374,23 +355,15 @@ function reservePort(
 ): Point {
     const key = `${card.id}:${side}`;
     const taken = occupied.get(key) ?? [];
-    const axis = side === 'left' || side === 'right' ? 'y' : 'x';
-    const desired = port(card, side, at);
+    const desired = port(card, side, at.y);
     const candidates = [
         desired,
         ...taken.flatMap((item) =>
-            [-1, 1].map((sign) =>
-                port(card, side, {
-                    ...desired,
-                    [axis]: item.point[axis] + sign * (radius + item.radius)
-                })
-            )
+            [-1, 1].map((sign) => port(card, side, item.point.y + sign * (radius + item.radius)))
         )
-    ].sort((a, b) => Math.abs(a[axis] - desired[axis]) - Math.abs(b[axis] - desired[axis]));
+    ].sort((a, b) => Math.abs(a.y - desired.y) - Math.abs(b.y - desired.y));
     const clearance = (point: Point) =>
-        Math.min(
-            ...taken.map((item) => Math.abs(point[axis] - item.point[axis]) - radius - item.radius)
-        );
+        Math.min(...taken.map((item) => Math.abs(point.y - item.point.y) - radius - item.radius));
     // Dense cards retain every action; choose the least crowded spot if the edge is full.
     const point =
         candidates.find((candidate) => clearance(candidate) >= 0) ??
