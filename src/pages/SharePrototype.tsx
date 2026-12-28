@@ -166,7 +166,7 @@ export function SharePrototype({
             const link = await publishPrototypeLink(
                 document.id,
                 name,
-                application,
+                { ...application, name: document.name },
                 document.created,
                 controller.signal
             );

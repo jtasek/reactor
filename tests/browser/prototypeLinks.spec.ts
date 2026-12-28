@@ -176,8 +176,11 @@ test('shares the chosen context as an independent snapshot, plays without cookie
     await expect(recipient.getByRole('combobox', { name: 'Page', exact: true })).toHaveValue(
         'details'
     );
-    await expect(recipient.locator('svg')).toHaveAttribute('width', '640');
-    await expect(recipient.locator('svg text').first()).toHaveCSS('fill', 'rgb(221, 238, 255)');
+    await expect(recipient.locator('#preview > svg')).toHaveAttribute('width', '640');
+    await expect(recipient.locator('#preview > svg text').first()).toHaveCSS(
+        'fill',
+        'rgb(221, 238, 255)'
+    );
     await expect(recipient.getByLabel('Design', { exact: true })).toHaveCount(0);
     expect(opens).toEqual([{ token, player: expect.any(String) }]);
     await recipient.getByLabel('Page', { exact: true }).selectOption('home');
@@ -187,11 +190,32 @@ test('shares the chosen context as an independent snapshot, plays without cookie
     await recipient.getByRole('button', { name: 'Restart prototype' }).click();
     await recipient.getByLabel('Page', { exact: true }).selectOption('home');
     await expect(recipient.getByRole('textbox', { name: 'Your name' })).toHaveValue('Your name');
+
+    // Back returns through the pages visited.
+    await recipient.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(recipient.getByLabel('Page', { exact: true })).toHaveValue('details');
+    // Going to the page already shown is no visit, so Back still leaves it.
+    await recipient.getByLabel('Page', { exact: true }).dispatchEvent('change');
+    await recipient.goBack();
+    await expect(recipient.getByLabel('Page', { exact: true })).toHaveValue('home');
+
+    // A tap on nothing shows what can be tapped, unless that is turned off.
+    const drawing = recipient.locator('#preview > svg');
+    await drawing.click({ position: { x: 300, y: 8 } });
+    await expect(drawing).toHaveAttribute('data-hints', 'true');
+    await expect(drawing).not.toHaveAttribute('data-hints');
+    await recipient.getByRole('button', { name: 'More' }).click();
+    await recipient.getByLabel('Show what can be tapped').uncheck();
+    await recipient.keyboard.press('Escape');
+    await expect(recipient.getByLabel('Show what can be tapped')).toBeHidden();
+    await drawing.click({ position: { x: 300, y: 8 } });
+    await expect(drawing).not.toHaveAttribute('data-hints');
     await page.getByRole('button', { name: 'Share prototype', exact: true }).click();
     await sharing.getByRole('button', { name: 'Revoke Mobile dark' }).click();
     await expect(sharing.getByText('No active links.')).toBeVisible();
     await recipient.reload();
-    await expect(recipient.getByRole('status')).toContainText('expired or been revoked');
+    await expect(recipient.getByRole('heading')).toHaveText('This link no longer works');
+    await expect(recipient.getByRole('status')).toContainText('Ask the person who sent it');
     await recipient.close();
 });
 
@@ -211,7 +235,7 @@ test('public links have a scoped network policy and clear invalid-link errors', 
         (await request.get('http://127.0.0.1:4194/')).headers()['content-security-policy']
     ).toContain("connect-src 'none'");
     await page.goto('http://127.0.0.1:4194/share/#invalid');
-    await expect(page.getByRole('status')).toHaveText('This prototype link is invalid.');
+    await expect(page.getByRole('status')).toContainText('This link is not complete');
 });
 
 test('without accounts, sharing says what it needs and keeps publishing off', async ({ page }) => {
@@ -257,9 +281,7 @@ test('links from an older preview version show as out of date to admins and reci
     await expect(page.getByRole('dialog')).toContainText('Out of date, no longer opens');
     const recipient = await context.newPage();
     await recipient.goto(shareURL);
-    await expect(recipient.getByRole('status')).toHaveText(
-        'This prototype link is out of date. Ask whoever shared it for a new link.'
-    );
+    await expect(recipient.getByRole('status')).toContainText('This link is out of date');
 });
 
 test('workspace members who are not admins are told only admins can share', async ({ page }) => {

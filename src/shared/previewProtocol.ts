@@ -99,8 +99,12 @@ export interface PreviewDrawing {
 }
 
 export interface PreviewApplication extends PreviewDrawing {
+    /** What the prototype is called where it is played; links made before names have none. */
+    name?: string;
     images: Record<string, string>;
 }
+
+const MAX_NAME = 200;
 
 /** Bound on the drawing itself, measured as JSON without its image table. */
 export const MAX_PREVIEW_BYTES = 8 * 1024 * 1024;
@@ -629,6 +633,7 @@ export function readPreview(
     }
 
     return {
+        ...(string(app.name) ? { name: app.name.slice(0, MAX_NAME) } : {}),
         documentId: app.documentId,
         screens,
         images,
