@@ -236,3 +236,22 @@ test('asks to move documents only once the account agreed to updated terms', asy
     await expect(terms).toHaveCount(0);
     await expect(offer(page)).toBeVisible();
 });
+
+test('signing in to share opens the document again on Prototype, with Share open', async ({
+    page
+}) => {
+    await signInWith(page, [drawing('plan', 'Plan')]);
+    await page.evaluate(() =>
+        localStorage.setItem(
+            'reactor:open-after-sign-in',
+            JSON.stringify({ documentId: 'plan', asked: Date.now() })
+        )
+    );
+    await page.goto('/prototype');
+
+    await offer(page).getByRole('button', { name: 'Move document' }).click();
+
+    await expect(page.getByRole('dialog', { name: 'Share prototype' })).toBeVisible();
+    await expect(page).toHaveURL(/\/prototype$/);
+    await expect(page.locator('main > header')).toContainText('Plan');
+});

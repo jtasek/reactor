@@ -15,6 +15,7 @@ declare namespace PrototypeCssNamespace {
     deviceMenu: string;
     deviceRow: string;
     deviceSearch: string;
+    flow: string;
     frameSwitch: string;
     linkPill: string;
     linkRow: string;

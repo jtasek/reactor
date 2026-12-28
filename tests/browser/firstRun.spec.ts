@@ -32,7 +32,7 @@ test('starts from a template, plays it and is asked to sign in to share', async 
 
     await page.goto('/prototype');
     await page.getByRole('button', { name: 'Sign in to share' }).click();
-    await expect(page).toHaveURL(/\/login\?returnTo=%2F$|\/login\?returnTo=\/$/);
+    await expect(page).toHaveURL(/\/login\?returnTo=\/prototype$/);
     const documentId = await page.evaluate(
         () => JSON.parse(localStorage.getItem('reactor:open-after-sign-in') ?? '{}').documentId
     );

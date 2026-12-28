@@ -13,6 +13,8 @@ import {
 import { Icon } from 'src/ui/components/Icon';
 import { Button, Field, Select } from 'src/ui/components/Controls';
 import { Dialog } from 'src/ui/components/Dialog';
+import { useOpenAfterSignIn } from 'src/ui/components/FirstRun';
+import { MoveDocuments } from 'src/ui/components/MoveDocuments';
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
 import { APPLICATION_BAR_STYLE } from 'src/ui/components/PanelLayout/geometry';
 import { PageBar, pageBarStyles } from 'src/ui/components/PageBar';
@@ -50,8 +52,16 @@ const PrototypeBar = lazy(() =>
 
 export function PrototypePage() {
     const id = useAppState((state) => state.currentDocumentId);
+    // The document whose sharing asked to sign in: back here, its Share dialog opens.
+    const [sharing, setSharing] = useState<string | null>(null);
+    useOpenAfterSignIn(setSharing);
 
-    return <PrototypeWorkspace key={id} />;
+    return (
+        <>
+            <PrototypeWorkspace key={id} sharing={sharing === id} />
+            <MoveDocuments />
+        </>
+    );
 }
 
 /** A picture for a size by its width: phone, tablet or screen. */
@@ -104,7 +114,7 @@ function ViewportField({
     );
 }
 
-function PrototypeWorkspace() {
+function PrototypeWorkspace({ sharing }: { sharing: boolean }) {
     const document = useAppState((state) => state.currentDocument);
     const seed: PreviewSession = useAppState(prototypeModes);
     const presets = useAppState((state) => state.config.viewportPresets);
@@ -230,11 +240,16 @@ function PrototypeWorkspace() {
                     contexts={contexts}
                     onShow={(id) => locate({ kind: 'shape', id, message: '' })}
                 />
-                <SharePrototype session={session} inspection={inspection} />
-                <a href="/flow" className={pageBarStyles.primary} aria-label="Flow" title="Flow">
+                <a
+                    href="/flow"
+                    className={`${pageBarStyles.action} ${styles.flow}`}
+                    aria-label="Flow"
+                    title="Flow"
+                >
                     <Icon icon={{ component: Workflow, size: 18 }} />
                     <span>Flow</span>
                 </a>
+                <SharePrototype session={session} inspection={inspection} sharing={sharing} />
             </PageBar>
             <Dialog
                 title="Prototype settings"
