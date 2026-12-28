@@ -6,7 +6,10 @@ import type { StarterDocument } from 'src/templates/build';
 /** Editable graph artwork, played by the ordinary prototype runtime. */
 export function buildInspectorTypography(
     newId: () => string
-): Omit<StarterDocument, 'dataEntities' | 'dataFields' | 'dataRecords' | 'dataRules'> {
+): Omit<
+    StarterDocument,
+    'dataEntities' | 'dataFields' | 'dataRecords' | 'dataRules' | 'variables'
+> {
     const screenId = newId();
     const viewId = newId();
     const shapes: Record<string, Shape> = {};
