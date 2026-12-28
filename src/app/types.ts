@@ -745,6 +745,8 @@ export type SaveStatus =
     | { kind: 'saving' }
     | { kind: 'syncing' }
     | { kind: 'offline' }
+    /** All is saved, but the server takes none of these documents. */
+    | { kind: 'onlyHere'; documentIds: string[] }
     | { kind: 'notSaving'; reason: string };
 
 export type Configuration = {
