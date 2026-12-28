@@ -1,0 +1,18 @@
+.people {
+    align-items: center;
+    display: inline-flex;
+    gap: 3px;
+    vertical-align: top;
+}
+
+.people span {
+    border-radius: var(--radius-full);
+    color: var(--surface);
+    display: inline-grid;
+    font-size: var(--font-size-micro);
+    font-weight: var(--font-weight-semibold);
+    height: 18px;
+    line-height: 1;
+    min-width: 18px;
+    place-items: center;
+}

@@ -39,6 +39,8 @@ export interface RemoteChanges {
      * they were before merging with this copy's changes, which may override them.
      */
     unwritten?: Partial<EntityChanges>;
+    /** Whether they come from this copy's own undo or redo. */
+    own?: boolean;
 }
 
 interface Mutation {
@@ -85,6 +87,8 @@ interface Changes {
     entities: Map<Collection, Set<string>>;
     /** Shapes and components that appeared, disappeared or changed validity. */
     referenced: Set<string>;
+    /** Whether this copy's own undo or redo made them. */
+    own?: boolean;
 }
 
 interface Binding {
@@ -876,6 +880,7 @@ export class Collaboration {
     private observe(documentId: string, binding: Binding) {
         binding.fields.observeDeep((_events, transaction) => {
             binding.remote.fields ||= transaction.origin !== LOCAL;
+            binding.remote.own = transaction.origin === binding.history;
         });
 
         for (const collection of COLLECTIONS) {
@@ -884,6 +889,7 @@ export class Collaboration {
 
             table.observeDeep((events, transaction) => {
                 const local = transaction.origin === LOCAL;
+                binding.remote.own = transaction.origin === binding.history;
 
                 for (const event of events) {
                     if (event.target !== table) {
@@ -970,7 +976,13 @@ export class Collaboration {
         this.applyingRemote = true;
 
         try {
-            options.applyRemoteChanges({ documentId, fields, entities, unwritten });
+            options.applyRemoteChanges({
+                documentId,
+                fields,
+                entities,
+                unwritten,
+                own: remote.own
+            });
         } finally {
             this.applyingRemote = false;
         }

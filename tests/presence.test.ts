@@ -59,7 +59,7 @@ describe('presence', () => {
         );
         const documentId = store.state.currentDocumentId;
 
-        expect(shared).toEqual([[documentId, {}]]);
+        expect(shared).toEqual([[documentId, { selection: [] }]]);
 
         store.actions.addShape({
             type: 'rectangle',

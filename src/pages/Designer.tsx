@@ -31,6 +31,7 @@ import { ResetDocumentDialog } from 'src/ui/components/ResetDocumentDialog';
 import { DocumentHistory } from 'src/ui/components/DocumentHistory';
 import { MoveDocuments } from 'src/ui/components/MoveDocuments';
 import { IncompatibleDocuments } from 'src/ui/components/IncompatibleDocuments';
+import { CanvasNotice } from 'src/ui/components/CanvasNotice';
 import { DocumentSize } from 'src/ui/components/DocumentSize';
 import { FirstRun } from 'src/ui/components/FirstRun';
 import { registerEditor } from './registerEditor';
@@ -128,6 +129,7 @@ export const Designer: FC = () => {
             <MoveDocuments />
             <IncompatibleDocuments />
             <DocumentSize />
+            <CanvasNotice />
             <FirstRun />
         </div>
     );

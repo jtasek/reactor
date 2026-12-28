@@ -86,7 +86,7 @@ export function readPeers(states: Map<number, unknown>, ownClientId: number, sel
                   .slice(0, MAX_SHARED_SELECTION)
             : [];
 
-        if (!pointer && selection.length === 0) {
+        if (!pointer && !Array.isArray(state.selection)) {
             return;
         }
 
@@ -101,6 +101,13 @@ export function readPeers(states: Map<number, unknown>, ownClientId: number, sel
     });
 
     return peers.sort((a, b) => a.name.localeCompare(b.name) || a.clientId - b.clientId);
+}
+
+/** The one other person here, when nobody else could have made another copy's change. */
+export function onlyPeer(peers: Peer[]): string | undefined {
+    const people = new Map(peers.map(({ userId, name }) => [userId, name]));
+
+    return people.size === 1 ? [...people.values()][0] : undefined;
 }
 
 const NOBODY: Peer[] = [];
@@ -160,9 +167,8 @@ export function localPresence({ state }: Pick<Instance, 'state'>): LocalPresence
         local.pointer = { x: current.x, y: current.y };
     }
 
-    if (document && document.shapeSelection.length > 0) {
-        local.selection = document.shapeSelection.slice(0, MAX_SHARED_SELECTION);
-    }
+    // Sent when empty too, which tells the others that the canvas is open here.
+    local.selection = document?.shapeSelection.slice(0, MAX_SHARED_SELECTION) ?? [];
 
     return local;
 }
