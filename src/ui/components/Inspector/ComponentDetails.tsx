@@ -17,6 +17,7 @@ import {
     useLibraryUpdateProblem
 } from 'src/app/componentHooks';
 import styles from './styles.css';
+import { ComponentInteractions } from './ComponentInteractions';
 import { ComponentRole } from './ComponentRole';
 import { ResponsiveVariants } from './ResponsiveVariants';
 
@@ -120,6 +121,7 @@ export const ComponentDetails: FC<{ componentId: string }> = ({ componentId }) =
                     />
                 </svg>
             )}
+            <ComponentInteractions componentId={componentId} />
             <ComponentRole componentId={componentId} />
             {variantFamily && (
                 <nav className={styles.sourceChildBreadcrumb} aria-label="Variant family">
