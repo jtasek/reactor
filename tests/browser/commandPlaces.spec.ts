@@ -31,4 +31,7 @@ test('the palette finds pages and places by name or another word, and goes there
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/prototype/);
     await expect(page.getByRole('dialog', { name: 'Share prototype' })).toBeVisible();
+
+    // Loading the page again does not ask again.
+    await expect(page).toHaveURL(/\/prototype$/);
 });
