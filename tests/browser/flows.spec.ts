@@ -802,7 +802,7 @@ test('counts a broken link as a problem, lists an end screen as a note, and offe
     await expect(panel.locator('[data-flow-remark="problem"]')).toHaveText(
         '“Continue button” on Home: the page it goes to was deleted.Pick another page'
     );
-    // Where the flow ends is worth knowing, and is not counted.
+    // Where the flow ends is worth knowing, and is not counted as a problem.
     await expect(panel.locator('[data-flow-remark="note"]')).toHaveText('Details ends the flow.');
     // A remark selects what it is about and puts the keyboard there.
     await panel.getByRole('button', { name: 'Details ends the flow.', exact: true }).click();
@@ -814,8 +814,7 @@ test('counts a broken link as a problem, lists an end screen as a note, and offe
     await panel.getByRole('button', { name: 'Pick another page', exact: true }).click();
     await expect(row(page, 'next')).toHaveAttribute('aria-pressed', 'true');
     await choice(await actions(page, 'Continue button'), 'Details').click();
-    await expect(check(page)).toHaveAccessibleName('No problems');
-    await expect(check(page)).toHaveText('No problems');
+    await expect(check(page)).toHaveAccessibleName('1 note');
     await expect(page.locator('[data-flow-announce]')).toHaveText(
         'Link changed: Continue button goes to Details'
     );
@@ -875,7 +874,7 @@ test('stacks the contextual Inspector below the screen list on narrow windows', 
     await expect(next).toHaveText('Continue button goes to Home');
     await inspector.getByRole('button', { name: 'Close Inspector' }).click();
     await expect(next).toBeFocused();
-    await expect(check(page)).toHaveAccessibleName('No problems');
+    await expect(check(page)).toHaveAccessibleName('1 note');
     await page.setViewportSize({ width: 900, height: 844 });
     await expect(page.locator('[data-flow-board]')).toBeVisible();
     await expect(list).toHaveCount(0);
