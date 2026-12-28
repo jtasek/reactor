@@ -1,6 +1,6 @@
 import { forgetMissingShapes } from '../shapeSelection';
 import { isFrameVisible, unselectHiddenFrameShapes } from '../frameState';
-import { editorHelpers } from '../editorHelpers';
+import { editorHelpers, editorLoaded } from '../editorHelpers';
 import type { Action, ActionWithParam, Box, Document, Shape } from '../types';
 import { getBoundingBox, mapPointBetweenBoxes, shapeGeometryKey } from '../utils';
 import {
@@ -204,6 +204,10 @@ export const applyRemoteChanges: ActionWithParam<RemoteChanges> = ({ state }, ch
 
     const { gesture } = state.events.pointer;
 
+    if (!changes.own && documentId === state.currentDocumentId && editorLoaded()) {
+        editorHelpers().notices.noticeDeletion({ state }, entities);
+    }
+
     if (gesture.kind === 'editingFrame' && documentId === state.currentDocumentId) {
         editorHelpers().frames.rebaseGesture(
             gesture,
@@ -282,6 +286,13 @@ export const applyRemoteChanges: ActionWithParam<RemoteChanges> = ({ state }, ch
     }
 
     unselectHiddenFrameShapes(document);
+};
+
+/** Undoes what the canvas notice tells of. */
+export const takeBackNotice: Action = (context) => editorHelpers().notices.takeBack(context);
+
+export const closeNotice: Action = ({ state }) => {
+    state.session.notice = null;
 };
 
 /** Holds this copy's changes while a control is held, as a drag does, so its result is shared once. */

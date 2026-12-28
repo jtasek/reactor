@@ -34,6 +34,7 @@ import {
     componentSourcePoint,
     componentViewBox
 } from 'src/app/componentViewTransform';
+import { carriedShapes, land, landings } from 'src/app/frameAdoption';
 import type { RestoredEntity } from 'src/app/services/collaboration';
 import { beyondClickSlip } from './gestures';
 import {
@@ -446,6 +447,7 @@ export const beginGesture = (
             box: null,
             movingIds: [],
             movedBy: { x: 0, y: 0 },
+            joining: [],
             snapLines: { x: null, y: null },
             equalGaps: []
         };
@@ -618,6 +620,13 @@ export const movePointer = (
                 (id) => !hasLayoutOffset(state.currentDocument, [id])
             );
             gesture.box = takeSnapTargets({ state, effects }, gesture.movingIds);
+
+            // Shapes moved on a page or in a component stay in it.
+            if (!gesture.screenView && !state.enteredComponentId) {
+                effects.dragTargets.carry(
+                    carriedShapes(state.currentDocument, json(gesture.movingIds))
+                );
+            }
         }
 
         const { scale } = state.currentDocument.camera;
@@ -635,6 +644,20 @@ export const movePointer = (
                 delta: componentSourceDelta(step, gesture.screenView?.component)
             });
             gesture.movedBy = delta;
+        }
+
+        const carried = effects.dragTargets.carried();
+        const joining =
+            carried.length === 0 || state.events.keyboard.space
+                ? []
+                : [
+                      ...new Set(
+                          landings(state, carried, delta).flatMap(({ to }) => (to ? [to] : []))
+                      )
+                  ];
+
+        if (joining.join() !== gesture.joining.join()) {
+            gesture.joining = joining;
         }
 
         if (gesture.snapLines.x !== lines.x || gesture.snapLines.y !== lines.y) {
@@ -816,6 +839,10 @@ export const endGesture = (
     // A press passes through a locked item, which a click still selects.
     const clickedLockedItem =
         gesture.kind === 'marquee' && !gesture.dragged && actions.selectClickedShapes();
+
+    if (gesture.kind === 'moving' && gesture.dragged && !state.events.keyboard.space) {
+        land(state, effects.dragTargets.carried(), json(gesture.movedBy));
+    }
 
     if (!clickedLockedItem && (gesture.kind === 'drawing' || gesture.kind === 'marquee')) {
         actions.tools.executeToolCommands();

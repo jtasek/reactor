@@ -2,7 +2,7 @@ import { screenOwners, screenSourceShapes } from 'src/app/screenViews';
 import { layoutDocument } from 'src/app/frameLayout';
 import { isFrameVisible } from 'src/app/frameState';
 import { drawnBox, shownShapesIds } from 'src/app/membership';
-import { frameBox } from 'src/app/frameEdits';
+import { frameBox } from 'src/app/frameAdoption';
 import type { Document } from './types';
 
 export const canvasExtent = (document: Document) => {

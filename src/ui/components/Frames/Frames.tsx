@@ -62,13 +62,14 @@ const CanvasFrame: FC<{ id: string; interactive: boolean }> = ({ id, interactive
         ? clampCornerRadius(size, styleFrame.cornerRadius)
         : undefined;
     const handles = interactive && selected && editable && !locked && !inLayout && !drawing;
+    const joining = gesture.kind === 'moving' && gesture.joining.includes(id);
     const active =
         gesture.kind === 'editingFrame' && gesture.frameId === id ? gesture.handle : null;
 
     return (
         <g
             data-frame={id}
-            className={`${styles.frame} ${selected && interactive ? styles.selected : ''}`}
+            className={`${styles.frame} ${(selected && interactive) || joining ? styles.selected : ''}`}
             role={interactive ? 'button' : undefined}
             tabIndex={interactive ? 0 : undefined}
             aria-label={
