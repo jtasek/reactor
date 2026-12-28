@@ -12,7 +12,7 @@ test('creates, reopens and plays the form starter: a record form with a rule and
     await expect(page.locator('#screen-views > g')).toHaveCount(3);
     await page.reload();
     await expect(page.locator('#screen-views > g')).toHaveCount(3);
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
     await expect(
         player.getByRole('button', { name: 'Access to the design files', exact: true })
@@ -101,7 +101,7 @@ for (const journey of [
             .getByRole('button', { name: `Use ${journey.name} template`, exact: true })
             .click();
         await expect(page.locator('#screen-views > g')).toHaveCount(3);
-        await page.getByRole('link', { name: 'Open prototype' }).click();
+        await page.getByRole('link', { name: 'Prototype', exact: true }).click();
         const player = page.frameLocator('iframe[title="Prototype"]');
 
         for (const step of journey.steps) {
@@ -194,7 +194,7 @@ test('plays the shopping checkout in both directions after reload', async ({ pag
     await expect(page.locator('#status-save')).toHaveText('Saved');
     await page.reload();
     await expect(views).toHaveCount(4);
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
     const tap = (name: string) => player.getByRole('button', { name, exact: true }).click();
 

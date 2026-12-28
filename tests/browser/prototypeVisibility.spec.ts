@@ -6,7 +6,7 @@ test('toggles help by keyboard, retains the variant choice and restores defaults
 }) => {
     await page.setViewportSize({ width: 1280, height: 1280 });
     await openTypography(page);
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
     const toggle = player.getByRole('button', { name: 'About these styles', exact: true });
     const help = player.getByText('Sentence case is easier to scan.', { exact: true });
@@ -106,7 +106,7 @@ test('authors and persists initial visibility in Inspector', async ({ page }) =>
     await expect(shown).toHaveAttribute('aria-pressed', 'true');
     await shown.scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'test-results/prototype-visibility-inspector.png' });
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
     await expect(
         player.getByText('Sentence case is easier to scan.', { exact: true })
