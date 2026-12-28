@@ -9,7 +9,8 @@ import {
     dataValueProblem,
     hasLeftovers,
     MAX_RECORDS_PER_ENTITY,
-    ruleProblems
+    ruleProblems,
+    dataFields
 } from './data';
 import { dataListProblems } from './dataLists';
 import { isShapeLocked } from './utils';
@@ -190,7 +191,13 @@ function prepare(
         }
         const field = readEntity(
             'dataFields',
-            edit.kind === 'addField' ? { ...edit, id: newId() } : { ...previous, ...edit.changes }
+            edit.kind === 'addField'
+                ? {
+                      ...edit,
+                      id: newId(),
+                      order: (dataFields(document, edit.entityId).at(-1)?.order ?? -1) + 1
+                  }
+                : { ...previous, ...edit.changes }
         );
         entity(document, field.entityId);
         const typeChanged =

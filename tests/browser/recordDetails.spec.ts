@@ -90,6 +90,7 @@ test('shared prototype sessions keep record selection and inputs private to each
         name: 'Name',
         entityId: 'partners',
         type: 'text',
+        order: 0,
         required: true
     };
     document.dataRecords.partner = {

@@ -42,6 +42,7 @@ declare namespace StylesCssNamespace {
     plain: string;
     primary: string;
     records: string;
+    "records-fade": string;
     recordsBar: string;
     required: string;
     rowActions: string;

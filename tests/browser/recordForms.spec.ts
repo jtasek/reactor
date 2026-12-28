@@ -14,6 +14,7 @@ async function openFormPlayer(
         name: 'Age',
         entityId: 'customers',
         type: 'number',
+        order: 0,
         required: true
     };
     document.dataFields.active = {
@@ -21,6 +22,7 @@ async function openFormPlayer(
         name: 'Active',
         entityId: 'customers',
         type: 'boolean',
+        order: 0,
         required: true
     };
     document.dataRecords.ada.values = { name: 'Ada', age: 36, active: true };
@@ -377,6 +379,7 @@ test('starts a record change on a required text field from the Inspector', async
         name: 'Years',
         entityId: 'customers',
         type: 'number',
+        order: 0,
         required: false
     };
     const template = document.shapes.name;

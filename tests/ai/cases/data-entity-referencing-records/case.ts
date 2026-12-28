@@ -30,7 +30,13 @@ export default defineDataCase({
         data: {
             entities: { people: { name: 'Customers', labelFieldId: 'fullName' } },
             fields: {
-                fullName: { entityId: 'people', name: 'Name', type: 'text', required: true }
+                fullName: {
+                    entityId: 'people',
+                    name: 'Name',
+                    type: 'text',
+                    order: 0,
+                    required: true
+                }
             },
             records: {
                 ada: { entityId: 'people', order: 0, values: { fullName: 'Ada Lovelace' } },
