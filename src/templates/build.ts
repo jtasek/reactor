@@ -1,9 +1,9 @@
 import { createComponent, createShape } from 'src/app/factories';
 import { orderAbove } from 'src/app/drawOrder';
 import { DEFAULT_LIST_GAP } from 'src/app/dataLists';
-import type { Document, Shape, ShapeInput, Component, Frame } from 'src/app/types';
+import type { Document, Shape, ShapeInput, Component, Frame, Variable } from 'src/app/types';
 import type { DataEntity, DataField, DataRecord, DataRule, DataValue } from 'src/app/dataTypes';
-import { buildCheckout } from './checkout';
+import { buildCheckout, CHECKOUT_LOOK } from './checkout';
 import { STARTER_TEMPLATES, type StarterTemplateId } from './catalog';
 
 export interface StarterPage {
@@ -28,6 +28,7 @@ export type StarterDocument = Pick<
     | 'dataFields'
     | 'dataRecords'
     | 'dataRules'
+    | 'variables'
 >;
 const WIDTH = 480;
 const HEIGHT = 640;
@@ -39,6 +40,7 @@ const MUTED = '#626b78';
 const ACCENT = '#275de5';
 const WHITE = '#ffffff';
 const LINE = '#dce1e9';
+const LOOK = { brand: ACCENT, text: INK, radius: 8 };
 const CARD_HEIGHT = 72;
 /** Opens the three views to the right of the Explorer, with all three in a laptop-wide window. */
 const CAMERA = { position: { x: 360, y: 80 }, scale: 0.75 };
@@ -62,6 +64,36 @@ export function buildStarterTemplate(
     const dataFields: Record<string, DataField> = {};
     const dataRecords: Record<string, DataRecord> = {};
     const dataRules: Record<string, DataRule> = {};
+    // The look a starter is changed by: its shapes follow these rather than repeat the values.
+    const look = templateId === 'checkout' ? CHECKOUT_LOOK : LOOK;
+    const [brand, ink, radius] = [newId(), newId(), newId()];
+    const variables: Record<string, Variable> = {
+        [brand]: { id: brand, name: 'color/brand', type: 'color', values: { default: look.brand } },
+        [ink]: { id: ink, name: 'color/text', type: 'color', values: { default: look.text } },
+        [radius]: {
+            id: radius,
+            name: 'radius/control',
+            type: 'number',
+            values: { default: look.radius }
+        }
+    };
+    /** The variables whose values the shape was drawn with. */
+    const bindingsOf = (shape: Shape): Record<string, string> => {
+        const color = (value: string | undefined) =>
+            value === look.brand ? brand : value === look.text ? ink : undefined;
+        const found = {
+            fill: 'fill' in shape ? color(shape.fill) : undefined,
+            stroke: 'stroke' in shape ? color(shape.stroke) : undefined,
+            cornerRadius:
+                shape.type === 'rectangle' && shape.cornerRadius === look.radius
+                    ? radius
+                    : undefined
+        };
+
+        return Object.fromEntries(
+            Object.entries(found).filter((entry): entry is [string, string] => Boolean(entry[1]))
+        );
+    };
     const add = (input: ShapeInput & Pick<Shape, 'name'> & Partial<Pick<Shape, 'visible'>>) => {
         const previous = shapesIds.at(-1);
         const id = newId();
@@ -75,6 +107,11 @@ export function buildStarterTemplate(
             selected: false
         };
         shapes[id] = shape;
+        const bindings = bindingsOf(shapes[id]);
+
+        if (Object.keys(bindings).length > 0) {
+            shapes[id].bindings = bindings;
+        }
         shapesIds.push(id);
 
         return id;
@@ -291,7 +328,8 @@ export function buildStarterTemplate(
         dataEntities,
         dataFields,
         dataRecords,
-        dataRules
+        dataRules,
+        variables
     };
 
     if (templateId === 'checkout') {
@@ -302,7 +340,7 @@ export function buildStarterTemplate(
 
     const button = control('Button', 'button');
     const input = control('Text field', 'input');
-    const screenIds = [newId(), newId(), newId()];
+    const screenIds = [newId(), newId(), newId(), newId()];
     const screen = (index: number, name: string, heading: string, subtitle: string) => {
         const id = screenIds[index];
         page({ id, name, index, viewName: 'Desktop', width: WIDTH, height: HEIGHT, gap: VIEW_GAP });
@@ -471,7 +509,15 @@ export function buildStarterTemplate(
         field(form, 'Your name', 204, 'Ada Lovelace');
         field(form, 'Email', 300, 'name@example.com');
         field(form, 'Request summary', 396, 'What do you need?');
-        action(form, 'Back to requests', 496, 0);
+        action(form, 'Send request', 476, 3);
+        action(form, 'Back to requests', 532, 0);
+        const sent = screen(
+            3,
+            'Request sent',
+            'Request sent',
+            'In a real app, it would now be in your requests.'
+        );
+        action(sent, 'See your requests', 240, 0);
     }
 
     if (templateId === 'sign-in') {

@@ -9,9 +9,9 @@ test('creates, reopens and plays the form starter: a record form with a rule and
     await expect(page.getByRole('button', { name: /^Use .* template$/ })).toHaveCount(5);
     await page.screenshot({ path: 'test-results/starter-picker.png' });
     await page.getByRole('button', { name: 'Use Forms template', exact: true }).click();
-    await expect(page.locator('#screen-views > g')).toHaveCount(3);
+    await expect(page.locator('#screen-views > g')).toHaveCount(4);
     await page.reload();
-    await expect(page.locator('#screen-views > g')).toHaveCount(3);
+    await expect(page.locator('#screen-views > g')).toHaveCount(4);
     await page.getByRole('link', { name: 'Prototype', exact: true }).click();
     const player = page.frameLocator('iframe[title="Prototype"]');
     await expect(
@@ -40,7 +40,8 @@ test('creates, reopens and plays the form starter: a record form with a rule and
         'Ada'
     );
     await page.screenshot({ path: 'test-results/starter-form.png' });
-    await player.getByRole('button', { name: 'Back to requests', exact: true }).click();
+    await player.getByRole('button', { name: 'Send request', exact: true }).click();
+    await player.getByRole('button', { name: 'See your requests', exact: true }).click();
     await expect(player.getByRole('button', { name: 'New request', exact: true })).toBeVisible();
 });
 

@@ -19,7 +19,7 @@ const EMPTY_STATES: Partial<Record<StarterTemplateId, string>> = {
 };
 
 it.each(STARTER_TEMPLATES)('keeps $name screens and native controls after saving', ({ id }) => {
-    const pageCount = id === 'checkout' ? 4 : 3;
+    const pageCount = id === 'checkout' || id === 'forms' ? 4 : 3;
     const document = createDocument(buildStarterTemplate(id, newId));
     const saved = serializePersistedState({
         currentDocumentId: document.id,
@@ -71,6 +71,20 @@ it.each(STARTER_TEMPLATES)('keeps $name screens and native controls after saving
     });
     expect(restored.camera.scale).toBeLessThan(1);
     expect(restored.dimensions).toEqual({});
+});
+
+it.each(STARTER_TEMPLATES)('gives $name a color and corners to change in one place', ({ id }) => {
+    const { variables, shapes } = buildStarterTemplate(id, newId);
+    const used = new Set(
+        Object.values(shapes).flatMap((shape) => Object.values(shape.bindings ?? {}))
+    );
+
+    expect(Object.values(variables).map(({ name }) => name)).toEqual([
+        'color/brand',
+        'color/text',
+        'radius/control'
+    ]);
+    Object.keys(variables).forEach((variableId) => expect(used).toContain(variableId));
 });
 
 it('keeps the checkout description together as one editable, wrapping text shape', () => {

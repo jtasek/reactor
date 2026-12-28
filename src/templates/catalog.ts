@@ -8,8 +8,8 @@ export const STARTER_TEMPLATES = [
     {
         id: 'forms',
         name: 'Forms',
-        description: 'Edit a request in a record form with a rule, or start a new one.',
-        contents: '3 pages · Record form with a rule'
+        description: 'Edit a request in a record form with a rule, or send a new one.',
+        contents: '4 pages · Record form with a rule'
     },
     {
         id: 'sign-in',
