@@ -7,7 +7,7 @@ const PNG = Buffer.from(
 );
 const kinds = [
     ['rectangle', 'r', 'rect'],
-    ['ellipse', 'e', 'ellipse'],
+    ['ellipse', 'o', 'ellipse'],
     ['line', 'l', 'line'],
     ['path', 'p', 'path'],
     ['text', 't', 'text'],
