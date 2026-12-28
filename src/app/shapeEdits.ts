@@ -28,6 +28,7 @@ import {
     ShapeInput
 } from './types';
 import { unbind, unbindEditedProperties, unbindMovedProperties, writeText } from './variables';
+import { shapesUsingVariable } from './editorVariables';
 import { Context } from 'src/app';
 import { instanceName, createGroup, createShape, nextShapeName } from './factories';
 import { containersHolding, groupAtPoint, shapeGroup, shownGroupShapesIds } from './membership';
@@ -856,6 +857,19 @@ export const selectAllShapes: Action = ({ state }) => {
     selectOnlyShapes(
         document,
         [...ids].filter((id) => isInteractive(state, id))
+    );
+};
+
+/** Selects the shapes that change with a variable, those that can be selected. */
+export const selectVariableUses: ActionWithParam<string> = ({ state }, variableId) => {
+    const document = state.currentDocument;
+
+    document.selectedFrameId = undefined;
+    selectOnlyShapes(
+        document,
+        shapesUsingVariable(untracked(document), variableId).filter((id) =>
+            isInteractive(state, id)
+        )
     );
 };
 
