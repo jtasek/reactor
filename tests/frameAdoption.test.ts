@@ -148,6 +148,33 @@ it('brings along what lies on a frame that becomes a page, and says so', async (
     expect(store.state.session.notice).toBeNull();
 });
 
+it('withdraws the Undo of what a page took in, once something else changes', async () => {
+    const [copy] = await createCopies(1);
+    const { store } = copy;
+    const frame = addFrame(store);
+    const inside = addShape(store, 150, 150);
+    const makePage = () =>
+        edit(copy, (actions) =>
+            actions.editFrame({ kind: 'update', id: frame, changes: { kind: 'screen' } })
+        );
+
+    // Even right after another edit, Undo takes back the page alone.
+    makePage();
+    store.actions.takeBackNotice();
+    expect(store.state.currentDocument.frames[frame].kind).toBe('frame');
+    expect(parentOf(store, inside)).toBeUndefined();
+
+    makePage();
+    expect(store.state.session.notice).not.toBeNull();
+    edit(copy, () => addShape(store, 900, 900));
+    expect(store.state.session.notice).toBeNull();
+
+    copy.collaboration.undo(DOCUMENT_ID);
+    makePage();
+    copy.collaboration.undo(DOCUMENT_ID);
+    expect(store.state.session.notice).toBeNull();
+});
+
 it('offers back a selected shape that another person deletes, but not one undone here', async () => {
     let shape = '';
     const copies = await createCopies(2, (store) => {
