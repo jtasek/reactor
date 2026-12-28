@@ -233,6 +233,11 @@ export const setDocumentHistory: ActionWithParam<{ documentId: string; history: 
     }
 
     state.session.historyByDocument[documentId] = history;
+
+    // Its Undo takes back the latest step, which is now another one.
+    if (state.session.notice?.kind === 'moved' && state.session.notice.documentId === documentId) {
+        state.session.notice = null;
+    }
 };
 
 /**
