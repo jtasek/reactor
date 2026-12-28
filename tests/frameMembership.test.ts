@@ -1,4 +1,10 @@
-import { frameState, isFrameVisible, isFrameLocked, projectFrameStates } from 'src/app/frameState';
+import {
+    frameChain,
+    frameState,
+    isFrameVisible,
+    isFrameLocked,
+    projectFrameStates
+} from 'src/app/frameState';
 import { shownShapesIds } from 'src/app/membership';
 import { isShapeVisible, isShapeLocked } from 'src/app/utils';
 import { DeleteCommand } from 'src/commands/delete';
@@ -14,6 +20,7 @@ import {
     sharedState,
     DOCUMENT_ID
 } from './support/collaboration';
+import type { Frame } from 'src/app/types';
 import { frameParents, frameContents } from 'src/app/frameMembership';
 import {
     hydrateDocument,
@@ -916,4 +923,36 @@ it('moves line and pen geometry without changing the snapshots used by later mov
     store.actions.events.cancelGesture();
     expect(json(document.shapes[lineId])).toEqual(snapshots[lineId]);
     expect(json(document.shapes[penId])).toEqual(snapshots[penId]);
+});
+
+it('walks one chain of parents as frameParents gives them, through cycles and views too', () => {
+    const frame = (id: string, parentFrameId?: string, kind: Frame['kind'] = 'frame') => ({
+        id,
+        kind,
+        parentFrameId
+    });
+    const frames = Object.fromEntries(
+        [
+            frame('page', undefined, 'screen'),
+            frame('card', 'page'),
+            frame('icon', 'card'),
+            frame('a', 'b'),
+            frame('b', 'c'),
+            frame('c', 'b'),
+            frame('view', undefined, 'view'),
+            frame('inView', 'view'),
+            frame('lost', 'gone')
+        ].map((item) => [item.id, item as Frame])
+    );
+    const parents = frameParents(frames);
+
+    for (const id of Object.keys(frames)) {
+        const chain: string[] = [];
+        for (let at: string | undefined = id; at; at = parents.get(at)) {
+            chain.push(at);
+        }
+        expect(frameChain(frames, id)).toEqual(chain);
+    }
+    expect(frameChain(frames, 'icon')).toEqual(['icon', 'card', 'page']);
+    expect(frameChain(frames, 'missing')).toEqual([]);
 });

@@ -11,6 +11,7 @@ import type { ComponentRole, Document } from './types';
 import type { DataField, DataValue } from './dataTypes';
 import { resolveComponentProp } from './componentProps';
 import { isReadOnly } from './documentAccess';
+import { untracked } from './untracked';
 import { isShapeLocked } from './utils';
 import { screenFrames } from './screens';
 import { effectiveActivation, inheritedActivation } from './screenInteractions';
@@ -28,6 +29,14 @@ import {
 } from './prototypeState';
 import type { Condition } from '../shared/conditions';
 
+/** Today where the person is, as YYYY-MM-DD. Written out, as asking for a locale's date is slow. */
+function today() {
+    const now = new Date();
+    const twoDigits = (part: number) => String(part).padStart(2, '0');
+
+    return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
+}
+
 /** What a new “Set to” action starts with; never empty when there is a value, as fields can be required. */
 function initialActionValue(document: Document, field: DataField): DataValue {
     switch (field.type) {
@@ -36,8 +45,7 @@ function initialActionValue(document: Document, field: DataField): DataValue {
         case 'number':
             return 0;
         case 'date':
-            // Today where the person is; Swedish writes dates as YYYY-MM-DD.
-            return new Date().toLocaleDateString('sv-SE');
+            return today();
         case 'choice':
             return field.options?.[0] ?? null;
         case 'reference':
@@ -90,7 +98,8 @@ export const useRoleEditor = (componentId?: string, instanceId?: string) =>
                     id: field.id,
                     name: field.name,
                     type: field.type,
-                    initial: initialActionValue(document, field),
+                    // Worked out only for the field an action picks: finding a record reads them all.
+                    initial: () => initialActionValue(untracked(document), field),
                     // Listing records is slow, so only the field being set gets its choices.
                     choices:
                         recordAction?.fieldId === field.id &&
