@@ -21,7 +21,7 @@ describe('AI document context', () => {
         expect(() => documentContext(document)).not.toThrow();
         expect(documentContext(document).flow.screens).toEqual({});
         document.selectedShapesIds = [];
-        expect(() => documentContext(document)).toThrow('context is too large');
+        expect(() => documentContext(document)).toThrow('Select a page or some shapes');
     });
 
     it('resolves width-selected modes independently of Theme for each selected Screen view', () => {
