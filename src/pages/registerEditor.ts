@@ -21,6 +21,7 @@ import * as operations from 'src/app/operationBatches';
 import { provideEditorHelpers } from 'src/app/editorHelpers';
 import * as library from 'src/app/componentLibrary';
 import * as notices from 'src/app/notices';
+import * as showing from 'src/app/showFrame';
 import * as snapping from 'src/app/snapping';
 import {
     AlignBottomCommand,
@@ -195,6 +196,7 @@ export function registerEditor() {
         operations,
         snapping,
         library,
-        notices
+        notices,
+        showing
     });
 }

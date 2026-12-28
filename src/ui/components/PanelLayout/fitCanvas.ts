@@ -42,8 +42,8 @@ function fitArea(rect: ViewportRect, bounds: Size) {
     };
 }
 
-/** On narrow canvases the largest clear space can be below the side panels. */
-export function fitCanvas({ width, height }: Size, bounds: Size) {
+/** The canvas between the panels docked at its sides. */
+export function clearCanvas({ width, height }: Size): ViewportRect {
     const leftPanels = getPanelRects('[data-dock$="left"]');
     const rightPanels = getPanelRects('[data-dock$="right"]');
     const left = Math.max(APPLICATION_BAR_SPACE_PX, ...leftPanels.map((rect) => rect.right));
@@ -57,13 +57,24 @@ export function fitCanvas({ width, height }: Size, bounds: Size) {
         ...getPanelRects('[data-dock="bottom"]').map((rect) => rect.top - TOOL_BAR_SPACE_PX)
     );
 
+    return { left, top, right, bottom };
+}
+
+/** On narrow canvases the largest clear space can be below the side panels. */
+export function fitCanvas({ width, height }: Size, bounds: Size) {
+    const { left, top, right, bottom } = clearCanvas({ width, height });
     const center = fitArea({ left, top, right, bottom }, bounds);
 
     if (right - left >= width / 2) {
         return center;
     }
 
-    const below = Math.max(top, ...leftPanels.concat(rightPanels).map((rect) => rect.bottom));
+    const below = Math.max(
+        top,
+        ...getPanelRects(':is([data-dock$="left"], [data-dock$="right"])').map(
+            (rect) => rect.bottom
+        )
+    );
     const lower = fitArea(
         { left: APPLICATION_BAR_SPACE_PX, top: below, right: width, bottom },
         bounds

@@ -109,28 +109,43 @@
 .commandLine li {
     align-items: center;
     display: flex;
-    gap: 12px;
-    padding: 10px;
+    gap: 10px;
+    min-height: 32px;
+    padding: 0 10px;
     border-radius: var(--radius-md);
     cursor: pointer;
+}
+.commandLine .group {
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-callout);
+    cursor: default;
+}
+.commandLine .group:hover {
+    background: none;
 }
 .commandLine li > svg {
     flex-shrink: 0;
     color: var(--text-secondary-color);
 }
 .commandLine li > div {
+    display: flex;
     flex: 1;
+    gap: 10px;
+    align-items: baseline;
     min-width: 0;
 }
 .commandLine li strong {
+    flex-shrink: 0;
     font-size: var(--font-size-body);
     font-weight: var(--font-weight-semibold);
 }
 .commandLine li span {
-    display: block;
+    min-width: 0;
+    overflow: hidden;
     color: var(--text-secondary-color);
     font-size: var(--font-size-callout);
-    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .commandLine li:hover,
 .commandLine li[aria-selected='true'] {

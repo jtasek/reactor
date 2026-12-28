@@ -44,6 +44,7 @@ import * as operations from 'src/app/operationBatches';
 import { provideEditorHelpers } from 'src/app/editorHelpers';
 import * as library from 'src/app/componentLibrary';
 import * as notices from 'src/app/notices';
+import * as showing from 'src/app/showFrame';
 import * as snapping from 'src/app/snapping';
 
 /** A server without accounts. */
@@ -121,7 +122,8 @@ export function createTestStore(
                   operations,
                   snapping,
                   library,
-                  notices
+                  notices,
+                  showing
               }
     );
     const storage = options.storage ?? new Map(Object.entries(seed));
