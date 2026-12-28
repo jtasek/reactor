@@ -9,7 +9,6 @@ import {
     ContextMenu,
     ControlPanel,
     Components,
-    DataView,
     DockablePanel,
     DocumentInfo,
     EditWithWords,
@@ -112,9 +111,6 @@ export const Designer: FC = () => {
                         <DocumentInfo />
                     </DockablePanel>
                 )}
-                <DockablePanel id="dataView" title="Data" docking="vertical">
-                    <DataView />
-                </DockablePanel>
                 {debugMode && (
                     <DockablePanel id="stats" title="Stats" docking="vertical">
                         <Stats />

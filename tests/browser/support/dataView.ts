@@ -1,4 +1,14 @@
-import type { Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/** Opens the Data page and waits for its editor. */
+export async function openData(page: Page) {
+    await page.goto('/data');
+    await expect(page.getByRole('region', { name: 'Data', exact: true })).toBeVisible();
+}
+
+/** Waits until the Data page says the document is saved. */
+export const expectSaved = (page: Page) =>
+    expect(page.getByRole('status').filter({ hasText: /^Saved$/ })).toBeVisible();
 
 /** Creates an entity from the sidebar + button and renames it inline. */
 export async function addDataEntity(panel: Locator, name: string) {

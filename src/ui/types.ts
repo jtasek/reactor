@@ -11,7 +11,6 @@ export interface UI {
     components: Control;
     contextMenu: Control & { position: Point; target: 'canvas' | 'selection' };
     controlPanel: Control;
-    dataView: Control;
     documentInfo: Control;
     explorer: Control;
     grid: Control & {

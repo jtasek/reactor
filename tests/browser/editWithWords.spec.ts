@@ -4,7 +4,7 @@ import { createVariable } from './support/variables';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { MAX_CONTEXT_BYTES } from '../../src/ai/context';
 import { drawRect, openEditor, shapes } from './support/editor';
-import { addDataEntity, showDataTab } from './support/dataView';
+import { showDataTab, openData } from './support/dataView';
 import { buildStarterTemplate } from 'src/templates/build';
 import { createDocument } from 'src/app/factories';
 import { Collaboration } from 'src/app/services/collaboration';
@@ -281,7 +281,7 @@ test('pasted CSV becomes an entity with valid records once accepted, as one undo
         )
     );
 
-    await openEditor(page, ['Data']);
+    await openEditor(page);
     await editWithWords(page).click();
     const chat = page.getByRole('region', { name: 'AI chat', exact: true });
     const prompt = chat.getByRole('textbox', { name: 'Change to make' });
@@ -301,25 +301,18 @@ test('pasted CSV becomes an entity with valid records once accepted, as one undo
     );
     // Data alone changes nothing a drawing of the canvas could show.
     await expect(chat.getByRole('figure', { name: 'Proposed result' })).toHaveCount(0);
-    const panel = page.getByRole('region', { name: 'Data', exact: true });
-    await expect(panel.getByRole('textbox', { name: 'SKU, record 4', exact: true })).toHaveCount(0);
-
-    // A data edit made meanwhile is checked against the proposal again.
-    await addDataEntity(panel, 'Products');
-    await expect(chat.getByRole('status')).toContainText('the entity name Products is taken.');
-    await expect(chat.getByRole('button', { name: 'Accept' })).toBeDisabled();
-    // Adding and renaming the entity are two steps.
-    for (let step = 0; step < 2; step++) {
-        await page
-            .getByRole('list', { name: 'Commands' })
-            .getByRole('button', { name: 'Undo', exact: true })
-            .click();
-    }
-    await expect(panel.getByRole('treeitem')).toHaveCount(0);
-    await expect(chat.getByRole('button', { name: 'Accept' })).toBeEnabled();
 
     await chat.getByRole('button', { name: 'Accept' }).click();
     await expect(chat).toContainText(/Applied \d+ changes?\./);
+    // One step takes the whole entity away, and one brings it back.
+    const history = page.getByRole('list', { name: 'Commands' });
+    await history.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(history.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled();
+    await history.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect(history.getByRole('button', { name: 'Redo', exact: true })).toBeDisabled();
+    await expect(page.locator('#status-save')).toHaveText('Saved');
+    await openData(page);
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
     await panel
         .getByRole('navigation', { name: 'Entities', exact: true })
         .getByRole('button', { name: /^Products/ })
@@ -332,13 +325,6 @@ test('pasted CSV becomes an entity with valid records once accepted, as one undo
         'Storage bench'
     );
     await expect(panel.getByRole('region', { name: 'Data diagnostics' })).toHaveCount(0);
-
-    await page
-        .getByRole('list', { name: 'Commands' })
-        .getByRole('button', { name: 'Undo', exact: true })
-        .click();
-    await expect(panel.getByRole('textbox', { name: 'SKU, record 4', exact: true })).toHaveCount(0);
-    await expect(panel).not.toContainText('Products');
 });
 
 test('cancelling a proposal under way changes nothing and keeps the words', async ({ page }) => {

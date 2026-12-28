@@ -3,6 +3,7 @@ import { recordDetailFixture } from '../support/dataList';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { expandExplorer, openEditor } from './support/editor';
 import { openPrototype } from './support/prototypeControls';
+import { openData } from './support/dataView';
 
 async function openFormPlayer(
     page: import('@playwright/test').Page,
@@ -158,7 +159,7 @@ test('refuses a stale form after the record changes in another editor', async ({
     const form = page.getByRole('dialog', { name: 'Edit Customers record' });
     await form.getByLabel('Name', { exact: false }).fill('Stale draft');
     const other = await context.newPage();
-    await openEditor(other, ['Data']);
+    await openData(other);
     const data = other.getByRole('region', { name: 'Data', exact: true });
     await data.getByRole('textbox', { name: 'Name, record 1', exact: true }).fill('Remote update');
     await data.getByRole('textbox', { name: 'Name, record 1', exact: true }).press('Enter');

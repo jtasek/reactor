@@ -2,13 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { recordDetailFixture } from '../support/dataList';
 import { serializePersistedState } from 'src/app/services/documentStorage';
-import { openEditor } from './support/editor';
-import { addDataEntity, showDataTab } from './support/dataView';
+import { addDataEntity, showDataTab, openData, expectSaved } from './support/dataView';
 
 test('authors typed data, preserves values when fields change, reloads and undoes', async ({
     page
 }, testInfo) => {
-    await openEditor(page, ['Data']);
+    await openData(page);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     await addDataEntity(panel, 'Customers');
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
@@ -41,16 +40,13 @@ test('authors typed data, preserves values when fields change, reloads and undoe
     await panel.getByRole('textbox', { name: 'Full name, record 1', exact: true }).fill('42');
     await panel.getByRole('textbox', { name: 'Full name, record 1', exact: true }).press('Enter');
     await expect(panel.getByRole('region', { name: 'Data diagnostics' })).toHaveCount(0);
-    await page
-        .getByRole('list', { name: 'Commands' })
-        .getByRole('button', { name: 'Undo', exact: true })
-        .click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(
         panel.getByRole('textbox', { name: 'Full name, record 1', exact: true })
     ).toHaveValue('Ada');
-    await expect(page.locator('#status-save')).toHaveText('Saved');
+    await expectSaved(page);
     await page.reload();
-    await openEditor(page, ['Data']);
+    await openData(page);
     await expect(
         panel.getByRole('textbox', { name: 'Full name, record 1', exact: true })
     ).toHaveValue('Ada');
@@ -70,9 +66,9 @@ test('authors typed data, preserves values when fields change, reloads and undoe
     await panel.getByRole('textbox', { name: 'Full name, record 1', exact: true }).press('Enter');
     await expect(panel.getByRole('region', { name: 'Data diagnostics' })).toHaveCount(0);
     await addDataEntity(panel, 'Zed');
-    await expect(page.locator('#status-save')).toHaveText('Saved');
+    await expectSaved(page);
     await page.reload();
-    await openEditor(page, ['Data']);
+    await openData(page);
     await panel.getByRole('textbox', { name: 'Entity name', exact: true }).fill('ZZZ Customers');
     await panel.getByRole('textbox', { name: 'Entity name', exact: true }).press('Enter');
     await expect(panel.getByRole('navigation', { name: 'Entities' })).toContainText(
@@ -90,7 +86,7 @@ test('authors typed data, preserves values when fields change, reloads and undoe
 });
 
 test('authors choice and reference fields and names referenced records', async ({ page }) => {
-    await openEditor(page, ['Data']);
+    await openData(page);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     await addDataEntity(panel, 'Customers');
     await panel.getByRole('textbox', { name: 'Field name', exact: true }).fill('Name');
@@ -138,9 +134,9 @@ test('authors choice and reference fields and names referenced records', async (
     await expect(status).toHaveValue('Shipped');
     await expect(status.getByRole('option', { name: 'Shipped (unavailable)' })).toHaveCount(1);
 
-    await expect(page.locator('#status-save')).toHaveText('Saved');
+    await expectSaved(page);
     await page.reload();
-    await openEditor(page, ['Data']);
+    await openData(page);
     await panel
         .getByRole('navigation', { name: 'Entities' })
         .getByRole('button', { name: /^Orders/ })
@@ -155,7 +151,7 @@ test('authors choice and reference fields and names referenced records', async (
 test('authors rules with conditions, lists records that break them, edits and deletes them', async ({
     page
 }, info) => {
-    await openEditor(page, ['Data']);
+    await openData(page);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     await addDataEntity(panel, 'Customers');
     for (const [name, type] of [
@@ -216,10 +212,7 @@ test('authors rules with conditions, lists records that break them, edits and de
         .getByRole('button', { name: 'Delete rule “Customers must be adults.”', exact: true })
         .click();
     await expect(rules).toContainText('No rules yet.');
-    await page
-        .getByRole('list', { name: 'Commands' })
-        .getByRole('button', { name: 'Undo', exact: true })
-        .click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(rules).toContainText('Age is greater than “10”');
     await showDataTab(panel, 'Fields');
     await panel.getByRole('button', { name: 'Delete Age…', exact: true }).click();
@@ -227,9 +220,9 @@ test('authors rules with conditions, lists records that break them, edits and de
         'A rule uses this field. It stops checking records until edited.'
     );
     await panel.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await expect(page.locator('#status-save')).toHaveText('Saved');
+    await expectSaved(page);
     await page.reload();
-    await openEditor(page, ['Data']);
+    await openData(page);
     await showDataTab(panel, 'Rules');
     await expect(rules).toContainText('Age is greater than “10”');
 });
