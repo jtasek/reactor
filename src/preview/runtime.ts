@@ -428,6 +428,10 @@ function remember(replace = false) {
         return;
     }
     const step = { screenId: currentScreen, record: selectedRecord };
+    const here: Partial<typeof step> | null = window.history.state;
+    if (!replace && here?.screenId === step.screenId && here?.record?.id === step.record?.id) {
+        return;
+    }
     if (replace) {
         window.history.replaceState(step, '');
     } else {
