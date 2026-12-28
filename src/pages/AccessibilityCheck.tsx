@@ -7,18 +7,20 @@ import {
     Crosshair,
     Tag
 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, type FC } from 'react';
 import { Icon } from 'src/ui/components/Icon';
 import { Button, Problem } from 'src/ui/components/Controls';
 import { Dialog } from 'src/ui/components/Dialog';
 import { useActions, useAppState } from 'src/app/hooks';
 import {
+    accessibilityCauses,
     accessibilityContext,
     accessibilityIssues,
     checkAccessibility,
     issuePriority,
     ISSUE_PRIORITIES,
     fixOperations,
+    type AccessibilityCause,
     type AccessibilityIssue,
     type CheckContext,
     type CheckedContext
@@ -174,8 +176,13 @@ export function AccessibilityCheck({
 
     const ranked = ISSUE_PRIORITIES.map((priority) => ({
         priority,
-        issues: issues.filter((issue) => issuePriority(issue, rules) === priority)
-    })).filter((group) => group.issues.length);
+        causes: accessibilityCauses(
+            document,
+            issues.filter((issue) => issuePriority(issue, rules) === priority),
+            checked?.contexts ?? []
+        )
+    })).filter((group) => group.causes.length);
+    const causes = ranked.reduce((count, group) => count + group.causes.length, 0);
     const failed = checked?.contexts.filter(({ problem }) => problem) ?? [];
     const every = checked?.contexts.length ?? 0;
 
@@ -211,7 +218,7 @@ export function AccessibilityCheck({
                                 <p role="status">
                                     {issues.length === 0
                                         ? `No problems in ${every} ${every === 1 ? 'context' : 'contexts'}.`
-                                        : `${issues.length} ${issues.length === 1 ? 'problem' : 'problems'} in ${every} ${every === 1 ? 'context' : 'contexts'}; ${fixable.length} can be fixed here.`}
+                                        : `${causes} ${causes === 1 ? 'problem' : 'problems'} in ${issues.length} ${issues.length === 1 ? 'place' : 'places'}; ${fixable.length} can be fixed here.`}
                                 </p>
                                 <p className={styles.covered}>
                                     Checked: {contexts.contexts.map(({ name }) => name).join(', ')}
@@ -268,70 +275,19 @@ export function AccessibilityCheck({
                             >
                                 <h3 className={styles.priority}>
                                     {PRIORITY_NAMES[group.priority]}
-                                    <span>{group.issues.length}</span>
+                                    <span>{group.causes.length}</span>
                                 </h3>
                                 <ul className={styles.issues}>
-                                    {group.issues.map((issue) => (
-                                        <li key={issue.id} data-kind={issue.problem.kind}>
-                                            <span className={styles.kind}>
-                                                <Icon
-                                                    icon={{
-                                                        component: KIND_ICONS[issue.problem.kind],
-                                                        size: 16
-                                                    }}
-                                                />
-                                            </span>
-                                            <div className={styles.issueText}>
-                                                <p className={styles.message}>{issue.message}</p>
-                                                <p className={styles.fix}>
-                                                    {issue.fix?.text ?? issue.advice}
-                                                </p>
-                                                <p className={styles.tags}>
-                                                    {issue.problem.kind === 'contrast' && (
-                                                        <span
-                                                            className={styles.sample}
-                                                            style={{
-                                                                color: issue.problem.color,
-                                                                background: issue.problem.background
-                                                            }}
-                                                            aria-hidden="true"
-                                                        >
-                                                            Aa
-                                                        </span>
-                                                    )}
-                                                    <span className={styles.where}>
-                                                        {issue.screenName}
-                                                    </span>
-                                                    <span className={styles.where}>
-                                                        {issue.contexts.length === every
-                                                            ? 'In every context'
-                                                            : `In ${issue.contexts.join(', ')}`}
-                                                    </span>
-                                                    {issue.fix && (
-                                                        <span className={styles.fixable}>
-                                                            Can be fixed here
-                                                        </span>
-                                                    )}
-                                                </p>
-                                            </div>
-                                            {issue.shapeId && (
-                                                <Button
-                                                    className={styles.show}
-                                                    onClick={() => {
-                                                        close();
-                                                        onShow(issue.shapeId!);
-                                                    }}
-                                                >
-                                                    <Icon
-                                                        icon={{
-                                                            component: Crosshair,
-                                                            size: 14
-                                                        }}
-                                                    />
-                                                    Show
-                                                </Button>
-                                            )}
-                                        </li>
+                                    {group.causes.map((cause) => (
+                                        <CauseItem
+                                            key={cause.id}
+                                            cause={cause}
+                                            every={every}
+                                            onShow={(shapeId) => {
+                                                close();
+                                                onShow(shapeId);
+                                            }}
+                                        />
                                     ))}
                                 </ul>
                             </section>
@@ -342,6 +298,84 @@ export function AccessibilityCheck({
         </>
     );
 }
+
+/** One cause: what fails, what to do about it, and each place it shows. */
+function CauseItem({
+    cause: { issues, message, todo, contexts },
+    every,
+    onShow
+}: {
+    cause: AccessibilityCause;
+    every: number;
+    onShow: (shapeId: string) => void;
+}) {
+    const [{ problem, shapeId }] = issues;
+    const pages = new Set(issues.map(({ screenName }) => screenName));
+    const single = issues.length === 1;
+
+    return (
+        <li data-kind={problem.kind}>
+            <span className={styles.kind}>
+                <Icon icon={{ component: KIND_ICONS[problem.kind], size: 16 }} />
+            </span>
+            <div className={styles.issueText}>
+                <p className={styles.message}>{message}</p>
+                <p className={styles.fix}>{todo}</p>
+                <p className={styles.tags}>
+                    {problem.kind === 'contrast' && (
+                        <span
+                            className={styles.sample}
+                            style={{ color: problem.color, background: problem.background }}
+                            aria-hidden="true"
+                        >
+                            Aa
+                        </span>
+                    )}
+                    <span className={styles.where}>
+                        {pages.size === 1 ? issues[0].screenName : `${pages.size} pages`}
+                    </span>
+                    <span className={styles.where}>
+                        {contexts.length === every
+                            ? 'In every context'
+                            : `In ${contexts.join(', ')}`}
+                    </span>
+                    {issues.every(({ fix }) => fix) && (
+                        <span className={styles.fixable}>Can be fixed here</span>
+                    )}
+                </p>
+                {!single && (
+                    <details className={styles.places}>
+                        <summary>Show each place</summary>
+                        <ul>
+                            {issues.map((issue) => (
+                                <li key={issue.id}>
+                                    <span>
+                                        {issue.screenName}
+                                        {' · '}
+                                        {issue.problem.kind === 'contrast'
+                                            ? issue.problem.text
+                                            : issue.message}
+                                    </span>
+                                    {issue.shapeId && (
+                                        <ShowButton onClick={() => onShow(issue.shapeId!)} />
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
+            </div>
+            {single && shapeId && <ShowButton onClick={() => onShow(shapeId)} />}
+        </li>
+    );
+}
+
+const ShowButton: FC<{ onClick: () => void }> = ({ onClick }) => (
+    <Button className={styles.show} onClick={onClick}>
+        <Icon icon={{ component: Crosshair, size: 14 }} />
+        Show
+    </Button>
+);
 
 function ProposalReview({
     operations,

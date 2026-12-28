@@ -10,6 +10,7 @@ declare namespace AccessibilityCheckCssNamespace {
     kind: string;
     message: string;
     note: string;
+    places: string;
     priority: string;
     review: string;
     sample: string;
