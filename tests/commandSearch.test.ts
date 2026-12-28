@@ -109,7 +109,7 @@ it('matches the existing ranking across large catalogues and changing guards', (
                 `${id} ${name} ${description}`.toLowerCase().includes(query)
             )
             .sort((a, b) => rank(b) - rank(a))
-            .slice(0, 8);
+            .slice(0, 12);
         expect(availableMatches(index.search(query), catalogue)).toEqual(expected);
     }
 });

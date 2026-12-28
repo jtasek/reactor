@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
     availableMatches,
+    groupMatches,
     createCommandSearch,
     sameMetadata,
     scheduleSearch,
@@ -33,7 +34,7 @@ export function useCommandSearch(suggestions: Suggestion[], query: string, activ
         });
     }, [index, query, waiting]);
 
-    const resolve = () => availableMatches(index.search(query), suggestions);
+    const resolve = () => groupMatches(availableMatches(index.search(query), suggestions));
 
     return { matches: active && !waiting ? resolve() : [], waiting, resolve };
 }
