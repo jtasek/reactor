@@ -521,29 +521,28 @@ function useOpenRows(documentId: string) {
         setRows({ documentId, open: current });
     }
 
-    return useMemo(
-        () => ({
+    return useMemo(() => {
+        // Several rows may open before the next render: each adds to what the last one left.
+        let latest = current;
+
+        return {
             isOpen: (key: string, fallback: boolean) => current[key] ?? fallback,
             setOpen: (entries: Record<string, boolean>) => {
-                const changed = Object.entries(entries).some(
-                    ([key, open]) => current[key] !== open
-                );
+                const changed = Object.entries(entries).some(([key, open]) => latest[key] !== open);
 
                 if (!changed) {
                     return;
                 }
-                const open = { ...current, ...entries };
-
-                setRows({ documentId, open });
+                latest = { ...latest, ...entries };
+                setRows({ documentId, open: latest });
                 try {
-                    localStorage.setItem(OPEN_KEY + documentId, JSON.stringify(open));
+                    localStorage.setItem(OPEN_KEY + documentId, JSON.stringify(latest));
                 } catch {
                     // The rows still open and close; they just start as they were next time.
                 }
             }
-        }),
-        [current, documentId]
-    );
+        };
+    }, [current, documentId]);
 }
 
 /** One tab stop for the outline: the row with the focus, or else the selected or first one. */
@@ -649,8 +648,15 @@ export const Explorer = memo(function Explorer() {
     const pageRank = new Map(usePageOrder().map((id, index) => [id, index]));
     const selectedFrameId = useSelectedFrameId();
     const actions = useActions();
-    const { editFrame, events, selectExplorerLayer, showOnlyLayer, showAllLayers, runCommand } =
-        actions;
+    const {
+        editFrame,
+        showFrame,
+        events,
+        selectExplorerLayer,
+        showOnlyLayer,
+        showAllLayers,
+        runCommand
+    } = actions;
     const tree = useExplorerTree(status);
     const document = useCurrentDocument();
     const components = useComponents() ?? {};
@@ -931,7 +937,7 @@ export const Explorer = memo(function Explorer() {
                         : undefined
                 }
                 defaultOpen={narrowed || screenViews.some((view) => view.id === editedViewId)}
-                onClick={() => editFrame({ kind: 'select', id: screen.id })}
+                onClick={() => showFrame(screen.id)}
                 onRename={renameFrame(screen)}
                 onDrop={
                     screen.locked || screen.inheritedLock
@@ -1038,6 +1044,48 @@ export const Explorer = memo(function Explorer() {
 
         return [{ component, shapesIds: !filter || componentNamed ? kept : matching }];
     });
+    // By name, so 2 comes before 10; a variant goes inside its component, when that is listed.
+    sources.sort((a, b) =>
+        a.component.name.localeCompare(b.component.name, undefined, { numeric: true })
+    );
+
+    const listedVariants = new Set(sources.flatMap(({ component }) => component.variantIds ?? []));
+    const sourceItem = ({ component, shapesIds }: (typeof sources)[number]): ReactNode => {
+        const variants = sources.filter(({ component: { id } }) =>
+            component.variantIds?.includes(id)
+        );
+
+        return (
+            <SourceItem
+                key={component.id}
+                componentId={component.id}
+                shapesIds={shapesIds}
+                variants={variants.length}
+            >
+                {variants.map(sourceItem)}
+                {shapesIds.map((shapeId) =>
+                    component.library ? (
+                        <ExplorerItem
+                            key={shapeId}
+                            kind={
+                                component.sourceShapes?.[shapeId]?.type === 'instance'
+                                    ? 'instance'
+                                    : 'shape'
+                            }
+                            name={component.sourceShapes?.[shapeId]?.name ?? shapeId}
+                            icon={
+                                component.sourceShapes?.[shapeId] && (
+                                    <ObjectTypeSymbol type={component.sourceShapes[shapeId].type} />
+                                )
+                            }
+                        />
+                    ) : (
+                        <ShapeItem key={shapeId} shapeId={shapeId} sourceId={component.id} />
+                    )
+                )}
+            </SourceItem>
+        );
+    };
     const layers = document.layersIds.map((id) => document.layers[id]).filter(Boolean);
     const clearFilter = () => {
         showAllLayers();
@@ -1172,46 +1220,9 @@ export const Explorer = memo(function Explorer() {
                     )}
                     {sources.length > 0 && (
                         <Section title="Components">
-                            {sources.map(({ component, shapesIds }) => (
-                                <SourceItem
-                                    key={component.id}
-                                    componentId={component.id}
-                                    shapesIds={shapesIds}
-                                >
-                                    {shapesIds.map((shapeId) =>
-                                        component.library ? (
-                                            <ExplorerItem
-                                                key={shapeId}
-                                                kind={
-                                                    component.sourceShapes?.[shapeId]?.type ===
-                                                    'instance'
-                                                        ? 'instance'
-                                                        : 'shape'
-                                                }
-                                                name={
-                                                    component.sourceShapes?.[shapeId]?.name ??
-                                                    shapeId
-                                                }
-                                                icon={
-                                                    component.sourceShapes?.[shapeId] && (
-                                                        <ObjectTypeSymbol
-                                                            type={
-                                                                component.sourceShapes[shapeId].type
-                                                            }
-                                                        />
-                                                    )
-                                                }
-                                            />
-                                        ) : (
-                                            <ShapeItem
-                                                key={shapeId}
-                                                shapeId={shapeId}
-                                                sourceId={component.id}
-                                            />
-                                        )
-                                    )}
-                                </SourceItem>
-                            ))}
+                            {sources
+                                .filter(({ component }) => !listedVariants.has(component.id))
+                                .map(sourceItem)}
                         </Section>
                     )}
                     {/* Pressing the space under the outline selects the canvas. */}

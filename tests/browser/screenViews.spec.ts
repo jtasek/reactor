@@ -82,16 +82,12 @@ test('places a second view, resolves its width, edits shared content and deletes
     await expect(projected).toHaveAttribute('width', '480');
     await expect(original).toHaveAttribute('width', '280');
 
-    await pointer(page, 'pointerdown', {
-        x: 460,
-        y: 100,
-        target: '#screen-views > g:not([data-screen-view="home:view"]) rect[data-cy="Body"]'
-    });
-    await pointer(page, 'pointerup', {
-        x: 460,
-        y: 100,
-        target: '#screen-views > g:not([data-screen-view="home:view"]) rect[data-cy="Body"]'
-    });
+    // Choosing the page may have moved the canvas, so the press goes where the shape is now.
+    const second = '#screen-views > g:not([data-screen-view="home:view"]) rect[data-cy="Body"]';
+    const box = (await page.locator(second).boundingBox())!;
+    const at = { x: box.x + box.width / 2, y: box.y + box.height / 2, target: second };
+    await pointer(page, 'pointerdown', at);
+    await pointer(page, 'pointerup', at);
     await page.getByLabel('Name', { exact: true }).fill('Heading');
     await page.getByLabel('Name', { exact: true }).press('Enter');
     await expect(page.locator('svg#surface #shapes rect[data-cy="Heading"]')).toHaveCount(1);
@@ -343,6 +339,8 @@ test('moves a view from just inside its edge, and lets presses through a locked 
     const x = Number(await page.getByLabel('Shown x').inputValue());
     const grip = page.locator(`#frame-grips [data-frame-id="${viewId}"]`);
     // The grip's box includes its 12px stroke: 6px outside the edge, 6px inside.
+    // Choosing the page slides the canvas to it; the press waits for that to end.
+    await grip.click({ trial: true, position: { x: 9, y: 20 } });
     const box = (await grip.boundingBox())!;
     const inside = { x: box.x + 9, y: box.y + box.height / 2 };
     const pressed = (point: { x: number; y: number }) =>
