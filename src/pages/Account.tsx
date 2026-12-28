@@ -571,8 +571,7 @@ export const Account: FC<{ login?: boolean }> = ({ login = false }) => {
     }
 
     return (
-        <AccountFrame signedIn>
-            <h1>Account</h1>
+        <AccountFrame signedIn title="Account">
             <div className={styles.identity}>
                 <Avatars
                     people={[{ name: accountLabel(account), image: account.image }]}
@@ -594,7 +593,7 @@ export const Account: FC<{ login?: boolean }> = ({ login = false }) => {
             <section className={styles.signOut} aria-labelledby="delete-account-heading">
                 <h2 id="delete-account-heading">Delete account</h2>
                 <p>
-                    Deletes your account and your Personal workspace: its documents, their history,
+                    Deletes your account and your personal workspace: its documents, their history,
                     images and shared links. People you invited lose access to them. Documents you
                     made in other workspaces stay there. This cannot be undone.
                 </p>

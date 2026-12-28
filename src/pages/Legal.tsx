@@ -12,14 +12,9 @@ export const Legal: FC<{ page: keyof typeof LEGAL_PAGES }> = ({ page }) => {
 
     return (
         <main className={styles.page}>
-            <PageBar
-                back={{ href: '/documents', label: 'Documents' }}
-                title="Reactor"
-                heading={false}
-            />
+            <PageBar back={{ href: '/documents', label: 'Documents' }} title={title} />
             <div className={`${styles.content} ${styles.wide}`}>
                 <article className={`${styles.card} ${styles.legal}`}>
-                    <h1>{title}</h1>
                     <p className={styles.secondary}>
                         Last updated <time dateTime={LEGAL_VERSION}>{LEGAL_VERSION}</time>
                     </p>

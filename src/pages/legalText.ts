@@ -81,7 +81,7 @@ export const PRIVACY: LegalText = {
         {
             heading: 'How long we keep it',
             paragraphs: [
-                'As long as your account exists. A document’s history keeps snapshots for 30 days. Deleting your account deletes your Personal workspace with its documents, history, images and shared links; documents you made in other workspaces stay there.'
+                'As long as your account exists. A document’s history keeps snapshots for 30 days. Deleting your account deletes your personal workspace with its documents, history, images and shared links; documents you made in other workspaces stay there.'
             ]
         },
         {

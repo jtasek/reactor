@@ -9,6 +9,7 @@ declare namespace SharingCssNamespace {
     memberActions: string;
     page: string;
     person: string;
+    pill: string;
     preview: string;
     problem: string;
     result: string;

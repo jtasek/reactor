@@ -1,5 +1,6 @@
 import { WorkspaceMembers } from './WorkspaceMembers';
 import { WorkspaceAi } from './WorkspaceAi';
+import { WorkspaceName } from './WorkspaceName';
 import React, { FC, SubmitEvent, useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { useAccount, useActions, useAppState, useEffects } from 'src/app/hooks';
@@ -124,19 +125,14 @@ export const Sharing: FC = () => {
 
     return (
         <main className={styles.page}>
-            <PageBar
-                back={{ href: '/documents', label: 'Documents' }}
-                title="Reactor"
-                heading={false}
-            >
+            <PageBar back={{ href: '/documents', label: 'Documents' }} title="Members">
                 <a className={pageBarStyles.action} href="/account">
                     Account
                 </a>
             </PageBar>
             <div className={styles.content}>
                 <article className={styles.sheet}>
-                    <h1>Sharing</h1>
-                    <p>Invite people to every document in a workspace.</p>
+                    <p>Members can open every document in a workspace.</p>
                     {account.kind !== 'signedIn' ? (
                         <p>
                             Sign in to invite people. <a href="/login?returnTo=/sharing">Sign in</a>
@@ -239,6 +235,21 @@ export const Sharing: FC = () => {
                                             );
                                         }}
                                     />
+                                    {selected && (
+                                        <WorkspaceName
+                                            key={`name-${workspaceId}`}
+                                            workspace={selected}
+                                            onChanged={(name) =>
+                                                setWorkspaces((current) =>
+                                                    current?.map((workspace) =>
+                                                        workspace.id === workspaceId
+                                                            ? { ...workspace, name }
+                                                            : workspace
+                                                    )
+                                                )
+                                            }
+                                        />
+                                    )}
                                     {serverAi && selected && (
                                         <WorkspaceAi
                                             key={workspaceId}

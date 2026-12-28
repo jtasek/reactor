@@ -1,19 +1,35 @@
 import { randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import { ROLES, type Db, type Role } from './schema.ts';
+
+/** The longest name of a workspace or document. */
+export const MAX_NAME = 200;
 
 /** Whether `role` allows what `needed` does. */
 export const allows = (role: Role | undefined, needed: Role) =>
     role !== undefined && ROLES.indexOf(role) >= ROLES.indexOf(needed);
 
+/** Named after its owner, so an invitation says whose workspace it is. */
+const personalWorkspaceName = (name: string | undefined) => {
+    const first = name?.trim().split(/\s+/)[0];
+
+    return first ? `${first}’s workspace`.slice(0, MAX_NAME) : 'My workspace';
+};
+
 /** Creates the user's personal workspace once, with them as its admin. */
 export async function ensurePersonalWorkspace(db: Db, userId: string) {
     await db.transaction().execute(async (trx) => {
+        const user = (
+            await sql<{ name: string }>`
+                select name from auth."user" where id = ${userId}`.execute(trx)
+        ).rows[0];
+
         await trx
             .insertInto('workspaces')
             .values({
                 id: randomUUID(),
                 kind: 'personal',
-                name: 'Personal',
+                name: personalWorkspaceName(user?.name),
                 owner_id: userId,
                 default_role: 'admin'
             })

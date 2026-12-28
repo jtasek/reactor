@@ -60,7 +60,16 @@ test('creates a scoped invitation link and revokes it at narrow and normal width
     await expect(
         page.getByRole('region', { name: 'Pending invitations' }).getByRole('list')
     ).toContainText('recipient@example.com');
-    await expect(page.getByText('Invite people to every document in a workspace.')).toBeVisible();
+    await expect(page.getByText('Members can open every document in a workspace.')).toBeVisible();
+    let renamed: unknown;
+    await page.route('**/api/workspaces/workspace/name', async (route) => {
+        renamed = route.request().postDataJSON();
+        await route.fulfill({ status: 204 });
+    });
+    await page.getByLabel('Workspace name').fill('Fernway Clinic');
+    await page.getByRole('button', { name: 'Rename', exact: true }).click();
+    await expect(page.getByRole('option', { name: 'Fernway Clinic' })).toBeAttached();
+    expect(renamed).toEqual({ name: 'Fernway Clinic' });
     await page.screenshot({ path: '/tmp/reactor-sharing-normal.png' });
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
@@ -232,18 +241,22 @@ test('cached viewers can read and zoom but cannot use editor controls or rename/
     await expect(actions.getByRole('menuitem', { name: 'Delete', exact: true })).toBeDisabled();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Open Shared sketch', exact: true }).click();
-    await expect(
-        page.getByText('View only — changes from editors appear here automatically.')
-    ).toBeVisible();
+    await expect(page.getByText('View only', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Play', exact: true })).toHaveAttribute(
+        'href',
+        '/prototype'
+    );
     await expect(page.getByRole('img', { name: 'Preview of Shared sketch' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Application', exact: true })).toHaveCount(0);
     await page.keyboard.press('r');
     await page.keyboard.press('Delete');
     await expect(page.locator('svg#surface')).toHaveCount(0);
     await page.goto('/variables');
-    await expect(
-        page.getByText('View only — changes from editors appear here automatically.')
-    ).toBeVisible();
+    await expect(page.getByText('View only', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Play', exact: true })).toHaveAttribute(
+        'href',
+        '/prototype'
+    );
     await expect(page.getByRole('button', { name: 'New variable', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Zoom out', exact: true })).toBeEnabled();
