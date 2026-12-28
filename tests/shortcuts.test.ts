@@ -3,7 +3,7 @@ import type { Command } from 'src/app/types';
 import * as commands from 'src/commands';
 import * as tools from 'src/tools';
 import type { Tool } from 'src/tools/types';
-import type { KeyPress } from 'src/events/shortcuts';
+import { matchesShortcut, type KeyPress } from 'src/events/shortcuts';
 import { createTestStore } from './support/store';
 
 const isTool = (item: unknown): item is Tool =>
@@ -78,7 +78,7 @@ describe('keyboard shortcuts', () => {
         expect(store.actions.events.pressShortcut(press('r'))).toBe(true);
         expect(store.state.tools.activeToolsIds).toEqual(['rectangle']);
 
-        expect(store.actions.events.pressShortcut(press('s'))).toBe(true);
+        expect(store.actions.events.pressShortcut(press('v'))).toBe(true);
         expect(store.state.tools.activeToolsIds).toEqual(['select']);
     });
 
@@ -94,6 +94,21 @@ describe('keyboard shortcuts', () => {
         // Nothing is selected now: the key is still claimed, but Delete cannot run.
         expect(store.actions.events.pressShortcut(press('Delete'))).toBe(true);
         expect(store.state.currentDocument.shapesIds).toHaveLength(1);
+    });
+
+    it('selects all, shows everything and lists the shortcuts on the keys designers know', () => {
+        const store = storeWithRect(false);
+
+        expect(store.actions.events.pressShortcut(press('a', { ctrlKey: true }))).toBe(true);
+        expect(store.state.currentDocument.selectedShapesIds).toHaveLength(1);
+
+        // Shift+1 types `!` on many layouts; the key is what counts.
+        expect(matchesShortcut('shift+1', press('!', { shiftKey: true, code: 'Digit1' }))).toBe(
+            true
+        );
+
+        expect(store.actions.events.pressShortcut(press('?', { shiftKey: true }))).toBe(true);
+        expect(store.state.session.shortcutsShown).toBe(true);
     });
 
     it('leaves unbound keys and browser shortcuts to the browser', () => {
