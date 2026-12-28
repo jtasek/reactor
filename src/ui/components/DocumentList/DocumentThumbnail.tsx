@@ -642,7 +642,8 @@ export const ScreenThumbnail = memo(function ScreenThumbnail({
     drawing,
     label,
     outlined,
-    controls
+    controls,
+    top
 }: {
     document: Document;
     drawing: ScreenDrawing;
@@ -651,16 +652,27 @@ export const ScreenThumbnail = memo(function ScreenThumbnail({
     outlined?: string;
     /** Shapes to lay a pointer target over, for whoever holds the picture to style and use. */
     controls?: readonly string[];
+    /** Shows only this much of the page's height, from its top, or from where `outlined` shows. */
+    top?: number;
 }) {
     const simulation = useVariableContext(document.id);
     const outline = outlined === undefined ? undefined : drawing.boxes[outlined];
+    const height = top ?? drawing.height;
+    // Down to the outlined shape when it lies under what shows, but not past the page's end.
+    const down =
+        outline && outline.topLeft.y + outline.height > drawing.y + height
+            ? Math.min(
+                  drawing.height - height,
+                  outline.topLeft.y + outline.height / 2 - height / 2 - drawing.y
+              )
+            : 0;
 
     return (
         <svg
             className={styles.thumbnailSvg}
             role="img"
             aria-label={label}
-            viewBox={`${drawing.x} ${drawing.y} ${drawing.width} ${drawing.height}`}
+            viewBox={`${drawing.x} ${drawing.y + down} ${drawing.width} ${height}`}
             preserveAspectRatio="xMidYMid meet"
         >
             <rect
