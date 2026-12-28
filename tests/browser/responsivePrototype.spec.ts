@@ -211,7 +211,7 @@ test('keeps setup out of the player, restores focus and preserves input when cha
     await expect(controls.getByLabel('Design', { exact: true })).toBeVisible();
     await expect(controls.getByRole('button', { name: 'Device', exact: true })).toBeVisible();
     await expect(controls.getByRole('button', { name: 'Restart prototype' })).toBeVisible();
-    // The bar holds the page's own actions as buttons, with Flow as the main one.
+    // The bar holds the page's own actions as buttons, with Share as the main one.
     await expect(bar.getByRole('button', { name: 'Share prototype', exact: true })).toBeVisible();
     await expect(bar.getByRole('button', { name: 'Download prototype' })).toBeVisible();
     await expect(bar.getByRole('link', { name: 'Flow', exact: true })).toBeVisible();

@@ -90,8 +90,8 @@
     background: color-mix(in srgb, var(--selection-color) 14%, var(--surface));
     color: var(--selection-color);
 }
-/* Sharing and Flow stand apart from the tools. */
-.prototype [data-share] {
+/* Flow and sharing stand apart from the tools. */
+.prototype .flow {
     margin-left: 8px;
 }
 .popoverRoot {
@@ -310,7 +310,7 @@
     .player {
         padding: 8px;
     }
-    .prototype [data-share] > span {
+    .prototype .flow > span {
         display: none;
     }
     .controlsRow {
