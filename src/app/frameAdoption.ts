@@ -1,7 +1,7 @@
 import { renderedFrame } from './frameLayout';
 import { frameContents, frameParents } from './frameMembership';
 import { isFrameLocked, isFrameVisible } from './frameState';
-import { drawnExtent, putShapesInFrame, withTheirGroups } from './membership';
+import { drawnExtent, putShapesInFrame } from './membership';
 import { viewLayoutRoot } from './screenLayouts';
 import { canEditThroughView, sourceOffset } from './screenViewEditing';
 import { screenOwners } from './screenViews';
@@ -108,6 +108,11 @@ export function adoptDrawn(state: State, shapeId: string) {
 export function carriedShapes(document: Document, shapeIds: string[]): CarriedShapes[] {
     const pending = new Set(shapeIds);
     const owners = screenOwners(document.frames);
+    const grouped = new Map(
+        Object.values(document.groups).flatMap(({ shapesIds }) =>
+            shapesIds.map((id): [string, string[]] => [id, shapesIds])
+        )
+    );
     const carried: CarriedShapes[] = [];
 
     for (const id of shapeIds) {
@@ -115,7 +120,7 @@ export function carriedShapes(document: Document, shapeIds: string[]): CarriedSh
             continue;
         }
 
-        const ids = [...withTheirGroups(document, [id], null)];
+        const ids = [...(grouped.get(id) ?? [id])];
         const from = document.shapes[id].parentFrameId;
         const fixed =
             ids.some(

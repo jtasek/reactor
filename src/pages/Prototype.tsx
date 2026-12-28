@@ -59,6 +59,16 @@ export function PrototypePage() {
     );
     useOpenAfterSignIn(setSharing);
 
+    // The link asks once: loading the page again does not open the dialog again.
+    useEffect(() => {
+        const url = new URL(window.location.href);
+
+        if (url.searchParams.has('share')) {
+            url.searchParams.delete('share');
+            window.history.replaceState(window.history.state, '', url);
+        }
+    }, []);
+
     return (
         <>
             <PrototypeWorkspace key={id} sharing={sharing === id} />
