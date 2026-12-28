@@ -81,25 +81,21 @@ export function createCommandSearch(catalogue: Metadata[]) {
     return { has, search };
 }
 
-/** Apply current availability within each relevance group, preserving catalogue order. */
-export function availableMatches(groups: number[][], suggestions: Suggestion[]): Suggestion[] {
-    const result: Suggestion[] = [];
-    for (const group of groups) {
-        for (const enabled of [true, false]) {
-            for (const index of group) {
-                const item = suggestions[index];
-                if (item.enabled !== enabled) {
-                    continue;
-                }
-                result.push(item);
-                if (result.length === RESULT_LIMIT) {
-                    return result;
-                }
-            }
-        }
-    }
+/** What can run comes first, except after an exact name, preserving relevance and catalogue order. */
+export function availableMatches(
+    [exact = [], ...others]: number[][],
+    suggestions: Suggestion[]
+): Suggestion[] {
+    return [exact, others.flat()]
+        .flatMap((group) => {
+            const items = group.map((index) => suggestions[index]);
 
-    return result;
+            return [
+                ...items.filter((item) => item.enabled),
+                ...items.filter((item) => !item.enabled)
+            ];
+        })
+        .slice(0, RESULT_LIMIT);
 }
 
 /** Keeps each group together, the group with the best match first. */
