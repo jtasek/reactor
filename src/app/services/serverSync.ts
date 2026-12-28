@@ -127,6 +127,8 @@ export class ServerSync {
     /** Whether the connection was lost and has not come back, though it may be trying. */
     private lost = false;
     private silenceTimer?: ReturnType<typeof setTimeout>;
+    /** The changes unanswered when last counted. */
+    private unanswered = 0;
     private workspaceId?: string;
     private access: Record<string, DocumentAccess> = {};
     private refreshing?: Promise<void>;
@@ -153,12 +155,12 @@ export class ServerSync {
             options.images.use(this.images);
         }
 
-        const online = () => this.options.events.changed();
-        globalThis.window?.addEventListener('online', online);
-        globalThis.window?.addEventListener('offline', online);
+        const changed = () => this.options.events.changed();
+        globalThis.window?.addEventListener('online', changed);
+        globalThis.window?.addEventListener('offline', changed);
         this.onDispose(() => {
-            globalThis.window?.removeEventListener('online', online);
-            globalThis.window?.removeEventListener('offline', online);
+            globalThis.window?.removeEventListener('online', changed);
+            globalThis.window?.removeEventListener('offline', changed);
         });
 
         // Documents this device held before it first synced the account were made here.
@@ -180,7 +182,7 @@ export class ServerSync {
             return 'offline';
         }
 
-        const unsynced = this.unsynced;
+        const unsynced = this.unsynced > 0;
 
         return this.refreshing ||
             unsynced ||
@@ -198,23 +200,34 @@ export class ServerSync {
         return [...this.unaccepted].filter((id) => held.has(id));
     }
 
+    /** How many changes the server has not answered yet. */
     private get unsynced() {
-        return [...this.links.values()].some(({ provider }) => provider.unsyncedChanges);
+        return [...this.links.values()].reduce(
+            (count, { provider }) => count + provider.unsyncedChanges,
+            0
+        );
     }
 
     /** A cut connection shows only as silence, so changes unanswered for a while mean offline. */
     private listen() {
-        if (!this.unsynced) {
+        const { unsynced } = this;
+
+        // Fewer left means that the server answered, even while new changes keep coming.
+        if (unsynced === 0 || unsynced < this.unanswered) {
             clearTimeout(this.silenceTimer);
             this.silenceTimer = undefined;
 
             if (this.socket?.status === Hocuspocus.WebSocketStatus.Connected) {
                 this.lost = false;
             }
-        } else {
+        }
+
+        this.unanswered = unsynced;
+
+        if (unsynced > 0) {
             this.silenceTimer ??= setTimeout(() => {
                 this.silenceTimer = undefined;
-                this.lost = this.unsynced;
+                this.lost = this.unsynced > 0;
                 this.options.events.changed();
             }, SILENCE_MS);
         }
