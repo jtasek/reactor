@@ -1,11 +1,14 @@
 import type { SelectionOverlay } from 'src/app/selectionOverlays';
 import React, { FC } from 'react';
 import { useAppState } from 'src/app/hooks';
-import { ObjectTypeSymbol } from '../ObjectTypeSymbol';
 import { selectionIdentity } from '../selectionIdentity';
 import styles from './styles.css';
 
-const BADGE_OFFSET = 24;
+const BADGE_OFFSET = 22;
+/** The rotate handle stands on the middle of the top edge; the name ends before it. */
+const HANDLE_CLEARANCE = 12;
+const MIN_WIDTH = 32;
+const MAX_WIDTH = 180;
 
 /** The selected object's name stays visible even when its action menu is hidden. */
 export const SelectionBadge: FC<{ overlay: SelectionOverlay | null }> = ({ overlay }) => {
@@ -38,6 +41,14 @@ export const SelectionBadge: FC<{ overlay: SelectionOverlay | null }> = ({ overl
     const left = identity.extent
         ? identity.extent.topLeft.x * camera.scale + camera.position.x
         : 12;
+    const right = identity.extent
+        ? identity.extent.bottomRight.x * camera.scale + camera.position.x
+        : Infinity;
+    const maxWidth = Math.min(MAX_WIDTH, (right - left) / 2 - HANDLE_CLEARANCE);
+
+    if (maxWidth < MIN_WIDTH) {
+        return null;
+    }
     let badgeTop = 12;
 
     if (identity.extent) {
@@ -53,12 +64,12 @@ export const SelectionBadge: FC<{ overlay: SelectionOverlay | null }> = ({ overl
             data-selection-badge
             data-object-type={identity.type}
             style={{
-                left: Math.max(4, Math.min(left, window.innerWidth - 180)),
+                left: Math.max(4, Math.min(left, window.innerWidth - MAX_WIDTH)),
+                maxWidth,
                 top: badgeTop
             }}
             title={identity.name}
         >
-            <ObjectTypeSymbol type={identity.type} />
             <span>{identity.name}</span>
         </div>
     );
