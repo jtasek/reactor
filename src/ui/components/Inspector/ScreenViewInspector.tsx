@@ -263,7 +263,7 @@ export function ScreenViewInspector({ id }: { id: string }) {
                         <ViewInput
                             key={axis}
                             label={`Shown ${axis}`}
-                            value={view.size[axis]}
+                            value={Math.round(view.size[axis])}
                             minimum={MIN_FRAME_SIZE}
                             disabled={disabled}
                             onCommit={(value) =>
@@ -281,7 +281,7 @@ export function ScreenViewInspector({ id }: { id: string }) {
                         <ViewInput
                             key={axis}
                             label={`Shown ${axis}`}
-                            value={view.position[axis]}
+                            value={Math.round(view.position[axis])}
                             disabled={disabled}
                             onCommit={(value) =>
                                 editFrame({
