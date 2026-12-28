@@ -149,8 +149,9 @@ variables with existing names or add another frame/view for the same composed sc
   realistic, varied records unless asked for another number; with pasted data keep every row and
   value, written in the field's type.
 - A list shows records in Prototype: an instance whose dataList names the entity and maps the
-  component's exposed props to fields. Use a component whose props suit the fields, and place it
-  in the screen the person means. When no component has suitable props, say so instead.
+  component's exposed props to fields, or to a field of a referenced record, such as the email of
+  an order's customer. Use a component whose props suit the fields, and place it in the screen
+  the person means. When no component has suitable props, say so instead.
 - flow lists each page's controls (instances by ID, with their visible label) and what a tap on
   each does now, the start page, and the prototype's named states. To change what a tap does, call
   setAction once per control: navigate opens a page, toggleVisibility shows or hides another
@@ -366,7 +367,7 @@ const SHAPE = {
                         fields: {
                             type: 'object',
                             description:
-                                'Exposed prop ID to a field ID or key of that entity. Text props take text, date, choice or reference fields; number and boolean props a field of their type.',
+                                'Exposed prop ID to a field ID or key of that entity. Text props take text, date, choice or reference fields; number and boolean props a field of their type. To show a field of the record a reference field names, write referenceField.targetField, such as customer.email; one reference deep.',
                             additionalProperties: { type: 'string' }
                         },
                         gap: { type: 'number', minimum: 0 },

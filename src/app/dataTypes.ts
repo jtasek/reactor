@@ -5,7 +5,10 @@ export type DataValue = string | number | boolean | null;
 /** Document-local bindings; the instance's component is the repeated item template. */
 export interface DataList {
     entityId: string;
-    /** Exposed component property ID → entity field ID. */
+    /**
+     * Exposed component property ID → entity field ID, or `referenceFieldId.targetFieldId` for a
+     * field of the referenced record.
+     */
     fields: Record<string, string>;
     gap: number;
     /** Omitted repeats all records; record shows the record selected during navigation. */

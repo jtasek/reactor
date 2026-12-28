@@ -1,4 +1,5 @@
 import { createTestStore } from './support/store';
+import { dataListProblems, listFieldOptions, listsUsing } from 'src/app/dataLists';
 import { dataListFixture } from './support/dataList';
 import {
     dataFields,
@@ -339,4 +340,83 @@ it('keeps map positions through the readers, refuses far ones and hands them bac
     applied(change({ kind: 'arrangeEntities' }));
     expect(entities()[orders].mapPosition).toBeUndefined();
     expect(change({ kind: 'arrangeEntities' }).applied).toBe(false);
+});
+
+it('binds and renders referenced sub-fields in lists and reports usage and missing fields', () => {
+    const { document, instance } = dataListFixture();
+    document.dataFields.email = {
+        id: 'email',
+        entityId: 'customers',
+        order: 1,
+        name: 'Email',
+        type: 'text',
+        required: false
+    };
+    document.dataFields.age = {
+        id: 'age',
+        entityId: 'customers',
+        order: 2,
+        name: 'Age',
+        type: 'number',
+        required: false
+    };
+    document.dataRecords.ada.values.email = 'ada@example.com';
+    document.dataRecords.grace.values.email = 'grace@example.com';
+
+    document.dataEntities.orders = { id: 'orders', name: 'Orders' };
+    document.dataFields.customer = {
+        id: 'customer',
+        entityId: 'orders',
+        order: 0,
+        name: 'Customer',
+        type: 'reference',
+        required: false,
+        targetEntityId: 'customers'
+    };
+    document.dataRecords.order1 = {
+        id: 'order1',
+        entityId: 'orders',
+        order: 0,
+        values: { customer: 'ada' }
+    };
+    document.dataRecords.order2 = {
+        id: 'order2',
+        entityId: 'orders',
+        order: 1,
+        values: { customer: null }
+    };
+
+    instance.dataList = {
+        entityId: 'orders',
+        fields: { label: 'customer.email' },
+        gap: 8
+    };
+
+    expect(listFieldOptions(document, instance, 'orders', 'label')).toEqual([
+        { id: 'customer', name: 'Customer' },
+        { id: 'customer.name', name: 'Customer → Name' },
+        { id: 'customer.email', name: 'Customer → Email' }
+    ]);
+    expect(dataListProblems(document, instance, instance.dataList)).toEqual([]);
+    expect(listsUsing(document, { fieldId: 'email' })).toBe(1);
+    expect(listsUsing(document, { fieldId: 'customer' })).toBe(1);
+    expect(listsUsing(document, { entityId: 'customers' })).toBe(1);
+
+    expect(
+        nodes(projectPreview(document, {}).screens[0].nodes)
+            .filter((node) => node.control?.role === 'input')
+            .map((node) => node.control?.value)
+    ).toEqual(['ada@example.com', 'Your name']);
+
+    instance.dataList.mode = 'record';
+    expect(
+        nodes(projectPreview(document, {}).screens[0].nodes)
+            .flatMap((node) => Object.values(node.records ?? {}))
+            .flatMap((record) => nodes([record]))
+            .filter((node) => node.control?.role === 'input')
+            .map((node) => node.control?.value)
+    ).toEqual(['ada@example.com', 'Your name']);
+
+    delete document.dataFields.email;
+    expect(dataListProblems(document, instance, instance.dataList)).toHaveLength(1);
 });
