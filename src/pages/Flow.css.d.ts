@@ -35,6 +35,7 @@ declare namespace FlowCssNamespace {
     sentence: string;
     thumb: string;
     toolbar: string;
+    trayLabel: string;
     workspace: string;
     world: string;
   }

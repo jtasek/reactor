@@ -1,5 +1,8 @@
 import type { Machine } from './flowMachine';
-import type { Point, Side } from './types';
+import type { Point } from './types';
+
+/** Links leave and arrive at a card's sides, clear of the name under its picture. */
+type Side = 'left' | 'right';
 
 /** Fixed screen-card measures shared with `Flow.css`. */
 export const FLOW = {
@@ -16,7 +19,15 @@ export const FLOW = {
     corner: 16,
     portInset: 20,
     portLead: 18,
-    routeClearance: 20
+    routeClearance: 20,
+    /**
+     * What nothing leads to waits in a tray under the rest, as wide as the flow,
+     * but at least this many across.
+     */
+    trayColumns: 6,
+    trayGap: 40,
+    /** Room above the tray for its label. */
+    trayTop: 110
 } as const;
 
 export interface FlowCard {
@@ -32,13 +43,18 @@ export interface FlowLayout {
     cards: FlowCard[];
     width: number;
     height: number;
+    /** Where the tray of Screens nothing leads to starts, when there is one. */
+    tray?: Point;
 }
+
+/** How large a card draws its page: the page fills the card's width, from its top. */
+export const pictureScale = (page: { width: number }) => FLOW.cardWidth / page.width;
 
 export const cardHeight = () => FLOW.thumbHeight + FLOW.nameHeight;
 
 /**
- * Screens in columns by how many links they are from the start; ones nothing leads to go
- * last. With the `previous` layout, a Screen that keeps its column keeps its place in it, so
+ * Screens in columns by how many links they are from the start; ones nothing leads to wait
+ * in a tray below, in rows. With the `previous` layout, a Screen that keeps its column keeps its place in it, so
  * a new link moves only what it has to; one that arrives goes below those already there.
  */
 export function layoutFlow(machine: Machine, previous?: FlowLayout): FlowLayout {
@@ -86,7 +102,7 @@ export function layoutFlow(machine: Machine, previous?: FlowLayout): FlowLayout 
     const before = new Map(previous?.cards.map((card) => [card.id, card]));
     const cards: FlowCard[] = [];
     const placed = new Map<string, number>();
-    columns.forEach((ids, column) => {
+    columns.slice(0, last).forEach((ids, column) => {
         const documentOrder = new Map(ids.map((id, index) => [id, index]));
         // Under the middle of the Screens that lead here, so links cross less.
         const pull = (id: string) => {
@@ -119,15 +135,43 @@ export function layoutFlow(machine: Machine, previous?: FlowLayout): FlowLayout 
             next = y + height + FLOW.rowGap;
         });
     });
+    const waiting = columns[last] ?? [];
+    const tray =
+        waiting.length > 0
+            ? {
+                  x: FLOW.margin,
+                  y:
+                      cards.length > 0
+                          ? Math.max(...cards.map((card) => card.y + card.height)) + FLOW.trayTop
+                          : FLOW.top
+              }
+            : undefined;
+    const pitch = FLOW.cardWidth + FLOW.trayGap;
+    const right = Math.max(0, ...cards.map((card) => card.x + card.width));
+    const across = Math.max(
+        FLOW.trayColumns,
+        Math.floor((right - FLOW.margin + FLOW.trayGap) / pitch)
+    );
+    waiting.forEach((id, index) => {
+        cards.push({
+            id,
+            column: last,
+            x: tray!.x + (index % across) * pitch,
+            y: tray!.y + Math.floor(index / across) * (cardHeight() + FLOW.rowGap),
+            width: FLOW.cardWidth,
+            height: cardHeight()
+        });
+    });
     // In the machine's order, so a card's place in the list never depends on its position.
     const order = new Map(machine.states.map((state, index) => [state.id, index]));
     cards.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
 
-    return bounded(cards);
+    return bounded(cards, tray);
 }
 
-const bounded = (cards: FlowCard[]): FlowLayout => ({
+const bounded = (cards: FlowCard[], tray?: Point): FlowLayout => ({
     cards,
+    tray,
     width: Math.max(0, ...cards.map((card) => card.x + card.width)) + FLOW.margin,
     height: Math.max(0, ...cards.map((card) => card.y + card.height)) + FLOW.margin
 });
@@ -139,7 +183,8 @@ export const offsetLayout = (layout: FlowLayout, offsets: Record<string, Point>)
             ...card,
             x: card.x + (offsets[card.id]?.x ?? 0),
             y: card.y + (offsets[card.id]?.y ?? 0)
-        }))
+        })),
+        layout.tray
     );
 
 export interface FlowLink {
@@ -227,54 +272,32 @@ function facing(source: FlowCard, target: FlowCard): [Side, Side] {
     if (source.x >= target.x + target.width) {
         return ['left', 'right'];
     }
-    if (target.y >= source.y + source.height) {
-        return ['bottom', 'top'];
-    }
-    if (source.y >= target.y + target.height) {
-        return ['top', 'bottom'];
+    // One above the other: go round the side.
+    if (target.y >= source.y + source.height || source.y >= target.y + target.height) {
+        return ['right', 'right'];
     }
 
     return target.x > source.x ? ['right', 'left'] : ['left', 'right'];
 }
 
-function port(card: FlowCard, side: Side, at: Point): Point {
-    const inset = FLOW.portInset;
-    if (side === 'left' || side === 'right') {
-        return {
-            x: side === 'left' ? card.x : card.x + card.width,
-            y: clamp(at.y, card.y + inset, card.y + FLOW.thumbHeight - inset)
-        };
-    }
-
+function port(card: FlowCard, side: Side, y: number): Point {
     return {
-        x: clamp(at.x, card.x + inset, card.x + card.width - inset),
-        y: side === 'top' ? card.y : card.y + card.height
+        x: side === 'left' ? card.x : card.x + card.width,
+        y: clamp(y, card.y + FLOW.portInset, card.y + FLOW.thumbHeight - FLOW.portInset)
     };
 }
 
-function lead(point: Point, side: Side) {
-    const offset = FLOW.portLead;
-    const steps: Record<Side, Point> = {
-        left: { x: -offset, y: 0 },
-        right: { x: offset, y: 0 },
-        top: { x: 0, y: -offset },
-        bottom: { x: 0, y: offset }
-    };
-
-    return { x: point.x + steps[side].x, y: point.y + steps[side].y };
-}
+const lead = (point: Point, side: Side) => ({
+    x: point.x + (side === 'left' ? -FLOW.portLead : FLOW.portLead),
+    y: point.y
+});
 
 /** Prefer the nearby gap. Only an obstructed link needs a lane around other cards. */
 function between(start: Point, end: Point, from: Side, to: Side, cards: readonly FlowCard[]) {
-    const horizontal = from === 'left' || from === 'right';
-    const mid = horizontal ? (start.x + end.x) / 2 : (start.y + end.y) / 2;
-    const direct = horizontal
-        ? [start, { x: mid, y: start.y }, { x: mid, y: end.y }, end]
-        : [start, { x: start.x, y: mid }, { x: end.x, y: mid }, end];
+    const mid = from === to ? Math.max(start.x, end.x) + FLOW.portLead * 2 : (start.x + end.x) / 2;
+    const direct = [start, { x: mid, y: start.y }, { x: mid, y: end.y }, end];
     if (clear(direct, cards)) {
-        const path = horizontal
-            ? `M ${start.x} ${start.y} C ${mid} ${start.y} ${mid} ${end.y} ${end.x} ${end.y}`
-            : `M ${start.x} ${start.y} C ${start.x} ${mid} ${end.x} ${mid} ${end.x} ${end.y}`;
+        const path = `M ${start.x} ${start.y} C ${mid} ${start.y} ${mid} ${end.y} ${end.x} ${end.y}`;
 
         const envelopeClear = cards.every(
             (card) =>
@@ -332,23 +355,15 @@ function reservePort(
 ): Point {
     const key = `${card.id}:${side}`;
     const taken = occupied.get(key) ?? [];
-    const axis = side === 'left' || side === 'right' ? 'y' : 'x';
-    const desired = port(card, side, at);
+    const desired = port(card, side, at.y);
     const candidates = [
         desired,
         ...taken.flatMap((item) =>
-            [-1, 1].map((sign) =>
-                port(card, side, {
-                    ...desired,
-                    [axis]: item.point[axis] + sign * (radius + item.radius)
-                })
-            )
+            [-1, 1].map((sign) => port(card, side, item.point.y + sign * (radius + item.radius)))
         )
-    ].sort((a, b) => Math.abs(a[axis] - desired[axis]) - Math.abs(b[axis] - desired[axis]));
+    ].sort((a, b) => Math.abs(a.y - desired.y) - Math.abs(b.y - desired.y));
     const clearance = (point: Point) =>
-        Math.min(
-            ...taken.map((item) => Math.abs(point[axis] - item.point[axis]) - radius - item.radius)
-        );
+        Math.min(...taken.map((item) => Math.abs(point.y - item.point.y) - radius - item.radius));
     // Dense cards retain every action; choose the least crowded spot if the edge is full.
     const point =
         candidates.find((candidate) => clearance(candidate) >= 0) ??

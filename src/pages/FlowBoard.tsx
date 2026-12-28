@@ -29,7 +29,7 @@ import {
     type Machine,
     type Transition
 } from 'src/app/flowMachine';
-import { FLOW, type FlowLayout, type FlowLink } from 'src/app/flowLayout';
+import { FLOW, pictureScale, type FlowLayout, type FlowLink } from 'src/app/flowLayout';
 import type { Document, Point } from 'src/app/types';
 import styles from './Flow.css';
 
@@ -40,6 +40,9 @@ const MAX_ZOOM = 2;
 const ZOOM_IN_FACTOR = 1.25;
 const ZOOM_OUT_FACTOR = 0.8;
 const ARROW_STEP = 20;
+/** The rail's band at the left of the board, which fitting keeps clear. */
+const RAIL_BAND = 80;
+const EDGE = 24;
 /** The floating toolbar's band at the top of the board, which fitting keeps clear. */
 const TOOLBAR_BAND = 16;
 /** A press that moves less than this selects the screen; more drags its card. */
@@ -160,15 +163,7 @@ const Rows = memo(function Rows({
                     <li
                         key={transition.key}
                         style={{ left: point.x - card.x, top: point.y - card.y }}
-                        data-side={
-                            point.x === card.x
-                                ? 'left'
-                                : point.x === card.x + card.width
-                                  ? 'right'
-                                  : point.y === card.y
-                                    ? 'top'
-                                    : 'bottom'
-                        }
+                        data-side={point.x === card.x ? 'left' : 'right'}
                     >
                         <button
                             data-effect={transition.effect.kind}
@@ -286,6 +281,8 @@ export function FlowBoard({
         isFitted.current = fitted;
         if (world.current) {
             world.current.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.zoom})`;
+            // Names keep their size on screen, whatever the zoom.
+            world.current.style.setProperty('--flow-zoom', String(next.zoom));
         }
         if (board.current) {
             board.current.style.backgroundPosition = `${next.x}px ${next.y}px`;
@@ -301,13 +298,15 @@ export function FlowBoard({
         if (!element) {
             return;
         }
-        const { width, height } = size.current;
+        const { height } = size.current;
+        const width = size.current.width - 2 * FLOW.margin;
+        const across = Math.max(1, element.clientWidth - RAIL_BAND - EDGE);
         const room = Math.max(1, element.clientHeight - TOOLBAR_BAND);
-        const zoom = Math.max(MIN_ZOOM, Math.min(1, element.clientWidth / width, room / height));
+        const zoom = Math.max(MIN_ZOOM, Math.min(1, across / width, room / height));
         apply(
             {
                 zoom,
-                x: Math.max(0, (element.clientWidth - width * zoom) / 2),
+                x: RAIL_BAND + Math.max(0, (across - width * zoom) / 2) - FLOW.margin * zoom,
                 y: TOOLBAR_BAND + Math.max(0, (room - height * zoom) / 2)
             },
             true
@@ -345,7 +344,6 @@ export function FlowBoard({
             return;
         }
         const { x, y, zoom } = view.current;
-        const edge = 24;
         const box = {
             left: x + card.x * zoom,
             top: y + card.y * zoom,
@@ -355,8 +353,8 @@ export function FlowBoard({
         const shift = (low: number, high: number, from: number, to: number) =>
             high - low > to - from || low < from ? from - low : high > to ? to - high : 0;
         const by = {
-            x: shift(box.left, box.right, edge, element.clientWidth - edge),
-            y: shift(box.top, box.bottom, TOOLBAR_BAND + edge, element.clientHeight - edge)
+            x: shift(box.left, box.right, RAIL_BAND, element.clientWidth - EDGE),
+            y: shift(box.top, box.bottom, TOOLBAR_BAND + EDGE, element.clientHeight - EDGE)
         };
         if (by.x || by.y) {
             apply({ zoom, x: x + by.x, y: y + by.y });
@@ -824,6 +822,14 @@ export function FlowBoard({
                         );
                     })}
                 </svg>
+                {layout.tray && (
+                    <h2
+                        className={styles.trayLabel}
+                        style={{ left: layout.tray.x, top: layout.tray.y - FLOW.trayTop / 2 }}
+                    >
+                        Nothing leads here
+                    </h2>
+                )}
                 {machine.states.map((state) => {
                     const card = cards.get(state.id);
                     if (!card) {
@@ -890,6 +896,7 @@ export function FlowBoard({
                                     <ScreenThumbnail
                                         document={document}
                                         drawing={drawing}
+                                        top={FLOW.thumbHeight / pictureScale(drawing)}
                                         label={`Picture of ${state.name}`}
                                         outlined={outlined}
                                         controls={connectable.get(state.id)}

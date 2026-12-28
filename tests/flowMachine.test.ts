@@ -187,17 +187,30 @@ describe('layoutFlow', () => {
         );
     });
 
-    it('puts screens nothing leads to in a last column, counting only links Preview draws', () => {
+    it('puts screens nothing leads to in a tray, counting only links Preview draws', () => {
         const document = template('list-detail');
         expect(layoutFlow(flowMachine(document)).cards.map((card) => card.column)).toEqual([
             0, 1, 1
         ]);
-        // Only a hidden control leads to Empty projects now, so it joins the last column.
+        // Only a hidden control leads to Empty projects now, so it joins the tray.
         Object.values(document.shapes).find((shape) => shape.name === 'See empty state')!.visible =
             false;
         const machine = flowMachine(document);
         expect(machine.states.map((state) => state.reachable)).toEqual([true, true, false]);
         expect(layoutFlow(machine).cards.map((card) => card.column)).toEqual([0, 1, 2]);
+    });
+
+    it('keeps the tray at least six screens across', () => {
+        const document = template('sign-in');
+        const [first] = flowMachine(document).states;
+        for (let index = 0; index < 8; index++) {
+            const id = `loose-${index}`;
+            document.frames[id] = { ...document.frames[first.id], id, name: id };
+        }
+        const layout = layoutFlow(flowMachine(document));
+        const loose = layout.cards.filter((card) => card.id.startsWith('loose-'));
+        expect(new Set(loose.map((card) => card.x)).size).toBe(6);
+        expect(new Set(loose.map((card) => card.y)).size).toBe(2);
     });
 
     it('moves no screen that did not need to move when a link is added', () => {
@@ -227,7 +240,9 @@ describe('layoutFlow', () => {
         };
         expect(place(pruned, projects.id)).toEqual(place(after, projects.id));
         expect(place(pruned, empty.id)).toEqual(place(after, empty.id));
-        expect(place(pruned, details.id).x).toBeGreaterThan(place(after, details.id).x);
+        // It waits in the tray, under every screen of the flow.
+        expect(pruned.tray).toEqual(place(pruned, details.id));
+        expect(place(pruned, details.id).y).toBeGreaterThan(place(pruned, empty.id).y);
     });
 
     it('keeps a screen in the place it had when others join its column', () => {
@@ -343,7 +358,7 @@ describe('routeLinks', () => {
         expect(Math.abs(ports[0].y - ports[1].y)).toBeGreaterThanOrEqual(FLOW.handleRadius * 2);
     });
 
-    it('uses top and bottom ports when one screen is directly below another', () => {
+    it('goes round the side, clear of the name, when one screen is directly below another', () => {
         const machine = flowMachine(fixture());
         const layout = layoutFlow(machine);
         const source = layout.cards[0];
@@ -352,8 +367,10 @@ describe('routeLinks', () => {
             [target.id]: { x: source.x - target.x, y: source.y + source.height + 80 - target.y }
         });
         const link = routeLinks(machine, moved)[0];
-        expect(link.points[0].y).toBe(source.y + source.height);
-        expect(link.points.at(-1)!.y).toBe(moved.cards[1].y);
+        const right = source.x + source.width;
+        expect(link.points[0].x).toBe(right);
+        expect(link.points.at(-1)!.x).toBe(right);
+        expect(link.points[1].x).toBeGreaterThan(right);
         for (const card of moved.cards) {
             expect(crosses(link, card)).toBe(false);
         }
