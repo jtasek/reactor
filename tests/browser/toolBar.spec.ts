@@ -21,7 +21,7 @@ test('similar tools share a button that keeps the one last used', async ({ page 
     await expect(pressed).toHaveAttribute('title', 'Move the selected shapes');
 
     // A tool chosen by its shortcut takes the button too.
-    await page.keyboard.press('s');
+    await page.keyboard.press('v');
     await page.keyboard.press('r');
     await expect(
         tools.getByRole('button', { name: 'Selects shapes and groups', exact: true })

@@ -82,6 +82,9 @@ export const selectClickedShapes: typeof ShapeEdits.selectClickedShapes = (conte
 export const selectShapes: typeof ShapeEdits.selectShapes = (context) =>
     editorHelpers().shapes.selectShapes(context);
 
+export const selectAllShapes: typeof ShapeEdits.selectAllShapes = (context) =>
+    editorHelpers().shapes.selectAllShapes(context);
+
 export const setShapeBounds: typeof ShapeEdits.setShapeBounds = (context, input) =>
     editorHelpers().shapes.setShapeBounds(context, input);
 

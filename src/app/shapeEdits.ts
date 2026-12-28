@@ -5,6 +5,8 @@ import { transformComponentShape } from './componentViewTransform';
 import { adoptDrawn } from './frameAdoption';
 import { initializeStackOrder } from './stackEdits';
 import { measureContextualText } from './textMeasurement';
+import { frameContents } from './frameMembership';
+import { viewLayoutRoot } from './screenLayouts';
 import { frameLayout, renderedShape, hasLayoutOffset } from './frameLayout';
 import { frameState, lockedFrameForShapes } from './frameState';
 import { clearSelectedLayers } from './session';
@@ -833,6 +835,27 @@ export const selectShapes: Action = ({ state }) => {
                 Object.hasOwn(untracked(document).shapes, id) &&
                 (hit.has(id) || isInteractive(state, id))
         )
+    );
+};
+
+/** Selects every shape in the frame or page being worked in, or on the canvas outside one. */
+export const selectAllShapes: Action = ({ state }) => {
+    const document = state.currentDocument;
+    const [first] = document.selectedShapesIds;
+    const frameId =
+        document.selectedFrameId ?? (first ? document.shapes[first].parentFrameId : undefined);
+    const frame = frameId ? document.frames[frameId] : undefined;
+    const root = frame?.kind === 'view' ? viewLayoutRoot(document, frame) : frame;
+
+    if (frame?.kind === 'view') {
+        state.events.pointer.screenView = { documentId: document.id, viewId: frame.id };
+    }
+
+    const ids = root ? frameContents(document, root.id).shapes : document.shapesIds;
+    document.selectedFrameId = undefined;
+    selectOnlyShapes(
+        document,
+        [...ids].filter((id) => isInteractive(state, id))
     );
 };
 
