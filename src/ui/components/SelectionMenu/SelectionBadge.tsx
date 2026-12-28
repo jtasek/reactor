@@ -7,7 +7,7 @@ import styles from './styles.css';
 const BADGE_OFFSET = 22;
 /** The rotate handle stands on the middle of the top edge; the name ends before it. */
 const HANDLE_CLEARANCE = 12;
-const MIN_WIDTH = 32;
+const MIN_WIDTH = 20;
 const MAX_WIDTH = 180;
 
 /** The selected object's name stays visible even when its action menu is hidden. */
