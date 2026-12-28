@@ -42,6 +42,21 @@ test('new text is selected, and a click selects it again', async ({ page }) => {
     await expect(shapes(page)).toHaveCount(1);
 });
 
+test('Escape keeps new text and selects it, and one undo removes it', async ({ page }) => {
+    await openEditor(page);
+    const box = (await page.locator('svg#surface').boundingBox())!;
+    await page.keyboard.press('t');
+    await page.mouse.click(box.x + 300, box.y + 300);
+    await page.keyboard.type('Kept');
+    await page.keyboard.press('Escape');
+
+    await expect(text(page)).toHaveText('Kept');
+    await expect(selection(page)).not.toHaveCount(0);
+
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(shapes(page)).toHaveCount(0);
+});
+
 test('a double click changes the words; Enter or clicking away keeps them', async ({ page }) => {
     const at = await addText(page, 'Words');
 

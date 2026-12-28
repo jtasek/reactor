@@ -235,11 +235,6 @@ export const DesignText: FC = () => {
         actions.tools.resetTools();
     };
 
-    const cancel = () => {
-        actions.events.endTyping();
-        actions.tools.resetTools();
-    };
-
     const handleSubmit = (event: SubmitEvent) => {
         event.preventDefault();
         commit();
@@ -248,7 +243,7 @@ export const DesignText: FC = () => {
     const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'Escape') {
             event.preventDefault();
-            cancel();
+            commit();
         }
     };
 
