@@ -40,7 +40,7 @@ export const ZoomResetCommand: Command = {
     name: 'Zoom reset',
     category: 'surface',
     places: [],
-    description: 'Zoom reset',
+    description: 'Show the canvas at 100%',
     icon: {
         component: RotateCcw,
         size: 24
