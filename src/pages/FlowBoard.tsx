@@ -163,15 +163,7 @@ const Rows = memo(function Rows({
                     <li
                         key={transition.key}
                         style={{ left: point.x - card.x, top: point.y - card.y }}
-                        data-side={
-                            point.x === card.x
-                                ? 'left'
-                                : point.x === card.x + card.width
-                                  ? 'right'
-                                  : point.y === card.y
-                                    ? 'top'
-                                    : 'bottom'
-                        }
+                        data-side={point.x === card.x ? 'left' : 'right'}
                     >
                         <button
                             data-effect={transition.effect.kind}
