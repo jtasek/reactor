@@ -7,15 +7,18 @@ import { ObjectTypeSymbol } from '../ObjectTypeSymbol';
 import { hideAction, lockAction } from '../ItemMenu';
 import { ExplorerItem } from './ExplorerItem';
 import { explorerKey } from 'src/app/explorerTree';
+import styles from './styles.css';
 
 interface Props {
     componentId: string;
     shapesIds: string[];
+    /** How many variants are listed inside it. */
+    variants: number;
     children?: ReactNode;
 }
 
 /** One component definition, with its editable source shapes below it. */
-export const SourceItem: FC<Props> = ({ componentId, shapesIds, children }) => {
+export const SourceItem: FC<Props> = ({ componentId, shapesIds, variants, children }) => {
     const component = useAppState((state) => state.currentDocument.components[componentId]);
     const selected = useSourceSelected(componentId);
     const editing = useEditingComponentId() === componentId;
@@ -41,8 +44,17 @@ export const SourceItem: FC<Props> = ({ componentId, shapesIds, children }) => {
             kind="component"
             name={component.name}
             icon={<ObjectTypeSymbol type="component" />}
-            collapseId={shapesIds.length > 0 ? explorerKey('component', componentId) : undefined}
+            collapseId={
+                shapesIds.length + variants > 0 ? explorerKey('component', componentId) : undefined
+            }
             defaultOpen={false}
+            chips={
+                variants > 0 && (
+                    <span className={styles.count}>
+                        {variants} {variants === 1 ? 'variant' : 'variants'}
+                    </span>
+                )
+            }
             selected={selected}
             active={editing}
             visible={component.visible}
