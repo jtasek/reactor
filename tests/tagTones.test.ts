@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { newTagTone } from 'src/app/documentList';
 import { AUTOMATIC_TAG_TONES, TAG_TONE_LABELS, TAG_TONES } from 'src/app/tagTones';
 
 const siteCss = readFileSync('static/styles/site.css', 'utf8');
@@ -40,15 +41,20 @@ describe('tag tones', () => {
         expect(tagCss).toContain(`.pill[data-tone='${tone}']`);
     });
 
-    it('picks automatic tones only from the original seven, in their original order', () => {
-        expect(AUTOMATIC_TAG_TONES).toEqual([
-            'red',
-            'orange',
-            'yellow',
-            'green',
-            'blue',
-            'purple',
-            'gray'
-        ]);
+    it('gives new tags calm colors, never the ones that read as a warning', () => {
+        expect(AUTOMATIC_TAG_TONES).not.toContain('red');
+        expect(AUTOMATIC_TAG_TONES).not.toContain('orange');
+    });
+
+    it('gives a new tag the color the fewest other tags have', () => {
+        const chosen: Record<string, string> = {};
+        const tags: string[] = [];
+
+        for (const name of ['client', 'draft', 'research', 'handoff', 'legal', 'old', 'next']) {
+            chosen[name] = newTagTone(tags, chosen);
+            tags.push(name);
+        }
+
+        expect(Object.values(chosen)).toEqual([...AUTOMATIC_TAG_TONES, 'blue']);
     });
 });
