@@ -14,7 +14,7 @@ import type { Document, Shape, VariableContext } from './types';
 import type { ViewportPreset } from './services/viewportPresets';
 import { ordered, sizesDimension } from './variableModes';
 import { boundVariable } from './editorVariables';
-import { variableDefinition } from './variableResolver';
+import { resolveVariable, variableDefinition } from './variableResolver';
 import { instanceComponentId } from './componentSource';
 import { effectiveRoleSettings } from './componentRoles';
 
@@ -209,6 +209,15 @@ const pageShape = (document: Document, key: string) => {
     return id && document.shapes[id] ? id : undefined;
 };
 
+/** The component an instance draws, or the shape itself. */
+const partOf = (document: Document, key: string) => {
+    const shape = shapeOf(document, key);
+
+    return shape?.type === 'instance'
+        ? (document.components[instanceComponentId(document, shape)] ?? shape)
+        : shape;
+};
+
 const quoted = (text: string) => `“${text.length > 40 ? `${text.slice(0, 39)}…` : text}”`;
 
 function whenText(document: Document, when: AuditWhen | undefined) {
@@ -378,6 +387,7 @@ const ADVICE = {
     contrastEverywhere:
         'No one color reads on every background it is drawn on here. Bind it to a color variable with a value for each mode.',
     name: 'Link the component’s Label to a text property and give it words.',
+    list: 'Link the component’s Label to a text property, and connect that to the field that names the record.',
     focusOrder:
         'Tab follows the layer order: move the later control below the earlier one in Layers.'
 };
@@ -435,7 +445,151 @@ export function accessibilityIssues(
         }
     }
 
-    return [...issues.values()];
+    return withoutConflicts([...issues.values()]);
+}
+
+/** One label can't name every record of a list, so a layer that would need several gets advice. */
+function withoutConflicts(issues: AccessibilityIssue[]) {
+    const texts = new Map<string, Set<string>>();
+    const target = ({ problem, fix }: AccessibilityIssue) =>
+        problem.kind === 'name' && fix ? keyShapes(problem.key).at(-1) : undefined;
+    for (const issue of issues) {
+        const id = target(issue);
+        if (id) {
+            texts.set(id, (texts.get(id) ?? new Set()).add(issue.fix!.text));
+        }
+    }
+
+    return issues.map((issue) =>
+        (texts.get(target(issue) ?? '')?.size ?? 0) > 1
+            ? { ...issue, fix: undefined, advice: ADVICE.list }
+            : issue
+    );
+}
+
+/** Problems with one cause, so that a person reads and fixes the cause once. */
+export interface AccessibilityCause {
+    id: string;
+    message: string;
+    /** What to do about it: the fix the check can make, or where to look. */
+    todo: string;
+    contexts: string[];
+    issues: AccessibilityIssue[];
+}
+
+const PLAIN_COLORS: Record<string, string> = { '#ffffff': 'White', '#000000': 'Black' };
+
+/** The color variable that has `color` in this context, or the color itself when none or several do. */
+function colorName(document: Document, color: string, context: CheckContext | undefined) {
+    const named = Object.values(document.variables).filter(
+        (variable) =>
+            variable.type === 'color' &&
+            String(resolveVariable(variable, document.variables, context?.modes)).toLowerCase() ===
+                color
+    );
+
+    return named.length === 1 ? named[0] : undefined;
+}
+
+/** The modes that every one of `shown` has and some other context doesn't, such as “ in Dark”. */
+function onlyIn(shown: readonly string[], contexts: ReadonlyMap<string, CheckContext>) {
+    const labels = (name: string) => Object.values(contexts.get(name)?.labels ?? {});
+    const modes = labels(shown[0]).filter(
+        (mode) =>
+            shown.every((name) => labels(name).includes(mode)) &&
+            [...contexts.keys()].some((name) => !labels(name).includes(mode))
+    );
+
+    return modes.length ? ` in ${modes.join(' and ')}` : '';
+}
+
+/**
+ * Groups contrast problems by the pair of colors that fails, and missing names by the part they
+ * come from. A Tab order problem stands alone.
+ */
+export function accessibilityCauses(
+    document: Document,
+    issues: readonly AccessibilityIssue[],
+    checked: readonly CheckedContext[]
+): AccessibilityCause[] {
+    const contexts = new Map(checked.map(({ context }) => [context.name, context]));
+    const groups = new Map<string, AccessibilityIssue[]>();
+    for (const issue of issues) {
+        const { problem } = issue;
+        const id = JSON.stringify(
+            problem.kind === 'contrast'
+                ? ['contrast', problem.color, problem.background]
+                : problem.kind === 'name'
+                  ? [
+                        'name',
+                        problem.role,
+                        partOf(document, problem.key)?.id,
+                        !!problem.name,
+                        !!issue.fix
+                    ]
+                  : issue.id
+        );
+        groups.set(id, [...(groups.get(id) ?? []), issue]);
+    }
+
+    return [...groups].map(([id, issues]) => {
+        const [first] = issues;
+        const { problem } = first;
+        const shown = {
+            id,
+            issues,
+            contexts: [...new Set(issues.flatMap((issue) => issue.contexts))],
+            message: first.message,
+            todo: first.fix?.text ?? first.advice ?? ''
+        };
+        if (issues.length === 1) {
+            return shown;
+        }
+        const places = `in ${issues.length} places`;
+        const fixes = new Set(issues.map(({ fix }) => fix?.text));
+        if (problem.kind === 'focusOrder') {
+            return shown;
+        }
+        if (problem.kind === 'name') {
+            const what = problem.role === 'input' ? 'Inputs' : 'Buttons';
+            const from = partOf(document, problem.key);
+            const where = from ? ` from “${from.name}”` : '';
+
+            return {
+                ...shown,
+                message: problem.name
+                    ? `${what}${where} have names that leave out text they show, ${places}.`
+                    : `${what}${where} have no name, ${places}.`,
+                todo:
+                    first.fix && fixes.size > 1
+                        ? 'Give each the text it shows as its name.'
+                        : shown.todo
+            };
+        }
+        const mode = onlyIn(shown.contexts, contexts);
+        const context = contexts.get(first.contexts[0]);
+        const background = colorName(document, problem.background, context);
+        const text =
+            colorName(document, problem.color, context)?.name ??
+            PLAIN_COLORS[problem.color] ??
+            problem.color;
+        const contrasts = issues.flatMap((issue) =>
+            issue.problem.kind === 'contrast' ? [issue.problem] : []
+        );
+        const ratio = Math.min(...contrasts.map((entry) => entry.ratio));
+        const required = Math.max(...contrasts.map((entry) => entry.required));
+
+        return {
+            ...shown,
+            message: `${text} on ${background?.name ?? problem.background}${mode} is ${ratio}:1, ${places}. It needs ${required}:1.`,
+            todo:
+                first.fix && fixes.size === 1
+                    ? shown.todo
+                    : background
+                      ? `Change ${background.name}${mode} to fix every place at once.`
+                      : 'Change one of the two colors. A variable for it fixes every place at once.'
+        };
+    });
 }
 
 /** Every known fix as one batch, with one operation per changed record. */

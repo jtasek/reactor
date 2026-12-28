@@ -1352,7 +1352,7 @@ compositing, button/input names and label-in-name, Tab order against reading ord
 only `src/shared` so the runtime bundles it. `src/app/accessibilityCheck.ts` builds the chosen
 contexts (`ContextChoice` → `CheckContext`, product of non-Sizes modes and viewport presets,
 bounded by `config.accessibility.maxContexts`), draws each with `contextSession`, merges problems
-into `AccessibilityIssue`s and derives fixes (`fixOperations` merges one operation per record).
+into `AccessibilityIssue`s, lists them by cause (`accessibilityCauses`) and derives fixes (`fixOperations` merges one operation per record).
 The Prototype page's `AccessibilityCheck` dialog proposes fixes through `propose()` with an
 `accessibility` context key; Download writes the same contexts as package `views`. Tests:
 `tests/accessibilityAudit.test.ts`, `tests/themes.test.ts`, `tests/browser/themes.spec.ts`.

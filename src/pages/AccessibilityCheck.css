@@ -56,7 +56,7 @@
     border: 1px solid var(--hairline-color);
     border-radius: var(--radius-lg);
 }
-.issues li {
+.issues > li {
     --kind-background: var(--warning-background);
     --kind-color: var(--warning-color);
 
@@ -66,14 +66,14 @@
     align-items: start;
     padding: 14px 16px;
 }
-.issues li + li {
+.issues > li + li {
     border-top: 1px solid var(--hairline-color);
 }
-.issues li[data-kind='name'] {
+.issues > li[data-kind='name'] {
     --kind-background: var(--info-background);
     --kind-color: var(--component-color);
 }
-.issues li[data-kind='focusOrder'] {
+.issues > li[data-kind='focusOrder'] {
     --kind-background: color-mix(in srgb, var(--selection-color) 12%, var(--surface));
     --kind-color: var(--selection-color);
 }
@@ -90,6 +90,32 @@
     display: grid;
     gap: 4px;
     min-width: 0;
+}
+.places summary {
+    width: max-content;
+    min-height: 24px;
+    color: var(--selection-color);
+    cursor: pointer;
+    font-size: var(--font-size-callout);
+}
+.places ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.places li {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 0;
+}
+.places li > span {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary-color);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .issueText p {
     margin: 0;
@@ -170,7 +196,7 @@
     justify-content: flex-end;
 }
 @media (max-width: 36rem) {
-    .issues li {
+    .issues > li {
         grid-template-columns: 32px minmax(0, 1fr);
     }
     .show {

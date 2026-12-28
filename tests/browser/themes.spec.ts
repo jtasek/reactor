@@ -26,7 +26,7 @@ test('checks pages in each mode and size, accepts AI fixes and reports in the do
     await page.getByRole('button', { name: 'Accessibility' }).click();
     const check = page.getByRole('dialog', { name: 'Accessibility' });
     await expect(check.getByRole('status')).toHaveText(
-        '5 problems in 4 contexts; 3 can be fixed here.'
+        '4 problems in 5 places; 3 can be fixed here.'
     );
     await expect(check).toContainText(
         'Checked: Light · Mobile, Light · Desktop, Dark · Mobile, Dark · Desktop'
@@ -43,7 +43,7 @@ test('checks pages in each mode and size, accepts AI fixes and reports in the do
     await check.screenshot({ path: info.outputPath('proposal.png') });
     await proposal.getByRole('button', { name: 'Accept' }).click();
     await expect(check.getByRole('status')).toHaveText(
-        '2 problems in 4 contexts; 0 can be fixed here.'
+        '2 problems in 2 places; 0 can be fixed here.'
     );
     await check.getByRole('button', { name: 'Close', exact: true }).click();
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { propose } from 'src/ai/client';
 import { LOCAL_MODEL_TIMING, localSend } from 'src/ai/localModel';
 import {
+    accessibilityCauses,
     accessibilityContext,
     accessibilityIssues,
     checkAccessibility,
@@ -9,7 +10,12 @@ import {
     defaultChoice,
     fixOperations
 } from 'src/app/accessibilityCheck';
-import { auditScreen, contrastRatio, readHex } from 'src/preview/accessibilityAudit';
+import {
+    auditScreen,
+    contrastRatio,
+    readHex,
+    type AuditProblem
+} from 'src/preview/accessibilityAudit';
 import { DEFAULT_ACCESSIBILITY_RULES as RULES } from 'src/preview/accessibilityRules';
 import { DEFAULT_VIEWPORT_PRESETS as PRESETS } from 'src/app/services/viewportPresets';
 import type { PreviewSession } from 'src/preview/project';
@@ -407,5 +413,48 @@ describe('review fixes', () => {
 
         expect(issues.some(({ problem }) => problem.key === 'home/hint/line-0')).toBe(true);
         expect(again.every(({ fix }) => !fix)).toBe(true);
+    });
+});
+
+describe('causes', () => {
+    it('counts texts that fail for one pair of colors once, and names the variable to change', () => {
+        const document = accessibilityFixture();
+        const text = (id: string): AuditProblem & { kind: 'contrast' } => ({
+            kind: 'contrast',
+            key: `home/${id}`,
+            text: id,
+            color: '#ffffff',
+            background: '#46c2ab',
+            opacity: 1,
+            ratio: 2.2,
+            required: 4.5
+        });
+        document.variables.brand = {
+            id: 'brand',
+            name: 'color/brand',
+            type: 'color',
+            dimensionId: 'theme',
+            values: { default: '#0f766e', dark: '#46c2ab' }
+        };
+        const checked = check(document);
+        const contexts = checked
+            .map(({ context }) => context.name)
+            .filter((name) => name.startsWith('Dark'));
+        const issues = ['Save', 'Sign in'].map((id) => ({
+            id,
+            problem: text(id),
+            screenId: 'home',
+            screenName: 'Home',
+            contexts,
+            message: id
+        }));
+
+        expect(accessibilityCauses(document, issues, checked)).toMatchObject([
+            {
+                message: 'White on color/brand in Dark is 2.2:1, in 2 places. It needs 4.5:1.',
+                todo: 'Change color/brand in Dark to fix every place at once.',
+                issues
+            }
+        ]);
     });
 });
