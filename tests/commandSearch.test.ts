@@ -90,7 +90,7 @@ it('cancels superseded or closed searches and executes only the latest query', (
     }
 });
 
-it('matches the existing ranking across large catalogues and changing guards', () => {
+it('puts what can run first across large catalogues and changing guards', () => {
     const catalogue = Array.from({ length: 10000 }, (_, i) => ({
         ...suggestions[i % suggestions.length],
         id: `action-${i}`,
@@ -102,8 +102,8 @@ it('matches the existing ranking across large catalogues and changing guards', (
             (item.id.toLowerCase() === query || item.name.toLowerCase() === query
                 ? 100
                 : item.name.toLowerCase().startsWith(query)
-                  ? 20
-                  : 0) + Number(item.enabled);
+                  ? 1
+                  : 0) + (item.enabled ? 20 : 0);
         const expected = catalogue
             .filter(({ id, name, description }) =>
                 `${id} ${name} ${description}`.toLowerCase().includes(query)

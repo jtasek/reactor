@@ -232,11 +232,11 @@
     font-size: var(--font-size-caption);
 }
 .commandLine .primary {
-    background: var(--ink-strong);
-    color: var(--panel-content-background);
+    background: var(--selection-color);
+    color: var(--on-selection-color);
 }
 .commandLine .primary:hover {
-    background: var(--selection-color);
+    background: color-mix(in srgb, var(--selection-color) 88%, #000);
 }
 
 @media (width <= 540px) {
