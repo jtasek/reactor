@@ -359,7 +359,7 @@ describe('routeLinks', () => {
         expect(Math.abs(ports[0].y - ports[1].y)).toBeGreaterThanOrEqual(FLOW.handleRadius * 2);
     });
 
-    it('uses top and bottom ports when one screen is directly below another', () => {
+    it('goes round the side, clear of the name, when one screen is directly below another', () => {
         const machine = flowMachine(fixture());
         const layout = layoutFlow(machine);
         const source = layout.cards[0];
@@ -368,8 +368,10 @@ describe('routeLinks', () => {
             [target.id]: { x: source.x - target.x, y: source.y + source.height + 80 - target.y }
         });
         const link = routeLinks(machine, moved)[0];
-        expect(link.points[0].y).toBe(source.y + source.height);
-        expect(link.points.at(-1)!.y).toBe(moved.cards[1].y);
+        const right = source.x + source.width;
+        expect(link.points[0].x).toBe(right);
+        expect(link.points.at(-1)!.x).toBe(right);
+        expect(link.points[1].x).toBeGreaterThan(right);
         for (const card of moved.cards) {
             expect(crosses(link, card)).toBe(false);
         }
