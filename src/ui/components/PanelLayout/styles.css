@@ -2,7 +2,7 @@
     --panel-header-height: var(--panel-title-height, 28px);
     --panel-max-height: min(70vh, 700px);
     --panel-max-width: min(90vw, 420px);
-    --panel-grip-size: 14px;
+    --panel-grip-size: 24px;
     --dock-zone-transition-duration: 0.12s;
     --panel-lifted-opacity: 0.92;
     inset: 0;

@@ -20,8 +20,14 @@
   border-top: 1px solid var(--hairline-color);
 }
 
+.controlItem label {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  min-height: inherit;
+}
+
 .controlItem input {
   accent-color: var(--selection-color);
   margin-right: 10px;
-  vertical-align: middle;
 }

@@ -74,7 +74,7 @@
     font-weight: var(--font-weight-medium);
     gap: 6px;
     margin: 2px 2px 4px;
-    padding: 3px 4px 3px 8px;
+    padding: 1px 1px 1px 8px;
 }
 
 .filterPill span {
@@ -93,10 +93,10 @@
     color: inherit;
     cursor: pointer;
     display: inline-flex;
-    height: 18px;
+    height: 24px;
     justify-content: center;
     padding: 0;
-    width: 18px;
+    width: 24px;
 }
 
 .outline {
@@ -187,9 +187,11 @@
     color: var(--label-tertiary);
     cursor: pointer;
     display: inline-flex;
-    flex: 0 0 14px;
-    height: 20px;
+    /* 14 px in the row, with 24 px to press. */
+    flex: 0 0 24px;
+    height: 24px;
     justify-content: center;
+    margin: 0 -5px;
     padding: 0;
 }
 
@@ -296,7 +298,6 @@
 .statusButtons {
     display: flex;
     flex: 0 0 auto;
-    gap: 1px;
 }
 
 .status {
@@ -307,11 +308,11 @@
     color: var(--text-secondary-color);
     cursor: pointer;
     display: inline-flex;
-    height: 22px;
+    height: 24px;
     justify-content: center;
     padding: 0;
     visibility: hidden;
-    width: 20px;
+    width: 24px;
 }
 
 /* Keyboard focus shows them; a click does not leave them showing after the pointer goes. */

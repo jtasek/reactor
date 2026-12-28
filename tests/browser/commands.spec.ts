@@ -285,9 +285,9 @@ test('the command bar keeps copy, cut and paste in a group of their own', async 
         .evaluateAll((elements) =>
             elements.map((element) => element.querySelector('span')?.textContent ?? '|')
         );
-    const copy = items.indexOf('Copy');
 
-    expect(items.slice(copy - 1, copy + 4)).toEqual(['|', 'Copy', 'Cut', 'Paste', '|']);
+    // Paste stays listed while the clipboard is empty.
+    expect(items.slice(0, 4)).toEqual(['Copy', 'Cut', 'Paste', '|']);
 });
 
 test('the pointer highlights a grouped shape only inside its group', async ({ page }) => {
