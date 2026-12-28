@@ -575,9 +575,17 @@ export function edit(context: Context, input: FrameEdit): string | undefined {
         return;
     }
 
+    const brings = looseFrames.length + looseShapes.length > 0;
+
+    // An undo step of its own, so the notice takes back this and nothing else.
+    if (brings) {
+        context.effects.collaboration.startBatch(document.id, { kind: 'person' });
+    }
+
     editorHelpers().operations.writeBatch(document, result.staged);
 
-    if (looseFrames.length + looseShapes.length > 0) {
+    if (brings) {
+        context.effects.collaboration.flush();
         const count = looseFrames.length + looseShapes.length;
         const what = looseFrames.length > 0 ? 'item' : 'shape';
         state.session.notice = {

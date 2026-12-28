@@ -194,6 +194,8 @@ test('shares the chosen context as an independent snapshot, plays without cookie
     // Back returns through the pages visited.
     await recipient.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(recipient.getByLabel('Page', { exact: true })).toHaveValue('details');
+    // Going to the page already shown is no visit, so Back still leaves it.
+    await recipient.getByLabel('Page', { exact: true }).dispatchEvent('change');
     await recipient.goBack();
     await expect(recipient.getByLabel('Page', { exact: true })).toHaveValue('home');
 
