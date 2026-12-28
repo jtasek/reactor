@@ -127,7 +127,13 @@ export async function startDocumentSync(
         setSaveStatus(
             reason
                 ? { kind: 'notSaving', reason }
-                : { kind: pending > 0 ? 'saving' : synced === 'synced' ? 'saved' : synced }
+                : pending > 0
+                  ? { kind: 'saving' }
+                  : synced !== 'synced'
+                    ? { kind: synced }
+                    : server?.onlyHere.length
+                      ? { kind: 'onlyHere', documentIds: server.onlyHere }
+                      : { kind: 'saved' }
         );
 
         if (reason === announced) {

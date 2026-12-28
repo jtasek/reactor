@@ -28,6 +28,8 @@ function unsyncedChanges(status: SaveStatus): string | undefined {
             return 'Changes are still on their way to the server.';
         case 'offline':
             return 'The server cannot be reached, so changes made while it could not are not on it.';
+        case 'onlyHere':
+            return 'The server does not take some of your documents, so only this browser has them.';
         case 'notSaving':
             return status.reason;
     }
