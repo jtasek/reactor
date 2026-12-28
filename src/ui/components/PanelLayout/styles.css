@@ -118,6 +118,13 @@
     max-width: 100%;
 }
 
+/* In a narrow window the canvas shows under the panels, which then stay short. */
+@media (min-width: 701px) {
+    .docked[data-orientation='vertical'] {
+        max-height: 100%;
+    }
+}
+
 .docked[data-orientation='horizontal'] {
     width: 100%;
 }
