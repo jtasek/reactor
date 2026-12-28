@@ -13,7 +13,7 @@ import { resolveComponentProp } from './componentProps';
 import { isReadOnly } from './documentAccess';
 import { untracked } from './untracked';
 import { isShapeLocked } from './utils';
-import { screenFrames } from './screens';
+import { orderedScreens } from './screens';
 import { effectiveActivation, inheritedActivation } from './screenInteractions';
 import { dataFields, fieldChoices } from './data';
 import {
@@ -174,7 +174,7 @@ export const useRoleEditor = (componentId?: string, instanceId?: string) =>
             })),
             actionFamily: family?.name,
             actionInherited: Boolean(instance && inheritedActivation(instance)),
-            screens: screenFrames(document).map((frame) => ({ id: frame.id, name: frame.name })),
+            screens: orderedScreens(document).map((frame) => ({ id: frame.id, name: frame.name })),
             inherited: Boolean(instance && !instance.interaction),
             sourceRole: component.interaction?.role ?? 'none',
             startingLinks: Object.fromEntries(
