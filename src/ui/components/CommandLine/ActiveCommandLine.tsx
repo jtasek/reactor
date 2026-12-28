@@ -223,7 +223,8 @@ const ActiveCommandLine: FC<{ typed: RefObject<string> }> = ({ typed }) => {
     const frame = document.frames[document.selectedFrameId ?? ''];
     const selection = frame
         ? screenViewName(document, frame)
-        : `${document.selectedShapesIds.length} selected${document.selectedShapesIds.length === 1 ? ` · ${document.shapes[document.selectedShapesIds[0]].name}` : ''}`;
+        : document.selectedShapesIds.length > 0 &&
+          `${document.selectedShapesIds.length} selected${document.selectedShapesIds.length === 1 ? ` · ${document.shapes[document.selectedShapesIds[0]].name}` : ''}`;
     const editable =
         frame && isFrameVisible(document, frame.id) && !isFrameLocked(document, frame.id);
     const placement = !frame
@@ -366,7 +367,11 @@ const ActiveCommandLine: FC<{ typed: RefObject<string> }> = ({ typed }) => {
             variables={variableValues(state, variables)}
             onSubmit={submit}
             onClose={() => actions.ui.toggleControlVisibility('commandLine')}
-            context={`${selection}${frame && !editable ? ' · Selection is locked or hidden' : ''}`}
+            context={
+                selection
+                    ? `${selection}${frame && !editable ? ' · Selection is locked or hidden' : ''}`
+                    : undefined
+            }
             placement={placement}
             targetKey={targetKey}
             stackContext={
@@ -395,7 +400,7 @@ const ActiveCommandLine: FC<{ typed: RefObject<string> }> = ({ typed }) => {
                 ...getTools().map((tool) => ({
                     id: `${tool.name} tool`,
                     name: `${tool.name} tool`,
-                    description: 'Activate drawing on the canvas',
+                    description: '',
                     icon: tool.icon,
                     shortcut: tool.shortcut,
                     enabled: canCreate
