@@ -48,11 +48,11 @@ export async function expectPrototypeSetting(page: Page, name: string, value: st
 
 /** Opens Prototype from the editor's rail; it starts at the selected page. */
 export async function openPrototype(page: Page) {
-    await page.getByRole('link', { name: 'Open prototype' }).click();
+    await page.getByRole('link', { name: 'Prototype', exact: true }).click();
 
     return page.frameLocator('iframe[title="Prototype"]');
 }
 
 export async function backToCanvas(page: Page) {
-    await page.getByRole('link', { name: 'Back to canvas', exact: true }).click();
+    await page.getByRole('link', { name: 'Canvas', exact: true }).click();
 }

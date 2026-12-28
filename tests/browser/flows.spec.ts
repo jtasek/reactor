@@ -69,7 +69,7 @@ test('re-aims and removes links in Flow, reflects them in the Inspector, and arr
         performance.getEntriesByType('resource').map((entry) => entry.name)
     );
     expect(beforeResources.some((url) => /\/flow\.[^/]+\.js$/.test(url))).toBe(false);
-    await page.getByRole('link', { name: 'Open flow' }).click();
+    await page.getByRole('link', { name: 'Flow', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Flow', exact: true })).toBeVisible();
     await expect(page.locator('[data-flow-screen]')).toHaveCount(2);
     await expect(page.locator('iframe')).toHaveCount(0);
@@ -125,11 +125,11 @@ test('re-aims and removes links in Flow, reflects them in the Inspector, and arr
     expect(dropped.y).toBeCloseTo(origin.y + 30 / zoom, 0);
     await page.screenshot({ path: 'test-results/flow.png' });
 
-    await page.getByRole('link', { name: 'Back to canvas' }).click();
+    await page.getByRole('link', { name: 'Canvas', exact: true }).click();
     await expect(page.getByLabel(/^On (activation|Enter): action$/)).toHaveValue('"home"');
     expect(await hit.boundingBox()).toEqual(geometry);
     await page.getByLabel(/^On (activation|Enter): action$/).selectOption('none');
-    await page.getByRole('link', { name: 'Open flow' }).click();
+    await page.getByRole('link', { name: 'Flow', exact: true }).click();
     // Controls without an action remain available in the screen Inspector.
     await expect(row(page, 'wide-next')).toBeVisible();
     await expect(next).toHaveCount(0);
@@ -140,7 +140,7 @@ test('re-aims and removes links in Flow, reflects them in the Inspector, and arr
     await menu.getByRole('button', { name: /^Do / }).click();
     await menu.getByRole('button', { name: /^Component’s action/ }).click();
     await expect(next).toHaveAccessibleDescription('Continue button goes to Details');
-    await page.getByRole('link', { name: 'Back to canvas' }).click();
+    await page.getByRole('link', { name: 'Canvas', exact: true }).click();
     await expect(
         page.getByLabel(/^On (activation|Enter): action$/).locator('option:checked')
     ).toHaveText('Source: Details');
