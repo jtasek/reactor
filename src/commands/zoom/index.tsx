@@ -1,6 +1,6 @@
-import { ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
+import { Maximize, ZoomIn, ZoomOut, RotateCcw } from 'lucide-react';
 import { Command } from 'src/app/types';
-import { zoomIn, zoomOut, zoomReset } from './actions';
+import { zoomIn, zoomOut, zoomReset, zoomToFit } from './actions';
 import { DEFAULT_SCALE, MAX_SCALE, MIN_SCALE } from 'src/app/camera';
 
 export const ZoomInCommand: Command = {
@@ -49,4 +49,16 @@ export const ZoomResetCommand: Command = {
     shortcut: '0',
     canExecute: ({ state }) => state.currentDocument.camera.scale !== DEFAULT_SCALE,
     execute: zoomReset
+};
+
+export const ZoomFitCommand: Command = {
+    id: 'zoom-fit',
+    name: 'Zoom to fit',
+    category: 'surface',
+    places: [],
+    description: 'Show everything on the canvas',
+    icon: { component: Maximize, size: 24 },
+    shortcut: 'shift+1',
+    canExecute: () => true,
+    execute: zoomToFit
 };

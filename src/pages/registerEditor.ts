@@ -57,14 +57,17 @@ import {
     RemoveFromGroupCommand,
     ResetDocumentCommand,
     DocumentHistoryCommand,
+    SelectAllCommand,
     SendToBackCommand,
     SelectComponentSourceCommand,
     ResetComponentOverridesCommand,
     ShowAllCommand,
+    ShowShortcutsCommand,
     UndoCommand,
     UngroupCommand,
     UnlayerCommand,
     UnlockCommand,
+    ZoomFitCommand,
     ZoomInCommand,
     ZoomOutCommand,
     ZoomResetCommand
@@ -138,6 +141,9 @@ function registerCommands() {
     registerCommand(ZoomInCommand);
     registerCommand(ZoomOutCommand);
     registerCommand(ZoomResetCommand);
+    registerCommand(ZoomFitCommand);
+    registerCommand(SelectAllCommand);
+    registerCommand(ShowShortcutsCommand);
     registerCommand(ResetDocumentCommand);
     // Registered after Reset document, so the document group keeps its place in the bar.
     registerCommand(ExportSvgCommand);
