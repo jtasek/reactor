@@ -138,10 +138,15 @@ export const ExplorerItem: FC<Props> = ({
     const [draft, setDraft] = useState<string | null>(null);
     const nameButton = useRef<HTMLButtonElement>(null);
     const item = useRef<HTMLLIElement>(null);
-    // A search shows everything it finds, also in closed rows.
-    const searching = useDocumentFilter().trim() !== '';
+    // A search shows everything it finds, also in closed rows; a row found by its own name
+    // stays closed until someone opens it, so the other finds stay in view.
+    const query = useDocumentFilter().trim().toLowerCase();
+    const [openedFor, setOpenedFor] = useState('');
+    const found = query !== '' && name.toLowerCase().includes(query);
     const hasRows = collapseId !== undefined && Boolean(children);
-    const open = !hasRows || searching || items.isOpen(collapseId, defaultOpen);
+    const open =
+        !hasRows ||
+        (found ? openedFor === query : query !== '' || items.isOpen(collapseId, defaultOpen));
     const hide = menuActions.find((action) => action.id === 'hide');
     const lock = menuActions.find((action) => action.id === 'lock');
 
@@ -164,6 +169,11 @@ export const ExplorerItem: FC<Props> = ({
 
     const toggle = (deep: boolean) => {
         if (!collapseId) {
+            return;
+        }
+        if (found) {
+            setOpenedFor(open ? '' : query);
+
             return;
         }
         if (!deep) {
@@ -340,7 +350,7 @@ export const ExplorerItem: FC<Props> = ({
                     }
                 }}
             >
-                {hasRows && !searching ? (
+                {hasRows && (query === '' || found) ? (
                     <button
                         type="button"
                         tabIndex={-1}
