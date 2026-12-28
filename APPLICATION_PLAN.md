@@ -678,9 +678,9 @@ expression operators can follow outside users' needs.
 1. Entities, sample records and their editor, with schema diagnostics.
    R5.1 built; see the [delivery log](DELIVERY_LOG.md#r51-entities-fields-and-sample-records).
    R5.1b built (choice and reference fields, records named by a text field, 1,000 records per
-   entity); see the [delivery log](DELIVERY_LOG.md#r51b-choice-and-reference-fields-and-the-record-limit).
-   Not yet: a reference shown as more than its record's name (for example the customer's email in
-   an order row).
+   entity, and reference sub-fields in lists and detail views); see the
+   [delivery log](DELIVERY_LOG.md#r51b-choice-and-reference-fields-and-the-record-limit) and
+   [reference sub-fields](DELIVERY_LOG.md#reference-sub-fields-in-lists-and-details).
 2. A list bound to an entity through an item template, and a details screen that receives the
    record.
    R5.2a built; see the [delivery log](DELIVERY_LOG.md#r52a-lists-bound-to-entities).

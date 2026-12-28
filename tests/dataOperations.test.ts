@@ -260,6 +260,21 @@ it.each<[string, Operation[], string]>([
         'Data mapping label refers to a missing or incompatible field or property.'
     ],
     [
+        'a list reading through a field that is not a reference',
+        [
+            plans,
+            members,
+            {
+                op: 'updateShape',
+                shape: 'name',
+                changes: {
+                    dataList: { entityId: 'members', fields: { label: 'name.title' }, gap: 8 }
+                }
+            }
+        ],
+        'Field "Name" is not a reference.'
+    ],
+    [
         'a list over a missing entity',
         [
             {
@@ -274,6 +289,42 @@ it.each<[string, Operation[], string]>([
     const { document } = dataListFixture();
 
     expect(problem(document, operations)).toContain(expected);
+});
+
+it('binds a list to a field of the records its reference field names, by batch key', async () => {
+    const copies = await fixtureCopies();
+    const [a, b] = copies;
+    const result = a.store.actions.applyOperations({
+        documentId: DOCUMENT_ID,
+        by: AI,
+        operations: [
+            plans,
+            members,
+            {
+                op: 'updateShape',
+                shape: 'name',
+                changes: {
+                    dataList: { entityId: 'members', fields: { label: 'plan.title' }, gap: 8 }
+                }
+            }
+        ]
+    });
+    if (!result.applied) {
+        throw new Error(result.problem);
+    }
+    settle(copies);
+    const document = shownDocument(b);
+    const fieldId = (name: string) =>
+        Object.values(document.dataFields).find((field) => field.name === name)!.id;
+
+    expect(document.shapes.name).toMatchObject({
+        dataList: { fields: { label: `${fieldId('Plan')}.${fieldId('Title')}` } }
+    });
+    expect(
+        nodes(projectPreview(document, {}).screens[0].nodes)
+            .filter((node) => node.control?.role === 'input')
+            .map((node) => node.control?.value)
+    ).toEqual(['Pro', 'Basic']);
 });
 
 it('adds records to an entity the document has, after its last, and checks its rules', () => {

@@ -1322,6 +1322,20 @@ text bindings (`src/app/dataLists.ts`), Prototype record-form and record-field a
 View and Data Rules (`src/ui/components/DataView/`). Covered by `tests/data.test.ts`,
 `tests/dataRules.test.ts` and `tests/browser/dataDates.spec.ts`.
 
+## Reference sub-fields in lists and details
+
+_Recorded 2026-12-26._
+
+Repeated lists and selected-record detail views can now bind component properties to a specific
+field through a reference (`refFieldId.targetFieldId` in `DataList.fields`, e.g. showing a
+customer's email in an order row). Added `parseListFieldRef`, `resolveListField`, and
+`listFieldOptions` in `src/app/dataLists.ts`, updated `recordOverrides`, `dataListProblems`,
+`listsUsing`, and AI batch linking (`src/app/dataOperations.ts`), described the form to the model
+(`server/aiTasks.ts`), and surfaced `Reference → Field`
+choices directly in Inspector's Data binding picker (`src/ui/components/Inspector/DataList.tsx`).
+Covered by `tests/dataChoices.test.ts`, `tests/dataOperations.test.ts` and
+`tests/browser/dataLists.spec.ts`.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._

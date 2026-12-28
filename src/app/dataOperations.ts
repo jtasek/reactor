@@ -8,7 +8,7 @@ import {
     MAX_RECORDS_PER_ENTITY,
     runnableRules
 } from './data';
-import { dataListProblems } from './dataLists';
+import { dataListProblems, parseListFieldRef } from './dataLists';
 import { readEntity } from './services/documentStorage';
 
 type DataView = Pick<Document, 'dataEntities' | 'dataFields' | 'dataRecords' | 'dataRules'>;
@@ -267,7 +267,19 @@ export function stageData(
                 ...list,
                 entityId: entity,
                 fields: Object.fromEntries(
-                    Object.entries(list.fields).map(([prop, ref]) => [prop, field(entity, ref).id])
+                    Object.entries(list.fields).map(([prop, ref]) => {
+                        const { fieldId, subFieldId } = parseListFieldRef(ref);
+                        const first = field(entity, fieldId);
+                        if (subFieldId === undefined) {
+                            return [prop, first.id];
+                        }
+                        if (first.type !== 'reference' || !first.targetEntityId) {
+                            throw new Error(`Field "${first.name}" is not a reference.`);
+                        }
+                        const target = field(first.targetEntityId, subFieldId);
+
+                        return [prop, `${first.id}.${target.id}`];
+                    })
                 )
             };
             const problems = dataListProblems(

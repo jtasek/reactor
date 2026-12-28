@@ -1455,6 +1455,8 @@ invalid record value, a stale mapping or a missing entity shows the template val
 once) with a Preview warning, never stopping Preview. Data View's delete confirmation counts the
 lists that use a field or entity (`listsUsing`). Clipboard
 and clone retain bindings; library snapshots strip these document-local references.
+A mapping may also read one reference deep, as `referenceFieldId.targetFieldId`
+(`parseListFieldRef`, `resolveListField`); offer choices through `listFieldOptions`.
 Tests: `tests/dataLists.test.ts` and `tests/browser/dataLists.spec.ts`.
 
 

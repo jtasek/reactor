@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { useActions, useAppState } from 'src/app/hooks';
 import { isReadOnly } from 'src/app/documentAccess';
 import { isShapeLocked } from 'src/app/utils';
-import { compatibleListField, dataListProblems, DEFAULT_LIST_GAP } from 'src/app/dataLists';
-import { dataFields, dataRecords } from 'src/app/data';
+import { dataListProblems, DEFAULT_LIST_GAP, listFieldOptions } from 'src/app/dataLists';
+import { dataRecords } from 'src/app/data';
 import type { DataList as ListBinding } from 'src/app/dataTypes';
 import { InspectorTable, PropertyGroup } from './PropertyGroup';
 import { instanceComponent } from 'src/app/componentSource';
@@ -22,7 +22,6 @@ export function DataList({ instanceId }: { instanceId: string }) {
         // The selected variant's properties, the same ones Prototype maps.
         const component = instanceComponent(document, instance);
         const list = instance.dataList;
-        const fields = dataFields(document, list?.entityId ?? '');
         const props = component?.props ?? [];
         const propIds = new Set([
             ...props.map((prop) => prop.id),
@@ -38,9 +37,7 @@ export function DataList({ instanceId }: { instanceId: string }) {
             properties: [...propIds].map((id) => ({
                 id,
                 label: props.find((prop) => prop.id === id)?.label ?? `Unavailable property ${id}`,
-                fields: fields
-                    .filter((field) => compatibleListField(document, instance, id, field))
-                    .map(({ id, name }) => ({ id, name }))
+                fields: list ? listFieldOptions(document, instance, list.entityId, id) : []
             })),
             problems: list ? dataListProblems(document, instance, list) : [],
             disabled:
