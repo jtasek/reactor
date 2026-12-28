@@ -218,3 +218,21 @@ test('both actions follow the rotated corners and hide while turning', async ({ 
         );
     }
 });
+
+test('a person accepts only the changes they keep ticked', async ({ page }) => {
+    await page.goto('/?ai=local');
+    await editWithWords(page).click();
+    const chat = page.getByRole('group', { name: 'Chat controls' });
+    await ask(page, 'add 3 circles');
+    const changes = chat.getByRole('list', { name: 'Changes' }).getByRole('checkbox');
+    await expect(changes).toHaveCount(3);
+    await changes.nth(1).uncheck();
+    await expect(chat).toContainText('2 of 3 changes');
+    await changes.nth(0).uncheck();
+    await changes.nth(2).uncheck();
+    await expect(chat.getByRole('button', { name: 'Accept' })).toBeDisabled();
+    await changes.nth(0).check();
+    await chat.getByRole('button', { name: 'Accept' }).click();
+    await expect(chat).toContainText('Applied 1 change.');
+    await expect(shapes(page)).toHaveCount(1);
+});

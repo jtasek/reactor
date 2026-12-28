@@ -299,7 +299,8 @@ store re-renders subscribed components.** Components never mutate state directly
   document (`state.aiEditDocumentId`) that loads with the AI client
   (`src/ui/components/EditWithWords`): it streams the proposal as a
   list of what each operation adds, changes or deletes (`describeOperation`) and the model's
-  words, keeps it out of the document until Accept applies it as one undo step by the AI request, and Stop, New chat,
+  words, keeps it out of the document until Accept applies the changes left ticked
+  (`src/ai/proposalChoice.ts` links a change to the additions it uses) as one undo step by the AI request, and Stop, New chat,
   Escape or closing aborts the request. The chat leaves the canvas editable. Its conversation and
   controller stay local in `src/ai/chat.ts`, surviving panel docking but cleared on close;
   keys stay in the chat only while it has focus. `documentContext` sends the selection with

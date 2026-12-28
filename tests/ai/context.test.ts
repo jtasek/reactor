@@ -21,7 +21,7 @@ describe('AI document context', () => {
         expect(() => documentContext(document)).not.toThrow();
         expect(documentContext(document).flow.screens).toEqual({});
         document.selectedShapesIds = [];
-        expect(() => documentContext(document)).toThrow('context is too large');
+        expect(() => documentContext(document)).toThrow('Select a page or some shapes');
     });
 
     it('resolves width-selected modes independently of Theme for each selected Screen view', () => {
@@ -297,7 +297,7 @@ describe('AI document context', () => {
         });
 
         document.selectedShapesIds = [];
-        expect(() => documentContext(document)).toThrow(/select fewer items/i);
+        expect(() => documentContext(document)).toThrow(/select a page or some shapes/i);
         document.selectedShapesIds = ['title'];
         expect(Object.keys(documentContext(document).shapes)).toEqual(['title']);
     });
@@ -317,7 +317,7 @@ describe('AI document context', () => {
         });
 
         document.selectedShapesIds = [];
-        expect(() => documentContext(document)).toThrow(/select fewer items/i);
+        expect(() => documentContext(document)).toThrow(/select a page or some shapes/i);
     });
 
     it('keeps component source drawing order and ends cyclic component references', () => {

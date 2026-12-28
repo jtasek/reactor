@@ -20,9 +20,11 @@ const MAX_RECORD_NAMES = 50;
 const EDITOR_FIELDS = new Set(['id', 'order']);
 
 export class ContextTooLarge extends Error {
-    constructor() {
+    constructor(whole = false) {
         super(
-            'This context is too large. Select fewer items or shorten their text, then try again.'
+            whole
+                ? 'This document is too large to send whole. Select a page or some shapes, then try again.'
+                : 'This context is too large. Select fewer items or shorten their text, then try again.'
         );
     }
 }
@@ -94,7 +96,7 @@ export function documentContext(document: Document) {
 
     const reserve = () => {
         if (++records > MAX_CONTEXT_RECORDS) {
-            throw new ContextTooLarge();
+            throw new ContextTooLarge(whole);
         }
     };
 
@@ -327,7 +329,7 @@ export function documentContext(document: Document) {
     };
 
     if (new TextEncoder().encode(JSON.stringify(context)).byteLength > MAX_CONTEXT_BYTES) {
-        throw new ContextTooLarge();
+        throw new ContextTooLarge(whole);
     }
 
     return context;

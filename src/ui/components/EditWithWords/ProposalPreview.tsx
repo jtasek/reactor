@@ -130,7 +130,7 @@ export const ProposalPreview: FC<{
                     type="button"
                     className={styles.button}
                     data-variant="primary"
-                    disabled={!preview.valid}
+                    disabled={!preview.valid || operations.length === 0}
                     onClick={onAccept}
                 >
                     Accept

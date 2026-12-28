@@ -72,7 +72,7 @@ function prototypeProposal(
                         type="button"
                         className={styles.button}
                         data-variant="primary"
-                        disabled={!proposal}
+                        disabled={!proposal || operations.length === 0}
                         onClick={() => {
                             if (onAccept() && proposal) {
                                 onApplied(proposal);
