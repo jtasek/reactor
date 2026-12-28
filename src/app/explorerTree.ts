@@ -222,7 +222,13 @@ export function explorerRevealKeys(document: Document, viewId?: string): string[
             .forEach((group) => keys.add(explorerKey('group', group.id)));
         Object.values(document.components)
             .filter((component) => component.shapesIds.some((id) => selected.has(id)))
-            .forEach((component) => keys.add(explorerKey('component', component.id)));
+            .forEach((component) => {
+                keys.add(explorerKey('component', component.id));
+                // A variant is listed inside its component.
+                Object.values(document.components)
+                    .filter(({ variantIds }) => variantIds?.includes(component.id))
+                    .forEach(({ id }) => keys.add(explorerKey('component', id)));
+            });
     }
     selected.forEach((id) => openFrames(document.shapes[id]?.parentFrameId));
     document.selectedGroupsIds.forEach((id) =>
