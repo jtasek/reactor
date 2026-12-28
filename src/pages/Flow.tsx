@@ -33,11 +33,11 @@ import {
     type IdleControl
 } from 'src/app/flowMachine';
 import {
-    FLOW,
     layoutFlow,
     offsetLayout,
     controlPorts,
     routeLinks,
+    pictureScale,
     type FlowLayout,
     type FlowLink
 } from 'src/app/flowLayout';
@@ -313,18 +313,13 @@ function FlowWorkspace() {
             if (!drawing || !screen) {
                 continue;
             }
-            const scale = Math.min(
-                FLOW.cardWidth / drawing.width,
-                FLOW.thumbHeight / drawing.height
-            );
-            const left = card.x + (FLOW.cardWidth - drawing.width * scale) / 2;
-            const top = card.y + (FLOW.thumbHeight - drawing.height * scale) / 2;
+            const scale = pictureScale(drawing);
             for (const transition of screen.transitions) {
                 const box = drawing.boxes[transition.instanceId];
                 if (box) {
                     result.set(transition.key, {
-                        x: left + (box.topLeft.x + box.width / 2 - drawing.x) * scale,
-                        y: top + (box.topLeft.y + box.height / 2 - drawing.y) * scale
+                        x: card.x + (box.topLeft.x + box.width / 2 - drawing.x) * scale,
+                        y: card.y + (box.topLeft.y + box.height / 2 - drawing.y) * scale
                     });
                 }
             }

@@ -48,7 +48,7 @@
 .checkPanel button:hover:not(:disabled) {
     background: var(--menu-hover);
 }
-/* Check: green and quiet while every link works, orange with a count when one does not. */
+/* Check: green and quiet while every link works, gray with a count of notes, orange with a count of problems. */
 .checkRoot {
     display: flex;
 }
@@ -56,8 +56,11 @@
     color: var(--success-color);
     font-weight: var(--font-weight-semibold);
 }
-.flow .toolbar .check[data-problems='true'] {
+.flow .toolbar .check[data-kind='problem'] {
     color: var(--warning-color);
+}
+.flow .toolbar .check[data-kind='note'] {
+    color: var(--text-secondary-color);
 }
 .checkCount:empty {
     display: none;
@@ -365,12 +368,27 @@
         fill: color-mix(in srgb, var(--selection-color) 12%, transparent);
     }
 }
+/* As large on screen at any zoom. */
 .name {
     display: flex;
     align-items: center;
+    width: calc(var(--flow-zoom) * 112%);
     height: var(--flow-name);
     margin: 0;
     font: inherit;
+    transform: scale(calc(1 / var(--flow-zoom)));
+    transform-origin: 0 0;
+    container-type: inline-size;
+}
+.trayLabel {
+    position: absolute;
+    margin: 0;
+    color: var(--text-secondary-color);
+    font: inherit;
+    font-weight: var(--font-weight-semibold);
+    white-space: nowrap;
+    transform: translateY(-50%) scale(calc(1 / var(--flow-zoom)));
+    transform-origin: 0 50%;
 }
 .flow .handle {
     flex: 1;
@@ -407,6 +425,10 @@
     background: var(--success-color);
     outline: 2px solid var(--surface);
     pointer-events: none;
+}
+.screen > .badge {
+    transform: scale(calc(1 / var(--flow-zoom)));
+    transform-origin: 8px 9px;
 }
 .flow .more {
     flex: none;
@@ -612,5 +634,16 @@
 @media (max-width: 600px) {
     .addLabel {
         display: none;
+    }
+}
+/* Zoomed out, the name needs the room. */
+@container (max-width: 150px) {
+    .interactionCount {
+        display: none;
+    }
+    .flow .more {
+        position: absolute;
+        right: 0;
+        background: var(--surface);
     }
 }
