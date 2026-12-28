@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { dataListFixture } from '../support/dataList';
 import { serializePersistedState } from 'src/app/services/documentStorage';
-import { showDataTab } from './support/dataView';
+import { showDataTab, openData } from './support/dataView';
 import { openEditor } from './support/editor';
 import { backToCanvas, openPrototype } from './support/prototypeControls';
 
@@ -67,7 +67,7 @@ test('keeps Prototype running while a new record is blank and warns before delet
         (value) => localStorage.setItem('reactor', value),
         JSON.stringify(saved)
     );
-    await openEditor(page, ['Data']);
+    await openData(page);
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     await panel.getByRole('button', { name: 'Add record', exact: true }).click();
     const preview = await openPrototype(page);
@@ -75,7 +75,7 @@ test('keeps Prototype running while a new record is blank and warns before delet
         preview.getByRole('list', { name: 'Customers' }).getByRole('listitem')
     ).toHaveCount(3);
     await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toHaveValue('Grace');
-    await backToCanvas(page);
+    await openData(page);
     await showDataTab(panel, 'Fields');
     await panel.getByRole('button', { name: 'Delete Name…', exact: true }).click();
     await expect(panel.getByRole('alert')).toContainText(

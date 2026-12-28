@@ -675,7 +675,7 @@ test('opens a panel above overlapping panels and tools and raises the panel bein
         localStorage.setItem(
             'reactor:panel-layout',
             JSON.stringify({
-                dataView: {
+                variables: {
                     dock: null,
                     position: { x: 380, y: 500 },
                     size: { width: 440, height: 400 }
@@ -689,14 +689,14 @@ test('opens a panel above overlapping panels and tools and raises the panel bein
         );
     });
     await openEditor(page, ['Inspector']);
-    const openData = async () => {
-        await page.getByRole('checkbox', { name: 'Data', exact: true }).check();
+    const openVariables = async () => {
+        await page.getByRole('checkbox', { name: 'Variables', exact: true }).check();
         await page.getByRole('button', { name: 'More panels' }).click();
     };
-    const data = page.locator('[data-panel="dataView"]');
+    const variables = page.locator('[data-panel="variables"]');
     const inspector = page.locator('[data-panel="inspector"]');
     const frontPanel = (other: string) =>
-        data.evaluate((element, selector) => {
+        variables.evaluate((element, selector) => {
             const a = element.getBoundingClientRect();
             const b = document.querySelector(selector)!.getBoundingClientRect();
             const left = Math.max(a.left, b.left);
@@ -713,30 +713,30 @@ test('opens a panel above overlapping panels and tools and raises the panel bein
                 ?.closest<HTMLElement>('[data-panel]')?.dataset.panel;
         }, other);
 
-    await openData();
-    await expect(data).toBeVisible();
-    await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('dataView');
-    await expect.poll(() => frontPanel('[aria-label="Tools"]')).toBe('dataView');
+    await openVariables();
+    await expect(variables).toBeVisible();
+    await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('variables');
+    await expect.poll(() => frontPanel('[aria-label="Tools"]')).toBe('variables');
     await inspector
         .locator(':scope > button')
         .first()
         .click({ position: { x: 200, y: 14 } });
     await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('inspector');
-    await data
+    await variables
         .locator(':scope > button')
         .first()
         .click({ position: { x: 20, y: 14 } });
-    await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('dataView');
+    await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('variables');
     await inspector.locator(':scope > button').first().focus();
     await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('inspector');
-    await page.getByRole('button', { name: 'Close Data', exact: true }).click();
-    await expect(data).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close Variables', exact: true }).click();
+    await expect(variables).toHaveCount(0);
     await page.getByRole('button', { name: 'More panels' }).click();
-    await openData();
-    await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('dataView');
+    await openVariables();
+    await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('variables');
     await page.screenshot({ path: testInfo.outputPath('panel-front-desktop.png') });
     await page.setViewportSize({ width: 600, height: 800 });
-    await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('dataView');
+    await expect.poll(() => frontPanel('[data-panel="inspector"]')).toBe('variables');
     await page.screenshot({ path: testInfo.outputPath('panel-front-narrow.png') });
 });
 
@@ -746,7 +746,7 @@ test('overlapping floating panels stack by last use', async ({ page }) => {
         localStorage.setItem(
             'reactor:panel-layout',
             JSON.stringify({
-                dataView: {
+                variables: {
                     dock: null,
                     position: { x: 380, y: 300 },
                     size: { width: 440, height: 400 }
@@ -764,7 +764,7 @@ test('overlapping floating panels stack by last use', async ({ page }) => {
             })
         );
     });
-    await openEditor(page, ['Inspector', 'Explorer', 'Data']);
+    await openEditor(page, ['Inspector', 'Explorer', 'Variables']);
     await page.getByRole('button', { name: 'More panels' }).click();
     const use = (id: string) =>
         page
@@ -773,12 +773,12 @@ test('overlapping floating panels stack by last use', async ({ page }) => {
             .click({ position: { x: 20, y: 14 } });
 
     await use('explorer');
-    await use('dataView');
+    await use('variables');
     await use('inspector');
-    await expect.poll(() => frontPanel(page, 'dataView', 'explorer')).toBe('dataView');
+    await expect.poll(() => frontPanel(page, 'variables', 'explorer')).toBe('variables');
     await expect.poll(() => frontPanel(page, 'explorer', 'inspector')).toBe('inspector');
     await use('explorer');
-    await expect.poll(() => frontPanel(page, 'dataView', 'explorer')).toBe('explorer');
+    await expect.poll(() => frontPanel(page, 'variables', 'explorer')).toBe('explorer');
     await expect.poll(() => frontPanel(page, 'explorer', 'inspector')).toBe('explorer');
 });
 

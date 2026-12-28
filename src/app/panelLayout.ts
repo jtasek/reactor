@@ -12,7 +12,6 @@ export const DEFAULT_PANEL_LAYOUT: Record<string, PanelPlacement> = {
     groupPanel: { dock: 'right', position: { x: 900, y: 60 } },
     miniMap: { dock: 'bottom-right', position: { x: 1030, y: 550 } },
     documentInfo: { dock: null, position: { x: 1050, y: 80 } },
-    dataView: { dock: null, position: { x: 200, y: 64 }, size: { width: 820, height: 620 } },
     stats: { dock: 'bottom-right', position: { x: 900, y: 550 } },
     variables: { dock: null, position: { x: 420, y: 120 }, size: { width: 680, height: 560 } }
 };
