@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import {
     screenViewTransformTarget,
     screenViewContainerTarget,
@@ -29,6 +29,7 @@ import { isShapeLocked, isShapeVisible } from './utils';
 import { explorerKeep, explorerTree } from './explorerTree';
 import type { ExplorerStatusFilter } from './explorerTree';
 import { useAppState } from './hooks';
+import type { Context } from '.';
 import type { Document, Frame } from './types';
 
 /** The current document's frames, without the one selected, then that one, so its handles are on top. */
@@ -56,16 +57,22 @@ export const useSelectedFrameId = () =>
 /** Each Explorer view builds only its own tree; the hidden one reads nothing. */
 /** The Explorer's outline, narrowed by the search, the shown layer and `status`. */
 export const useExplorerTree = (status: ExplorerStatusFilter) =>
-    useAppState((state) => {
-        const document = state.currentDocument;
-        const layerId = document.isolatedLayerId ?? undefined;
+    useAppState(
+        // One function while `status` stays, so a new selection doesn't build the tree again.
+        useCallback(
+            (state: Context['state']) => {
+                const document = state.currentDocument;
+                const layerId = document.isolatedLayerId ?? undefined;
 
-        return explorerTree(
-            document,
-            state.session.filter,
-            explorerKeep(document, layerId, status)
-        );
-    });
+                return explorerTree(
+                    document,
+                    state.session.filter,
+                    explorerKeep(document, layerId, status)
+                );
+            },
+            [status]
+        )
+    );
 
 /** The frames' names, sorted, reading only what the explorer's rows show. */
 export const useFrameRows = () =>

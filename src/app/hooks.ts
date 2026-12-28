@@ -161,10 +161,12 @@ export const useCurrentPage = () => {
 
 /** Whether the editor takes shortcuts and the clipboard now. */
 export const useTakesEditorInput = () => {
-    // The store does not track whether the editor has loaded: render again once it has.
-    useSyncExternalStore(subscribeToEditorHelpers, editorLoaded);
+    // The store does not track whether the editor has loaded: ask again once it has.
+    const loaded = useSyncExternalStore(subscribeToEditorHelpers, editorLoaded);
 
-    return useAppState(takesEditorInput);
+    return useAppState(
+        useCallback((state: Context['state']) => loaded && takesEditorInput(state), [loaded])
+    );
 };
 
 export const useLoading = () => {

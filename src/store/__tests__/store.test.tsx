@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, StrictMode, useCallback } from 'react';
+import { act, StrictMode, useCallback, useReducer } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { effect } from 'alien-signals';
 import {
@@ -463,6 +463,39 @@ describe('React store bindings', () => {
 
         expect(renders).toEqual({ s1: 2, s2: 1 });
         expect(container.querySelector('[data-shape="s1"]')?.textContent).toBe('75,80');
+
+        store.dispose();
+    });
+
+    it('runs a stable select again only when something it read has changed', () => {
+        const store = createFixtureStore();
+        const select = vi.fn((s: TestState) => s.currentDocument.shapes.s1);
+        let render = () => {};
+
+        function Row() {
+            const [, next] = useReducer((count: number) => count + 1, 0);
+            render = next;
+            const shape = useTrackedState(select);
+
+            return <span>{`${shape.x},${shape.y}`}</span>;
+        }
+
+        act(() => {
+            root.render(
+                <StoreProvider value={store}>
+                    <Row />
+                </StoreProvider>
+            );
+        });
+        // An unrelated change and a render of its own both keep the answer.
+        act(() => store.actions.moveShape({ id: 's2', x: 5, y: 5 }));
+        act(() => render());
+        expect(select).toHaveBeenCalledTimes(1);
+
+        // A property read only in render still counts, after a reused answer too.
+        act(() => store.actions.moveShape({ id: 's1', x: 75, y: 80 }));
+        expect(container.textContent).toBe('75,80');
+        expect(select).toHaveBeenCalledTimes(2);
 
         store.dispose();
     });
