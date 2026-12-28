@@ -19,6 +19,8 @@
 
 /* The isolated runtime bundles the shared tokens; it never reads the editor's DOM. */
 :root {
+    --player-stage: #f3f4f6;
+    --tap-hint: color-mix(in srgb, var(--selection-color) 14%, transparent);
     --radius-phone: 36px;
     --radius-tablet: 22px;
     --device-frame:
@@ -39,13 +41,130 @@ body {
     color: var(--text-color);
     background: var(--surface);
 }
+/* The bar over a shared or downloaded prototype: one row, whatever the width. */
 nav {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    --bar-height: 48px;
+
     align-items: center;
-    padding: 8px;
+    background: var(--surface);
     border-bottom: 1px solid var(--hairline-color);
+    box-sizing: border-box;
+    display: flex;
+    gap: 4px;
+    height: var(--bar-height);
+    padding: 0 8px 0 16px;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+nav strong {
+    flex: 1 1 0;
+    font-size: var(--font-size-headline);
+    font-weight: var(--font-weight-semibold);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+nav select {
+    max-width: 45%;
+    text-overflow: ellipsis;
+}
+nav button,
+nav select {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    display: inline-flex;
+    gap: 6px;
+    justify-content: center;
+    min-height: 36px;
+    min-width: 36px;
+    padding: 0 10px;
+}
+nav :is(button, select):hover {
+    background: var(--control-hover-background);
+}
+nav .more {
+    padding: 0;
+}
+nav .more .icon {
+    stroke-width: 3;
+}
+.icon {
+    fill: none;
+    height: 16px;
+    stroke: var(--text-color);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
+    width: 16px;
+}
+#player-menu {
+    background: var(--surface);
+    border: 1px solid var(--hairline-color);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    display: grid;
+    min-width: 248px;
+    padding: 6px;
+    position: absolute;
+    right: 8px;
+    top: calc(var(--bar-height) - 4px);
+}
+#player-menu[hidden] {
+    display: none;
+}
+#player-menu > * {
+    align-items: center;
+    border-radius: var(--radius-md);
+    box-sizing: border-box;
+    display: flex;
+    justify-content: space-between;
+    max-width: none;
+    min-height: 40px;
+    padding: 0 10px;
+}
+#player-menu label:hover {
+    background: var(--control-hover-background);
+}
+.message {
+    align-items: center;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    margin: 0 auto;
+    max-width: 360px;
+    min-height: 100vh;
+    padding: 24px;
+    text-align: center;
+}
+.message h1 {
+    color: var(--ink-strong);
+    font-size: var(--font-size-title);
+    font-weight: var(--font-weight-semibold);
+    letter-spacing: var(--tracking-title);
+    margin: 0;
+}
+.message p {
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-headline);
+    line-height: 1.5;
+    margin: 8px 0 0;
+}
+.message button {
+    background: var(--selection-color);
+    border: 0;
+    border-radius: var(--radius-full);
+    color: var(--surface);
+    cursor: pointer;
+    font-weight: var(--font-weight-medium);
+    margin-top: 20px;
+    min-height: 36px;
+    padding: 0 18px;
 }
 select,
 button,
@@ -131,6 +250,74 @@ html[data-player='true'] #preview > svg {
     }
     html[data-player='true'][data-frame='tablet'] #preview > svg {
         border-radius: var(--radius-tablet);
+    }
+}
+
+/* Shared and downloaded prototypes: the bar takes its height from the drawing's room. */
+html[data-standalone='true'],
+html[data-standalone='true'] body {
+    background: var(--player-stage);
+}
+html[data-standalone='true'] #preview > svg {
+    max-height: calc(100vh - 80px);
+}
+html[data-standalone='true'][data-frame='none'] #preview > svg {
+    max-height: none;
+}
+html[data-standalone='true'][data-tall='true'] #preview > svg {
+    max-height: none;
+}
+html[data-standalone='true'] #preview,
+html[data-standalone='true']:is([data-frame='phone'], [data-frame='tablet']) #preview {
+    padding: 0;
+}
+@media (max-width: 599px) {
+    nav {
+        --bar-height: 44px;
+
+        padding: 0 4px 0 12px;
+    }
+    nav :is(button, select) {
+        min-height: 44px;
+        min-width: 44px;
+    }
+    nav button span {
+        display: none;
+    }
+    html[data-standalone='true'] #preview > svg {
+        border-radius: 0;
+        box-shadow: none;
+        max-height: none;
+        width: 100%;
+    }
+}
+@media (min-width: 600px) {
+    html[data-standalone='true'] #preview > svg {
+        margin: 16px auto;
+    }
+    html[data-standalone='true']:is([data-frame='phone'], [data-frame='tablet']) #preview > svg {
+        margin: 32px auto;
+        max-height: calc(100vh - 112px);
+    }
+    html[data-standalone='true'][data-tall='true'] #preview > svg {
+        max-height: none;
+    }
+}
+
+/* What can be tapped, shown for a moment after a tap that does nothing. */
+svg foreignObject [data-acts]:not(:disabled) {
+    transition:
+        outline-color 200ms,
+        background-color 200ms;
+}
+svg[data-hints] foreignObject [data-acts]:not(:disabled) {
+    background-color: var(--tap-hint);
+    outline: 2px solid var(--selection-color);
+    outline-offset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    svg foreignObject [data-acts]:not(:disabled) {
+        transition: none;
     }
 }
 
