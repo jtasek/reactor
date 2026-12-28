@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { prototypeDocument } from '../support/prototype';
-import { clickCommand, openEditor } from './support/editor';
+import { clickCommand, drawRect, openEditor } from './support/editor';
 
 test('downloads a standalone SVG of the selected Screen view with its modes and no editor overlays', async ({
     page
@@ -88,17 +88,18 @@ test('embeds a selected raster image', async ({ page }) => {
     expect(svg).toContain('width="128" height="68"');
 });
 
-test('keeps the command bar order, with Export SVG beside Reset document', async ({ page }) => {
+test('keeps Reset document last in More commands, on its own', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await openEditor(page);
+    await drawRect(page, { x: 300, y: 200 }, { x: 360, y: 260 });
     await page.getByRole('button', { name: 'More commands', exact: true }).click();
     const names = await page
         .getByRole('menu', { name: 'More commands' })
-        .locator('button')
-        .evaluateAll((buttons) =>
-            buttons.map((button) => button.querySelector('span')?.textContent)
+        .locator('button, [role="separator"]')
+        .evaluateAll((elements) =>
+            elements.map((element) => element.querySelector('span')?.textContent ?? '|')
         );
 
-    expect(names).toContain('Reset document');
-    expect(names.indexOf('Export SVG')).toBe(names.indexOf('Reset document') + 1);
+    expect(names).toContain('Export SVG');
+    expect(names.slice(-2)).toEqual(['|', 'Reset document']);
 });

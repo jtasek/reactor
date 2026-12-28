@@ -253,7 +253,7 @@
 }
 
 .dataView .twisty {
-    width: 20px;
+    width: 24px;
     min-height: 28px;
     padding: 0;
     background: transparent;
@@ -275,11 +275,11 @@
 }
 
 .dataView .treeItem {
-    padding-left: 2px;
+    padding-left: 0;
 }
 
 .dataView .treeField {
-    padding-left: 30px;
+    padding-left: 32px;
     font-size: var(--font-size-callout);
 }
 
