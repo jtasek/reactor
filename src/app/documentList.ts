@@ -117,6 +117,17 @@ export function documentTagTone(
     return AUTOMATIC_TAG_TONES[hash % AUTOMATIC_TAG_TONES.length];
 }
 
+/** The tone for a new tag: the automatic one the fewest other tags have, so tags differ. */
+export function newTagTone(
+    tags: readonly string[],
+    chosen: Readonly<Record<string, string>>
+): TagTone {
+    const used = normalizeTags([...tags]).map((tag) => documentTagTone(tag, chosen));
+    const count = (tone: TagTone) => used.filter((item) => item === tone).length;
+
+    return AUTOMATIC_TAG_TONES.reduce((best, tone) => (count(tone) < count(best) ? tone : best));
+}
+
 /** The tone chosen for each tag across documents, the latest edited document's winning. */
 export function chosenTagTones(
     documents: readonly Pick<Document, 'modified' | 'tags' | 'tagTones'>[]

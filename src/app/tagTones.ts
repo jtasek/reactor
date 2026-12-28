@@ -14,16 +14,15 @@ export const TAG_TONES = [
 export type TagTone = (typeof TAG_TONES)[number];
 
 /**
- * The colors a tag gets from its name when none was chosen. This list keeps its
- * original order and length, so adding swatches never recolors existing tags.
+ * The colors new tags get, in this order. Red and orange stay for people to choose, as they
+ * read as a warning.
  */
 export const AUTOMATIC_TAG_TONES: readonly TagTone[] = [
-    'red',
-    'orange',
-    'yellow',
-    'green',
     'blue',
+    'green',
+    'yellow',
     'purple',
+    'teal',
     'gray'
 ];
 

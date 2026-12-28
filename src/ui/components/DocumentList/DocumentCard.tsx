@@ -10,7 +10,7 @@ import React, {
     useState
 } from 'react';
 import { useActions, useDocument } from 'src/app/hooks';
-import { daysLeftInRecentlyDeleted, documentModifiedLabel } from 'src/app/documentList';
+import { daysLeftInRecentlyDeleted, documentModifiedLabel, newTagTone } from 'src/app/documentList';
 import { tagKey, type TagTone } from 'src/app/tagTones';
 import { Button } from '../Controls';
 import { Dialog } from '../Dialog';
@@ -158,7 +158,7 @@ export const DocumentCard: FC<Props> = ({
     const confirmDelete = () => setConfirming(true);
     const cancelDelete = () => setConfirming(false);
     const remove = () => removeDocument(documentId);
-    // A tag added here keeps the tone it has on other documents.
+    // A tag added here keeps the tone it has on other documents; a new one gets its own.
     const changeTags = (tags: string[]) =>
         updateDocument({
             id: documentId,
@@ -167,7 +167,10 @@ export const DocumentCard: FC<Props> = ({
                 ...document.tagTones,
                 ...Object.fromEntries(
                     tags.flatMap((tag) => {
-                        const tone = tagTones[tagKey(tag)];
+                        const known = availableTags.some((item) => tagKey(item) === tagKey(tag));
+                        const tone =
+                            tagTones[tagKey(tag)] ??
+                            (known ? undefined : newTagTone(availableTags, tagTones));
 
                         return tone ? [[tagKey(tag), tone]] : [];
                     })
