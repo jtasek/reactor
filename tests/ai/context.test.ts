@@ -285,7 +285,7 @@ describe('AI document context', () => {
         });
 
         document.selectedShapesIds = ['title'];
-        expect(() => documentContext(document)).toThrow(/select fewer items/i);
+        expect(() => documentContext(document)).toThrow(/select a page or some shapes/i);
     });
 
     it('allows a small selection from a document that is too large to send whole', () => {
@@ -297,7 +297,7 @@ describe('AI document context', () => {
         });
 
         document.selectedShapesIds = [];
-        expect(() => documentContext(document)).toThrow(/select fewer items/i);
+        expect(() => documentContext(document)).toThrow(/select a page or some shapes/i);
         document.selectedShapesIds = ['title'];
         expect(Object.keys(documentContext(document).shapes)).toEqual(['title']);
     });
@@ -317,7 +317,7 @@ describe('AI document context', () => {
         });
 
         document.selectedShapesIds = [];
-        expect(() => documentContext(document)).toThrow(/select fewer items/i);
+        expect(() => documentContext(document)).toThrow(/select a page or some shapes/i);
     });
 
     it('keeps component source drawing order and ends cyclic component references', () => {
