@@ -1329,7 +1329,9 @@ Preview panel). Its local `PreviewSession` is seeded once from `prototypeModes` 
 screen query, never stored in a document. `scope: all-screens` applies session viewport height as
 well as width and mode choices across navigation. It uses `InteractivePreview`, its abortable image
 preparation, validated channel, opaque sandbox and last-valid projection. Inside the editor the
-runtime never draws its own page picker or Restart; only `/share` and downloaded packages do.
+runtime never draws its own page picker or Restart; only `/share` and downloaded packages do, in
+one slim bar (`preview/playerShell.ts`) with the name, page, Restart and a menu. There each page
+visited is a browser history step, and a tap that does nothing outlines what can be tapped.
 Changing start screen, Reset or closing remounts/ends the runtime and clears local input state;
 viewport/mode changes keep it alive, preserving compatible state keys. Layout inspection remains
 per-screen and local; Prototype also receives inspection choices to include in shared snapshots. `PreviewDiagnostic` IDs stay in the editor, with Inspect links selecting

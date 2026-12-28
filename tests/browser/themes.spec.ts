@@ -61,6 +61,7 @@ test('checks pages in each mode and size, accepts AI fixes and reports in the do
         }
     });
     await played.goto(`file://${file}`);
+    await played.getByRole('button', { name: 'More' }).click();
     const modes = played.getByLabel('Modes and size');
     await expect(modes.getByRole('option')).toHaveText([
         'As tested',

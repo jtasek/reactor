@@ -10,6 +10,7 @@ import { addAmount } from '../shared/addAmount';
 import { evaluateCondition, formatStateValue, type Condition } from '../shared/conditions';
 import { auditScreen, type AuditPick, type AuditReport } from './accessibilityAudit';
 import { DEFAULT_ACCESSIBILITY_RULES, type AccessibilityRules } from './accessibilityRules';
+import { playerBar, playerMessage, showHints } from './playerShell';
 import '../../static/styles/site.css';
 import './runtime.css';
 
@@ -65,8 +66,13 @@ const hostControls = !standalone;
 /** The modes and sizes a package can be viewed in; the first is the session it was tested in. */
 let views: { name: string; application: PreviewApplication }[] = [];
 let currentView = 0;
+/** The name a downloaded package carries beside its drawing. */
+let packageName: string | undefined;
 let accessibilityRules = DEFAULT_ACCESSIBILITY_RULES;
 let reportOpen = false;
+let menuOpen = false;
+/** Whether a tap that does nothing shows what can be tapped. */
+let hints = true;
 let port: MessagePort | undefined;
 /** Controls an AI proposal in the editor changes, by shape ID, drawn dashed until it applies. */
 let outlined = new Set<string>();
@@ -150,6 +156,16 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
         (control.labelState !== undefined && formatStateValue(stateValue(control.labelState))) ||
         control.label;
     field.setAttribute('aria-label', label);
+    if (
+        control.role === 'input' ||
+        control.navigateTo ||
+        control.changeVariant ||
+        control.toggleVisibility !== undefined ||
+        control.changeState ||
+        control.changeRecordField
+    ) {
+        field.dataset.acts = '';
+    }
     field.disabled = control.disabled ?? false;
     if (control.changeVariant && control.role === 'button') {
         const action = control.changeVariant;
@@ -401,8 +417,82 @@ function activate(control: NonNullable<PreviewNode['control']>) {
                 ? selectedRecord
                 : undefined);
         currentScreen = control.navigateTo;
+        remember();
     }
     render();
+}
+
+/** Back returns to the page before: each page visited is a step in the browser's history. */
+function remember(replace = false) {
+    if (!standalone) {
+        return;
+    }
+    const step = { screenId: currentScreen, record: selectedRecord };
+    if (replace) {
+        window.history.replaceState(step, '');
+    } else {
+        window.history.pushState(step, '');
+    }
+}
+
+function restart() {
+    values.clear();
+    selectedRecord = undefined;
+    variants.clear();
+    visibility.clear();
+    states.clear();
+    drafts.clear();
+    currentScreen = undefined;
+    render();
+    remember(true);
+}
+
+/** Phones and tablets are framed on a wider window, as in the editor's player. */
+const frameFor = (width: number) => (width <= 500 ? 'phone' : width <= 1100 ? 'tablet' : 'none');
+
+/** A page this much taller than wide scrolls; a shorter one is fitted to the window. */
+const TALL = 2.4;
+
+/** The bar over a shared or downloaded prototype. */
+function controls(shown: PreviewApplication, page: string, report: AuditReport | undefined) {
+    const redraw = (selector: string) => {
+        render();
+        root.querySelector<HTMLElement>(selector)?.focus();
+    };
+
+    return playerBar({
+        name: shown.name ?? packageName ?? 'Prototype',
+        pages: shown.screens,
+        page,
+        onPage: (id) => {
+            currentScreen = id;
+            remember();
+            redraw('select[aria-label="Page"]');
+        },
+        onRestart: restart,
+        views: views.map(({ name }) => name),
+        view: currentView,
+        onView: (index) => {
+            currentView = index;
+            apply(views[index].application);
+            root.querySelector<HTMLElement>('select[aria-label="Modes and size"]')?.focus();
+        },
+        menuOpen,
+        onMenu: (open) => {
+            menuOpen = open;
+            redraw('.more');
+        },
+        hints,
+        onHints: (on) => {
+            hints = on;
+        },
+        reportOpen,
+        problems: report?.problems.length,
+        onReport: () => {
+            reportOpen = !reportOpen;
+            redraw('button[aria-controls="accessibility-report"]');
+        }
+    });
 }
 
 function render() {
@@ -422,88 +512,32 @@ function render() {
             ? ([focused.selectionStart, focused.selectionEnd] as const)
             : undefined;
     const key = focused?.dataset.key;
-    const navigation = document.createElement('nav');
-    navigation.setAttribute('aria-label', 'Prototype controls');
-    const label = document.createElement('label');
-    label.textContent = 'Page ';
-    const select = document.createElement('select');
-    select.setAttribute('aria-label', 'Page');
-    application.screens.forEach((item) => {
-        const option = document.createElement('option');
-        option.value = item.id;
-        option.textContent = item.name;
-        select.append(option);
-    });
-    select.value = screen.id;
-    select.addEventListener('change', () => {
-        currentScreen = select.value;
-        render();
-    });
-    label.append(select);
-    const reset = document.createElement('button');
-    reset.type = 'button';
-    reset.textContent = 'Restart prototype';
-    reset.addEventListener('click', () => {
-        values.clear();
-        selectedRecord = undefined;
-        variants.clear();
-        visibility.clear();
-        states.clear();
-        drafts.clear();
-        currentScreen = undefined;
-        render();
-    });
-    navigation.append(label);
-    if (views.length > 1) {
-        const viewLabel = document.createElement('label');
-        viewLabel.textContent = 'View as ';
-        const viewSelect = document.createElement('select');
-        viewSelect.setAttribute('aria-label', 'Modes and size');
-        views.forEach((view, index) => {
-            const option = document.createElement('option');
-            option.value = String(index);
-            option.textContent = view.name;
-            viewSelect.append(option);
-        });
-        viewSelect.value = String(currentView);
-        viewSelect.addEventListener('change', () => {
-            currentView = Number(viewSelect.value);
-            apply(views[currentView].application);
-            root.querySelector<HTMLSelectElement>('select[aria-label="Modes and size"]')?.focus();
-        });
-        viewLabel.append(viewSelect);
-        navigation.append(viewLabel);
-    }
-    navigation.append(reset);
     const report =
         standalone && reportOpen ? auditScreen(screen, accessibilityRules, shownNode) : undefined;
-    if (standalone) {
-        const toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.textContent = report ? `Accessibility · ${report.problems.length}` : 'Accessibility';
-        toggle.setAttribute('aria-expanded', String(reportOpen));
-        toggle.setAttribute('aria-controls', 'accessibility-report');
-        toggle.addEventListener('click', () => {
-            reportOpen = !reportOpen;
-            render();
-            root.querySelector<HTMLButtonElement>(
-                'button[aria-controls="accessibility-report"]'
-            )?.focus();
-        });
-        navigation.append(toggle);
-    }
+    const navigation = hostControls ? undefined : controls(application, screen.id, report);
     const svg = document.createElementNS(SVG, 'svg');
     svg.setAttribute('viewBox', `${screen.x} ${screen.y} ${screen.width} ${screen.height}`);
     svg.setAttribute('width', String(screen.width));
     svg.setAttribute('height', String(screen.height));
     svg.setAttribute('aria-label', screen.name);
     screen.nodes.forEach((node) => svg.append(nodeElement(node)));
+    svg.addEventListener('click', (event) => {
+        const pressed = event.target instanceof Element && event.target.closest('button, input');
+        if (standalone && hints && !(pressed instanceof HTMLElement && 'acts' in pressed.dataset)) {
+            showHints(svg);
+        }
+    });
     root.replaceChildren(
-        ...(hostControls ? [svg] : [navigation, ...(report ? [reportSection(report)] : []), svg])
+        ...(navigation ? [navigation, ...(report ? [reportSection(report)] : [])] : []),
+        svg
     );
     port?.postMessage({ type: 'current-screen', screenId: screen.id, record: selectedRecord });
-    if (hostControls) {
-        document.documentElement.dataset.player = 'true';
+    const page = document.documentElement;
+    page.dataset.player = 'true';
+    if (standalone) {
+        page.dataset.standalone = 'true';
+        page.dataset.frame = frameFor(screen.width);
+        page.dataset.tall = String(screen.height / screen.width > TALL);
     }
     if (key) {
         const input = Array.from(
@@ -515,7 +549,8 @@ function render() {
                 : root.querySelector<HTMLElement>(
                       `[aria-controls="${CSS.escape(visibilityId(toggled))}"], [data-toggle-state="${CSS.escape(toggled)}"]`
                   );
-        const focusTarget = input ?? opener ?? (hostControls ? svg : select);
+        const focusTarget =
+            input ?? opener ?? navigation?.querySelector<HTMLElement>('select') ?? svg;
         if (focusTarget === svg) {
             svg.setAttribute('tabindex', '-1');
         }
@@ -724,7 +759,7 @@ function playerId() {
 
 /** Public links load one immutable validated snapshot, without cookies or an editor channel. */
 async function openSharedPrototype() {
-    root.textContent = 'Loading shared prototype…';
+    root.replaceChildren(playerMessage('Opening prototype…', ''));
     const [token, ...params] = window.location.hash.slice(1).split('&');
     const author = params.find((part) => part.startsWith('author='))?.slice('author='.length);
     if (author) {
@@ -735,7 +770,14 @@ async function openSharedPrototype() {
     window.addEventListener('pagehide', () => controller.abort(), { once: true });
     try {
         if (!/^[A-Za-z0-9_-]{43}$/.test(token) || !window.REACTOR_EDITOR_ORIGIN) {
-            throw new Error('This prototype link is invalid.');
+            root.replaceChildren(
+                playerMessage(
+                    'This link is not complete',
+                    'Part of it may be missing. Copy the whole link and open it again.'
+                )
+            );
+
+            return;
         }
         const response = await fetch(`${window.REACTOR_EDITOR_ORIGIN}/api/prototype-links/open`, {
             method: 'POST',
@@ -746,28 +788,45 @@ async function openSharedPrototype() {
             body: JSON.stringify({ token, player: playerId(), ...(author ? { author } : {}) }),
             signal: controller.signal
         });
-        if (!response.ok) {
-            throw new Error(
-                response.status === 404
-                    ? 'This prototype link has expired or been revoked.'
-                    : response.status === 410
-                      ? 'This prototype link is out of date. Ask whoever shared it for a new link.'
-                      : 'The shared prototype could not be loaded. Try reloading.'
+        if (response.status === 404) {
+            root.replaceChildren(
+                playerMessage(
+                    'This link no longer works',
+                    'It was turned off or has expired. Ask the person who sent it for a new one.'
+                )
             );
+
+            return;
         }
-        const data = await response.json();
-        if (data.version !== PREVIEW_PROTOCOL_VERSION) {
-            throw new Error('This shared prototype uses an unsupported version.');
+        const data = response.ok ? await response.json() : undefined;
+        if (response.status === 410 || (data && data.version !== PREVIEW_PROTOCOL_VERSION)) {
+            root.replaceChildren(
+                playerMessage(
+                    'This link is out of date',
+                    'Ask the person who sent it for a new one.'
+                )
+            );
+
+            return;
+        }
+        if (!data) {
+            throw new Error('The prototype could not be loaded.');
         }
         const snapshot = readPreview(data.application);
+        document.title = snapshot.name ?? 'Prototype';
         apply(snapshot);
-    } catch (error) {
+        remember(true);
+    } catch {
         if (controller.signal.aborted) {
             return;
         }
-        root.textContent =
-            error instanceof Error ? error.message : 'The shared prototype could not be loaded.';
-        root.setAttribute('role', 'status');
+        root.replaceChildren(
+            playerMessage(
+                'The prototype could not be opened',
+                'Check your connection and try again.',
+                true
+            )
+        );
     }
 }
 /** The thresholds a package was checked with, or the defaults. */
@@ -794,6 +853,7 @@ function openPackage(element: HTMLElement) {
         }
         if (typeof data.name === 'string' && data.name) {
             document.title = data.name;
+            packageName = data.name;
         }
         const known = readPreviewImages(data.application?.images);
         const tested = readPreview(
@@ -824,11 +884,42 @@ function openPackage(element: HTMLElement) {
         ];
         accessibilityRules = readRules(data.accessibility);
         apply(tested);
+        remember(true);
     } catch (error) {
-        root.textContent =
-            error instanceof Error ? error.message : 'This prototype could not be opened.';
-        root.setAttribute('role', 'status');
+        root.replaceChildren(
+            playerMessage(
+                'This prototype could not be opened',
+                error instanceof Error ? error.message : ''
+            )
+        );
     }
+}
+if (standalone) {
+    document.documentElement.dataset.standalone = 'true';
+    window.addEventListener('popstate', (event) => {
+        const { screenId, record } = event.state ?? {};
+        if (application?.screens.some((screen) => screen.id === screenId)) {
+            currentScreen = screenId;
+            selectedRecord = record;
+            render();
+        }
+    });
+    window.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && menuOpen) {
+            menuOpen = false;
+            render();
+            root.querySelector<HTMLElement>('.more')?.focus();
+        }
+    });
+    window.addEventListener('pointerdown', (event) => {
+        const inside =
+            event.target instanceof Element && event.target.closest('#player-menu, .more');
+        if (menuOpen && !inside) {
+            menuOpen = false;
+            root.querySelector('#player-menu')?.setAttribute('hidden', '');
+            root.querySelector('.more')?.setAttribute('aria-expanded', 'false');
+        }
+    });
 }
 if (packaged) {
     openPackage(packaged);
