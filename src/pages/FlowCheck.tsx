@@ -25,8 +25,9 @@ function fixFor(machine: Machine, ref: FlowRef, problem: boolean): string | unde
 }
 
 /**
- * Whether the prototype works as drawn. Broken links are problems and are counted; a
- * Screen nothing leads to, or one the flow ends on, is a note, since that is often meant.
+ * Whether the prototype works as drawn. Broken links are problems; a Screen nothing leads
+ * to, or one the flow ends on, is a note, since that is often meant. Without problems, the
+ * notes are counted, so a clear check means there is nothing to read.
  */
 export function FlowCheck({
     machine,
@@ -46,6 +47,9 @@ export function FlowCheck({
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
     const count = machine.problems.length;
+    const kind = count > 0 ? 'problem' : machine.notes.length > 0 ? 'note' : 'none';
+    const shown = kind === 'note' ? machine.notes.length : count;
+    const label = kind === 'none' ? 'No problems' : shown === 1 ? kind : `${kind}s`;
     const remarks = [
         ...machine.problems.map((ref) => ({ ref, problem: true })),
         ...machine.notes.map((ref) => ({ ref, problem: false }))
@@ -82,23 +86,19 @@ export function FlowCheck({
             <button
                 className={`${pageBarStyles.action} ${styles.check}`}
                 data-flow-check={count}
-                data-problems={count > 0}
+                data-kind={kind}
                 aria-expanded={open}
                 aria-haspopup="dialog"
-                aria-label={
-                    count === 0 ? 'No problems' : `${count} problem${count === 1 ? '' : 's'}`
-                }
+                aria-label={shown > 0 ? `${shown} ${label}` : label}
                 onClick={() => setOpen(!open)}
             >
-                {count === 0 ? (
+                {kind === 'none' ? (
                     <Icon icon={{ component: Check, size: 16 }} />
                 ) : (
-                    <span className={styles.problem} />
+                    <span className={kind === 'problem' ? styles.problem : styles.noteDot} />
                 )}
-                <span className={styles.checkCount}>{count > 0 && count}</span>
-                <span className={styles.checkLabel}>
-                    {count === 0 ? 'No problems' : count === 1 ? 'problem' : 'problems'}
-                </span>
+                <span className={styles.checkCount}>{shown > 0 && shown}</span>
+                <span className={styles.checkLabel}>{label}</span>
             </button>
             {open && (
                 <div role="dialog" aria-label="Check" className={styles.checkPanel}>
