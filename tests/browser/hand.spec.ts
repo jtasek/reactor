@@ -22,7 +22,7 @@ test('the Hand, Space and the middle button drag the canvas, not the shapes', as
     await expect.poll(() => shapeLeft(page)).toBeCloseTo(left + 60, 0);
     await expect(rect).toHaveAttribute('x', '300');
 
-    await page.keyboard.press('s');
+    await page.keyboard.press('v');
     await expect(surface).not.toHaveAttribute('data-pan');
     left = await shapeLeft(page);
     await page.keyboard.down('Space');
