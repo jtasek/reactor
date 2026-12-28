@@ -40,6 +40,32 @@ export function frameParents(frames: Record<string, Frame>) {
     return parents;
 }
 
+/**
+ * `id` and its parents, innermost first, as `frameParents` gives them. It reads only that
+ * chain, so what resolves one shape at a time doesn't read every frame for each.
+ */
+export function frameChain(frames: Record<string, Frame>, id: string | undefined) {
+    const chain: string[] = [];
+    let current = id;
+
+    while (current !== undefined && Object.hasOwn(frames, current)) {
+        const parent: string | undefined = frames[current].parentFrameId;
+        const cycle = chain.indexOf(current);
+
+        if (cycle >= 0) {
+            return chain.slice(0, cycle + 1);
+        }
+
+        chain.push(current);
+        current =
+            parent !== undefined && Object.hasOwn(frames, parent) && frames[parent].kind !== 'view'
+                ? parent
+                : undefined;
+    }
+
+    return chain;
+}
+
 /** The source of an inherited restriction; absent means visible or editable. */
 export interface FrameState {
     hiddenBy?: string;

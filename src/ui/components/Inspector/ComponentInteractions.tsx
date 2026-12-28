@@ -305,7 +305,7 @@ export const ComponentInteractions: FC<{
                                                           : recordField
                                                             ? {
                                                                   ...parsed,
-                                                                  value: recordField.initial
+                                                                  value: recordField.initial()
                                                               }
                                                             : parsed
                                         });
@@ -788,7 +788,7 @@ const ACTION_KINDS: { id: ActionKind; name: string; icon: LucideIcon }[] = [
 
 function defaultRecordFieldAction(
     entityId: string,
-    field: { id: string; type: string; initial: DataValue }
+    field: { id: string; type: string; initial: () => DataValue }
 ): RecordFieldAction {
     if (field.type === 'boolean') {
         return { type: 'recordField', change: 'toggle', entityId, fieldId: field.id };
@@ -799,7 +799,7 @@ function defaultRecordFieldAction(
         change: 'set',
         entityId,
         fieldId: field.id,
-        value: field.initial
+        value: field.initial()
     };
 }
 

@@ -1,4 +1,4 @@
-import { frameParents } from './frameState';
+import { frameChain } from './frameState';
 import { screenViewName } from './screenViews';
 import { sizesDimension } from './variableModes';
 import type { Document, InstanceShape, VariableContext, VariableDimension } from './types';
@@ -54,12 +54,7 @@ export function resolveModes(document: Document, address: ModeAddress = {}) {
     const modes: Record<string, string> = {};
     const sources: Record<string, string> = {};
     const problems: string[] = [];
-    const parents = frameParents(document.frames);
-    const frames: string[] = [];
-
-    for (let id = address.frameId; id && document.frames[id]; id = parents.get(id)) {
-        frames.unshift(id);
-    }
+    const frames = frameChain(document.frames, address.frameId).reverse();
 
     const candidate = document.frames[address.viewId ?? address.frameId ?? ''];
     const frameScreenId = frames.find((id) => document.frames[id]?.kind === 'screen');

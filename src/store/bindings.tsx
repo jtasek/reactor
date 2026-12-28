@@ -58,7 +58,27 @@ interface SubscriptionController {
     deps: ReadCollector;
     renderStoreVersion: number;
     store: Store<object, ActionRecord, object> | null;
+    rendered: Rendered | null;
 }
+
+/** What a render selected, kept for a later render with the same `select`. */
+interface Rendered {
+    select: unknown;
+    state: object;
+    deps: ReadCollector;
+    collecting: { current: boolean };
+    result: unknown;
+}
+
+const unchanged = (deps: ReadCollector) => {
+    for (const [getter, seen] of deps) {
+        if (!Object.is(untrackedRead(getter), seen)) {
+            return false;
+        }
+    }
+
+    return true;
+};
 
 function attachEffect(
     controller: SubscriptionController,
@@ -112,6 +132,8 @@ function attachEffect(
 /**
  * Subscribes a React component to every reactive property read inside `select(state)`
  * AND any nested property read during the component's render on the returned reactive object.
+ * A render with the same `select` function reuses the last answer while nothing it read has
+ * changed, so a slow selector that is a constant or a `useCallback` runs only when it must.
  */
 export function useTrackedState<S extends object, T>(select: (state: S) => T): T {
     const store = useStore<S>();
@@ -124,7 +146,8 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
             stop: null,
             deps: new Map(),
             renderStoreVersion: 0,
-            store: null
+            store: null,
+            rendered: null
         };
     }
 
@@ -159,19 +182,37 @@ export function useTrackedState<S extends object, T>(select: (state: S) => T): T
     );
 
     const renderStoreVersion = getReactiveVersion(store.state);
+    const last = controller.rendered;
+    const reused =
+        last?.select === select && last.state === store.state && unchanged(last.deps) ? last : null;
+    const rendered = reused ?? selectTracked(store.state, select);
+
+    rendered.collecting.current = true;
+
+    useLayoutEffect(() => {
+        rendered.collecting.current = false;
+        controller.rendered = rendered;
+        controller.store = store as unknown as Store<object, ActionRecord, object>;
+        attachEffect(controller, rendered.deps, renderStoreVersion, currentStoreVersion);
+    });
+
+    return rendered.result as T;
+}
+
+function selectTracked<S extends object, T>(state: S, select: (state: S) => T): Rendered {
     const deps: ReadCollector = new Map();
     const collecting = { current: true };
     const cache = new WeakMap<object, object>();
-    const trackedState = createCollectingProxy(store.state, deps, () => collecting.current, cache);
+    const trackedState = createCollectingProxy(state, deps, () => collecting.current, cache);
     const result = collectReads(deps, () => select(trackedState));
 
-    useLayoutEffect(() => {
-        collecting.current = false;
-        controller.store = store as unknown as Store<object, ActionRecord, object>;
-        attachEffect(controller, deps, renderStoreVersion, currentStoreVersion);
-    });
-
-    return createCollectingProxy(result, deps, () => collecting.current, cache);
+    return {
+        select,
+        state,
+        deps,
+        collecting,
+        result: createCollectingProxy(result, deps, () => collecting.current, cache)
+    };
 }
 
 /**
