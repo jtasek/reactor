@@ -24,6 +24,7 @@ import {
     createDocument,
     listDocuments,
     ensurePersonalWorkspace,
+    MAX_NAME,
     workspaceRole,
     documentAccess,
     documentRole,
@@ -67,7 +68,7 @@ const refuse = (res: Response, status: number, code: string) => {
 function parseName(body: { name?: unknown } | undefined) {
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
 
-    return name.length > 0 && name.length <= 200 ? name : undefined;
+    return name.length > 0 && name.length <= MAX_NAME ? name : undefined;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -211,6 +212,30 @@ export function createApi({
     api.get('/workspaces', async (req, res) => {
         await ensurePersonalWorkspace(db, req.userId);
         res.json(await listWorkspaces(db, req.userId));
+    });
+
+    api.put('/workspaces/:workspaceId/name', async (req, res) => {
+        const role = await workspaceRole(db, req.userId, req.params.workspaceId);
+        const name = parseName(req.body);
+
+        if (!allows(role, 'viewer')) {
+            return refuse(res, 404, 'NOT_FOUND');
+        }
+
+        if (!allows(role, 'admin')) {
+            return refuse(res, 403, 'FORBIDDEN');
+        }
+
+        if (!name) {
+            return refuse(res, 400, 'INVALID_NAME');
+        }
+
+        await db
+            .updateTable('workspaces')
+            .set({ name })
+            .where('id', '=', req.params.workspaceId)
+            .execute();
+        res.status(204).end();
     });
 
     // Admins turn AI on or off for everyone in the workspace; the gateway checks it on every request.

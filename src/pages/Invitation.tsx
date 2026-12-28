@@ -71,18 +71,13 @@ const InvitationDetails: FC<{ token?: string }> = ({ token }) => {
     };
     return (
         <main className={styles.page}>
-            <PageBar
-                back={{ href: '/documents', label: 'Documents' }}
-                title="Reactor"
-                heading={false}
-            >
+            <PageBar back={{ href: '/documents', label: 'Documents' }} title="Invitation">
                 <a className={pageBarStyles.action} href="/account">
                     Account
                 </a>
             </PageBar>
             <div className={styles.content}>
                 <section className={styles.card}>
-                    <h1>Workspace invitation</h1>
                     {!token ? (
                         <p>This invitation link is incomplete. Ask the sender for a new link.</p>
                     ) : account.kind === 'unavailable' ? (

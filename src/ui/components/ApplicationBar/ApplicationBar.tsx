@@ -160,7 +160,7 @@ export const ApplicationBar: FC<Props> = ({ page = 'canvas' }) => {
                 <Icon icon={{ component: Database, size: 20 }} />
             </a>
             {account.kind === 'signedIn' && (
-                <a className={styles.button} href="/sharing" aria-label="Sharing" title="Sharing">
+                <a className={styles.button} href="/sharing" aria-label="Members" title="Members">
                     <Icon icon={{ component: Share2, size: 20 }} />
                 </a>
             )}

@@ -66,3 +66,6 @@
 }
 
 .page label.check { align-items: center; display: flex; gap: 8px; }
+
+/* Says why nothing here can be edited, beside the page's one action. */
+.pill { background: var(--menu-hover); border-radius: var(--radius-full); color: var(--text-secondary-color); font-size: var(--font-size-callout); padding: 4px 10px; white-space: nowrap; }

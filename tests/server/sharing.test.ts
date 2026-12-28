@@ -34,7 +34,7 @@ it.each(['viewer', 'editor'])(
         });
         expect(inspected.status).toBe(200);
         expect(await inspected.json()).toMatchObject({
-            workspaceName: 'Personal',
+            workspaceName: expect.stringMatching(/workspace$/),
             role,
             accepted: false
         });

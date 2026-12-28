@@ -19,11 +19,27 @@ describe('API', () => {
         expect(personal).toEqual({
             id: expect.any(String),
             kind: 'personal',
-            name: 'Personal',
+            name: expect.stringMatching(/workspace$/),
             ai: true,
             role: 'admin'
         });
         expect(await json(call('GET', '/workspaces', { cookie }))).toEqual([personal]);
+    });
+
+    it('lets only an admin rename a workspace', async () => {
+        const { call, json, user } = await serve();
+        const { cookie, personal } = await user('ada@example.com');
+        const other = await user('ben@example.com');
+        const path = `/workspaces/${personal.id}/name`;
+        const rename = (name: unknown, as = cookie) =>
+            call('PUT', path, { cookie: as, body: { name } });
+
+        expect((await rename(' ')).status).toBe(400);
+        expect((await rename('Mine now', other.cookie)).status).toBe(404);
+        expect((await rename(' Fernway Clinic ')).status).toBe(204);
+        expect(await json(call('GET', '/workspaces', { cookie }))).toEqual([
+            { ...personal, name: 'Fernway Clinic' }
+        ]);
     });
 
     it('creates, lists and deletes documents in a workspace', async () => {

@@ -26,7 +26,7 @@ export const DocumentsBar: FC<Props> = ({ title, count, onTemplates, onCreate })
                     </a>
                 )}
                 <div className={styles.account}>
-                    {account.kind === 'signedIn' && <a href="/sharing">Sharing</a>}
+                    {account.kind === 'signedIn' && <a href="/sharing">Members</a>}
                     <AccountInfo />
                 </div>
             </div>
