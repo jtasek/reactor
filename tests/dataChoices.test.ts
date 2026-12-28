@@ -1,6 +1,12 @@
 import { createTestStore } from './support/store';
 import { dataListFixture } from './support/dataList';
-import { dataProblems, fieldChoices, MAX_RECORDS_PER_ENTITY, recordLabel } from 'src/app/data';
+import {
+    dataFields,
+    dataProblems,
+    fieldChoices,
+    MAX_RECORDS_PER_ENTITY,
+    recordLabel
+} from 'src/app/data';
 import type { DataChange, DataEditResult } from 'src/app/dataEdits';
 import {
     hydrateDocument,
@@ -158,10 +164,13 @@ it('names records by the chosen text field, else the first, else their row', () 
             required: false
         })
     );
-    // Email sorts first and is blank, so the row number names the record.
+    // Fields keep the order they were added in, so Name still names the record.
+    expect(dataFields(document(), customers).map((field) => field.name)).toEqual(['Name', 'Email']);
+    expect(recordLabel(document(), ada)).toBe('Ada');
+    // Email is blank, so the row number names the record.
+    applied(change({ kind: 'setLabelField', entityId: customers, fieldId: email }));
     expect(recordLabel(document(), ada)).toBe('Customers 1');
     applied(change({ kind: 'setLabelField', entityId: customers, fieldId: name }));
-    expect(recordLabel(document(), ada)).toBe('Ada');
     expect(change({ kind: 'setLabelField', entityId: customers, fieldId: 'missing' }).applied).toBe(
         false
     );
@@ -225,6 +234,7 @@ it('shows a choice as its option and a reference as its record name in repeated 
         entityId: 'teams',
         name: 'Team',
         type: 'text',
+        order: 0,
         required: true
     };
     document.dataRecords.blue = {
@@ -238,6 +248,7 @@ it('shows a choice as its option and a reference as its record name in repeated 
         entityId: 'customers',
         name: 'Member of',
         type: 'reference',
+        order: 0,
         required: false,
         targetEntityId: 'teams'
     };
@@ -271,6 +282,7 @@ it('saves choice and reference values from a Prototype record form', () => {
         entityId: 'customers',
         name: 'Tier',
         type: 'choice',
+        order: 0,
         required: true,
         options: ['Free', 'Pro']
     };
@@ -279,6 +291,7 @@ it('saves choice and reference values from a Prototype record form', () => {
         entityId: 'customers',
         name: 'Mentor',
         type: 'reference',
+        order: 0,
         required: false,
         targetEntityId: 'customers'
     };

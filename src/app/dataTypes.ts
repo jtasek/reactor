@@ -31,6 +31,8 @@ export interface DataField extends Named {
     required: boolean;
     options?: string[];
     targetEntityId?: string;
+    /** Fields show in this order; ties (from concurrent adds) fall back to the name. */
+    order: number;
 }
 export interface DataRecord {
     id: string;

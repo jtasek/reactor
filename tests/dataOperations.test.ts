@@ -380,13 +380,13 @@ it('previews proposed records as text, the first five of each entity, and draws 
         { entity: 'Plans', fields: ['Title'], rows: [['Basic'], ['Pro']], total: 2 },
         {
             entity: 'Members',
-            fields: ['Active', 'Mentor', 'Name', 'Plan', 'Seats', 'Status'],
+            fields: ['Name', 'Seats', 'Active', 'Status', 'Plan', 'Mentor'],
             rows: [
-                ['Yes', '', 'Lin', 'Pro', '3', 'Paid'],
-                ['No', 'Lin', 'Sam', 'Basic', '', 'Trial'],
-                ['No', '', 'Guest 0', '', '', ''],
-                ['No', '', 'Guest 1', '', '', ''],
-                ['No', '', 'Guest 2', '', '', '']
+                ['Lin', '3', 'Yes', 'Paid', 'Pro', ''],
+                ['Sam', '', 'No', 'Trial', 'Basic', 'Lin'],
+                ['Guest 0', '', 'No', '', '', ''],
+                ['Guest 1', '', 'No', '', '', ''],
+                ['Guest 2', '', 'No', '', '', '']
             ],
             total: 6
         }

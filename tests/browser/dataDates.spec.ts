@@ -28,6 +28,7 @@ function savedDates() {
         name: 'Due',
         entityId: 'customers',
         type: 'date',
+        order: 0,
         required: false
     };
     document.dataRecords.ada.values.due = 'next week';

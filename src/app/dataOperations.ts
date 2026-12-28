@@ -206,7 +206,7 @@ export function stageData(
             }
             view.dataEntities[entity.id] = entity;
             const names: string[] = [];
-            operation.fields.forEach(({ key, targetEntity, ...input }) => {
+            operation.fields.forEach(({ key, targetEntity, ...input }, order) => {
                 if (declared.fields.has(key)) {
                     throw new Error(`the field key ${key} is used twice.`);
                 }
@@ -215,6 +215,7 @@ export function stageData(
                     required: input.required ?? false,
                     id: newId(),
                     entityId: entity.id,
+                    order,
                     ...(targetEntity === undefined
                         ? {}
                         : { targetEntityId: entityId(targetEntity, index, true) })

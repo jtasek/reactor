@@ -8,6 +8,7 @@ export function dataListFixture() {
         entityId: 'customers',
         name: 'Name',
         type: 'text',
+        order: 0,
         required: true
     };
     document.dataRecords.ada = {
