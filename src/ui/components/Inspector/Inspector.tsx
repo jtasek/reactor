@@ -1,6 +1,8 @@
 import React, { FC } from 'react';
 import styles from './styles.css';
+import { ComponentInteractions } from './ComponentInteractions';
 import { ComponentRole } from './ComponentRole';
+import { DataList } from './DataList';
 import { SizingFields } from './SizingFields';
 import { ShapeSpacing } from './ShapeSpacing';
 import { FrameParent } from './FrameParent';
@@ -180,6 +182,14 @@ export const Inspector: FC<Props> = ({
     }
 
     const instance = componentContext?.kind === 'instance';
+    // What a component is set to and where it leads come first; where it sits comes after.
+    const instanceId = instance && shapeIds.length === 1 ? shapeIds[0] : null;
+    const frameFields = (
+        <PropertyGroup name="Frame">
+            <FrameParent shapeIds={shapeIds} />
+        </PropertyGroup>
+    );
+    const sizingFields = shapeIds.length === 1 && <SizingFields shapeId={shapeIds[0]} />;
     const nameRow = rows.find((row) => row.property.key === 'name');
     const visibleRow = rows.find((row) => row.property.key === 'visible');
     const lockedRow = rows.find((row) => row.property.key === 'locked');
@@ -226,23 +236,23 @@ export const Inspector: FC<Props> = ({
                 lockedExposure={exposureFor('locked')}
             />
             {instance && <InstanceProps />}
+            {instanceId && <ComponentInteractions instanceId={instanceId} />}
             <AlignSection />
             <InspectorTable>
-                {instance && shapeIds.length === 1 && (
-                    <ModeFields target={{ instanceId: shapeIds[0] }} />
-                )}
-                <PropertyGroup name="Frame">
-                    <FrameParent shapeIds={shapeIds} />
-                </PropertyGroup>
-                {shapeIds.length === 1 && <SizingFields shapeId={shapeIds[0]} />}
+                {!instance && frameFields}
+                {!instance && sizingFields}
                 {groupRows(shownRows).map(({ group, rows: grouped }) => (
                     <React.Fragment key={group}>
                         <PropertyGroup name={group}>{propertyFields(grouped)}</PropertyGroup>
                         {group === 'Layout' && <ShapeSpacing shapeIds={shapeIds} />}
+                        {group === 'Layout' && instance && sizingFields}
                     </React.Fragment>
                 ))}
+                {instance && frameFields}
+                {instanceId && <ModeFields target={{ instanceId }} />}
             </InspectorTable>
-            {instance && shapeIds.length === 1 && <ComponentRole instanceId={shapeIds[0]} />}
+            {instanceId && <ComponentRole instanceId={instanceId} />}
+            {instanceId && <DataList key={instanceId} instanceId={instanceId} />}
         </div>
     );
 };

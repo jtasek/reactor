@@ -1110,7 +1110,8 @@ and disappear on release/cancel. Tests: `guideInspector` and `guideIntersections
   sync. The command line submits text through `submitCommandLine`.
 - **Inspector**: fields come from `SHAPE_PROPERTIES` (`src/app/properties.ts`), which
   says how each property is read, written and typed, and which section (`group`, e.g. Shape,
-  Text) lists it; add properties there, not in the inspector. A number property with a
+  Text) lists it; add properties there, not in the inspector. A component instance leads
+  with Properties and Interactions, and keeps Frame, Modes, Role and Data binding last. A number property with a
   `range` also gets a slider (`Slider`), as the Style section's Opacity, which is kept as a
   fraction (`opacity`) and shown in percent. A `color` property is a color picker with a None
   button, as Fill and Stroke (`colorProperty`), kept as `#rrggbb` (`isHexColor`) for closed shapes
