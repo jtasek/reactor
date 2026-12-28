@@ -285,7 +285,7 @@ describe('AI document context', () => {
         });
 
         document.selectedShapesIds = ['title'];
-        expect(() => documentContext(document)).toThrow(/select a page or some shapes/i);
+        expect(() => documentContext(document)).toThrow(/select fewer items/i);
     });
 
     it('allows a small selection from a document that is too large to send whole', () => {

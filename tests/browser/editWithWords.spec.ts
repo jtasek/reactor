@@ -438,7 +438,7 @@ test('rejects oversized context locally and keeps the prompt available', async (
     await expect(chat).toContainText('Whole document');
     await prompt.fill('Add a button');
     await chat.getByRole('button', { name: 'Send' }).click();
-    await expect(chat.getByRole('alert')).toContainText(/select fewer items/i);
+    await expect(chat.getByRole('alert')).toContainText(/select a page or some shapes/i);
     expect(requests).toEqual([]);
     await expect(prompt).toBeEditable();
     await expect(prompt).toHaveValue('Add a button');
