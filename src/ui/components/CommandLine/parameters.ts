@@ -40,6 +40,12 @@ export const EDIT_ACTIONS = [
         keys: ['value', 'fontSize', 'fill']
     },
     {
+        id: 'edit name',
+        name: 'Rename selection',
+        description: 'Give the selection another name',
+        keys: ['name']
+    },
+    {
         id: 'bind variable',
         name: 'Bind variable',
         description: 'Make a property follow a variable',

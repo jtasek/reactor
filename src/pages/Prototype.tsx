@@ -52,9 +52,22 @@ const PrototypeBar = lazy(() =>
 
 export function PrototypePage() {
     const id = useAppState((state) => state.currentDocumentId);
-    // The document whose sharing asked to sign in: back here, its Share dialog opens.
-    const [sharing, setSharing] = useState<string | null>(null);
+    // The document whose sharing asked to sign in, or that a link asks to share: its Share
+    // dialog opens.
+    const [sharing, setSharing] = useState(() =>
+        new URLSearchParams(window.location.search).has('share') ? id : null
+    );
     useOpenAfterSignIn(setSharing);
+
+    // The link asks once: loading the page again does not open the dialog again.
+    useEffect(() => {
+        const url = new URL(window.location.href);
+
+        if (url.searchParams.has('share')) {
+            url.searchParams.delete('share');
+            window.history.replaceState(window.history.state, '', url);
+        }
+    }, []);
 
     return (
         <>

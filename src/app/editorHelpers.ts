@@ -16,6 +16,7 @@ import type * as Clipboard from './clipboard';
 import type * as OperationBatches from './operationBatches';
 import type * as Snapping from './snapping';
 import type * as Notices from './notices';
+import type * as Showing from './showFrame';
 import type * as Library from './componentLibrary';
 
 /**
@@ -44,6 +45,7 @@ export interface EditorHelpers {
     snapping: typeof Snapping;
     library: typeof Library;
     notices: typeof Notices;
+    showing: typeof Showing;
 }
 
 let provided: EditorHelpers | undefined;

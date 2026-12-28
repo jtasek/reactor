@@ -1,10 +1,20 @@
-import React, { FC, useMemo } from 'react';
+import React, { FC, type RefObject, useMemo } from 'react';
 import {
     RectangleHorizontal,
     Circle,
     Type,
     Scaling,
     Radius,
+    AppWindow,
+    Braces,
+    Database,
+    FolderOpen,
+    MonitorPlay,
+    Share,
+    TextCursorInput,
+    UserRound,
+    Users,
+    Workflow,
     Move,
     Palette,
     Link,
@@ -37,6 +47,8 @@ import { EDIT_ACTIONS, parameterLabel } from './parameters';
 import { LiveEditPreview } from './LiveEditPreview';
 import { variableValues } from './variableValues';
 import { CommandLine } from './CommandLine';
+import type { Suggestion } from './search';
+import { pageOrder } from 'src/app/screens';
 import {
     SELECTION_HELP,
     SELECTION_PATTERN,
@@ -57,11 +69,50 @@ const GUIDED_ICONS: Record<string, LucideIcon> = {
     'edit stack': BetweenHorizontalStart,
     'edit colors': Palette,
     'edit text': Type,
+    'edit name': TextCursorInput,
     'bind variable': Link,
     'unbind variable': Unlink
 };
 
-const ActiveCommandLine: FC = () => {
+/** The app's other pages. */
+const PLACES: { path: string; name: string; also: string; icon: LucideIcon; account?: boolean }[] =
+    [
+        { path: '/documents', name: 'Documents', also: 'home', icon: FolderOpen },
+        { path: '/flow', name: 'Flow', also: 'links map', icon: Workflow },
+        { path: '/prototype', name: 'Prototype', also: 'play preview', icon: MonitorPlay },
+        {
+            path: '/prototype?share',
+            name: 'Share prototype',
+            also: 'share link publish',
+            icon: Share
+        },
+        { path: '/variables', name: 'Variables', also: 'tokens colors modes', icon: Braces },
+        { path: '/data', name: 'Data', also: 'records table', icon: Database },
+        { path: '/sharing', name: 'Members', also: 'invite team', icon: Users, account: true },
+        {
+            path: '/account',
+            name: 'Account settings',
+            also: 'profile password',
+            icon: UserRound,
+            account: true
+        }
+    ];
+
+/** Itself, tools, and pages listed as places. */
+const HIDDEN = ['rectangle', 'text', 'open-command-line', 'open-flow', 'open-prototype'];
+
+/** Other words people try for a command. */
+const ALSO: Record<string, string> = {
+    clone: 'duplicate copy',
+    delete: 'remove',
+    'edit colors': 'fill stroke',
+    'edit name': 'rename name title',
+    'zoom-fit': 'show all',
+    'export-svg': 'download',
+    'document-history': 'versions'
+};
+
+const ActiveCommandLine: FC<{ typed: RefObject<string> }> = ({ typed }) => {
     const actions = useActions();
     const effects = useEffects();
     const commands = useCommands();
@@ -172,7 +223,8 @@ const ActiveCommandLine: FC = () => {
     const frame = document.frames[document.selectedFrameId ?? ''];
     const selection = frame
         ? screenViewName(document, frame)
-        : `${document.selectedShapesIds.length} selected${document.selectedShapesIds.length === 1 ? ` · ${document.shapes[document.selectedShapesIds[0]].name}` : ''}`;
+        : document.selectedShapesIds.length > 0 &&
+          `${document.selectedShapesIds.length} selected${document.selectedShapesIds.length === 1 ? ` · ${document.shapes[document.selectedShapesIds[0]].name}` : ''}`;
     const editable =
         frame && isFrameVisible(document, frame.id) && !isFrameLocked(document, frame.id);
     const placement = !frame
@@ -254,26 +306,56 @@ const ActiveCommandLine: FC = () => {
             canEdit &&
             Boolean(frame || document.selectedShapesIds.length) &&
             (item.id !== 'edit stack' || Boolean(layout?.stack)) &&
+            (item.id !== 'edit name' ||
+                Boolean(frame) ||
+                document.selectedShapesIds.length === 1) &&
             (item.id !== 'edit text' || selectedShapes.every((shape) => shape.type === 'text')) &&
             (item.id !== 'edit colors' || colorable) &&
             (!['bind variable', 'unbind variable'].includes(item.id) ||
                 bindingProperties.length > 0),
         unavailable:
-            item.id === 'edit stack' && frame && !layout?.stack
-                ? frame.kind === 'view'
-                    ? 'Its design has no stack. Choose Row or Column in the Inspector first.'
-                    : 'This frame has no stack. Choose Row or Column in the Inspector first.'
-                : item.id === 'edit colors' && !frame && selectedShapes.length && !colorable
-                  ? 'Some selected shapes have no fill or stroke.'
-                  : undefined,
+            item.id === 'edit name' && document.selectedShapesIds.length > 1
+                ? 'Select one item to rename.'
+                : item.id === 'edit stack' && frame && !layout?.stack
+                  ? frame.kind === 'view'
+                      ? 'Its design has no stack. Choose Row or Column in the Inspector first.'
+                      : 'This frame has no stack. Choose Row or Column in the Inspector first.'
+                  : item.id === 'edit colors' && !frame && selectedShapes.length && !colorable
+                    ? 'Some selected shapes have no fill or stroke.'
+                    : undefined,
         description:
             item.id === 'edit stack' && frame?.kind === 'view'
                 ? 'Edit the shown design; resize the page separately'
                 : item.description
     }));
 
+    const pages: Suggestion[] = pageOrder(document).map((id) => ({
+        id: `page ${id}`,
+        name: document.frames[id].name,
+        description: '',
+        icon: { component: AppWindow, size: 18 },
+        enabled: true,
+        group: 'Go to page',
+        also: 'page',
+        go: () => actions.showFrame(id)
+    }));
+    const signedIn = state.account.kind === 'signedIn';
+    const places: Suggestion[] = PLACES.filter((place) => !place.account || signedIn).map(
+        ({ path, name, also, icon }) => ({
+            id: `place ${path}`,
+            name,
+            description: '',
+            icon: { component: icon, size: 18 },
+            enabled: true,
+            group: 'Go to',
+            also,
+            go: () => effects.navigate(path)
+        })
+    );
+
     return (
         <CommandLine
+            typed={typed}
             historyKey={document.id}
             renderEditPreview={(input) => <LiveEditPreview input={input} />}
             literalProperties={
@@ -285,7 +367,11 @@ const ActiveCommandLine: FC = () => {
             variables={variableValues(state, variables)}
             onSubmit={submit}
             onClose={() => actions.ui.toggleControlVisibility('commandLine')}
-            context={`${selection}${frame && !editable ? ' · Selection is locked or hidden' : ''}`}
+            context={
+                selection
+                    ? `${selection}${frame && !editable ? ' · Selection is locked or hidden' : ''}`
+                    : undefined
+            }
             placement={placement}
             targetKey={targetKey}
             stackContext={
@@ -314,17 +400,13 @@ const ActiveCommandLine: FC = () => {
                 ...getTools().map((tool) => ({
                     id: `${tool.name} tool`,
                     name: `${tool.name} tool`,
-                    description: 'Activate drawing on the canvas',
+                    description: '',
                     icon: tool.icon,
                     shortcut: tool.shortcut,
                     enabled: canCreate
                 })),
                 ...commands
-                    .filter(
-                        (command) =>
-                            !command.keysOnly &&
-                            !['rectangle', 'text', 'open-command-line'].includes(command.id)
-                    )
+                    .filter((command) => !command.keysOnly && !HIDDEN.includes(command.id))
                     .map((command) => ({
                         id: command.id,
                         name: command.name,
@@ -332,8 +414,13 @@ const ActiveCommandLine: FC = () => {
                         shortcut: command.shortcut,
                         description: command.description ?? '',
                         enabled: enabled[commands.indexOf(command)]
-                    }))
-            ]}
+                    })),
+                ...pages,
+                ...places
+            ].map((item) => ({
+                ...item,
+                also: ALSO[item.id] ?? ('also' in item ? item.also : undefined)
+            }))}
             onAskAi={aiOffered(state) && canEdit ? askAi : undefined}
         />
     );

@@ -1,4 +1,13 @@
-import React, { FC, SubmitEvent, useEffect, useId, useRef, useState } from 'react';
+import React, {
+    FC,
+    type RefObject,
+    SubmitEvent,
+    useEffect,
+    useId,
+    useLayoutEffect,
+    useRef,
+    useState
+} from 'react';
 import { ArrowLeft, ChevronRight, Command, Search, Sparkles, X, Repeat2 } from 'lucide-react';
 import { Icon } from '../Icon';
 import { VariablePicker } from './VariablePicker';
@@ -36,6 +45,8 @@ export interface Props {
     selectionHelp?: string;
     onClose?: () => void;
     onAskAi?: (text: string) => Promise<string | undefined>;
+    /** What was typed while the palette loaded. */
+    typed?: RefObject<string>;
 }
 
 export const CommandLine: FC<Props> = ({
@@ -52,7 +63,8 @@ export const CommandLine: FC<Props> = ({
     placement,
     onAskAi,
     onClose,
-    selectionHelp
+    selectionHelp,
+    typed
 }) => {
     const [history, setHistory] = useState(() => ({
         documentId: historyKey,
@@ -118,6 +130,7 @@ export const CommandLine: FC<Props> = ({
         (CREATION_PATTERN.test(value.trim()) && !/^create\s/i.test(value.trim())) ||
         suggestions.some(
             (item) =>
+                !item.go &&
                 (item.id.toLowerCase() === query || item.name.toLowerCase() === query) &&
                 !editorForAction(item.id)
         );
@@ -135,10 +148,12 @@ export const CommandLine: FC<Props> = ({
         (item) => item.id.toLowerCase() === query || item.name.toLowerCase() === query
     )?.name;
 
-    useEffect(() => {
+    // Before the next key press, so no letter typed meanwhile is lost.
+    useLayoutEffect(() => {
         const previous = document.activeElement;
         const form = formRef.current;
         inputRef.current?.focus();
+        setValue(typed?.current ?? '');
 
         return () => {
             if (
@@ -149,7 +164,7 @@ export const CommandLine: FC<Props> = ({
                 previous.focus();
             }
         };
-    }, []);
+    }, [typed]);
 
     useEffect(() => {
         if (priorContext.current !== targetKey && value.trim()) {
@@ -224,6 +239,12 @@ export const CommandLine: FC<Props> = ({
             setMessage(
                 item.unavailable ?? `${item.name} is not available for the current selection.`
             );
+
+            return;
+        }
+        if (item.go) {
+            onClose?.();
+            item.go();
 
             return;
         }
@@ -612,7 +633,7 @@ export const CommandLine: FC<Props> = ({
                                         ? 'Properties and actions · Tab inserts a property'
                                         : 'Suggestions · Tab to insert'
                                     : query
-                                      ? 'Matching actions'
+                                      ? (actionMatches[0].group ?? 'Commands')
                                       : 'Suggested actions'}
                             </span>
                         </div>
@@ -627,9 +648,16 @@ export const CommandLine: FC<Props> = ({
                                       : 'Commands'
                             }
                         >
-                            {actionMatches.map((item, index) =>
-                                option(item, shownRecent.length + index)
-                            )}
+                            {actionMatches.map((item, index) => (
+                                <React.Fragment key={item.id}>
+                                    {index > 0 && item.group !== actionMatches[index - 1].group && (
+                                        <li role="presentation" className={styles.group}>
+                                            {item.group ?? 'Commands'}
+                                        </li>
+                                    )}
+                                    {option(item, shownRecent.length + index)}
+                                </React.Fragment>
+                            ))}
                         </ul>
                     </>
                 )}

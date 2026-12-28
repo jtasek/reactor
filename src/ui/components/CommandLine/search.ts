@@ -11,20 +11,31 @@ export interface Suggestion {
     input?: string;
     /** Current context-specific reason; never part of the search cache. */
     unavailable?: string;
+    /** Other names it is found by, as duplicate for Clone. */
+    also?: string;
+    /** What it is, as pages and places are listed apart from commands. */
+    group?: SuggestionGroup;
+    /** Goes to a page or place at once, without passing through the field. */
+    go?: () => void;
 }
 
-type Metadata = Pick<Suggestion, 'id' | 'name' | 'description'>;
+export type SuggestionGroup = 'Go to page' | 'Go to';
+
+type Metadata = Pick<Suggestion, 'id' | 'name' | 'description' | 'also'>;
 const CACHE_LIMIT = 64;
-const RESULT_LIMIT = 8;
+const RESULT_LIMIT = 12;
+/** With this many matches by name, those by description only are left out. */
+const ENOUGH_NAMED = 3;
 export const SEARCH_DELAY_MS = 75;
 export const LARGE_CATALOGUE_SIZE = 5000;
 
 /** Cache only matching positions and text relevance, never execution permissions. */
 export function createCommandSearch(catalogue: Metadata[]) {
-    const entries = catalogue.map(({ id, name, description }) => ({
+    const entries = catalogue.map(({ id, name, description, also = '' }) => ({
         id: id.toLowerCase(),
         name: name.toLowerCase(),
-        text: `${id} ${name} ${description}`.toLowerCase()
+        also: also.split(' ').filter(Boolean),
+        text: `${id} ${name} ${description} ${also}`.toLowerCase()
     }));
     const cache = new Map<string, number[][]>();
     const normalize = (query: string) => query.trim().toLowerCase();
@@ -39,7 +50,7 @@ export function createCommandSearch(catalogue: Metadata[]) {
             return found;
         }
 
-        const groups: number[][] = [[], [], []];
+        const groups: number[][] = [[], [], [], []];
         entries.forEach((entry, index) => {
             if (!entry.text.includes(query)) {
                 return;
@@ -48,11 +59,17 @@ export function createCommandSearch(catalogue: Metadata[]) {
             const rank =
                 entry.id === query || entry.name === query
                     ? 0
-                    : entry.name.startsWith(query)
+                    : entry.name.startsWith(query) ||
+                        entry.also.some((word) => word.startsWith(query))
                       ? 1
-                      : 2;
+                      : entry.name.includes(query)
+                        ? 2
+                        : 3;
             groups[rank].push(index);
         });
+        if (groups[0].length + groups[1].length + groups[2].length >= ENOUGH_NAMED) {
+            groups[3] = [];
+        }
         cache.set(query, groups);
         if (cache.size > CACHE_LIMIT) {
             cache.delete(cache.keys().next().value!);
@@ -64,25 +81,28 @@ export function createCommandSearch(catalogue: Metadata[]) {
     return { has, search };
 }
 
-/** Apply current availability within each relevance group, preserving catalogue order. */
-export function availableMatches(groups: number[][], suggestions: Suggestion[]): Suggestion[] {
-    const result: Suggestion[] = [];
-    for (const group of groups) {
-        for (const enabled of [true, false]) {
-            for (const index of group) {
-                const item = suggestions[index];
-                if (item.enabled !== enabled) {
-                    continue;
-                }
-                result.push(item);
-                if (result.length === RESULT_LIMIT) {
-                    return result;
-                }
-            }
-        }
-    }
+/** What can run comes first, except after an exact name, preserving relevance and catalogue order. */
+export function availableMatches(
+    [exact = [], ...others]: number[][],
+    suggestions: Suggestion[]
+): Suggestion[] {
+    return [exact, others.flat()]
+        .flatMap((group) => {
+            const items = group.map((index) => suggestions[index]);
 
-    return result;
+            return [
+                ...items.filter((item) => item.enabled),
+                ...items.filter((item) => !item.enabled)
+            ];
+        })
+        .slice(0, RESULT_LIMIT);
+}
+
+/** Keeps each group together, the group with the best match first. */
+export function groupMatches(matches: Suggestion[]): Suggestion[] {
+    const groups = [...new Set(matches.map(({ group }) => group))];
+
+    return groups.flatMap((group) => matches.filter((item) => item.group === group));
 }
 
 /** True when two catalogues have the same searchable text, entry by entry. */
@@ -93,7 +113,12 @@ export function sameMetadata(previous: Metadata[], next: Metadata[]): boolean {
     for (let i = 0; i < next.length; i++) {
         const a = previous[i];
         const b = next[i];
-        if (a.id !== b.id || a.name !== b.name || a.description !== b.description) {
+        if (
+            a.id !== b.id ||
+            a.name !== b.name ||
+            a.description !== b.description ||
+            a.also !== b.also
+        ) {
             return false;
         }
     }
