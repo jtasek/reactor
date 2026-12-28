@@ -112,7 +112,7 @@ function focusScreen(root: HTMLElement | null, screenId?: string) {
     (
         screen ??
         root?.querySelector<HTMLElement>('[aria-label="Add interaction"]:not(:disabled)') ??
-        root?.querySelector<HTMLElement>('[aria-label="Back to canvas"]')
+        root?.querySelector<HTMLElement>('[aria-current="page"]')
     )?.focus({ preventScroll: true });
 }
 
