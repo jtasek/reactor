@@ -490,7 +490,7 @@ Examples worth modelling new tools on:
   often while its shape shows, as another copy may upload it later. Uploads and downloads run
   three at a time.
 - `Text` — two-phase: select tool → click canvas to place + enter typing mode → type → Enter
-  to commit (Escape cancels). The placement click starts typing inside `execute` (synchronous).
+  or Escape to commit (empty text adds nothing). The placement click starts typing inside `execute` (synchronous).
 - `Select` — marquee: press + drag draws the dashed rect; `selectShapes` selects shapes whose
   (rotated) bounds overlap it (authoritative: sets `selected` true/false), and the selection
   persists on release. A click without a drag clears the selection, or, on a locked item,
