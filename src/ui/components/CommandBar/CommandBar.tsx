@@ -3,6 +3,7 @@ import { ChevronDown, Frame, Ruler } from 'lucide-react';
 
 import { useActions, useCommandsEnabled, useCommandsOn, useControls } from 'src/app/hooks';
 import type { Command } from 'src/app/types';
+import { PasteCommand, ResetDocumentCommand, UndoCommand } from 'src/commands';
 import { shortcutLabel, usesCommandKey } from './shortcutLabel';
 
 import { historyCommands, useSelectionBar, type SelectionType } from './selectionCommands';
@@ -59,25 +60,42 @@ function measureCommands(list: HTMLUListElement) {
     return wrapped.map((button) => button.dataset.command!);
 }
 
-/** The commands that don't fit on the bar, by category, for its More menu. */
+/** Shown even while they can't run, as people look for them here. */
+const ALWAYS_LISTED: Command[] = [UndoCommand, PasteCommand];
+
+/**
+ * The commands that aren't on the bar and can run now, by category, for its More menu.
+ * Reset document comes last, in red and with no other command beside it.
+ */
 const OverflowMenu: FC<{ commands: Command[] }> = ({ commands }) => {
     const { runCommand } = useActions();
     const button = useRef<HTMLButtonElement>(null);
     const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
-    const active = menuAt ? commands : [];
+    const active = menuAt
+        ? [
+              ...commands.filter((command) => command !== ResetDocumentCommand),
+              ...commands.filter((command) => command === ResetDocumentCommand)
+          ]
+        : [];
     const enabled = useCommandsEnabled(active);
     const on = useCommandsOn(active);
     const mac = usesCommandKey();
-    const items = active.flatMap((command, index): ExplorerMenuItem[] => [
-        ...(index > 0 && command.category !== commands[index - 1].category
+    const listed = active
+        .map((command, index) => ({ command, enabled: enabled[index], on: on[index] }))
+        .filter((item) => item.enabled || ALWAYS_LISTED.includes(item.command));
+    const items = listed.flatMap(({ command, enabled, on }, index): ExplorerMenuItem[] => [
+        ...(index > 0 &&
+        (command.category !== listed[index - 1].command.category ||
+            command === ResetDocumentCommand)
             ? (['separator'] as const)
             : []),
         {
             id: command.id,
             label: command.name,
             icon: command.icon,
-            disabled: !enabled[index],
-            ...(command.isOn && { checked: on[index], toggle: true }),
+            disabled: !enabled,
+            danger: command === ResetDocumentCommand,
+            ...(command.isOn && { checked: on, toggle: true }),
             detail: command.shortcut && shortcutLabel(command.shortcut, mac),
             onRun: () => runCommand(command)
         }

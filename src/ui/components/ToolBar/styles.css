@@ -24,7 +24,7 @@
 
 .toolBarButton[data-group='true'] {
     display: flex;
-    width: 54px;
+    width: 56px;
 }
 
 .toolBarButton button {
@@ -54,7 +54,9 @@
 .toolBarButton .more {
     border-radius: var(--radius-sm);
     color: var(--text-secondary-color);
-    width: 14px;
+    /* Over the tool's own empty edge, so it is 24 px to press and adds 16. */
+    margin-left: -8px;
+    width: 24px;
 }
 
 .toolBarButton .more:hover,

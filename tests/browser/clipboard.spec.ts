@@ -114,7 +114,8 @@ test('the command bar and the command line copy, cut and paste', async ({ page }
     const input = page.getByRole('combobox', { name: 'Command' });
 
     await page.getByRole('button', { name: 'More commands', exact: true }).click();
-    await expect(commandMenuItem(page, 'Copy')).toBeDisabled();
+    // What can't run now is left out.
+    await expect(commandMenuItem(page, 'Copy')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await drawRect(page, { x: 100, y: 100 }, { x: 160, y: 140 });
 

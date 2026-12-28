@@ -1136,7 +1136,8 @@ and disappear on release/cancel. Tests: `guideInspector` and `guideIntersections
   By default the Explorer docks left and the Inspector, AI chat, Layers and Groups dock right,
   the Minimap bottom right (`DEFAULT_PANEL_LAYOUT`); Data and Variables float. The command bar
   keeps one row: commands that wrap out of it are hidden and listed under its More commands
-  menu (tests reach them with `clickCommand`).
+  menu (tests reach them with `clickCommand`). The menu lists what can run now, plus Undo and
+  Paste, and ends with Reset document on its own.
 - **Shortcuts**: a tool or command declares `shortcut` (`r`, `mod+d`, `delete,backspace`;
   `mod` is Ctrl or Cmd, see `src/events/shortcuts.ts`). `events.pressShortcut` activates the
   tool or runs the command; the keyboard adapter skips it while a text field has focus. Keep
