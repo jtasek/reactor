@@ -64,6 +64,14 @@ export function frameSelectionOperations(input: string, state: Context['state'])
 
     const moving = /^move\s/i.test(input.trim());
     const parameters = readParameters(` ${input.trim().replace(/^move\s+/i, '')}`);
+    if (!moving && 'name' in parameters && Object.keys(parameters).length === 1) {
+        const name = parameters.name.trim();
+        if (!name) {
+            throw new Error('Name must not be blank.');
+        }
+
+        return [{ op: 'updateFrame', frame: frame.id, changes: { name } }];
+    }
     const allowed = moving ? ['x', 'y'] : ['width', 'height', 'gap', 'padding'];
     const values = Object.fromEntries(
         Object.entries(parameters).map(([key, text]) => {
