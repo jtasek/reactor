@@ -52,8 +52,11 @@ const PrototypeBar = lazy(() =>
 
 export function PrototypePage() {
     const id = useAppState((state) => state.currentDocumentId);
-    // The document whose sharing asked to sign in: back here, its Share dialog opens.
-    const [sharing, setSharing] = useState<string | null>(null);
+    // The document whose sharing asked to sign in, or that a link asks to share: its Share
+    // dialog opens.
+    const [sharing, setSharing] = useState(() =>
+        new URLSearchParams(window.location.search).has('share') ? id : null
+    );
     useOpenAfterSignIn(setSharing);
 
     return (
