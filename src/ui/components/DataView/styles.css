@@ -1,21 +1,15 @@
 /*
- * Liquid Glass: content (cards, tables, fields) is opaque; the controls layer above it (entity
- * sidebar, bars, segmented control) is translucent glass with a light rim. Controls are capsules,
- * shapes are concentric, and the selection tint is the one accent colour.
+ * Liquid Glass: content (cards, tables, fields) is opaque; the panels above it are translucent
+ * glass with a light rim. Controls are capsules, shapes are concentric, and the selection tint is
+ * the one accent colour. `.dataView` marks each panel's content and the map, not the panels'
+ * own headers and grips, which PanelLayout styles.
  */
 .dataView {
     --field-height: 30px;
     --dv-tint: var(--selection-color);
     --dv-tint-soft: color-mix(in srgb, var(--selection-color) 12%, transparent);
     --dv-tint-ring: color-mix(in srgb, var(--selection-color) 40%, transparent);
-    --dv-dots: radial-gradient(var(--hairline-color) 1px, transparent 1px);
 
-    display: grid;
-    grid-template-columns: 236px minmax(0, 1fr);
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
-    background: var(--panel-content-background);
     color: var(--text-color);
     font-size: var(--font-size-body);
     letter-spacing: -0.003em;
@@ -178,15 +172,6 @@
     font-size: var(--font-size-callout);
 }
 
-.required {
-    color: var(--error-color);
-    text-decoration: none;
-}
-
-.spacer {
-    flex: 1 1 0;
-}
-
 .count {
     color: var(--text-secondary-color);
     font-size: var(--font-size-caption);
@@ -194,24 +179,9 @@
     font-weight: var(--font-weight-regular);
 }
 
-/* Entity sidebar: a glass source list. */
-.tree {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-height: 0;
-    overflow: auto;
-    padding: 10px 8px;
-    border-right: 0.5px solid var(--hairline-color);
-    background: var(--documents-background);
-}
-
-.dataView .tree input[type='search'] {
+.dataView input[type='search'] {
     flex: none;
-    margin-bottom: 6px;
     border-radius: var(--radius-full);
-    background-color: var(--glass-background);
-    box-shadow: var(--shadow-sm);
 }
 
 .listHeading {
@@ -337,30 +307,32 @@
     color: var(--warning-color);
 }
 
-/* Work area: summary bar, the map, and the sheet of records below it. */
-.workArea {
-    display: grid;
-    grid-template-rows: auto minmax(150px, 2fr) minmax(240px, 3fr);
-    min-width: 0;
-    min-height: 0;
-    background-color: var(--documents-background);
-    background-image: var(--dv-dots);
-    background-size: 16px 16px;
+/* The map keeps clear of the panels docked over it. */
+.mapBackdrop {
+    --side-panel-space: calc(min(var(--control-width), 35vw) + 2 * var(--panel-gap));
+    --records-space: calc(var(--records-height) + var(--dock-bottom-inset) + var(--panel-gap));
+
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    padding-left: var(--application-bar-space);
 }
 
-.workArea[data-empty] {
-    grid-template-rows: minmax(0, 1fr);
+.mapBackdrop[data-left] {
+    padding-left: calc(var(--application-bar-space) + var(--side-panel-space));
 }
 
-.workArea[data-empty] .drawer {
-    place-content: center;
-    align-items: center;
-    padding: 24px;
-    background: none;
-    box-shadow: none;
+.mapBackdrop[data-right] {
+    padding-right: var(--side-panel-space);
+}
+
+.mapBackdrop[data-bottom] {
+    padding-bottom: var(--records-space);
 }
 
 .map {
+    flex: 1;
     min-width: 0;
     min-height: 0;
     overflow: auto;
@@ -479,41 +451,18 @@
     font-size: var(--font-size-callout);
 }
 
-/* The sheet: an opaque surface raised over the map, with a glass header. */
-.drawer {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-    min-height: 0;
-    overflow: auto;
-    padding: 0 14px 16px;
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    background: var(--surface);
-    box-shadow: var(--shadow-lg);
-}
-
-.drawer > :first-child {
-    margin-top: 12px;
-}
-
 .drawerHeader {
     position: sticky;
     top: 0;
     z-index: 2;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
-    margin: 0 -14px;
-    padding: 10px 14px;
+    gap: 4px;
+    margin: -8px -10px 0;
+    padding: 8px 10px;
     border-bottom: 0.5px solid var(--hairline-color);
     background: var(--glass-background);
     backdrop-filter: var(--glass-filter);
-}
-
-.drawer > .drawerHeader:first-child {
-    margin-top: 0;
 }
 
 /* Segmented control: a capsule track with the selected segment raised. */
@@ -593,8 +542,8 @@
 /* Records */
 .recordsBar {
     display: flex;
-    justify-content: flex-end;
-    margin-bottom: 8px;
+    justify-content: space-between;
+    gap: 8px;
 }
 
 @property --records-fade {
@@ -650,7 +599,7 @@
     background: var(--documents-background);
     color: var(--text-secondary-color);
     font-size: var(--font-size-callout);
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-regular);
     white-space: nowrap;
 }
 
@@ -751,10 +700,8 @@
 }
 
 .valueEditor[data-variant='title'] {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     min-width: 48px;
-    max-width: 260px;
-    margin-left: -10px;
 }
 
 .dataView .valueEditor[data-variant='title'] input {
@@ -916,6 +863,11 @@
     margin: 8px 0 2px 26px;
 }
 
+.fieldDetail > span {
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-callout);
+}
+
 .optionsEditor small {
     color: var(--error-color);
 }
@@ -1034,63 +986,6 @@
     gap: 8px;
 }
 
-/* The Data page: the entity list floats over the map like the canvas Explorer. */
-.dataView {
-    padding-left: var(--application-bar-space);
-    background: none;
-}
-
-.dataView .tree {
-    align-self: start;
-    max-height: calc(100% - 2 * var(--panel-gap));
-    margin: var(--panel-gap) 0;
-    border-right: 0;
-    border-radius: var(--radius-lg);
-    background: var(--glass-background);
-    backdrop-filter: var(--glass-filter);
-    box-shadow: var(--shadow-sm);
-}
-
-.dataView .workArea {
-    grid-template-rows: minmax(150px, 2fr) minmax(240px, 3fr);
-    background: none;
-}
-
-.dataView .workArea:is([data-empty], [data-mode='map'], [data-mode='table']) {
-    grid-template-rows: minmax(0, 1fr);
-}
-
-.dataView .drawer {
-    margin-left: var(--panel-gap);
-}
-
-.dataView .workArea[data-mode='table'] .drawer {
-    margin-top: var(--panel-gap);
-}
-
-.workArea[data-mode='map'] .drawer {
-    display: none;
-}
-
-/* Hidden rather than removed, so the map keeps where it was scrolled. */
-.workArea[data-mode='table'] .map {
-    display: none;
-}
-
-/* The shared close button draws its own circle. */
-.dataView .closeDrawer,
-.dataView .closeDrawer:hover:not(:disabled),
-.dataView .closeDrawer:active:not(:disabled) {
-    min-height: 0;
-    padding: 0;
-    background: transparent;
-    color: var(--close-color);
-}
-
-.dataView .closeDrawer:focus-visible {
-    outline: none;
-}
-
 .mapZoom {
     position: fixed;
     right: var(--panel-gap);
@@ -1129,69 +1024,6 @@
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
 }
 
-/* Narrow panels: the sidebar sits above, and the map gives its room to the records. */
-@container (width < 640px) {
-    .dataView {
-        grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr);
-    }
-
-    .tree {
-        max-height: 220px;
-        border-right: 0;
-        border-bottom: 0.5px solid var(--hairline-color);
-    }
-
-    .workArea {
-        grid-template-rows: minmax(0, 1fr);
-    }
-
-    .map,
-    .mapZoom,
-    .dataView .closeDrawer {
-        display: none;
-    }
-
-    .workArea[data-mode='map'] .drawer {
-        display: flex;
-    }
-
-    .dataView .workArea[data-mode='table'] .drawer {
-        margin-top: 0;
-    }
-
-    .dataView .tree {
-        max-height: 220px;
-        margin: var(--panel-gap) var(--panel-gap) var(--panel-gap) 0;
-    }
-
-    .dataView .workArea {
-        grid-template-rows: minmax(0, 1fr);
-    }
-
-    .dataView .drawer {
-        margin-left: 0;
-    }
-
-    .drawer {
-        border-radius: 0;
-    }
-
-    .valueEditor[data-variant='title'] {
-        max-width: none;
-    }
-}
-
-@media (max-width: 600px) {
-    .dataView {
-        padding-left: 0;
-    }
-
-    .dataView .tree {
-        margin-left: var(--panel-gap);
-    }
-}
-
 @media (pointer: coarse) {
     .dataView {
         --field-height: 44px;
@@ -1216,12 +1048,36 @@
     overflow: hidden;
 }
 
-.mapBackdrop {
-    position: absolute;
-    inset: 0;
-    padding-left: calc(var(--application-bar-space, 0px) + var(--control-width) + var(--panel-gap) * 2);
-    padding-right: calc(var(--control-width) + var(--panel-gap) * 2);
+.notices {
+    display: grid;
+    flex: none;
+    gap: 8px;
+    padding: var(--panel-gap);
+}
+
+/* A narrow window has no room for the map, so the panels' contents follow each other. */
+.stacked {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--panel-gap);
+    min-width: 0;
+    padding: var(--panel-gap);
+    overflow: auto;
+}
+
+@media (min-width: 601px) {
+    .stacked {
+        padding-left: var(--application-bar-space);
+    }
+}
+
+.stackedPanel {
+    composes: glass from global;
+    flex: none;
     overflow: hidden;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
 }
 
 .emptyWorkspace {
@@ -1231,7 +1087,6 @@
     width: 100%;
     height: 100%;
     padding: 24px;
-    padding-left: calc(var(--application-bar-space, 0px) + 24px);
 }
 
 .emptyCard {
@@ -1240,11 +1095,20 @@
     gap: 12px;
     max-width: 400px;
     padding: 24px;
-    border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-sm);
+    color: var(--text-color);
     text-align: center;
     justify-items: center;
+}
+
+.emptyCard h3,
+.emptyCard p {
+    margin: 0;
+}
+
+.emptyCard p {
+    color: var(--text-secondary-color);
 }
 
 .panelBody {
@@ -1252,7 +1116,6 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
-    overflow: auto;
     padding: 8px 10px 10px;
     gap: 8px;
 }
@@ -1262,7 +1125,6 @@
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
-    overflow: hidden;
     padding: 6px 8px 8px;
     gap: 6px;
 }
@@ -1271,26 +1133,26 @@
     font-weight: var(--font-weight-semibold);
 }
 
-.inlineRename {
+.dataView .inlineRename {
     flex: 1 1 auto;
-    min-width: 0;
     height: 22px;
     padding: 0 4px;
-    border: 1px solid var(--accent);
     border-radius: var(--radius-sm);
-    background: var(--input-background);
-    color: inherit;
-    font: inherit;
+    outline: 1px solid var(--dv-tint);
 }
 
-.cardField[data-drop='before'],
-.treeField[data-drop='before'] {
-    border-top: 2px solid var(--accent);
+.dataView .inlineRename[aria-invalid] {
+    outline-color: var(--error-color);
 }
 
-.cardField[data-drop='after'],
-.treeField[data-drop='after'] {
-    border-bottom: 2px solid var(--accent);
+.dataView :is(.cardField, .treeField)[data-drop] {
+    background-image: linear-gradient(var(--dv-tint), var(--dv-tint));
+    background-repeat: no-repeat;
+    background-size: 100% 2px;
+}
+
+.dataView :is(.cardField, .treeField)[data-drop='after'] {
+    background-position: bottom;
 }
 
 .cardField[data-dragging],
@@ -1298,14 +1160,8 @@
     opacity: 0.45;
 }
 
-.recordsEntitySelect {
-    height: var(--control-height);
-    padding: 0 8px;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    background: var(--input-background);
-    color: inherit;
-    font: inherit;
+.dataView .recordsEntitySelect {
+    width: auto;
     font-weight: var(--font-weight-medium);
 }
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { isReadOnly } from 'src/app/documentAccess';
 import { useAppState, useCurrentDocument, useDocumentHistory, useEffects } from 'src/app/hooks';
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
@@ -52,6 +52,7 @@ function DataWorkspace() {
         dataRecords: true,
         dataInspector: true
     });
+    const toggles = useRef<HTMLDivElement>(null);
     const canUndo = !document.locked && history.canUndo;
     const canRedo = !document.locked && history.canRedo;
 
@@ -68,6 +69,11 @@ function DataWorkspace() {
 
     const togglePanel = (id: DataPanelId) =>
         setPanels((previous) => ({ ...previous, [id]: !previous[id] }));
+    /** Closed from its own header, a panel leaves the focus on the button that shows it again. */
+    const closePanel = (id: DataPanelId) => {
+        togglePanel(id);
+        toggles.current?.querySelector<HTMLElement>(`[data-toggle="${id}"]`)?.focus();
+    };
     const showPanel = (id: DataPanelId) =>
         setPanels((previous) => (previous[id] ? previous : { ...previous, [id]: true }));
 
@@ -82,11 +88,17 @@ function DataWorkspace() {
                 glass
             >
                 {detail && (
-                    <div className={styles.viewModes} role="group" aria-label="Panels">
+                    <div
+                        ref={toggles}
+                        className={styles.viewModes}
+                        role="group"
+                        aria-label="Panels"
+                    >
                         {DATA_PANELS.map((panel) => (
                             <button
                                 key={panel.id}
                                 type="button"
+                                data-toggle={panel.id}
                                 aria-pressed={panels[panel.id]}
                                 onClick={() => togglePanel(panel.id)}
                             >
@@ -103,7 +115,7 @@ function DataWorkspace() {
                 />
             </PageBar>
             <div className={styles.board}>
-                <DataView panels={panels} onTogglePanel={togglePanel} onShowPanel={showPanel} />
+                <DataView panels={panels} onClosePanel={closePanel} onShowPanel={showPanel} />
             </div>
             <PageSaveStatus />
         </main>

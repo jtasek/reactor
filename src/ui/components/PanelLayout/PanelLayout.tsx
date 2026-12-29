@@ -103,15 +103,20 @@ interface SideDockMetrics {
     gap: number;
 }
 
-const zoneAt = (x: number, y: number, metrics: SideDockMetrics): Dock => {
+const zoneAt = (
+    x: number,
+    y: number,
+    metrics: SideDockMetrics,
+    viewport: { width: number; height: number }
+): Dock => {
     const { width: sideWidth, right: leftEnd, gap } = metrics;
     const zoneHeight = EDGE_ZONE_HEIGHT_PX;
-    const bottom = window.innerHeight - STATUS_BAR_HEIGHT_PX;
-    const rightStart = window.innerWidth - sideWidth;
+    const bottom = viewport.height - STATUS_BAR_HEIGHT_PX;
+    const rightStart = viewport.width - sideWidth;
     const topEnd = zoneHeight;
     const bottomStart = bottom - zoneHeight;
 
-    if (x < 0 || x > window.innerWidth || y < 0 || y > bottom) return null;
+    if (x < 0 || x > viewport.width || y < 0 || y > bottom) return null;
     if (x <= leftEnd && y < topEnd) return 'top-left';
     if (x <= leftEnd && y >= bottomStart) return 'bottom-left';
     if (x >= rightStart && y < topEnd) return 'top-right';
@@ -188,7 +193,10 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
     dragRef.current = drag;
     const isDraggingPanel = Boolean(drag);
     const isResizingPanel = Boolean(resize);
+    // The layer's box: the window's, less what a page keeps above it. Placements are inside it.
     const [viewport, setViewport] = useState({
+        x: 0,
+        y: 0,
         width: window.innerWidth,
         height: window.innerHeight
     });
@@ -209,7 +217,7 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
 
         return {
             width,
-            right,
+            right: right - viewport.x,
             gap: Number.parseFloat(getComputedStyle(sideDock).rowGap)
         };
     };
@@ -219,7 +227,7 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
         if (!metrics) {
             return null;
         }
-        const dock = zoneAt(x, y, metrics);
+        const dock = zoneAt(x - viewport.x, y - viewport.y, metrics, viewport);
 
         return allowsDock(dock, docking) ? dock : null;
     };
@@ -244,8 +252,27 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
                         (panelLayout[second.props.id]?.order ?? Infinity) || 0
             );
 
-    useEffect(() => {
-        const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+    useLayoutEffect(() => {
+        const resize = () => {
+            const { left = 0, top = 0 } = panelLayer.current?.getBoundingClientRect() ?? {};
+
+            setViewport((current) => {
+                const next = {
+                    x: left,
+                    y: top,
+                    width: window.innerWidth - left,
+                    height: window.innerHeight - top
+                };
+
+                return current.x === next.x &&
+                    current.y === next.y &&
+                    current.width === next.width &&
+                    current.height === next.height
+                    ? current
+                    : next;
+            });
+        };
+        resize();
         window.addEventListener('resize', resize);
 
         return () => window.removeEventListener('resize', resize);
@@ -514,8 +541,8 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
 
             return (
                 bounds && {
-                    x: bounds.left,
-                    y: bounds.top,
+                    x: bounds.left - viewport.x,
+                    y: bounds.top - viewport.y,
                     width: bounds.width,
                     height: bounds.height
                 }
@@ -696,8 +723,8 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
                 {
                     dock: nextDock,
                     position: {
-                        x: Math.max(0, Math.min(event.clientX - drag.offset.x, maxX)),
-                        y: Math.max(0, Math.min(event.clientY - drag.offset.y, maxY))
+                        x: Math.max(0, Math.min(event.clientX - drag.offset.x - viewport.x, maxX)),
+                        y: Math.max(0, Math.min(event.clientY - drag.offset.y - viewport.y, maxY))
                     }
                 },
                 dropIndex(nextDock, id, event.clientY)
@@ -748,8 +775,8 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
                     // Dragged, the panel itself follows the pointer from where it was grabbed.
                     ...(lifted
                         ? {
-                              left: lifted.pointer.x - lifted.offset.x,
-                              top: lifted.pointer.y - lifted.offset.y,
+                              left: lifted.pointer.x - lifted.offset.x - viewport.x,
+                              top: lifted.pointer.y - lifted.offset.y - viewport.y,
                               width: lifted.size.width,
                               height: lifted.size.height,
                               maxWidth: 'none',
@@ -943,10 +970,14 @@ export const PanelLayout: FC<{ children: ReactNode; toolbar?: ReactNode }> = ({
                 <div
                     className={`${styles.dragPreview} ${hintAbove ? styles.dragPreviewAbove : ''}`}
                     style={{
-                        left: Math.max(DOCK_HINT_GAP_PX, drag.pointer.x - drag.offset.x),
-                        top: hintAbove
-                            ? drag.pointer.y - drag.offset.y - DOCK_HINT_GAP_PX
-                            : drag.pointer.y + DOCK_HINT_ROOM_PX
+                        left: Math.max(
+                            DOCK_HINT_GAP_PX,
+                            drag.pointer.x - drag.offset.x - viewport.x
+                        ),
+                        top:
+                            (hintAbove
+                                ? drag.pointer.y - drag.offset.y - DOCK_HINT_GAP_PX
+                                : drag.pointer.y + DOCK_HINT_ROOM_PX) - viewport.y
                     }}
                     aria-hidden="true"
                 >

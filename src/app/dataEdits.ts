@@ -229,16 +229,17 @@ function prepare(
             field.name,
             field.id
         );
-        const defaultChanged = edit.kind === 'addField' || 'defaultValue' in edit.changes;
-        if (defaultChanged && field.defaultValue !== undefined) {
-            const problem = dataValueProblem(
-                document,
-                { ...field, required: false },
-                field.defaultValue
-            );
-            if (problem) {
-                throw new Error(problem);
-            }
+        const defaultProblem = dataValueProblem(
+            document,
+            { ...field, required: false },
+            field.defaultValue
+        );
+        if (defaultProblem && (edit.kind === 'addField' || 'defaultValue' in edit.changes)) {
+            throw new Error(defaultProblem);
+        }
+        // A default that no longer fits the field's type, options or target goes with the change.
+        if (defaultProblem && typeChanged) {
+            delete field.defaultValue;
         }
 
         return {
@@ -349,7 +350,6 @@ function prepare(
         for (const field of dataFields(document, edit.entityId)) {
             if (
                 field.defaultValue !== undefined &&
-                field.defaultValue !== null &&
                 !dataValueProblem(document, { ...field, required: false }, field.defaultValue)
             ) {
                 values[field.id] = field.defaultValue;

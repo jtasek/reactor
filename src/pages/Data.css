@@ -57,7 +57,8 @@
     outline-offset: 1px;
 }
 
-@media (max-width: 639px) {
+/* DataView shows every panel's contents up to this width. */
+@media (max-width: 880px) {
     .viewModes {
         display: none;
     }
