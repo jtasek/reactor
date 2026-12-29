@@ -1,7 +1,8 @@
 import React, { forwardRef, useMemo, useRef, useState } from 'react';
 import { Plus, Table2 } from 'lucide-react';
+import type { DataEditResult } from 'src/app/dataEdits';
 import type { DataType, DataValue } from 'src/app/dataTypes';
-import { InlineNameInput, reorderIds } from './fieldOrdering';
+import { InlineNameInput, useFieldDrag } from './fieldOrdering';
 import { TypeIcon } from './TypeIcon';
 import styles from './styles.css';
 
@@ -119,9 +120,9 @@ export const DataMap = forwardRef<
         selectField: (entityId: string, fieldId: string) => void;
         addField: (entityId: string) => void;
         move: (entityId: string, position: { x: number; y: number }) => void;
-        renameEntity?: (entityId: string, name: string) => void;
-        renameField?: (fieldId: string, name: string) => void;
-        reorderFields?: (entityId: string, fieldIds: string[]) => void;
+        renameEntity: (entityId: string, name: string) => DataEditResult;
+        renameField: (fieldId: string, name: string) => DataEditResult;
+        reorderFields: (entityId: string, fieldIds: string[]) => void;
     }
 >(function DataMap(
     {
@@ -143,8 +144,7 @@ export const DataMap = forwardRef<
 ) {
     const [drag, setDrag] = useState<{ id: string; dx: number; dy: number }>();
     const [renaming, setRenaming] = useState<{ kind: 'entity' | 'field'; id: string }>();
-    const [dragField, setDragField] = useState<{ entityId: string; fieldId: string }>();
-    const [dropField, setDropField] = useState<{ fieldId: string; after: boolean }>();
+    const dragProps = useFieldDrag(reorderFields);
     const press = useRef<{ id: string; x: number; y: number; moved: boolean } | undefined>(
         undefined
     );
@@ -252,7 +252,7 @@ export const DataMap = forwardRef<
                                             : 'Drag to move · Alt+arrow keys move it too'
                                     }
                                     onDoubleClick={() => {
-                                        if (!disabled && renameEntity) {
+                                        if (!disabled) {
                                             setRenaming({ kind: 'entity', id: entity.id });
 
                                             return;
@@ -330,11 +330,8 @@ export const DataMap = forwardRef<
                                         <InlineNameInput
                                             value={entity.name}
                                             label={`Rename ${entity.name}`}
-                                            onCommit={(name) => {
-                                                renameEntity?.(entity.id, name);
-                                                setRenaming(undefined);
-                                            }}
-                                            onCancel={() => setRenaming(undefined)}
+                                            save={(name) => renameEntity(entity.id, name)}
+                                            close={() => setRenaming(undefined)}
                                         />
                                     ) : (
                                         <span>{entity.name}</span>
@@ -344,90 +341,26 @@ export const DataMap = forwardRef<
                                 {entity.fields.map((field) => {
                                     const isRenaming =
                                         renaming?.kind === 'field' && renaming.id === field.id;
-                                    const dropPosition =
-                                        dropField?.fieldId === field.id
-                                            ? dropField.after
-                                                ? 'after'
-                                                : 'before'
-                                            : undefined;
 
                                     return (
                                         <button
                                             key={field.id}
                                             type="button"
-                                            draggable={
-                                                !disabled && Boolean(reorderFields) && !isRenaming
-                                            }
+                                            {...dragProps(
+                                                entity.id,
+                                                entity.fields.map((item) => item.id),
+                                                field.id,
+                                                !disabled && !isRenaming
+                                            )}
                                             className={styles.cardField}
-                                            data-drop={dropPosition}
-                                            data-dragging={
-                                                dragField?.fieldId === field.id || undefined
-                                            }
                                             aria-pressed={field.id === selectedFieldId}
                                             aria-label={`${entity.name} field ${field.name}`}
                                             onClick={() => selectField(entity.id, field.id)}
-                                            onDoubleClick={(event) => {
-                                                if (disabled || !renameField) {
+                                            onDoubleClick={() => {
+                                                if (disabled) {
                                                     return;
                                                 }
-                                                event.stopPropagation();
                                                 setRenaming({ kind: 'field', id: field.id });
-                                            }}
-                                            onDragStart={(event) => {
-                                                if (disabled || !reorderFields || isRenaming) {
-                                                    return;
-                                                }
-                                                event.stopPropagation();
-                                                setDragField({
-                                                    entityId: entity.id,
-                                                    fieldId: field.id
-                                                });
-                                                event.dataTransfer.effectAllowed = 'move';
-                                                event.dataTransfer.setData('text/plain', field.id);
-                                            }}
-                                            onDragOver={(event) => {
-                                                if (
-                                                    !dragField ||
-                                                    dragField.entityId !== entity.id ||
-                                                    dragField.fieldId === field.id
-                                                ) {
-                                                    return;
-                                                }
-                                                event.preventDefault();
-                                                const rect =
-                                                    event.currentTarget.getBoundingClientRect();
-                                                const after =
-                                                    event.clientY > rect.top + rect.height / 2;
-                                                setDropField({ fieldId: field.id, after });
-                                            }}
-                                            onDrop={(event) => {
-                                                if (
-                                                    !dragField ||
-                                                    dragField.entityId !== entity.id ||
-                                                    !reorderFields
-                                                ) {
-                                                    return;
-                                                }
-                                                event.preventDefault();
-                                                const rect =
-                                                    event.currentTarget.getBoundingClientRect();
-                                                const after =
-                                                    event.clientY > rect.top + rect.height / 2;
-                                                const next = reorderIds(
-                                                    entity.fields.map((item) => item.id),
-                                                    dragField.fieldId,
-                                                    field.id,
-                                                    after
-                                                );
-                                                setDragField(undefined);
-                                                setDropField(undefined);
-                                                if (next) {
-                                                    reorderFields(entity.id, next);
-                                                }
-                                            }}
-                                            onDragEnd={() => {
-                                                setDragField(undefined);
-                                                setDropField(undefined);
                                             }}
                                         >
                                             <TypeIcon type={field.type} />
@@ -435,11 +368,8 @@ export const DataMap = forwardRef<
                                                 <InlineNameInput
                                                     value={field.name}
                                                     label={`Rename ${field.name}`}
-                                                    onCommit={(name) => {
-                                                        renameField?.(field.id, name);
-                                                        setRenaming(undefined);
-                                                    }}
-                                                    onCancel={() => setRenaming(undefined)}
+                                                    save={(name) => renameField(field.id, name)}
+                                                    close={() => setRenaming(undefined)}
                                                 />
                                             ) : (
                                                 <span

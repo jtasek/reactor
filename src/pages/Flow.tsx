@@ -48,6 +48,7 @@ import {
     drawScreen,
     type ScreenDrawing
 } from 'src/ui/components/DocumentList/DocumentThumbnail';
+import { useMediaQuery } from 'src/ui/useMediaQuery';
 import { ExplorerMenu, type ExplorerMenuItem } from 'src/ui/components/Explorer/ExplorerMenu';
 import { FlowBoard, type FlowSelection } from './FlowBoard';
 import { FlowCheck } from './FlowCheck';
@@ -74,21 +75,6 @@ type Menu = { kind: 'screen'; screenId: string; at: Point } | { kind: 'board'; a
 
 /** Below this the map gives way to a list. */
 const NARROW = '(max-width: 699px)';
-
-function useNarrow() {
-    const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
-
-    useEffect(() => {
-        const media = window.matchMedia(NARROW);
-        const update = () => setNarrow(media.matches);
-        update();
-        media.addEventListener('change', update);
-
-        return () => media.removeEventListener('change', update);
-    }, []);
-
-    return narrow;
-}
 
 /** A row on a card, to give focus back to. */
 type Place = { key: string; screenId: string };
@@ -162,7 +148,7 @@ function FlowWorkspace() {
     const workspace = useRef<HTMLElement>(null);
     const [selection, setSelection] = useState<FlowSelection>();
     const [menu, setMenu] = useState<Menu>();
-    const narrow = useNarrow();
+    const narrow = useMediaQuery(NARROW);
     const [choosing, setChoosing] = useState(false);
     // Set by the map: brings a Screen's card into view.
     const reveal = useRef<((screenId: string) => void) | undefined>(undefined);

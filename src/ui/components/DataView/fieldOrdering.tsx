@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { type DragEvent, useEffect, useRef, useState } from 'react';
+import type { DataEditResult } from 'src/app/dataEdits';
 import styles from './styles.css';
 
 /** Returns a new ordered list with `fromId` moved before or after `toId`, or null if unchanged. */
@@ -29,21 +30,78 @@ export function reorderIds(
     return next;
 }
 
-/** Inline text input activated by double-click on an entity or field name. */
+/** Drag-to-reorder for the fields of an entity: returns the props of one field's row. */
+export function useFieldDrag(reorder: (entityId: string, fieldIds: string[]) => void) {
+    const [dragged, setDragged] = useState<{ entityId: string; fieldId: string }>();
+    const [drop, setDrop] = useState<{ fieldId: string; after: boolean }>();
+    const end = () => {
+        setDragged(undefined);
+        setDrop(undefined);
+    };
+    const isAfter = (event: DragEvent) => {
+        const { top, height } = event.currentTarget.getBoundingClientRect();
+
+        return event.clientY > top + height / 2;
+    };
+
+    return (entityId: string, fieldIds: string[], fieldId: string, draggable: boolean) => ({
+        draggable,
+        'data-dragging': dragged?.fieldId === fieldId || undefined,
+        'data-drop': drop?.fieldId === fieldId ? (drop.after ? 'after' : 'before') : undefined,
+        onDragStart: (event: DragEvent) => {
+            setDragged({ entityId, fieldId });
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', fieldId);
+        },
+        onDragOver: (event: DragEvent) => {
+            if (dragged?.entityId !== entityId) {
+                return;
+            }
+            if (dragged.fieldId === fieldId) {
+                setDrop(undefined);
+
+                return;
+            }
+            event.preventDefault();
+            const after = isAfter(event);
+            if (drop?.fieldId !== fieldId || drop.after !== after) {
+                setDrop({ fieldId, after });
+            }
+        },
+        onDrop: (event: DragEvent) => {
+            if (dragged?.entityId !== entityId) {
+                return;
+            }
+            event.preventDefault();
+            const next = reorderIds(fieldIds, dragged.fieldId, fieldId, isAfter(event));
+            end();
+            if (next) {
+                reorder(entityId, next);
+            }
+        },
+        onDragEnd: end
+    });
+}
+
+/**
+ * Renames an entity or field in its row, opened by a double-click. A rejected name keeps its draft
+ * and says why. Enter and Escape give the focus back to the row.
+ */
 export function InlineNameInput({
     value,
     label,
-    onCommit,
-    onCancel
+    save,
+    close
 }: {
     value: string;
     label: string;
-    onCommit: (name: string) => void;
-    onCancel: () => void;
+    save: (name: string) => DataEditResult;
+    close: () => void;
 }) {
     const [draft, setDraft] = useState(value);
+    const [problem, setProblem] = useState('');
     const inputRef = useRef<HTMLInputElement>(null);
-    const committed = useRef(false);
+    const closed = useRef(false);
 
     useEffect(() => {
         inputRef.current?.focus();
@@ -51,17 +109,20 @@ export function InlineNameInput({
     }, []);
 
     const finish = () => {
-        if (committed.current) {
+        if (closed.current) {
             return;
         }
-        committed.current = true;
-        const trimmed = draft.trim();
-        if (trimmed && trimmed !== value) {
-            onCommit(trimmed);
+        const name = draft.trim();
+        if (name && name !== value) {
+            const result = save(name);
+            if (!result.applied) {
+                setProblem(result.problem);
 
-            return;
+                return;
+            }
         }
-        onCancel();
+        closed.current = true;
+        close();
     };
 
     return (
@@ -69,6 +130,8 @@ export function InlineNameInput({
             ref={inputRef}
             type="text"
             aria-label={label}
+            aria-invalid={problem ? true : undefined}
+            title={problem || undefined}
             className={styles.inlineRename}
             value={draft}
             onClick={(event) => event.stopPropagation()}
@@ -82,11 +145,16 @@ export function InlineNameInput({
                     return;
                 }
                 if (event.key === 'Enter') {
+                    // Or the row, focused below, takes the same key press as a click.
+                    event.preventDefault();
                     finish();
                 }
                 if (event.key === 'Escape') {
-                    committed.current = true;
-                    onCancel();
+                    closed.current = true;
+                    close();
+                }
+                if (closed.current) {
+                    event.currentTarget.closest('button')?.focus();
                 }
             }}
         />

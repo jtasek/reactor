@@ -3,6 +3,7 @@ import { createCopies, edit, settle, shownDocument, DOCUMENT_ID } from './suppor
 import { dataFields, dataLeftovers, dataProblems, dataRecords } from 'src/app/data';
 import { evaluateCondition, isIsoDate } from 'src/app/expressions';
 import type { DataChange, DataEditResult } from 'src/app/dataEdits';
+import type { DataField } from 'src/app/dataTypes';
 import {
     hydrateDocument,
     migratePersistedState,
@@ -442,4 +443,26 @@ it('stores field default values, pre-fills new records and reorders fields', () 
 
     applied(change({ kind: 'updateField', id: tierId, changes: { defaultValue: null } }));
     expect(store.state.currentDocument.dataFields[tierId].defaultValue).toBeUndefined();
+});
+
+it('drops a default value that a changed type, option list or target leaves invalid', () => {
+    const { store } = createTestStore();
+    const documentId = store.state.currentDocumentId;
+    const change = (input: DataChange) => store.actions.editData({ ...input, documentId });
+    const entityId = applied(change({ kind: 'addEntity', name: 'Customers' }));
+    const add = (name: string, input: Pick<DataField, 'type' | 'options' | 'defaultValue'>) =>
+        applied(change({ kind: 'addField', entityId, name, required: false, ...input }));
+    const defaultOf = (id: string) => store.state.currentDocument.dataFields[id].defaultValue;
+
+    const noteId = add('Note', { type: 'text', defaultValue: 'abc' });
+    applied(change({ kind: 'updateField', id: noteId, changes: { name: 'Remark' } }));
+    expect(defaultOf(noteId)).toBe('abc');
+    applied(change({ kind: 'updateField', id: noteId, changes: { type: 'number' } }));
+    expect(defaultOf(noteId)).toBeUndefined();
+
+    const tierId = add('Tier', { type: 'choice', options: ['Free', 'Pro'], defaultValue: 'Free' });
+    applied(change({ kind: 'updateField', id: tierId, changes: { options: ['Free', 'Team'] } }));
+    expect(defaultOf(tierId)).toBe('Free');
+    applied(change({ kind: 'updateField', id: tierId, changes: { options: ['Team'] } }));
+    expect(defaultOf(tierId)).toBeUndefined();
 });

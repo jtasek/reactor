@@ -7,7 +7,6 @@ declare namespace StylesCssNamespace {
     cardField: string;
     cardHeader: string;
     checkbox: string;
-    closeDrawer: string;
     columnName: string;
     condition: string;
     conditions: string;
@@ -16,7 +15,6 @@ declare namespace StylesCssNamespace {
     dataView: string;
     destructive: string;
     dockedWorkspace: string;
-    drawer: string;
     drawerHeader: string;
     emptyCard: string;
     emptyState: string;
@@ -43,6 +41,7 @@ declare namespace StylesCssNamespace {
     message: string;
     muted: string;
     newField: string;
+    notices: string;
     optionsEditor: string;
     panelBody: string;
     plain: string;
@@ -51,19 +50,18 @@ declare namespace StylesCssNamespace {
     "records-fade": string;
     recordsBar: string;
     recordsEntitySelect: string;
-    required: string;
     requiredName: string;
     rowActions: string;
     rowNumber: string;
     rule: string;
     ruleForm: string;
     setting: string;
-    spacer: string;
+    stacked: string;
+    stackedPanel: string;
     tabPanel: string;
     tableEmpty: string;
     tabs: string;
     tinted: string;
-    tree: string;
     treeField: string;
     treeItem: string;
     treeList: string;
@@ -75,7 +73,6 @@ declare namespace StylesCssNamespace {
     valueEditor: string;
     visuallyHidden: string;
     wide: string;
-    workArea: string;
   }
 }
 
