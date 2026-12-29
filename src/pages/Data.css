@@ -11,10 +11,12 @@
 }
 
 .board {
+    contain: layout;
     container-type: inline-size;
     display: flex;
     flex: 1;
     min-height: 0;
+    position: relative;
 }
 
 .viewModes {

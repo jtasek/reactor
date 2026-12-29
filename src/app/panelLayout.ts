@@ -13,7 +13,10 @@ export const DEFAULT_PANEL_LAYOUT: Record<string, PanelPlacement> = {
     miniMap: { dock: 'bottom-right', position: { x: 1030, y: 550 } },
     documentInfo: { dock: null, position: { x: 1050, y: 80 } },
     stats: { dock: 'bottom-right', position: { x: 900, y: 550 } },
-    variables: { dock: null, position: { x: 420, y: 120 }, size: { width: 680, height: 560 } }
+    variables: { dock: null, position: { x: 420, y: 120 }, size: { width: 680, height: 560 } },
+    dataExplorer: { dock: 'left', position: { x: 12, y: 12 } },
+    dataInspector: { dock: 'right', position: { x: 960, y: 80 } },
+    dataRecords: { dock: 'bottom', position: { x: 260, y: 520 }, size: { height: 240 } }
 };
 
 const docks = new Set([

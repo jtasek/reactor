@@ -1,6 +1,6 @@
 import { createTestStore } from './support/store';
 import { createCopies, edit, settle, shownDocument, DOCUMENT_ID } from './support/collaboration';
-import { dataLeftovers, dataProblems, dataRecords } from 'src/app/data';
+import { dataFields, dataLeftovers, dataProblems, dataRecords } from 'src/app/data';
 import { evaluateCondition, isIsoDate } from 'src/app/expressions';
 import type { DataChange, DataEditResult } from 'src/app/dataEdits';
 import {
@@ -377,4 +377,69 @@ it('validates, persists, compares and saves date fields', () => {
     expect(dataProblems(store.state.currentDocument)).toEqual([
         'Events record 1: End must be after start.'
     ]);
+});
+
+it('stores field default values, pre-fills new records and reorders fields', () => {
+    const { store } = createTestStore();
+    const documentId = store.state.currentDocumentId;
+    const change = (input: DataChange) => store.actions.editData({ ...input, documentId });
+    const entityId = applied(change({ kind: 'addEntity', name: 'Customers' }));
+    const nameId = applied(
+        change({
+            kind: 'addField',
+            entityId,
+            name: 'Name',
+            type: 'text',
+            required: true
+        })
+    );
+    const tierId = applied(
+        change({
+            kind: 'addField',
+            entityId,
+            name: 'Tier',
+            type: 'choice',
+            required: true,
+            options: ['Free', 'Pro'],
+            defaultValue: 'Free'
+        })
+    );
+    const activeId = applied(
+        change({
+            kind: 'addField',
+            entityId,
+            name: 'Active',
+            type: 'boolean',
+            required: false,
+            defaultValue: true
+        })
+    );
+
+    expect(
+        change({ kind: 'updateField', id: tierId, changes: { defaultValue: 'Invalid' } })
+    ).toEqual({ applied: false, problem: 'Tier must be one of its options.' });
+
+    const recordId = applied(change({ kind: 'addRecord', entityId }));
+    expect(store.state.currentDocument.dataRecords[recordId].values).toEqual({
+        [tierId]: 'Free',
+        [activeId]: true
+    });
+
+    applied(change({ kind: 'reorderFields', entityId, fieldIds: [activeId, nameId, tierId] }));
+    expect(dataFields(store.state.currentDocument, entityId).map((f) => f.id)).toEqual([
+        activeId,
+        nameId,
+        tierId
+    ]);
+    expect(change({ kind: 'reorderFields', entityId, fieldIds: [activeId, nameId] }).applied).toBe(
+        false
+    );
+
+    const saved = serializePersistedState(store.state);
+    const restored = migratePersistedState(saved);
+    expect(restored?.documents[documentId]?.dataFields[tierId]?.defaultValue).toBe('Free');
+    expect(restored?.documents[documentId]?.dataFields[activeId]?.order).toBe(0);
+
+    applied(change({ kind: 'updateField', id: tierId, changes: { defaultValue: null } }));
+    expect(store.state.currentDocument.dataFields[tierId].defaultValue).toBeUndefined();
 });

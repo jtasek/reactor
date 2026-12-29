@@ -323,49 +323,26 @@ test('the Data page shows counts in its header and the zoom in the corner of the
     await zoom.getByRole('button', { name: 'Zoom out' }).click();
     await expect(zoom.getByRole('button', { name: 'Zoom 90%' })).toBeVisible();
     const viewport = page.viewportSize()!;
-    const bottomRight = async () => {
-        const box = (await zoom.boundingBox())!;
-
-        return { x: Math.round(box.x + box.width), y: Math.round(box.y + box.height) };
-    };
-
-    const entities = panel.getByRole('navigation', { name: 'Entities' });
-    const map = panel.getByRole('group', { name: 'Data model map' });
-    const mapBox = (await map.boundingBox())!;
-    expect(mapBox.y).toBeLessThan((await entities.boundingBox())!.y + 24);
-    const corner = { x: viewport.width - 8, y: Math.round(mapBox.y + mapBox.height) - 8 };
-    await expect.poll(bottomRight).toEqual(corner);
-    await panel.getByRole('button', { name: 'Close Customers', exact: true }).click();
-    await expect.poll(bottomRight).toEqual({ x: corner.x, y: viewport.height - 8 });
-
-    await page.setViewportSize({ width: 620, height: 800 });
-    await expect(zoom).toBeHidden();
-    const headerBox = (await page.locator('header').first().boundingBox())!;
-    const narrowList = (await entities.boundingBox())!;
-    expect(Math.round(narrowList.x)).toBe(Math.round(headerBox.x));
-
-    await page.setViewportSize({ width: 500, height: 800 });
-    await expect(zoom).toBeHidden();
-    const list = (await entities.boundingBox())!;
-    const tabs = (await panel.getByRole('tablist').boundingBox())!;
-    expect(tabs.y).toBeGreaterThan(list.y + list.height);
+    const box = (await zoom.boundingBox())!;
+    expect(Math.round(box.x + box.width)).toBe(viewport.width - 8);
+    expect(Math.round(box.y + box.height)).toBe(viewport.height - 8);
 });
 
-test('the Data page closes the entity panel and opens it again from the list or map', async ({
+test('the Data page closes the Inspector panel and reopens it from the Explorer or map', async ({
     page
 }) => {
     await page.goto('/data');
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     await addDataEntity(panel, 'Customers');
     const tabs = panel.getByRole('tablist');
-    const close = panel.getByRole('button', { name: 'Close Customers', exact: true });
+    const close = panel.getByRole('button', { name: 'Close Inspector', exact: true });
     const row = panel.getByRole('navigation').getByRole('button', { name: /^Customers/ });
     const card = panel.getByRole('button', { name: 'Show Customers', exact: true });
 
     await close.click();
-    await expect(tabs).toBeHidden();
-    await expect(row).toBeFocused();
+    await expect(tabs).toHaveCount(0);
     await row.click();
+    await page.getByRole('button', { name: 'Inspector', exact: true }).click();
     await expect(tabs).toBeVisible();
 
     await close.click();
@@ -376,11 +353,7 @@ test('the Data page closes the entity panel and opens it again from the list or 
     await page.mouse.up();
     await expect.poll(async () => (await card.boundingBox())!.x).toBeGreaterThan(box.x + 80);
     await card.click();
-    await expect(tabs).toBeHidden();
-    await card.dblclick();
-    await expect(tabs).toBeVisible();
-
-    await close.click();
+    await expect(tabs).toHaveCount(0);
     await card.press('Enter');
     await expect(tabs).toBeVisible();
 
@@ -490,58 +463,43 @@ test('the Data explorer uses an Entities header with + button and arrow-key navi
     await expect(titleField).toBeVisible();
 });
 
-test('the Data page switches between Map, Split and Table view modes', async ({ page }) => {
+test('the Data page toggles dockable Explorer, Records and Inspector panels and applies field defaults', async ({
+    page
+}) => {
     await page.goto('/data');
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     await addDataEntity(panel, 'Companies');
     await addDataEntity(panel, 'Customers');
 
-    const modes = page.getByRole('group', { name: 'View mode', exact: true });
-    const mapButton = modes.getByRole('button', { name: 'Map', exact: true });
-    const splitButton = modes.getByRole('button', { name: 'Split', exact: true });
-    const tableButton = modes.getByRole('button', { name: 'Table', exact: true });
-    const map = panel.getByRole('group', { name: 'Data model map' });
-    const zoom = page.getByRole('group', { name: 'Map zoom' });
-    const tabs = panel.getByRole('tablist');
+    const toggles = page.getByRole('group', { name: 'Panels', exact: true });
+    const explorerButton = toggles.getByRole('button', { name: 'Explorer', exact: true });
+    const recordsButton = toggles.getByRole('button', { name: 'Records', exact: true });
+    const inspectorButton = toggles.getByRole('button', { name: 'Inspector', exact: true });
 
-    await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(map).toBeVisible();
-    await expect(tabs).toBeVisible();
+    await expect(explorerButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(recordsButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(inspectorButton).toHaveAttribute('aria-pressed', 'true');
 
-    await page.getByRole('button', { name: 'Zoom in', exact: true }).click();
-    await page.setViewportSize({ width: 700, height: 500 });
-    await map.evaluate((element) => (element.scrollTop = 30));
+    // Add a field with a default value and verify Add record pre-fills it.
+    await panel.getByLabel('Field name', { exact: true }).fill('Status');
+    await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+    const defaultInput = panel.getByLabel('Default value for Status', { exact: true });
+    await defaultInput.fill('Active');
+    await defaultInput.press('Enter');
 
-    await tableButton.click();
-    await expect(tableButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(map).toBeHidden();
-    await expect(zoom).toHaveCount(0);
-    await expect(tabs).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Close Customers', exact: true })).toHaveCount(
-        0
-    );
+    await panel.getByRole('button', { name: 'Add record', exact: true }).click();
+    await expect(panel.getByLabel('Status, record 1', { exact: true })).toHaveValue('Active');
 
-    // Switching entities in Table mode stays in Table mode.
-    await panel
-        .getByRole('navigation', { name: 'Entities', exact: true })
-        .getByRole('button', { name: /^Companies/ })
-        .click();
-    await expect(tableButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(map).toBeHidden();
+    // Toggle panels off and back on.
+    await explorerButton.click();
+    await expect(explorerButton).toHaveAttribute('aria-pressed', 'false');
+    await expect(panel.getByRole('navigation', { name: 'Entities', exact: true })).toHaveCount(0);
 
-    // The map comes back where it was scrolled.
-    await splitButton.click();
-    await expect(map).toBeVisible();
-    expect(await map.evaluate((element) => element.scrollTop)).toBe(30);
+    // Records entity switcher still works while Explorer is hidden.
+    await panel.getByLabel('Records entity', { exact: true }).selectOption({ label: 'Companies' });
+    await expect(panel.getByLabel('Entity name', { exact: true })).toHaveValue('Companies');
 
-    await mapButton.click();
-    await expect(mapButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(map).toBeVisible();
-    await expect(zoom).toBeVisible();
-    await expect(tabs).toBeHidden();
-
-    await splitButton.click();
-    await expect(splitButton).toHaveAttribute('aria-pressed', 'true');
-    await expect(map).toBeVisible();
-    await expect(tabs).toBeVisible();
+    await explorerButton.click();
+    await expect(explorerButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(panel.getByRole('navigation', { name: 'Entities', exact: true })).toBeVisible();
 });

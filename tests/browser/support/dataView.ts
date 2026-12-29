@@ -19,5 +19,11 @@ export async function addDataEntity(panel: Locator, name: string) {
 }
 
 /** Shows one of the Data View's Records, Fields and Rules sections. */
-export const showDataTab = (panel: Locator, name: 'Records' | 'Fields' | 'Rules') =>
-    panel.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+export async function showDataTab(panel: Locator, name: 'Records' | 'Fields' | 'Rules') {
+    if (name === 'Records') {
+        await expect(panel.getByRole('button', { name: 'Add record', exact: true })).toBeVisible();
+
+        return;
+    }
+    await panel.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+}
