@@ -30,14 +30,18 @@ export type DataChange =
           name: string;
           type: DataType;
           required: boolean;
-      } & Pick<DataField, 'options' | 'targetEntityId'>)
+      } & Pick<DataField, 'options' | 'targetEntityId' | 'defaultValue'>)
     | {
           kind: 'updateField';
           id: string;
           changes: Partial<
-              Pick<DataField, 'name' | 'type' | 'required' | 'options' | 'targetEntityId'>
+              Pick<
+                  DataField,
+                  'name' | 'type' | 'required' | 'options' | 'targetEntityId' | 'defaultValue'
+              >
           >;
       }
+    | { kind: 'reorderFields'; entityId: string; fieldIds: string[] }
     | { kind: 'deleteField'; id: string }
     | { kind: 'addRecord'; entityId: string }
     | { kind: 'deleteRecord'; id: string }
@@ -225,16 +229,49 @@ function prepare(
             field.name,
             field.id
         );
+        const defaultChanged = edit.kind === 'addField' || 'defaultValue' in edit.changes;
+        if (defaultChanged && field.defaultValue !== undefined) {
+            const problem = dataValueProblem(
+                document,
+                { ...field, required: false },
+                field.defaultValue
+            );
+            if (problem) {
+                throw new Error(problem);
+            }
+        }
 
         return {
             id: field.id,
             write: () => {
                 if (previous) {
                     Object.assign(previous, field);
+                    if (field.defaultValue === undefined) {
+                        delete previous.defaultValue;
+                    }
 
                     return;
                 }
                 document.dataFields[field.id] = field;
+            }
+        };
+    }
+    if (edit.kind === 'reorderFields') {
+        entity(document, edit.entityId);
+        const existing = dataFields(document, edit.entityId);
+        const valid =
+            edit.fieldIds.length === existing.length &&
+            new Set(edit.fieldIds).size === existing.length &&
+            existing.every((item) => edit.fieldIds.includes(item.id));
+        if (!valid) {
+            throw new Error('Field order does not match this entity.');
+        }
+
+        return {
+            write: () => {
+                edit.fieldIds.forEach((fieldId, index) => {
+                    document.dataFields[fieldId].order = index;
+                });
             }
         };
     }
@@ -308,11 +345,21 @@ function prepare(
             );
         }
         const last = records.at(-1);
+        const values: Record<string, DataValue> = {};
+        for (const field of dataFields(document, edit.entityId)) {
+            if (
+                field.defaultValue !== undefined &&
+                field.defaultValue !== null &&
+                !dataValueProblem(document, { ...field, required: false }, field.defaultValue)
+            ) {
+                values[field.id] = field.defaultValue;
+            }
+        }
         const record = {
             id: newId(),
             entityId: edit.entityId,
             order: last ? last.order + 1 : 0,
-            values: {}
+            values
         };
 
         return {

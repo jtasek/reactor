@@ -32,6 +32,8 @@ export interface DataField extends Named {
     entityId: string;
     type: DataType;
     required: boolean;
+    /** Optional starting value copied into newly added records of this entity. */
+    defaultValue?: DataValue;
     options?: string[];
     targetEntityId?: string;
     /** Fields show in this order; ties (from concurrent adds) fall back to the name. */

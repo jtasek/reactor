@@ -1120,12 +1120,18 @@ function readDataField(value: unknown): DataField {
         throw new Error('Invalid field type');
     }
 
+    const defaultValue =
+        data.defaultValue === undefined || data.defaultValue === null
+            ? undefined
+            : readDataValue(data.defaultValue);
+
     return {
         ...readName(data),
         entityId: id(data.entityId),
         type: data.type as DataType,
         required: bool(data.required),
         order: data.order === undefined ? 0 : number(data.order),
+        ...(defaultValue === undefined ? {} : { defaultValue }),
         ...(data.options === undefined ? {} : { options: readChoiceOptions(data.options) }),
         ...(data.targetEntityId === undefined ? {} : { targetEntityId: id(data.targetEntityId) })
     };

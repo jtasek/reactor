@@ -4,7 +4,8 @@ import { useAppState, useCurrentDocument, useDocumentHistory, useEffects } from 
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
 import DataView, {
     formatDataSummary,
-    type DataViewMode
+    type DataPanelId,
+    type DataPanelsState
 } from 'src/ui/components/DataView/DataView';
 import {
     PageBar,
@@ -17,10 +18,10 @@ import { registerEditor } from './registerEditor';
 import { Viewer } from './Viewer';
 import styles from './Data.css';
 
-const VIEW_MODES: readonly { id: DataViewMode; label: string }[] = [
-    { id: 'map', label: 'Map' },
-    { id: 'split', label: 'Split' },
-    { id: 'table', label: 'Table' }
+const DATA_PANELS: readonly { id: DataPanelId; label: string }[] = [
+    { id: 'dataExplorer', label: 'Explorer' },
+    { id: 'dataRecords', label: 'Records' },
+    { id: 'dataInspector', label: 'Inspector' }
 ];
 
 // Direct visits need the same validated editing actions as the canvas.
@@ -46,7 +47,11 @@ function DataWorkspace() {
     const document = useCurrentDocument();
     const effects = useEffects();
     const history = useDocumentHistory(document.id);
-    const [viewMode, setViewMode] = useState<DataViewMode>('split');
+    const [panels, setPanels] = useState<DataPanelsState>({
+        dataExplorer: true,
+        dataRecords: true,
+        dataInspector: true
+    });
     const canUndo = !document.locked && history.canUndo;
     const canRedo = !document.locked && history.canRedo;
 
@@ -61,6 +66,11 @@ function DataWorkspace() {
 
     usePageHistoryShortcuts(document.id, canUndo, canRedo);
 
+    const togglePanel = (id: DataPanelId) =>
+        setPanels((previous) => ({ ...previous, [id]: !previous[id] }));
+    const showPanel = (id: DataPanelId) =>
+        setPanels((previous) => (previous[id] ? previous : { ...previous, [id]: true }));
+
     return (
         <main className={styles.page} style={APPLICATION_BAR_STYLE}>
             <ApplicationBar page="data" />
@@ -72,15 +82,15 @@ function DataWorkspace() {
                 glass
             >
                 {detail && (
-                    <div className={styles.viewModes} role="group" aria-label="View mode">
-                        {VIEW_MODES.map((mode) => (
+                    <div className={styles.viewModes} role="group" aria-label="Panels">
+                        {DATA_PANELS.map((panel) => (
                             <button
-                                key={mode.id}
+                                key={panel.id}
                                 type="button"
-                                aria-pressed={viewMode === mode.id}
-                                onClick={() => setViewMode(mode.id)}
+                                aria-pressed={panels[panel.id]}
+                                onClick={() => togglePanel(panel.id)}
                             >
-                                {mode.label}
+                                {panel.label}
                             </button>
                         ))}
                     </div>
@@ -93,7 +103,7 @@ function DataWorkspace() {
                 />
             </PageBar>
             <div className={styles.board}>
-                <DataView viewMode={viewMode} onViewModeChange={setViewMode} />
+                <DataView panels={panels} onTogglePanel={togglePanel} onShowPanel={showPanel} />
             </div>
             <PageSaveStatus />
         </main>
