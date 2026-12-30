@@ -1184,14 +1184,14 @@ function DataEditorContent({
     const aiButton = aiAvailable && entity && (
         <button
             type="button"
-            className={narrow ? styles.iconButton : styles.autoLayout}
+            className={narrow ? styles.listAction : styles.autoLayout}
             aria-label="Edit with words"
             title="Edit with words"
             aria-pressed={aiOpen}
             disabled={!aiOpen && data.disabled}
             onClick={toggleAi}
         >
-            <Sparkles aria-hidden size={16} />
+            <Sparkles aria-hidden size={narrow ? 14 : 16} />
         </button>
     );
     const explorerContent = (
