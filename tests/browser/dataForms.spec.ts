@@ -80,6 +80,8 @@ test('authors typed data, preserves values when fields change, reloads and undoe
     await panel.getByRole('button', { name: 'Add entity', exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath('data-desktop.png') });
     await page.setViewportSize({ width: 390, height: 844 });
+    // The stacked layout replaces the docked panels, and their buttons with them.
+    await expect(panel.getByRole('group', { name: 'Data model map' })).toHaveCount(0);
     await panel.getByRole('button', { name: 'Add entity', exact: true }).scrollIntoViewIfNeeded();
     await expect(panel.getByRole('button', { name: 'Add entity', exact: true })).toBeInViewport();
     await page.screenshot({ path: testInfo.outputPath('data-narrow.png') });
