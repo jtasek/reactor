@@ -15,7 +15,7 @@ import {
     MonitorPlay
 } from 'lucide-react';
 
-import { useAiAvailable } from 'src/app/aiHooks';
+import { useAiAvailable, useAiEdit } from 'src/app/aiHooks';
 import { useAccount, useActions, useAppState, useControls } from 'src/app/hooks';
 import { openAfterSignIn } from 'src/app/firstRun';
 import { loginFrom } from 'src/app/services/accounts';
@@ -89,7 +89,7 @@ export const ApplicationBar: FC<Props> = ({ page = 'canvas' }) => {
     const documentId = useAppState((state) => state.currentDocumentId);
     const { requestAiEdit, closeAiEdit } = useActions();
     const aiAvailable = useAiAvailable();
-    const aiOpen = useAppState((state) => state.aiEditDocumentId === state.currentDocumentId);
+    const aiOpen = useAiEdit() !== undefined;
 
     return (
         <nav
@@ -177,9 +177,7 @@ export const ApplicationBar: FC<Props> = ({ page = 'canvas' }) => {
                         aria-label="Edit with words"
                         title="Edit with words"
                         aria-pressed={aiOpen}
-                        onClick={() =>
-                            aiOpen ? closeAiEdit() : requestAiEdit(isCanvas ? undefined : 'panel')
-                        }
+                        onClick={() => (aiOpen ? closeAiEdit() : requestAiEdit())}
                     >
                         <Icon icon={{ component: Sparkles, size: 20 }} />
                     </button>

@@ -19,6 +19,25 @@ describe('Edit with words', () => {
         expect(store.state.aiEditDocumentId).toBe(store.state.currentDocumentId);
     });
 
+    it('allows only the panel on Data and keeps canvas input disabled', () => {
+        const store = storeWithAi('available');
+        const id = store.state.currentDocumentId;
+        store.actions.showData();
+        store.actions.requestAiEdit('bar');
+        expect(store.state.aiEditDocumentId).toBeNull();
+        store.actions.requestAiEdit();
+        expect(store.state.aiEditDocumentId).toBe(id);
+        expect(takesEditorInput(store.state)).toBe(false);
+        store.actions.closeAiEdit();
+
+        store.actions.setDocumentAccess({ [id]: { role: 'editor', aiOff: true } });
+        store.actions.requestAiEdit();
+        expect(store.state.aiEditDocumentId).toBeNull();
+        store.actions.setDocumentAccess({ [id]: { role: 'viewer' } });
+        store.actions.requestAiEdit();
+        expect(store.state.aiEditDocumentId).toBeNull();
+    });
+
     it('does not open without AI or on a locked document', () => {
         const withoutAi = storeWithAi('unavailable');
 

@@ -269,6 +269,34 @@ test('a change described in words is proposed, then applied once accepted, as on
     await expect(shapes(page)).toHaveCount(0);
 });
 
+test('Data opens chat from the empty state, map and application bar and applies an entity', async ({
+    page
+}) => {
+    await signInWithAi(page, () =>
+        lines(
+            { type: 'start', requestId: 'data-1', model: 'claude-haiku-5-5' },
+            { type: 'operation', operation: csvCase.reference![0][0] },
+            { type: 'done' }
+        )
+    );
+    await openData(page);
+    const data = page.getByRole('region', { name: 'Data', exact: true });
+    const prompt = data.getByRole('textbox', { name: 'Change to make' });
+    await data.getByRole('button', { name: 'Generate with AI' }).click();
+    await expect(prompt).toBeFocused();
+    await prompt.fill(csvCase.prompt);
+    await prompt.press('Enter');
+    await data.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect(data.getByLabel('SKU, record 4', { exact: true })).toHaveValue('00042');
+    await data.getByRole('button', { name: 'Edit with words' }).click();
+    await expect(prompt).toHaveCount(0);
+    await editWithWords(page).click();
+    await expect(prompt).toBeFocused();
+    await prompt.press('Escape');
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(data.getByRole('button', { name: 'Generate with AI' })).toBeVisible();
+});
+
 test('pasted CSV becomes an entity with valid records once accepted, as one undo step', async ({
     page
 }) => {

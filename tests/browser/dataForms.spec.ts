@@ -229,6 +229,36 @@ test('authors rules with conditions, lists records that break them, edits and de
     await expect(rules).toContainText('Age is greater than “10”');
 });
 
+test('the issue count jumps to a rule message on the whole record', async ({ page }) => {
+    await openData(page);
+    const data = page.getByRole('region', { name: 'Data', exact: true });
+    await addDataEntity(data, 'Customers');
+    await data.getByLabel('Field name', { exact: true }).fill('Name');
+    await data.getByRole('button', { name: 'Add field', exact: true }).click();
+    await data.getByRole('button', { name: 'Add record', exact: true }).click();
+    await showDataTab(data, 'Rules');
+    await data.getByRole('button', { name: 'Add rule', exact: true }).click();
+    const form = data.getByRole('form', { name: 'New rule' });
+    await form.getByLabel('Message', { exact: true }).fill('Enter a customer name.');
+    await form.getByRole('button', { name: 'Add rule', exact: true }).click();
+    await data.getByRole('button', { name: '1 issue', exact: true }).click();
+    await expect(data.getByRole('rowheader', { name: /Enter a customer name/ })).toBeFocused();
+});
+
+test('Data chat can open and close on a phone with existing entities', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/data?ai=local');
+    const data = page.getByRole('region', { name: 'Data', exact: true });
+    await addDataEntity(data, 'Customers');
+    const toggle = data.getByRole('button', { name: 'Edit with words' });
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+    const prompt = data.getByRole('textbox', { name: 'Change to make' });
+    await expect(prompt).toBeFocused();
+    await toggle.click();
+    await expect(prompt).toHaveCount(0);
+});
+
 test('the downloaded package plays list and details offline, as the preview does', async ({
     page,
     browser
@@ -549,6 +579,15 @@ test('the Data page focuses a single field from Records headers, jumps to issues
     await inspectorButton.click();
     await expect(inspectorButton).toHaveAttribute('aria-pressed', 'false');
     await expectSaved(page);
+    await page.reload();
+    await expect(inspectorButton).toHaveAttribute('aria-pressed', 'false');
+
+    // The stacked Inspector is always visible. Using it must preserve the desktop preference.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(panel.getByRole('group', { name: 'Data model map' })).toHaveCount(0);
+    await panel.getByRole('columnheader', { name: 'Age' }).getByRole('button').click();
+    await expect(panel.getByRole('button', { name: 'All fields' })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 720 });
     await page.reload();
     await expect(inspectorButton).toHaveAttribute('aria-pressed', 'false');
 });
