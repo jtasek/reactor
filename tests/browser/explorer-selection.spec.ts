@@ -223,6 +223,34 @@ test('a source has one bounding box with shared resize and rotate handles', asyn
     ]);
 });
 
+test("a hovered source's name keeps its screen size and distance when zoomed", async ({ page }) => {
+    await page.getByRole('checkbox', { name: 'Inspector', exact: true }).uncheck();
+    const outline = page.locator('[data-component-selection]');
+    const nameBox = async () => {
+        // The gap between Background and Border, wherever the zoom puts it.
+        const gap = await page
+            .locator('#camera')
+            .evaluate((camera) =>
+                new DOMPoint(415, 215).matrixTransform((camera as SVGGElement).getScreenCTM()!)
+            );
+        await page.mouse.move(gap.x, gap.y);
+        await expect(outline).toHaveCount(1);
+        const name = (await outline.locator('text').boundingBox())!;
+        const box = (await outline.locator('rect').boundingBox())!;
+
+        return { height: name.height, above: box.y - name.y };
+    };
+    const before = await nameBox();
+
+    await page.getByRole('button', { name: 'Zoom 100%' }).click();
+    await page.getByRole('button', { name: '200%', exact: true }).click();
+    await page.keyboard.press('Escape');
+    const after = await nameBox();
+
+    expect(Math.abs(after.height - before.height)).toBeLessThan(2);
+    expect(Math.abs(after.above - before.above)).toBeLessThan(3);
+});
+
 test('entering a source replaces its shared handles with child handles', async ({ page }) => {
     const explorer = page.getByRole('region', { name: 'Explorer' });
     const components = explorer.getByRole('region', { name: 'Components' });
