@@ -50,9 +50,22 @@ export function useChatKeys(root: React.RefObject<HTMLElement | null>, close: ()
 export const EditWithWords: FC<{ documentId: string }> = ({ documentId }) => {
     const { closeAiEdit } = useActions();
     const isData = useAppState((state) => state.currentPage === 'data');
+    const firstEntityName = useAppState((state) =>
+        state.currentPage === 'data'
+            ? Object.values(state.currentDocument.dataEntities)[0]?.name
+            : undefined
+    );
     const chatState = useChat(documentId, isData ? DATA_PAGE : undefined);
     const { chat, turns, pending, local, accept } = chatState;
-    const suggestions = isData ? DATA_SUGGESTIONS : CANVAS_SUGGESTIONS;
+    const suggestions = isData
+        ? firstEntityName
+            ? [
+                  DATA_SUGGESTIONS[0],
+                  `Add 3 sample records to ${firstEntityName}`,
+                  DATA_SUGGESTIONS[2]
+              ]
+            : DATA_SUGGESTIONS
+        : CANVAS_SUGGESTIONS;
     const promptField = useRef<HTMLTextAreaElement>(null);
     const chatRoot = useRef<HTMLDivElement>(null);
     const conversation = useRef<HTMLDivElement>(null);

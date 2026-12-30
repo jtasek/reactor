@@ -67,7 +67,11 @@ function inferFieldType(name: string, explicit?: string): FieldType {
     return 'text';
 }
 
-function sampleValue(field: { name: string; type: FieldType; options?: string[] }, index: number) {
+function sampleValue(
+    field: { name: string; type: FieldType; options?: string[]; targetEntityId?: string },
+    index: number,
+    data?: DataContext
+) {
     const n = index + 1;
 
     switch (field.type) {
@@ -79,8 +83,13 @@ function sampleValue(field: { name: string; type: FieldType; options?: string[] 
             return `2026-01-${String(Math.min(28, n)).padStart(2, '0')}`;
         case 'choice':
             return field.options?.[index % Math.max(1, field.options.length)] ?? null;
-        case 'reference':
-            return null;
+        case 'reference': {
+            const targetRecords = field.targetEntityId
+                ? Object.keys(data?.[field.targetEntityId]?.records ?? {})
+                : [];
+
+            return targetRecords[index % Math.max(1, targetRecords.length)] ?? null;
+        }
         case 'text': {
             if (/email/i.test(field.name)) {
                 return `person${n}@example.com`;
@@ -154,7 +163,12 @@ function listEntities(data: DataContext | undefined): Reading {
     };
 }
 
-function addSampleRecords(entityId: string, entity: DataEntityContext, count: number): Reading {
+function addSampleRecords(
+    entityId: string,
+    entity: DataEntityContext,
+    count: number,
+    data?: DataContext
+): Reading {
     const fields = Object.entries(entity.fields);
 
     if (fields.length === 0) {
@@ -168,11 +182,11 @@ function addSampleRecords(entityId: string, entity: DataEntityContext, count: nu
     const records = Array.from({ length: clamped }, (_, index) => ({
         values: Object.fromEntries(
             fields
-                .filter(([, field]) => field.type !== 'reference')
-                .map(([fieldId, field]) => [
-                    fieldId,
-                    sampleValue(field, entity.recordCount + index)
-                ])
+                .map(
+                    ([fieldId, field]) =>
+                        [fieldId, sampleValue(field, entity.recordCount + index, data)] as const
+                )
+                .filter(([, value]) => value !== null)
         )
     }));
 
@@ -214,7 +228,7 @@ export function readData(prompt: string, data?: DataContext): Reading | undefine
             };
         }
 
-        return addSampleRecords(found[0], found[1], count);
+        return addSampleRecords(found[0], found[1], count, data);
     }
 
     const addEntityMatch = trimmed.match(
@@ -222,6 +236,14 @@ export function readData(prompt: string, data?: DataContext): Reading | undefine
     );
     if (addEntityMatch) {
         const name = (addEntityMatch[1] ?? addEntityMatch[2] ?? addEntityMatch[3] ?? '').trim();
+
+        if (findEntity(data, name)) {
+            return {
+                operations: [],
+                text: `An entity named “${name}” already exists. Try \`add 3 sample records to ${name}\`.`
+            };
+        }
+
         let rest = addEntityMatch[4]?.trim() ?? '';
         let sampleCount = 0;
 
@@ -243,7 +265,13 @@ export function readData(prompt: string, data?: DataContext): Reading | undefine
                       required: true
                   }
               ];
-        const entityKey = slugKey('entity', name, Object.keys(data ?? {}).length);
+        const existingKeys = new Set(Object.keys(data ?? {}));
+        let suffix = existingKeys.size;
+        let entityKey = slugKey('entity', name, suffix);
+        while (existingKeys.has(entityKey)) {
+            suffix += 1;
+            entityKey = slugKey('entity', name, suffix);
+        }
         const operations: Operation[] = [
             {
                 op: 'addEntity',

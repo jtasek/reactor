@@ -24,10 +24,10 @@ describe('Page-scoped AI', () => {
             context: {},
             scope: 'flow'
         });
-        expect(flowTools.map((tool) => tool.name)).toEqual(['updateFrame', 'updateShape']);
+        expect(flowTools.map((tool) => tool.name)).toEqual(['updateFrame', 'setAction']);
         expect(
             instructionsFor({ task: 'edit', prompt: 'Link screens', context: {}, scope: 'flow' })
-        ).toContain('navigation and interactions');
+        ).toContain('setAction');
 
         const prototypeTools = toolsFor({
             task: 'edit',
@@ -35,7 +35,7 @@ describe('Page-scoped AI', () => {
             context: {},
             scope: 'prototype'
         });
-        expect(prototypeTools.map((tool) => tool.name)).toEqual(['updateFrame', 'updateShape']);
+        expect(prototypeTools.map((tool) => tool.name)).toEqual(['updateFrame', 'setAction']);
         expect(
             instructionsFor({
                 task: 'edit',
@@ -91,6 +91,10 @@ describe('Page-scoped AI', () => {
         const updatedContext = dataDocumentContext(store.state.currentDocument);
         const listed = interpret('list entities', updatedContext);
         expect(listed.text).toContain('**Products** (2 records)');
+
+        const duplicate = interpret('add entity "Products" with Title', updatedContext);
+        expect(duplicate.operations).toHaveLength(0);
+        expect(duplicate.text).toContain('already exists');
 
         const more = interpret('add 2 sample records to Products', updatedContext);
         expect(more.operations).toHaveLength(1);

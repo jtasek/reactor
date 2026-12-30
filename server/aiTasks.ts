@@ -189,15 +189,15 @@ const DATA_INSTRUCTIONS = `You edit a Reactor document's data model by calling t
 - Return the whole proposal in one answer. Say why in one sentence and call no tools if the request cannot be done.`;
 
 const FLOW_INSTRUCTIONS = `You edit a Reactor prototype's navigation and interactions by calling tools: each call is one operation.
-- Context contains the screens, their controls with current interactions, prototype states and component variants under their stable IDs.
-- Use updateShape to set or change a control's interactions, and updateFrame to change which screen is the start page.
+- Context contains the screens, their controls with current actions, prototype states and component variants under their stable IDs.
+- Use setAction to set or change what clicking/tapping a control does, and updateFrame to change which screen is the start page.
 - Only change controls and screens that exist in the context; never invent IDs or edit unrelated pages.
 - Return the whole proposal in one answer. Say why in one sentence and call no tools if the request cannot be done.`;
 
 const PROTOTYPE_INSTRUCTIONS = `You edit interactions on a Reactor prototype by calling tools: each call is one operation.
 - Context contains the screens, their controls and prototype states; currentScreenId is the page the person is viewing.
 - Prefer matching a named control on currentScreenId first before looking at other screens.
-- Use updateShape to change what tapping a control does, and updateFrame to change the start screen or mode overrides.
+- Use setAction to change what tapping a control does, and updateFrame to change the start screen or mode overrides.
 - Return the whole proposal in one answer. Say why in one sentence and call no tools if the request cannot be done.`;
 
 const SCOPED_INSTRUCTIONS: Partial<Record<AiScope, string>> = {
@@ -208,8 +208,8 @@ const SCOPED_INSTRUCTIONS: Partial<Record<AiScope, string>> = {
 
 const SCOPED_TOOLS: Partial<Record<AiScope, ReadonlySet<string>>> = {
     data: new Set(['addEntity', 'addRecords']),
-    flow: new Set(['updateShape', 'updateFrame']),
-    prototype: new Set(['updateShape', 'updateFrame'])
+    flow: new Set(['setAction', 'updateFrame']),
+    prototype: new Set(['setAction', 'updateFrame'])
 };
 
 /** Image requests need room for both vision tokens and the complete composed screen. */
