@@ -341,13 +341,22 @@
     color: var(--control-selected-color);
 }
 
-/* Adjacent selected siblings merge into one rounded block. */
-.selected:not(:has(> ul)) + .selected > .row {
+/* Selected rows that touch merge into one rounded block, also a row and the rows inside it. */
+.selected:not([aria-expanded='true']) + .selected > .row,
+.selected > ul > .selected:first-child > .row,
+[aria-expanded='true']:has(> ul > .selected:last-child:not([aria-expanded='true']))
+    + .selected
+    > .row {
     border-top-left-radius: 0;
     border-top-right-radius: 0;
 }
 
-.selected:not(:has(> ul)):has(+ .selected) > .row {
+.selected:not([aria-expanded='true']):has(+ .selected) > .row,
+.selected:has(> ul > .selected:first-child) > .row,
+[aria-expanded='true']:has(+ .selected)
+    > ul
+    > .selected:last-child:not([aria-expanded='true'])
+    > .row {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
 }

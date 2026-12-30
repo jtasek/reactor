@@ -252,7 +252,7 @@ test('the tree separates scene layers from component sources and focuses source 
     await expect(page.locator('svg#surface #shapes > g')).toHaveCount(7);
 });
 
-test('adjacent selected Explorer siblings merge their inner corners and Search shows an icon', async ({
+test('touching selected Explorer rows merge their inner corners and Search shows an icon', async ({
     page
 }) => {
     const explorer = page.getByRole('region', { name: 'Explorer' });
@@ -266,38 +266,40 @@ test('adjacent selected Explorer siblings merge their inner corners and Search s
     );
     await page.keyboard.press('Escape');
 
-    const first = explorer.getByRole('treeitem', { name: 'Rectangle 2', exact: true });
-    const second = explorer.getByRole('treeitem', { name: 'Rectangle 1', exact: true });
-
-    await first.getByRole('button', { name: 'Rectangle 2', exact: true }).click();
-    await second
-        .getByRole('button', { name: 'Rectangle 1', exact: true })
-        .click({ modifiers: ['Shift'] });
-
-    const radiiOf = (item: typeof first) =>
-        item
+    const canvas = explorer.getByRole('tree', { name: 'Canvas' });
+    /** Which ends of an item's own row are square: where another selected row touches it. */
+    const squareEnds = (name: string) =>
+        canvas
+            .getByRole('treeitem', { name, exact: true })
             .locator('> div')
-            .first()
-            .evaluate((element) => {
-                const style = getComputedStyle(element);
+            .evaluate((row) => {
+                const style = getComputedStyle(row);
+                const square = (...radii: string[]) => radii.every((radius) => radius === '0px');
 
-                return [
-                    style.borderTopLeftRadius,
-                    style.borderTopRightRadius,
-                    style.borderBottomLeftRadius,
-                    style.borderBottomRightRadius
-                ];
+                return {
+                    top: square(style.borderTopLeftRadius, style.borderTopRightRadius),
+                    bottom: square(style.borderBottomLeftRadius, style.borderBottomRightRadius)
+                };
             });
-    const firstRadii = await radiiOf(first);
-    const secondRadii = await radiiOf(second);
+    const row = (name: string) => canvas.getByRole('button', { name, exact: true });
 
-    expect(firstRadii[0]).not.toBe('0px');
-    expect(firstRadii[1]).not.toBe('0px');
-    expect(firstRadii[2]).toBe('0px');
-    expect(firstRadii[3]).toBe('0px');
+    await row('Rectangle 2').click();
+    await row('Rectangle 1').click({ modifiers: ['Shift'] });
+    expect(await squareEnds('Rectangle 2')).toEqual({ top: false, bottom: true });
+    expect(await squareEnds('Rectangle 1')).toEqual({ top: true, bottom: false });
 
-    expect(secondRadii[0]).toBe('0px');
-    expect(secondRadii[1]).toBe('0px');
-    expect(secondRadii[2]).not.toBe('0px');
-    expect(secondRadii[3]).not.toBe('0px');
+    // An open group and the shapes inside it are one block, which the row after it joins.
+    await row('Pair').click();
+    expect(await squareEnds('Pair')).toEqual({ top: false, bottom: true });
+    expect(await squareEnds('Right')).toEqual({ top: true, bottom: true });
+    expect(await squareEnds('Left')).toEqual({ top: true, bottom: false });
+
+    await row('Border').click({ modifiers: ['Shift'] });
+    expect(await squareEnds('Left')).toEqual({ top: true, bottom: true });
+    expect(await squareEnds('Border')).toEqual({ top: true, bottom: false });
+
+    // Closed, the group touches the next row itself.
+    await explorer.getByRole('button', { name: 'Collapse Pair' }).click();
+    expect(await squareEnds('Pair')).toEqual({ top: false, bottom: true });
+    expect(await squareEnds('Border')).toEqual({ top: true, bottom: false });
 });
