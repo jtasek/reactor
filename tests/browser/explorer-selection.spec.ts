@@ -274,32 +274,22 @@ test('adjacent selected Explorer siblings merge their inner corners and Search s
         .getByRole('button', { name: 'Rectangle 1', exact: true })
         .click({ modifiers: ['Shift'] });
 
-    const firstRadii = await first
-        .locator('> div')
-        .first()
-        .evaluate((element) => {
-            const style = getComputedStyle(element);
+    const radiiOf = (item: typeof first) =>
+        item
+            .locator('> div')
+            .first()
+            .evaluate((element) => {
+                const style = getComputedStyle(element);
 
-            return [
-                style.borderTopLeftRadius,
-                style.borderTopRightRadius,
-                style.borderBottomLeftRadius,
-                style.borderBottomRightRadius
-            ];
-        });
-    const secondRadii = await second
-        .locator('> div')
-        .first()
-        .evaluate((element) => {
-            const style = getComputedStyle(element);
-
-            return [
-                style.borderTopLeftRadius,
-                style.borderTopRightRadius,
-                style.borderBottomLeftRadius,
-                style.borderBottomRightRadius
-            ];
-        });
+                return [
+                    style.borderTopLeftRadius,
+                    style.borderTopRightRadius,
+                    style.borderBottomLeftRadius,
+                    style.borderBottomRightRadius
+                ];
+            });
+    const firstRadii = await radiiOf(first);
+    const secondRadii = await radiiOf(second);
 
     expect(firstRadii[0]).not.toBe('0px');
     expect(firstRadii[1]).not.toBe('0px');

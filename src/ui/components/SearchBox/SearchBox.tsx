@@ -10,7 +10,7 @@ export interface Props {
 
 export const SearchBox: FC<Props> = ({ filter, label = 'Search shapes', onSearch }) => (
     <div className={styles.searchBox}>
-        <Search className={styles.icon} size={14} aria-hidden="true" />
+        <Search className={styles.icon} size={14} strokeWidth={1.5} aria-hidden="true" />
         <input
             id="q"
             name="q"
