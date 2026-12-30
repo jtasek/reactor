@@ -23,7 +23,7 @@ const DATA_PAGE: ChatPage = {
     pageScope: 'data',
     scope: {
         label: 'Data',
-        title: 'Shares this document’s entities, fields, rules and sample records.',
+        title: 'Shares this document’s entities, fields, rules and record names.',
         whole: true
     },
     context: dataDocumentContext

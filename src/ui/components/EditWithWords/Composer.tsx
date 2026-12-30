@@ -1,6 +1,7 @@
 import { ArrowUp, Square } from 'lucide-react';
 import React, { FC, KeyboardEvent, ReactNode, RefObject, useEffect, useId, useState } from 'react';
 import type { complete } from 'src/ai/local/complete';
+import { flowContext } from 'src/ai/context';
 import type { Context } from 'src/ai/local/interpret';
 import { useCurrentDocument, useSelectedShapesIds } from 'src/app/hooks';
 import type { AiScope } from 'src/shared/aiScope';
@@ -25,7 +26,7 @@ function useCompletion(local: boolean, draft: string, scope: AiScope) {
         }
     }, [local]);
 
-    if (!local || !finish) {
+    if (!local || !finish || !draft) {
         return '';
     }
     if (scope === 'data') {
@@ -39,7 +40,7 @@ function useCompletion(local: boolean, draft: string, scope: AiScope) {
         return finish(draft, { scope, data });
     }
     if (scope === 'flow' || scope === 'prototype') {
-        return finish(draft, { scope });
+        return finish(draft, { scope, flow: flowContext(document) });
     }
 
     return finish(draft, {

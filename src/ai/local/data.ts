@@ -21,6 +21,7 @@ export type DataContext = Record<string, DataEntityContext>;
 type FieldType = DataFieldContext['type'];
 
 const MAX_SAMPLE_RECORDS = 10;
+const DEFAULT_SAMPLE_RECORDS = 3;
 
 const NUMBER_HINTS =
     /\b(age|amount|balance|count|cost|discount|height|index|limit|order|percent|points|price|qty|quantity|rank|rate|rating|score|size|stock|total|weight|width|year)\b/i;
@@ -104,25 +105,28 @@ function sampleValue(
 }
 
 function parseFieldSpecs(raw: string) {
-    return raw
-        .split(/\s*,\s*|\s+and\s+/i)
-        .map((part) => part.trim())
-        .filter(Boolean)
-        .map((part, index) => {
-            const match = part.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
-            const rawName = (match ? match[1] : part).replace(/^["“]|["”]$/g, '').trim();
-            const required = /\brequired\b/i.test(match?.[2] ?? '');
-            const typeWord = match?.[2]?.replace(/\brequired\b/gi, '').trim();
-            const name = rawName || `Field ${index + 1}`;
-            const type = inferFieldType(name, typeWord);
+    return (
+        raw
+            // Not inside parentheses, so "Price (number, required)" stays one field.
+            .split(/(?:\s*,\s*(?:and\s+)?|\s+and\s+)(?![^(]*\))/i)
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .map((part, index) => {
+                const match = part.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+                const rawName = (match ? match[1] : part).replace(/^["“]|["”]$/g, '').trim();
+                const required = /\brequired\b/i.test(match?.[2] ?? '');
+                const typeWord = match?.[2]?.replace(/,?\s*\brequired\b\s*,?/gi, '').trim();
+                const name = rawName || `Field ${index + 1}`;
+                const type = inferFieldType(name, typeWord);
 
-            return {
-                key: slugKey('field', name, index),
-                name,
-                type,
-                required
-            };
-        });
+                return {
+                    key: slugKey('field', name, index),
+                    name,
+                    type,
+                    required
+                };
+            })
+    );
 }
 
 function findEntity(data: DataContext | undefined, query: string) {
@@ -198,7 +202,7 @@ function addSampleRecords(
 
 /** Interprets Data-page requests for the offline local assistant. */
 export function readData(prompt: string, data?: DataContext): Reading | undefined {
-    const trimmed = prompt.trim();
+    const trimmed = prompt.trim().replace(/[.!?]+$/, '');
 
     if (/^(list|show|describe)\s+(entities|tables|data|schema)\b/i.test(trimmed)) {
         return listEntities(data);
@@ -218,7 +222,9 @@ export function readData(prompt: string, data?: DataContext): Reading | undefine
             four: 4,
             five: 5
         };
-        const count = countWord ? (words[countWord] ?? Number(countWord)) || 1 : 3;
+        const count = countWord
+            ? (words[countWord] ?? Number(countWord)) || 1
+            : DEFAULT_SAMPLE_RECORDS;
         const found = findEntity(data, addRecordsMatch[2]);
 
         if (!found) {
@@ -248,10 +254,13 @@ export function readData(prompt: string, data?: DataContext): Reading | undefine
         let sampleCount = 0;
 
         const recordsTail = rest.match(
-            /(?:,|\s+and|\s+with)\s+(\d+)\s+(?:sample\s+)?(?:records?|rows?)\s*$/i
+            /(?:^|,\s*(?:and\s+)?|\s+(?:and|with)\s+)(?:(\d+)\s+(?:sample\s+)?|(?:some\s+)?sample\s+)(?:records?|rows?)$/i
         );
         if (recordsTail) {
-            sampleCount = Math.min(MAX_SAMPLE_RECORDS, Math.max(1, Number(recordsTail[1])));
+            sampleCount = Math.min(
+                MAX_SAMPLE_RECORDS,
+                Math.max(1, Number(recordsTail[1] ?? DEFAULT_SAMPLE_RECORDS))
+            );
             rest = rest.slice(0, recordsTail.index).trim();
         }
 
@@ -265,6 +274,13 @@ export function readData(prompt: string, data?: DataContext): Reading | undefine
                       required: true
                   }
               ];
+        const unsupported = rest.match(/\((choice|reference)\b[^)]*\)/i);
+        if (unsupported) {
+            return {
+                operations: [],
+                text: `I can’t make ${unsupported[1].toLowerCase()} fields offline. Use text, number, boolean or date, then change the field’s type on Data.`
+            };
+        }
         const existingKeys = new Set(Object.keys(data ?? {}));
         let suffix = existingKeys.size;
         let entityKey = slugKey('entity', name, suffix);

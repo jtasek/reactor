@@ -110,3 +110,14 @@ test('narrow Flow marks draft actions and start pages until accepted or discarde
     await expect(details).not.toHaveAttribute('data-proposed');
     await expect(list.getByText('Start · Draft', { exact: true })).toHaveCount(0);
 });
+
+test('Tab finishes a link sentence from the pages on Flow', async ({ page }) => {
+    await seed(page);
+    await page.goto('/flow?ai=local');
+    const prompt = bar(page).getByRole('textbox', { name: 'Change to make' });
+
+    await prompt.pressSequentially('ope');
+    await expect(bar(page)).toContainText('Tab to complete');
+    await prompt.press('Tab');
+    await expect(prompt).toHaveValue(/^open .+ when I click .+/);
+});

@@ -20,12 +20,13 @@ const MAX_RECORD_NAMES = 50;
 const EDITOR_FIELDS = new Set(['id', 'order']);
 
 export class ContextTooLarge extends Error {
-    constructor(whole = false) {
-        super(
-            whole
-                ? 'This document is too large to send whole. Select a page or some shapes, then try again.'
-                : 'This context is too large. Select fewer items or shorten their text, then try again.'
-        );
+    constructor(
+        whole = false,
+        problem = whole
+            ? 'This document is too large to send whole. Select a page or some shapes, then try again.'
+            : 'This context is too large. Select fewer items or shorten their text, then try again.'
+    ) {
+        super(problem);
     }
 }
 
@@ -261,7 +262,6 @@ export function documentContext(document: Document) {
     // The whole-document chat also offers navigation authoring.
     const flow = whole ? flowContext(document, reserve) : { screens: {}, states: {} };
     const context = {
-        scope: 'canvas' as const,
         selection,
         ...(selectedFrame ? { selectedFrameId: selectedFrame.id } : {}),
         frames: Object.fromEntries(frames),
@@ -340,21 +340,24 @@ function buildDataContext(document: Document, reserve: () => void) {
     );
 }
 
-/** What the chat on Data shares: entities, fields, rules and sample records, without canvas artwork. */
+/** What the chat on Data shares: entities, fields, rules and record names, without canvas artwork. */
 export function dataDocumentContext(document: Document) {
+    const tooLarge = () =>
+        new ContextTooLarge(
+            false,
+            'This document has too much data to send. Shorten its texts or delete entities it does not need, then try again.'
+        );
     let records = 0;
-    const reserve = () => {
-        if (++records > MAX_CONTEXT_RECORDS) {
-            throw new ContextTooLarge();
-        }
-    };
     const context = {
-        scope: 'data' as const,
-        data: buildDataContext(document, reserve)
+        data: buildDataContext(document, () => {
+            if (++records > MAX_CONTEXT_RECORDS) {
+                throw tooLarge();
+            }
+        })
     };
 
     if (new TextEncoder().encode(JSON.stringify(context)).byteLength > MAX_CONTEXT_BYTES) {
-        throw new ContextTooLarge();
+        throw tooLarge();
     }
 
     return context;
@@ -365,11 +368,7 @@ export function dataDocumentContext(document: Document) {
  * variants a control may show, without the artwork the canvas chat sends. On Prototype it
  * names the page the player shows.
  */
-export function flowDocumentContext(
-    document: Document,
-    currentScreenId?: string,
-    scope: 'flow' | 'prototype' = currentScreenId ? 'prototype' : 'flow'
-) {
+export function flowDocumentContext(document: Document, currentScreenId?: string) {
     let records = 0;
     const reserve = () => {
         if (++records > MAX_CONTEXT_RECORDS) {
@@ -398,7 +397,7 @@ export function flowDocumentContext(
               ]
             : []
     );
-    const context = { scope, selection: [], flow, components: Object.fromEntries(variants) };
+    const context = { selection: [], flow, components: Object.fromEntries(variants) };
 
     if (new TextEncoder().encode(JSON.stringify(context)).byteLength > MAX_CONTEXT_BYTES) {
         throw new ContextTooLarge();
@@ -424,7 +423,7 @@ function controlLabel(document: Document, instanceId: string) {
 }
 
 /** Each page's controls that can take an action, what a tap does now, and the named states. */
-function flowContext(document: Document, reserve: () => void) {
+export function flowContext(document: Document, reserve: () => void = () => {}) {
     const machine = flowMachine(document);
     const screens = machine.states
         .filter((screen) => screen.available)
