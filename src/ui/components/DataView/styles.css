@@ -542,6 +542,7 @@
 /* Records */
 .recordsBar {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: 8px;
 }
@@ -607,10 +608,10 @@
     text-align: right;
 }
 
-.columnName {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+.records thead th.addColumn {
+    width: 1%;
+    padding: 2px 4px;
+    text-align: center;
 }
 
 .records .rowNumber {
@@ -1015,6 +1016,10 @@
     background: color-mix(in srgb, var(--glass-background), var(--text-color) 6%);
 }
 
+.autoLayout[aria-pressed='true'] {
+    color: var(--selection-color);
+}
+
 .autoLayout:disabled {
     opacity: 0.45;
     cursor: default;
@@ -1172,4 +1177,51 @@
     font-weight: var(--font-weight-semibold);
     letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
+}
+
+.dataView .columnButton {
+    min-height: 0;
+    margin: -2px -4px;
+    padding: 2px 4px;
+    border-radius: var(--radius-xs);
+    background-color: transparent;
+    color: inherit;
+    font-weight: inherit;
+    gap: 6px;
+}
+
+.dataView .columnButton:hover:not(:disabled) {
+    background-color: var(--menu-hover);
+    color: var(--text-color);
+}
+
+.dataView .issuesPill {
+    min-height: 0;
+    height: var(--field-height);
+    margin-right: auto;
+    padding: 0 10px;
+    background-color: var(--tag-red-background);
+    color: var(--tag-red-color);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-medium);
+    gap: 4px;
+}
+
+.dataView .issuesPill:hover:not(:disabled) {
+    background-color: color-mix(in srgb, var(--tag-red-background) 85%, var(--tag-red-color));
+}
+
+.fieldBackRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--hairline-color);
+}
+
+.emptyActions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
 }

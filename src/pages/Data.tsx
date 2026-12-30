@@ -18,6 +18,32 @@ import { registerEditor } from './registerEditor';
 import { Viewer } from './Viewer';
 import styles from './Data.css';
 
+const DATA_PANELS_KEY = 'reactor:data-panels';
+
+const DEFAULT_DATA_PANELS: DataPanelsState = {
+    dataExplorer: true,
+    dataRecords: true,
+    dataInspector: true
+};
+
+function loadDataPanels(): DataPanelsState {
+    try {
+        const raw = localStorage.getItem(DATA_PANELS_KEY);
+        if (!raw) {
+            return DEFAULT_DATA_PANELS;
+        }
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+
+        return {
+            dataExplorer: typeof parsed.dataExplorer === 'boolean' ? parsed.dataExplorer : true,
+            dataRecords: typeof parsed.dataRecords === 'boolean' ? parsed.dataRecords : true,
+            dataInspector: typeof parsed.dataInspector === 'boolean' ? parsed.dataInspector : true
+        };
+    } catch {
+        return DEFAULT_DATA_PANELS;
+    }
+}
+
 const DATA_PANELS: readonly { id: DataPanelId; label: string }[] = [
     { id: 'dataExplorer', label: 'Explorer' },
     { id: 'dataRecords', label: 'Records' },
@@ -47,11 +73,7 @@ function DataWorkspace() {
     const document = useCurrentDocument();
     const effects = useEffects();
     const history = useDocumentHistory(document.id);
-    const [panels, setPanels] = useState<DataPanelsState>({
-        dataExplorer: true,
-        dataRecords: true,
-        dataInspector: true
-    });
+    const [panels, setPanels] = useState<DataPanelsState>(loadDataPanels);
     const toggles = useRef<HTMLDivElement>(null);
     const canUndo = !document.locked && history.canUndo;
     const canRedo = !document.locked && history.canRedo;
@@ -67,15 +89,26 @@ function DataWorkspace() {
 
     usePageHistoryShortcuts(document.id, canUndo, canRedo);
 
+    const updatePanels = (next: (previous: DataPanelsState) => DataPanelsState) =>
+        setPanels((previous) => {
+            const updated = next(previous);
+            try {
+                localStorage.setItem(DATA_PANELS_KEY, JSON.stringify(updated));
+            } catch {
+                // Storage may be unavailable in private browsing modes.
+            }
+
+            return updated;
+        });
     const togglePanel = (id: DataPanelId) =>
-        setPanels((previous) => ({ ...previous, [id]: !previous[id] }));
+        updatePanels((previous) => ({ ...previous, [id]: !previous[id] }));
     /** Closed from its own header, a panel leaves the focus on the button that shows it again. */
     const closePanel = (id: DataPanelId) => {
         togglePanel(id);
         toggles.current?.querySelector<HTMLElement>(`[data-toggle="${id}"]`)?.focus();
     };
     const showPanel = (id: DataPanelId) =>
-        setPanels((previous) => (previous[id] ? previous : { ...previous, [id]: true }));
+        updatePanels((previous) => (previous[id] ? previous : { ...previous, [id]: true }));
 
     return (
         <main className={styles.page} style={APPLICATION_BAR_STYLE}>
