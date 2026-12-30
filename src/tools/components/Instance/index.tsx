@@ -21,6 +21,7 @@ const DesignInstance: FC = () => {
             fill="none"
             stroke="currentColor"
             strokeDasharray="4 3"
+            vectorEffect="non-scaling-stroke"
             pointerEvents="none"
         />
     );

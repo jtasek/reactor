@@ -1,5 +1,6 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
+    draft: string;
     penAnchor: string;
     penHandle: string;
     selected: string;
