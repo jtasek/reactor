@@ -242,21 +242,31 @@ test('the issue count jumps to a rule message on the whole record', async ({ pag
     await form.getByLabel('Message', { exact: true }).fill('Enter a customer name.');
     await form.getByRole('button', { name: 'Add rule', exact: true }).click();
     await data.getByRole('button', { name: '1 issue', exact: true }).click();
-    await expect(data.getByRole('rowheader', { name: /Enter a customer name/ })).toBeFocused();
+    const rowHeader = data.getByRole('rowheader', { name: /Enter a customer name/ });
+    await expect(rowHeader).toBeFocused();
+    await expect(rowHeader).toHaveCSS('outline-style', 'solid');
 });
 
-test('Data chat can open and close on a phone with existing entities', async ({ page }) => {
+test('Data chat can open and close on a phone and gives focus back', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/data?ai=local');
     const data = page.getByRole('region', { name: 'Data', exact: true });
+    const prompt = data.getByRole('textbox', { name: 'Change to make' });
+    const generate = data.getByRole('button', { name: 'Generate with AI' });
+    await generate.click();
+    await expect(prompt).toBeFocused();
+    await prompt.press('Escape');
+    await expect(generate).toBeFocused();
     await addDataEntity(data, 'Customers');
     const toggle = data.getByRole('button', { name: 'Edit with words' });
     await expect(toggle).toBeVisible();
     await toggle.click();
-    const prompt = data.getByRole('textbox', { name: 'Change to make' });
     await expect(prompt).toBeFocused();
     await toggle.click();
     await expect(prompt).toHaveCount(0);
+    await toggle.click();
+    await prompt.press('Escape');
+    await expect(toggle).toBeFocused();
 });
 
 test('the downloaded package plays list and details offline, as the preview does', async ({

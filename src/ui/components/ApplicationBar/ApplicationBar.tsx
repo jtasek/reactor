@@ -176,6 +176,7 @@ export const ApplicationBar: FC<Props> = ({ page = 'canvas' }) => {
                         type="button"
                         aria-label="Edit with words"
                         title="Edit with words"
+                        data-ai-toggle=""
                         aria-pressed={aiOpen}
                         onClick={() => (aiOpen ? closeAiEdit() : requestAiEdit())}
                     >

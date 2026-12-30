@@ -688,7 +688,8 @@
     outline-offset: 0;
 }
 
-.dataView .records th[data-problem]:focus-visible {
+/* The issue count moves focus here, also after a click, where :focus-visible does not match. */
+.dataView .records th[data-problem]:focus {
     outline: var(--focus-ring-width) solid var(--error-color);
     outline-offset: -2px;
     border-radius: var(--radius-xs);
