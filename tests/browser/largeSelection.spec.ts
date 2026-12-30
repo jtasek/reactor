@@ -77,6 +77,26 @@ test('a large selection shows one box and size instead of handles on every shape
     await expect(sizes).toHaveCount(1);
     await expect(sizes).toHaveText('110 x 90');
 
+    // Zoomed in, the size keeps its height and its distance from the box.
+    const label = async () => {
+        const size = (await sizes.boundingBox())!;
+        const around = (await box.locator('rect').boundingBox())!;
+
+        return { height: size.height, below: size.y - (around.y + around.height) };
+    };
+    const zoomTo = async (from: string, to: string) => {
+        await page.getByRole('button', { name: `Zoom ${from}` }).click();
+        await page.getByRole('button', { name: to, exact: true }).click();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('button', { name: `Zoom ${to}` })).toBeVisible();
+    };
+    const before = await label();
+    await zoomTo('100%', '200%');
+    const after = await label();
+    expect(Math.abs(after.height - before.height)).toBeLessThan(2);
+    expect(Math.abs(after.below - before.below)).toBeLessThan(2);
+    await zoomTo('200%', '100%');
+
     // Back to a few: handles return and the box goes.
     await unselect(page);
     await marquee(page, 1);

@@ -1,7 +1,6 @@
 import React, { FC, ReactNode, createContext, useContext } from 'react';
-import { useAppState, useCameraScale } from 'src/app/hooks';
-import { LABEL_OFFSET } from '../Label';
-import labelStyles from '../Label/styles.css';
+import { useAppState } from 'src/app/hooks';
+import { BoxLabel } from '../Label';
 import type { SelectionOverlay } from 'src/app/selectionOverlays';
 import styles from './styles.css';
 
@@ -37,12 +36,11 @@ export const LargeSelectionProvider: FC<{ children: ReactNode }> = ({ children }
  */
 export const LargeSelectionBox: FC<{ overlay: SelectionOverlay | null }> = ({ overlay }) => {
     const large = useLargeSelection();
-    const scale = useCameraScale();
 
     if (!large || !overlay) {
         return null;
     }
-    const { topLeft, bottomRight, width, height } = overlay.extent;
+    const { topLeft, width, height } = overlay.extent;
 
     return (
         <g data-large-selection="">
@@ -53,14 +51,7 @@ export const LargeSelectionBox: FC<{ overlay: SelectionOverlay | null }> = ({ ov
                 width={width}
                 height={height}
             />
-            <text
-                data-size-label
-                className={labelStyles.label}
-                transform={`translate(${topLeft.x + width / 2} ${bottomRight.y + LABEL_OFFSET / scale}) scale(${1 / scale})`}
-                textAnchor="middle"
-            >
-                {`${Math.round(width)} x ${Math.round(height)}`}
-            </text>
+            <BoxLabel box={overlay.extent} />
         </g>
     );
 };

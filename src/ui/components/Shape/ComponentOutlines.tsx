@@ -1,6 +1,6 @@
 import React, { FC } from 'react';
 import { useCanvasComponentFrame } from 'src/app/frameHooks';
-import { useGesture } from 'src/app/hooks';
+import { useCameraScale, useGesture } from 'src/app/hooks';
 import {
     useComponent,
     useComponentLocked,
@@ -11,6 +11,9 @@ import { boxCenter } from 'src/app/utils';
 import { Handles } from '../Selectable/Resizable';
 import styles from './componentSelection.css';
 
+/** How far above a component's box its name sits, in screen pixels. */
+const NAME_OFFSET = 6;
+
 const ComponentSelection: FC<{ componentId: string; selected: boolean }> = ({
     componentId,
     selected
@@ -19,6 +22,7 @@ const ComponentSelection: FC<{ componentId: string; selected: boolean }> = ({
     const { frame, split } = useCanvasComponentFrame(componentId);
     const locked = useComponentLocked(componentId);
     const gesture = useGesture();
+    const scale = useCameraScale();
 
     if (!frame) {
         return null;
@@ -45,7 +49,10 @@ const ComponentSelection: FC<{ componentId: string; selected: boolean }> = ({
                 height={box.height}
             />
             {!selected && (
-                <text className={styles.label} x={box.topLeft.x} y={box.topLeft.y - 6}>
+                <text
+                    className={styles.label}
+                    transform={`translate(${box.topLeft.x} ${box.topLeft.y - NAME_OFFSET / scale}) scale(${1 / scale})`}
+                >
                     {component.name}
                 </text>
             )}
