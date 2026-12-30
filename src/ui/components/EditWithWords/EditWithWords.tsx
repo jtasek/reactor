@@ -1,18 +1,33 @@
 import { SquarePen } from 'lucide-react';
 import React, { FC, useEffect, useRef } from 'react';
+import { dataDocumentContext } from 'src/ai/context';
 import { AI_DISCLOSURE } from 'src/ai/disclosure';
-import { useActions } from 'src/app/hooks';
+import { useActions, useAppState } from 'src/app/hooks';
 import { Composer } from './Composer';
 import { Reply } from './Reply';
-import { useChat } from './useChat';
+import { useChat, type ChatPage } from './useChat';
 import styles from './styles.css';
 
 const SCROLL_BOTTOM_REACH_PX = 32;
-const SUGGESTIONS = [
+const CANVAS_SUGGESTIONS = [
     'Add a heading “Welcome back”',
     'Make the selection blue',
     'Add 3 circles in a row'
 ];
+const DATA_SUGGESTIONS = [
+    'Add entity "Customers" with Name, Email, Active',
+    'Add entity "Products" with Title, Price (number), In stock (boolean) and 3 sample records',
+    'List entities'
+];
+const DATA_PAGE: ChatPage = {
+    pageScope: 'data',
+    scope: {
+        label: 'Data',
+        title: 'Shares this document’s entities, fields, rules and sample records.',
+        whole: true
+    },
+    context: dataDocumentContext
+};
 
 /** Keyboard events stay in the chat; Escape closes it. */
 export function useChatKeys(root: React.RefObject<HTMLElement | null>, close: () => void) {
@@ -34,8 +49,10 @@ export function useChatKeys(root: React.RefObject<HTMLElement | null>, close: ()
 /** A local chat whose proposed edits reach the document only after Accept. */
 export const EditWithWords: FC<{ documentId: string }> = ({ documentId }) => {
     const { closeAiEdit } = useActions();
-    const chatState = useChat(documentId);
+    const isData = useAppState((state) => state.currentPage === 'data');
+    const chatState = useChat(documentId, isData ? DATA_PAGE : undefined);
     const { chat, turns, pending, local, accept } = chatState;
+    const suggestions = isData ? DATA_SUGGESTIONS : CANVAS_SUGGESTIONS;
     const promptField = useRef<HTMLTextAreaElement>(null);
     const chatRoot = useRef<HTMLDivElement>(null);
     const conversation = useRef<HTMLDivElement>(null);
@@ -112,13 +129,14 @@ export const EditWithWords: FC<{ documentId: string }> = ({ documentId }) => {
             >
                 {turns.length === 0 ? (
                     <div className={styles.empty}>
-                        <h3>What should change?</h3>
+                        <h3>{isData ? 'What data should change?' : 'What should change?'}</h3>
                         <p>
-                            You get a proposal first. Nothing changes until you accept it, and your
-                            canvas stays editable.
+                            {isData
+                                ? 'You get a proposal first. Nothing changes until you accept it, and your data stays editable.'
+                                : 'You get a proposal first. Nothing changes until you accept it, and your canvas stays editable.'}
                         </p>
                         <div className={styles.suggestions}>
-                            {SUGGESTIONS.map((suggestion) => (
+                            {suggestions.map((suggestion) => (
                                 <button
                                     key={suggestion}
                                     type="button"
@@ -168,6 +186,7 @@ export const EditWithWords: FC<{ documentId: string }> = ({ documentId }) => {
             <Composer
                 chat={chatState}
                 field={promptField}
+                placeholder={isData ? 'Describe entities, fields or sample records…' : undefined}
                 onSent={() => {
                     followsBottom.current = true;
                 }}

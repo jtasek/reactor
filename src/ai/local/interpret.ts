@@ -1,4 +1,6 @@
 import * as appCommands from 'src/commands';
+import type { AiScope } from 'src/shared/aiScope';
+import { dataHelp, readData, type DataContext } from './data';
 import { mentions, suggestions, type Match, type Term } from './fuzzy';
 import { linkExample, readLink, readList, type FlowContext } from './links';
 import {
@@ -19,11 +21,13 @@ export type Operation = Record<string, unknown> & { op: string };
 
 /** What the chat shares with a request, as far as the local model reads it. */
 export interface Context {
+    scope?: AiScope;
     selection?: string[];
     shapes?: Record<string, ShapeFields>;
     groups?: Record<string, { name: string; shapes: string[] }>;
     /** What the accessibility check found, with the batch that fixes what it can. */
     accessibility?: { fixes?: Operation[] };
+    data?: DataContext;
     flow?: FlowContext;
 }
 
@@ -276,6 +280,19 @@ export function changeExamples(selected: ShapeFields[]): Array<{ example: string
  * about those shapes.
  */
 export function help(context: Context = {}): string {
+    if (context.scope === 'data') {
+        return dataHelp(context.data);
+    }
+    if (context.scope === 'flow' || context.scope === 'prototype') {
+        const link = linkExample(context.flow) ?? 'Open Details when I click Continue';
+        const intro =
+            context.scope === 'prototype'
+                ? 'I work offline on what taps do on this prototype.'
+                : 'I work offline on this prototype’s pages and links.';
+
+        return [intro, '**Link or inspect**', `- \`${link}\``, '- `list actions`'].join('\n');
+    }
+
     const selected = selectedShapes(context);
     const one = selected.length === 1;
     const subject =
@@ -1087,7 +1104,18 @@ export function interpret(prompt: string, context: Context): Reading {
         return says(help(context));
     }
     if (intents.find(({ id }) => id === 'help')?.at === 0) {
+        if (context.scope === 'data' || context.scope === 'flow' || context.scope === 'prototype') {
+            return says(help(context));
+        }
+
         return says(request.find(EVERYTHING).length > 0 ? capabilities() : help(context));
+    }
+    if (context.scope === 'data') {
+        const dataResult = readData(prompt, context.data);
+
+        return (
+            dataResult ?? says(`I didn’t recognize that data request.\n${dataHelp(context.data)}`)
+        );
     }
     const listed = readList(prompt, context.flow);
     if (listed) {
@@ -1096,6 +1124,9 @@ export function interpret(prompt: string, context: Context): Reading {
     const linked = readLink(prompt, context.flow);
     if (linked) {
         return linked;
+    }
+    if (context.scope === 'flow' || context.scope === 'prototype') {
+        return says(`I didn’t recognize that interaction.\n${help(context)}`);
     }
     intents.forEach((intent) => request.use(intent));
     readColors(request);

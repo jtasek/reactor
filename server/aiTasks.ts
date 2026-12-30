@@ -1,3 +1,5 @@
+import type { AiScope } from '../src/shared/aiScope.ts';
+
 /** What each task asks of a model, the same for every provider. */
 const TASKS = {
     edit: { maxTokens: 16_000 }
@@ -15,6 +17,7 @@ export interface AiRequest {
     task: AiTask;
     prompt: string;
     context: object;
+    scope?: AiScope;
     image?: { mediaType: string; data: string };
 }
 
@@ -177,10 +180,42 @@ variables with existing names or add another frame/view for the same composed sc
 const REPAIR = `None of these operations were applied. Call the tools again with every operation of
 the corrected change, from the first.`;
 
+const DATA_INSTRUCTIONS = `You edit a Reactor document's data model by calling tools: each call is one operation.
+- Context contains the document's existing entities, fields, rules and sample records under their stable IDs.
+- Only add entities, fields and sample records relevant to the request; never invent unrelated tables.
+- Call addEntity for a new entity and its fields, then addRecords with the entity's key (or an existing entity ID) for sample rows.
+- Every record value must match its field's type (text, number, boolean, date YYYY-MM-DD, choice option, or reference record key).
+- Use the field keys you defined in addEntity when supplying values in addRecords.
+- Return the whole proposal in one answer. Say why in one sentence and call no tools if the request cannot be done.`;
+
+const FLOW_INSTRUCTIONS = `You edit a Reactor prototype's navigation and interactions by calling tools: each call is one operation.
+- Context contains the screens, their controls with current interactions, prototype states and component variants under their stable IDs.
+- Use updateShape to set or change a control's interactions, and updateFrame to change which screen is the start page.
+- Only change controls and screens that exist in the context; never invent IDs or edit unrelated pages.
+- Return the whole proposal in one answer. Say why in one sentence and call no tools if the request cannot be done.`;
+
+const PROTOTYPE_INSTRUCTIONS = `You edit interactions on a Reactor prototype by calling tools: each call is one operation.
+- Context contains the screens, their controls and prototype states; currentScreenId is the page the person is viewing.
+- Prefer matching a named control on currentScreenId first before looking at other screens.
+- Use updateShape to change what tapping a control does, and updateFrame to change the start screen or mode overrides.
+- Return the whole proposal in one answer. Say why in one sentence and call no tools if the request cannot be done.`;
+
+const SCOPED_INSTRUCTIONS: Partial<Record<AiScope, string>> = {
+    data: DATA_INSTRUCTIONS,
+    flow: FLOW_INSTRUCTIONS,
+    prototype: PROTOTYPE_INSTRUCTIONS
+};
+
+const SCOPED_TOOLS: Partial<Record<AiScope, ReadonlySet<string>>> = {
+    data: new Set(['addEntity', 'addRecords']),
+    flow: new Set(['updateShape', 'updateFrame']),
+    prototype: new Set(['updateShape', 'updateFrame'])
+};
+
 /** Image requests need room for both vision tokens and the complete composed screen. */
-export const instructionsFor = (request: AiRequest) =>
-    request.image
-        ? `You edit a Reactor document with tools. Context contains records under their stable IDs.
+export const instructionsFor = (request: AiRequest) => {
+    if (request.image) {
+        return `You edit a Reactor document with tools. Context contains records under their stable IDs.
 Do only what was requested. Never change the supplied library unless explicitly asked.
 The context ALREADY contains the listed variables and components. Reuse their IDs; do not
 add them again. Never call addVariable with an existing name. For a new single-column screen
@@ -201,8 +236,11 @@ Never reference a deleted record or edit a locked record. Put new artwork in its
 not a view; raw shape coordinates are absolute. Use other tools for multi-column/decorative layouts.
 Keep variable bindings when changing a bound property. Preserve independent modes and explicit
 layout choices. For screenshot recreation, empty screen/view frames are not a complete answer: include the artwork.
-Return the whole proposal in one answer. Say why if tools cannot do the task.`
-        : INSTRUCTIONS;
+Return the whole proposal in one answer. Say why if tools cannot do the task.`;
+    }
+
+    return (request.scope && SCOPED_INSTRUCTIONS[request.scope]) ?? INSTRUCTIONS;
+};
 
 /** The person's message: the document, then their words. */
 export const documentText = ({ context }: AiRequest) =>
@@ -979,8 +1017,13 @@ function componentChoices(context: object, role: string) {
  * composeScreen offers one branch per control role the library can supply, and asks for a
  * component ID only when that role has several candidates.
  */
-export const toolsFor = (request: AiRequest) =>
-    TOOLS.filter((tool) => !request.image || tool.name !== 'addScreen').map((tool) => {
+export const toolsFor = (request: AiRequest) => {
+    const allowed = request.scope ? SCOPED_TOOLS[request.scope] : undefined;
+
+    return TOOLS.filter(
+        (tool) =>
+            (!allowed || allowed.has(tool.name)) && (!request.image || tool.name !== 'addScreen')
+    ).map((tool) => {
         if (tool.name !== 'composeScreen') {
             return tool;
         }
@@ -1035,6 +1078,7 @@ export const toolsFor = (request: AiRequest) =>
             }
         };
     });
+};
 
 /** A tool call as the gateway streams it: an operation named after its tool. */
 export const callOperation = ({ name, input }: ToolCall) => ({ ...input, op: name });

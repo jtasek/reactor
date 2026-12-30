@@ -256,46 +256,12 @@ export function documentContext(document: Document) {
         selectedFrame !== undefined ||
         dimensionIds.has(id) ||
         [...variables.values()].some((variable) => variable.dimensionId === id);
-    const data = Object.fromEntries(
-        Object.values(document.dataEntities).map((entity) => {
-            reserve();
-            const names = [...recordLabels(document, entity.id)];
-            const rules = runnableRules(document, entity.id).map(({ when, check, message }) => ({
-                ...(when ? { when } : {}),
-                check,
-                message
-            }));
-
-            return [
-                entity.id,
-                {
-                    name: entity.name,
-                    ...(entity.labelFieldId ? { labelFieldId: entity.labelFieldId } : {}),
-                    fields: Object.fromEntries(
-                        dataFields(document, entity.id).map(
-                            ({ id, name, type, required, options, targetEntityId }) => [
-                                id,
-                                {
-                                    name,
-                                    type,
-                                    required,
-                                    ...(type === 'choice' ? { options } : {}),
-                                    ...(type === 'reference' ? { targetEntityId } : {})
-                                }
-                            ]
-                        )
-                    ),
-                    ...(rules.length ? { rules } : {}),
-                    recordCount: names.length,
-                    records: Object.fromEntries(names.slice(0, MAX_RECORD_NAMES))
-                }
-            ];
-        })
-    );
+    const data = buildDataContext(document, reserve);
     // Selection edits share only their scoped artwork and dependencies.
     // The whole-document chat also offers navigation authoring.
     const flow = whole ? flowContext(document, reserve) : { screens: {}, states: {} };
     const context = {
+        scope: 'canvas' as const,
         selection,
         ...(selectedFrame ? { selectedFrameId: selectedFrame.id } : {}),
         frames: Object.fromEntries(frames),
@@ -335,12 +301,75 @@ export function documentContext(document: Document) {
     return context;
 }
 
+function buildDataContext(document: Document, reserve: () => void) {
+    return Object.fromEntries(
+        Object.values(document.dataEntities).map((entity) => {
+            reserve();
+            const names = [...recordLabels(document, entity.id)];
+            const rules = runnableRules(document, entity.id).map(({ when, check, message }) => ({
+                ...(when ? { when } : {}),
+                check,
+                message
+            }));
+
+            return [
+                entity.id,
+                {
+                    name: entity.name,
+                    ...(entity.labelFieldId ? { labelFieldId: entity.labelFieldId } : {}),
+                    fields: Object.fromEntries(
+                        dataFields(document, entity.id).map(
+                            ({ id, name, type, required, options, targetEntityId }) => [
+                                id,
+                                {
+                                    name,
+                                    type,
+                                    required,
+                                    ...(type === 'choice' ? { options } : {}),
+                                    ...(type === 'reference' ? { targetEntityId } : {})
+                                }
+                            ]
+                        )
+                    ),
+                    ...(rules.length ? { rules } : {}),
+                    recordCount: names.length,
+                    records: Object.fromEntries(names.slice(0, MAX_RECORD_NAMES))
+                }
+            ];
+        })
+    );
+}
+
+/** What the chat on Data shares: entities, fields, rules and sample records, without canvas artwork. */
+export function dataDocumentContext(document: Document) {
+    let records = 0;
+    const reserve = () => {
+        if (++records > MAX_CONTEXT_RECORDS) {
+            throw new ContextTooLarge();
+        }
+    };
+    const context = {
+        scope: 'data' as const,
+        data: buildDataContext(document, reserve)
+    };
+
+    if (new TextEncoder().encode(JSON.stringify(context)).byteLength > MAX_CONTEXT_BYTES) {
+        throw new ContextTooLarge();
+    }
+
+    return context;
+}
+
 /**
  * What the chat on Flow and Prototype shares: the pages, their controls and states, and the
  * variants a control may show, without the artwork the canvas chat sends. On Prototype it
  * names the page the player shows.
  */
-export function flowDocumentContext(document: Document, currentScreenId?: string) {
+export function flowDocumentContext(
+    document: Document,
+    currentScreenId?: string,
+    scope: 'flow' | 'prototype' = currentScreenId ? 'prototype' : 'flow'
+) {
     let records = 0;
     const reserve = () => {
         if (++records > MAX_CONTEXT_RECORDS) {
@@ -369,7 +398,7 @@ export function flowDocumentContext(document: Document, currentScreenId?: string
               ]
             : []
     );
-    const context = { selection: [], flow, components: Object.fromEntries(variants) };
+    const context = { scope, selection: [], flow, components: Object.fromEntries(variants) };
 
     if (new TextEncoder().encode(JSON.stringify(context)).byteLength > MAX_CONTEXT_BYTES) {
         throw new ContextTooLarge();

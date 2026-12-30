@@ -99,12 +99,13 @@ export const PrototypeBar: FC<{
     const proposal = useMemo(() => prototypeProposal(onPreview, onApplied), [onPreview, onApplied]);
     const page = useMemo<BarPage>(
         () => ({
+            pageScope: 'prototype',
             scope: {
                 label: screen?.name ?? 'Prototype',
                 title: 'Shares the pages, their controls and what each does, and the prototype’s states. A control you name is looked for on this page first.',
                 whole: false
             },
-            context: (document) => flowDocumentContext(document, screen?.id),
+            context: (document) => flowDocumentContext(document, screen?.id, 'prototype'),
             placeholder: 'Describe a tap, like “Open Details when I click Continue”',
             proposal,
             onClose

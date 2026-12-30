@@ -1,4 +1,6 @@
+import { dataCompletions } from './data';
 import { changeExamples, type Context } from './interpret';
+import { linkExample } from './links';
 import type { ShapeFields } from './shapes';
 
 /** Sentences the prompt can finish, the likelier first, and how much must be typed first. */
@@ -66,6 +68,24 @@ export function complete(draft: string, context: Context): string {
 
     if (typed.length < COMPLETION.least || draft.includes('\n')) {
         return '';
+    }
+    if (context.scope === 'data') {
+        const sentence = dataCompletions(context.data).find(
+            (candidate) =>
+                candidate.length > typed.length && candidate.toLowerCase().startsWith(typed)
+        );
+
+        return sentence ? sentence.slice(typed.length) : '';
+    }
+    if (context.scope === 'flow' || context.scope === 'prototype') {
+        const link = linkExample(context.flow);
+        const flowSentences = [...(link ? [link] : []), 'list actions', 'help'];
+        const sentence = flowSentences.find(
+            (candidate) =>
+                candidate.length > typed.length && candidate.toLowerCase().startsWith(typed)
+        );
+
+        return sentence ? sentence.slice(typed.length) : '';
     }
     const sentences = [
         ...(selected.length > 0

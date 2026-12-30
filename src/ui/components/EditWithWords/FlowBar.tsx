@@ -88,8 +88,9 @@ export const FlowBar: FC<{
 }> = ({ documentId, onPreview }) => {
     const page = useMemo<BarPage>(
         () => ({
+            pageScope: 'flow',
             scope: SCOPE,
-            context: flowDocumentContext,
+            context: (document) => flowDocumentContext(document, undefined, 'flow'),
             placeholder: 'Describe a link, like “Open Details when I click Continue”',
             proposal: flowProposal(onPreview)
         }),
