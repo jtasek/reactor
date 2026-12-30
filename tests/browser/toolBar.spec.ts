@@ -5,8 +5,12 @@ test('similar tools share a button that keeps the one last used', async ({ page 
     await openEditor(page);
     const tools = page.getByRole('list', { name: 'Tools' });
     const pressed = tools.getByRole('button', { pressed: true });
+    const more = tools.getByRole('button', { name: 'Choose Select, Move' });
+    const pressedBox = (await pressed.boundingBox())!;
+    const moreBox = (await more.boundingBox())!;
+    expect(moreBox.x).toBeGreaterThanOrEqual(pressedBox.x + pressedBox.width);
 
-    await tools.getByRole('button', { name: 'Choose Select, Move' }).click();
+    await more.click();
     const menu = page.getByRole('menu', { name: 'Choose Select, Move' });
 
     await expect(menu.getByRole('menuitemradio', { name: /Select/ })).toBeFocused();
