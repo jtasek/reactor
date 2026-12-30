@@ -1,6 +1,16 @@
 .searchBox {
+  position: relative;
   user-select: none;
   width: 100%;
+}
+
+.icon {
+  color: var(--text-secondary-color);
+  left: 8px;
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .searchBox input {
@@ -11,7 +21,7 @@
   color: var(--text-color-hover);
   font: inherit;
   height: 26px;
-  padding: 0 10px;
+  padding: 0 10px 0 28px;
   transition: background-color 150ms;
   width: 100%;
 }
