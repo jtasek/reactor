@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import express, { type Request, type Response } from 'express';
 import { sql } from 'kysely';
+import { isAiScope } from '../src/shared/aiScope.ts';
 import {
     isAiTask,
     type AiProvider,
@@ -99,10 +100,14 @@ function readImage(value: unknown): AiRequest['image'] {
 }
 
 function readRequest(body: unknown): AiRequest {
-    const { task, prompt, context = {}, image } = Object(body) as Record<string, unknown>;
+    const { task, prompt, context = {}, scope, image } = Object(body) as Record<string, unknown>;
 
     if (!isAiTask(task)) {
         throw new Refusal(400, 'INVALID_TASK');
+    }
+
+    if (scope !== undefined && !isAiScope(scope)) {
+        throw new Refusal(400, 'INVALID_SCOPE');
     }
 
     if (
@@ -122,7 +127,13 @@ function readRequest(body: unknown): AiRequest {
         throw new Refusal(400, 'INVALID_CONTEXT');
     }
 
-    return { task, prompt: prompt.trim(), context, image: readImage(image) };
+    return {
+        task,
+        prompt: prompt.trim(),
+        context,
+        ...(scope ? { scope } : {}),
+        image: readImage(image)
+    };
 }
 
 function readProblem(body: unknown): Problem {

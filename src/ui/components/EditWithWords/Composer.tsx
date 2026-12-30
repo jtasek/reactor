@@ -3,6 +3,7 @@ import React, { FC, KeyboardEvent, ReactNode, RefObject, useEffect, useId, useSt
 import type { complete } from 'src/ai/local/complete';
 import type { Context } from 'src/ai/local/interpret';
 import { useCurrentDocument, useSelectedShapesIds } from 'src/app/hooks';
+import type { AiScope } from 'src/shared/aiScope';
 import type { useChat } from './useChat';
 import styles from './styles.css';
 
@@ -13,7 +14,7 @@ const MAX_PROMPT_LENGTH = 20_000;
  * What finishes the sentence being typed for the local test model, which is loaded
  * with it; nothing for the server's AI, which takes any words.
  */
-function useCompletion(local: boolean, draft: string) {
+function useCompletion(local: boolean, draft: string, scope: AiScope) {
     const document = useCurrentDocument();
     const selection = useSelectedShapesIds();
     const [finish, setFinish] = useState<typeof complete>();
@@ -24,9 +25,28 @@ function useCompletion(local: boolean, draft: string) {
         }
     }, [local]);
 
-    return local && finish
-        ? finish(draft, { selection, shapes: document.shapes as unknown as Context['shapes'] })
-        : '';
+    if (!local || !finish) {
+        return '';
+    }
+    if (scope === 'data') {
+        const data = Object.fromEntries(
+            Object.values(document.dataEntities).map((entity) => [
+                entity.id,
+                { name: entity.name, fields: {}, recordCount: 0, records: {} }
+            ])
+        );
+
+        return finish(draft, { scope, data });
+    }
+    if (scope === 'flow' || scope === 'prototype') {
+        return finish(draft, { scope });
+    }
+
+    return finish(draft, {
+        scope,
+        selection,
+        shapes: document.shapes as unknown as Context['shapes']
+    });
 }
 
 /** The prompt: what it shares, the field, and one round button that sends or stops. */
@@ -47,7 +67,7 @@ export const Composer: FC<{
             onSent?.();
         }
     };
-    const rest = useCompletion(state.local && !pending, draft);
+    const rest = useCompletion(state.local && !pending, draft, state.pageScope);
     const hint = useId();
     const submitOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
         if (event.key === 'Tab' && rest && !event.shiftKey) {

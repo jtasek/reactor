@@ -1,4 +1,5 @@
 import type { BatchResult, OperationsCheck } from 'src/app/operations';
+import type { AiScope } from 'src/shared/aiScope';
 import type { ProposedOperation } from './operations';
 import { propose, type ProposalResult, type Send } from './client';
 
@@ -78,11 +79,13 @@ export class Chat {
 
     async send({
         context,
+        scope,
         check,
         reservedKeys,
         send
     }: {
         context: object;
+        scope?: AiScope;
         reservedKeys?: readonly string[];
         check: (operations: ProposedOperation[]) => OperationsCheck;
         send?: Send;
@@ -113,7 +116,7 @@ export class Chat {
         const result = await propose({
             send,
             documentId: this.documentId,
-            request: { task: 'edit', prompt, context },
+            request: { task: 'edit', prompt, context, ...(scope ? { scope } : {}) },
             check,
             reservedKeys,
             signal: controller.signal,

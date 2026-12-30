@@ -1,4 +1,5 @@
 import type { OperationsCheck } from 'src/app/operations';
+import type { AiScope } from 'src/shared/aiScope';
 import { readOperations, type ProposedOperation } from './operations';
 
 /** What a person asks of the model: the task, their words, the document and an attached image. */
@@ -6,6 +7,7 @@ export interface AiRequest {
     task: 'edit';
     prompt: string;
     context: object;
+    scope?: AiScope;
     /** The image's bytes in base64. */
     image?: { data: string };
 }

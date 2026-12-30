@@ -4,6 +4,7 @@ import type { Send } from 'src/ai/client';
 import { ContextTooLarge, documentContext } from 'src/ai/context';
 import type { ProposedOperation } from 'src/ai/operations';
 import type { Document } from 'src/app/types';
+import type { AiScope } from 'src/shared/aiScope';
 import { useActions, useAppState, useCurrentDocument, useSelectedShapesIds } from 'src/app/hooks';
 import { useSelectedFrameId } from 'src/app/frameHooks';
 import { authoringKeys } from 'src/app/screenAuthoring';
@@ -59,6 +60,7 @@ function useScope(): ChatScope {
 
 /** What a page other than the canvas shares, and how its chip names it. */
 export interface ChatPage {
+    pageScope: AiScope;
     scope: ChatScope;
     context: (document: Document) => object;
 }
@@ -71,6 +73,7 @@ export function useChat(documentId: string, page?: ChatPage) {
     const chat = chatFor(documentId);
     const { draft, turns, problem } = useSyncExternalStore(chat.subscribe, chat.getSnapshot);
     const canvasScope = useScope();
+    const pageScope: AiScope = page?.pageScope ?? 'canvas';
     const scope = page?.scope ?? canvasScope;
     const current = turns.at(-1);
     const pending = current?.status === 'proposing' || current?.status === 'proposed';
@@ -93,6 +96,7 @@ export function useChat(documentId: string, page?: ChatPage) {
         }
         void chat.send({
             context,
+            scope: pageScope,
             reservedKeys: authoringKeys(document),
             send: local ? sendToLocalModel : undefined,
             check: (operations) => checkOperations({ documentId, operations })
@@ -114,5 +118,5 @@ export function useChat(documentId: string, page?: ChatPage) {
         [chat, applyOperations, documentId]
     );
 
-    return { chat, draft, turns, problem, current, pending, local, scope, ask, accept };
+    return { chat, draft, turns, problem, current, pending, local, pageScope, scope, ask, accept };
 }

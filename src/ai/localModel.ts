@@ -1,4 +1,5 @@
 // Loaded only when the chat uses it, so it adds nothing to the editor's bundle.
+import type { AiScope } from 'src/shared/aiScope';
 import type { Send } from './client';
 import { HELP, help, interpret, localId, type Context, type Operation } from './local/interpret';
 
@@ -193,9 +194,13 @@ export const localSend: Send = async (path, body, signal) => {
               }
             : { status: 404, code: 'NOT_FOUND', events: [] };
     } else {
-        const { prompt, context } = body as { prompt: string; context: Context };
+        const { prompt, context, scope } = body as {
+            prompt: string;
+            context: Context;
+            scope?: AiScope;
+        };
 
-        reply = answer(prompt.trim(), context);
+        reply = answer(prompt.trim(), scope ? { scope, ...context } : context);
     }
 
     if (reply.status === 0) {

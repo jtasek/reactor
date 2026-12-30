@@ -242,3 +242,19 @@ test('a person accepts only the changes they keep ticked', async ({ page }) => {
     await expect(chat).toContainText('Applied 1 change.');
     await expect(shapes(page)).toHaveCount(1);
 });
+
+test('Data page scopes local AI to entities, fields and sample records', async ({ page }) => {
+    await page.goto('/data?ai=local');
+    const data = page.getByRole('region', { name: 'Data', exact: true });
+    await data.getByRole('button', { name: 'Generate with AI' }).click();
+    const chat = page.getByRole('group', { name: 'Chat controls' });
+
+    await expect(chat).toContainText('What data should change?');
+    await ask(
+        page,
+        'add entity "Products" with Title, Price (number), In stock (boolean) and 2 sample records'
+    );
+    await chat.getByRole('button', { name: 'Accept', exact: true }).click();
+    await expect(data.getByLabel('Title, record 1', { exact: true })).toHaveValue('Title 1');
+    await expect(data.getByLabel('Price, record 2', { exact: true })).toHaveValue('20');
+});
