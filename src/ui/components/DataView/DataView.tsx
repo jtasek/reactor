@@ -1187,6 +1187,7 @@ function DataEditorContent({
             className={narrow ? styles.listAction : styles.autoLayout}
             aria-label="Edit with words"
             title="Edit with words"
+            data-ai-toggle=""
             aria-pressed={aiOpen}
             disabled={!aiOpen && data.disabled}
             onClick={toggleAi}
@@ -1546,6 +1547,7 @@ function DataEditorContent({
                     <button
                         type="button"
                         className={styles.tinted}
+                        data-ai-toggle=""
                         disabled={!aiOpen && data.disabled}
                         onClick={toggleAi}
                     >

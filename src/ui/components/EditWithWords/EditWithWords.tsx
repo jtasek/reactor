@@ -46,8 +46,9 @@ export const EditWithWords: FC<{ documentId: string }> = ({ documentId }) => {
         () =>
             chat.retain(() => {
                 if (window.document.activeElement === window.document.body) {
-                    window.document
-                        .querySelector<HTMLButtonElement>('button[aria-label="Edit with words"]')
+                    // Phones hide the application bar, so its button cannot take the focus there.
+                    [...window.document.querySelectorAll<HTMLElement>('[data-ai-toggle]')]
+                        .find((toggle) => toggle.getClientRects().length > 0)
                         ?.focus();
                 }
             }),
