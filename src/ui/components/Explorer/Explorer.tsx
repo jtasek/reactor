@@ -18,9 +18,14 @@ import React, {
 } from 'react';
 import {
     AppWindow,
+    Eye,
+    EyeOff,
     Frame as FrameIcon,
+    Layers,
     ListFilter,
     Monitor,
+    Plus,
+    SlidersHorizontal,
     Smartphone,
     Tablet,
     X
@@ -1105,12 +1110,14 @@ export const Explorer = memo(function Explorer() {
         {
             id: 'status:all',
             label: 'Everything',
+            icon: { component: Eye, size: 16 },
             checked: status === 'all',
             onRun: () => setStatus('all')
         },
         {
             id: 'status:flagged',
             label: 'Hidden and locked only',
+            icon: { component: EyeOff, size: 16 },
             checked: status === 'hiddenOrLocked',
             onRun: () => setStatus('hiddenOrLocked')
         },
@@ -1121,6 +1128,7 @@ export const Explorer = memo(function Explorer() {
                   ...layers.map((layer) => ({
                       id: `layer:${layer.id}`,
                       label: layer.name,
+                      icon: { component: Layers, size: 16 },
                       checked: shownLayerId === layer.id,
                       // Shown alone, the layer also takes what is drawn; choosing it again shows all.
                       onRun: () => showOnlyLayer(layer.id)
@@ -1131,10 +1139,16 @@ export const Explorer = memo(function Explorer() {
         {
             id: 'new-layer',
             label: 'New layer',
+            icon: { component: Plus, size: 16 },
             disabled: !canAddLayer,
             onRun: () => runCommand(NewLayerCommand)
         },
-        { id: 'manage-layers', label: 'Manage layers…', onRun: () => setManagingLayers(true) }
+        {
+            id: 'manage-layers',
+            label: 'Manage layers…',
+            icon: { component: SlidersHorizontal, size: 16 },
+            onRun: () => setManagingLayers(true)
+        }
     ];
     const empty = screenRows.length === 0 && !hasCanvasRows && sources.length === 0;
 

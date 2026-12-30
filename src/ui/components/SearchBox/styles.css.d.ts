@@ -1,5 +1,6 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
+    icon: string;
     searchBox: string;
   }
 }

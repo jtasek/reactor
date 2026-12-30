@@ -251,3 +251,53 @@ test('the tree separates scene layers from component sources and focuses source 
     await page.getByRole('button', { name: 'Back to canvas' }).click();
     await expect(page.locator('svg#surface #shapes > g')).toHaveCount(7);
 });
+
+test('adjacent selected Explorer siblings merge their inner corners and Search shows an icon', async ({
+    page
+}) => {
+    const explorer = page.getByRole('region', { name: 'Explorer' });
+    const search = explorer.getByRole('searchbox', { name: 'Search', exact: true });
+    await expect(search.locator('xpath=preceding-sibling::*[local-name()="svg"]')).toHaveCount(1);
+
+    await explorer.getByRole('button', { name: 'Filter', exact: true }).click();
+    const filterMenu = page.getByRole('menu', { name: 'Filter', exact: true });
+    await expect(filterMenu.locator('button svg')).toHaveCount(
+        await filterMenu.locator('button').count()
+    );
+    await page.keyboard.press('Escape');
+
+    const first = explorer.getByRole('treeitem', { name: 'Rectangle 2', exact: true });
+    const second = explorer.getByRole('treeitem', { name: 'Rectangle 1', exact: true });
+
+    await first.getByRole('button', { name: 'Rectangle 2', exact: true }).click();
+    await second
+        .getByRole('button', { name: 'Rectangle 1', exact: true })
+        .click({ modifiers: ['Shift'] });
+
+    const radiiOf = (item: typeof first) =>
+        item
+            .locator('> div')
+            .first()
+            .evaluate((element) => {
+                const style = getComputedStyle(element);
+
+                return [
+                    style.borderTopLeftRadius,
+                    style.borderTopRightRadius,
+                    style.borderBottomLeftRadius,
+                    style.borderBottomRightRadius
+                ];
+            });
+    const firstRadii = await radiiOf(first);
+    const secondRadii = await radiiOf(second);
+
+    expect(firstRadii[0]).not.toBe('0px');
+    expect(firstRadii[1]).not.toBe('0px');
+    expect(firstRadii[2]).toBe('0px');
+    expect(firstRadii[3]).toBe('0px');
+
+    expect(secondRadii[0]).toBe('0px');
+    expect(secondRadii[1]).toBe('0px');
+    expect(secondRadii[2]).not.toBe('0px');
+    expect(secondRadii[3]).not.toBe('0px');
+});

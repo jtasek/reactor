@@ -341,6 +341,17 @@
     color: var(--control-selected-color);
 }
 
+/* Adjacent selected siblings merge into one rounded block. */
+.selected:not(:has(> ul)) + .selected > .row {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.selected:not(:has(> ul)):has(+ .selected) > .row {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
 .selected > .row .name svg,
 .selected > .row .toggle,
 .selected > .row .status,
