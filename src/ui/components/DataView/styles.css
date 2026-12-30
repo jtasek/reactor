@@ -196,6 +196,7 @@
 }
 
 .listCount {
+    margin-right: auto;
     font-variant-numeric: tabular-nums;
     font-weight: var(--font-weight-regular);
 }
@@ -203,11 +204,14 @@
 .dataView .listAction {
     width: 24px;
     min-height: 24px;
-    margin-left: auto;
     padding: 0;
     border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-secondary-color);
+}
+
+.dataView .listAction[aria-pressed='true'] {
+    color: var(--dv-tint);
 }
 
 .treeList {
@@ -682,6 +686,12 @@
 .dataView .valueEditor[data-problem] input {
     outline: var(--focus-ring-width) solid var(--error-color);
     outline-offset: 0;
+}
+
+.dataView .records th[data-problem]:focus-visible {
+    outline: var(--focus-ring-width) solid var(--error-color);
+    outline-offset: -2px;
+    border-radius: var(--radius-xs);
 }
 
 .tableEmpty {

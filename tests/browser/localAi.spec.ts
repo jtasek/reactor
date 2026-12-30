@@ -119,6 +119,12 @@ test('the selection offers the AI bar, which shares its chat with the panel', as
     await page.keyboard.press('Escape');
     await expect(bar).toHaveCount(0);
     await expect(askAi).toBeVisible();
+
+    // Data has no selection bar, so an open chat must appear in its panel.
+    await askAi.click();
+    await expect(bar).toBeVisible();
+    await page.getByRole('link', { name: 'Data', exact: true }).click();
+    await expect(page.getByRole('region', { name: 'AI chat' })).toContainText('Local test model');
 });
 
 test('help gives examples by kind, the full list on request, and Tab finishes a sentence', async ({

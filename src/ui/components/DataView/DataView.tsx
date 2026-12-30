@@ -12,7 +12,7 @@ import {
     Trash2,
     TriangleAlert
 } from 'lucide-react';
-import { useAiAvailable } from 'src/app/aiHooks';
+import { useAiAvailable, useAiEdit } from 'src/app/aiHooks';
 import { useActions, useAppState, usePanelLayout } from 'src/app/hooks';
 import { isReadOnly } from 'src/app/documentAccess';
 import {
@@ -563,8 +563,8 @@ function DataEditorContent({
     const panelLayout = usePanelLayout();
     const narrow = useMediaQuery(NARROW);
     const aiAvailable = useAiAvailable();
-    const aiOpen = useAppState((state) => state.aiEditDocumentId === state.currentDocumentId);
-    const toggleAi = () => (aiOpen ? actions.closeAiEdit() : actions.requestAiEdit('panel'));
+    const aiOpen = useAiEdit() !== undefined;
+    const toggleAi = () => (aiOpen ? actions.closeAiEdit() : actions.requestAiEdit());
     const entityId = data.entity?.id ?? '';
     // The entity chosen for a new reference field may have been deleted since.
     const addTarget = data.entities.some((entity) => entity.id === target)
@@ -628,7 +628,7 @@ function DataEditorContent({
         requestAnimationFrame(focusEntityName);
     };
     const choose = (id: string, open = false) => {
-        if (open) {
+        if (open && !narrow) {
             onShowPanel('dataInspector');
         }
         if (id !== entityId) {
@@ -722,7 +722,7 @@ function DataEditorContent({
     const issueCount = Object.values(data.fieldProblems).reduce((sum, count) => sum + count, 0);
     const jumpToFirstIssue = () => {
         const badCell = panel.current?.querySelector<HTMLElement>(
-            'td[data-problem] input, td[data-problem] select'
+            'th[data-problem], td[data-problem] input, td[data-problem] select'
         );
         badCell?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
         badCell?.focus();
@@ -827,6 +827,11 @@ function DataEditorContent({
                                     <tr key={record.id}>
                                         <th
                                             scope="row"
+                                            tabIndex={
+                                                data.cellProblems[record.id]?.record
+                                                    ? -1
+                                                    : undefined
+                                            }
                                             title={record.id}
                                             className={styles.rowNumber}
                                             data-problem={
@@ -1176,6 +1181,19 @@ function DataEditorContent({
         </>
     );
 
+    const aiButton = aiAvailable && entity && (
+        <button
+            type="button"
+            className={narrow ? styles.listAction : styles.autoLayout}
+            aria-label="Edit with words"
+            title="Edit with words"
+            aria-pressed={aiOpen}
+            disabled={!aiOpen && data.disabled}
+            onClick={toggleAi}
+        >
+            <Sparkles aria-hidden size={narrow ? 14 : 16} />
+        </button>
+    );
     const explorerContent = (
         <nav
             className={`${styles.dataView} ${styles.explorerBody}`}
@@ -1194,6 +1212,7 @@ function DataEditorContent({
             <div className={styles.listHeading}>
                 <span>Entities</span>
                 <span className={styles.listCount}>{data.entities.length}</span>
+                {narrow && aiButton}
                 <button
                     type="button"
                     className={styles.listAction}
@@ -1522,16 +1541,16 @@ function DataEditorContent({
                 beside Entities to create one, then define its fields, default values, rules and
                 sample records.
             </p>
-            {aiAvailable && (
+            {aiAvailable && (narrow || !aiOpen) && (
                 <div className={styles.emptyActions}>
                     <button
                         type="button"
                         className={styles.tinted}
-                        disabled={data.disabled}
+                        disabled={!aiOpen && data.disabled}
                         onClick={toggleAi}
                     >
                         <Sparkles aria-hidden size={14} />
-                        Generate with AI
+                        {aiOpen ? 'Close AI chat' : 'Generate with AI'}
                     </button>
                 </div>
             )}
@@ -1660,19 +1679,7 @@ function DataEditorContent({
                         } as CSSProperties
                     }
                 >
-                    {aiAvailable && (
-                        <button
-                            type="button"
-                            className={styles.autoLayout}
-                            aria-label="Edit with words"
-                            title="Edit with words"
-                            aria-pressed={aiOpen}
-                            disabled={data.disabled}
-                            onClick={toggleAi}
-                        >
-                            <Sparkles aria-hidden size={16} />
-                        </button>
-                    )}
+                    {aiButton}
                     <button
                         type="button"
                         className={styles.autoLayout}

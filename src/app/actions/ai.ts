@@ -1,4 +1,7 @@
 import { takesEditorInput } from 'src/events/input';
+import { aiOffered } from '../aiAccess';
+import { isReadOnly } from '../documentAccess';
+import { editorLoaded } from '../editorHelpers';
 import type { Context } from '../index';
 import type { Action } from '../types';
 
@@ -7,8 +10,18 @@ import type { Action } from '../types';
  * panel, or in the bar over the canvas. The conversation moves between the two.
  */
 export const requestAiEdit = ({ state }: Context, view: 'panel' | 'bar' = 'panel') => {
-    // The entries that call this check the workspace's AI switch too (`aiOffered`).
-    if (state.ai !== 'unavailable' && takesEditorInput(state) && !state.currentDocument.locked) {
+    const dataPanel =
+        state.currentPage === 'data' &&
+        view === 'panel' &&
+        editorLoaded() &&
+        !isReadOnly(state) &&
+        state.events.pointer.gesture.kind === 'idle' &&
+        !state.resetDocumentId;
+    if (
+        aiOffered(state) &&
+        !state.currentDocument.locked &&
+        (dataPanel || takesEditorInput(state))
+    ) {
         state.aiEditDocumentId = state.currentDocumentId;
         state.aiEditView = view;
     }

@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import type { AppEffects } from 'src/app';
 import { isReadOnly } from 'src/app/documentAccess';
 import { useAppState, useCurrentDocument, useDocumentHistory, useEffects } from 'src/app/hooks';
 import { ApplicationBar } from 'src/ui/components/ApplicationBar';
@@ -26,18 +27,14 @@ const DEFAULT_DATA_PANELS: DataPanelsState = {
     dataInspector: true
 };
 
-function loadDataPanels(): DataPanelsState {
+function loadDataPanels(effects: AppEffects): DataPanelsState {
     try {
-        const raw = localStorage.getItem(DATA_PANELS_KEY);
-        if (!raw) {
-            return DEFAULT_DATA_PANELS;
-        }
-        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        const saved = effects.loadState(DATA_PANELS_KEY) as Partial<DataPanelsState> | null;
 
         return {
-            dataExplorer: typeof parsed.dataExplorer === 'boolean' ? parsed.dataExplorer : true,
-            dataRecords: typeof parsed.dataRecords === 'boolean' ? parsed.dataRecords : true,
-            dataInspector: typeof parsed.dataInspector === 'boolean' ? parsed.dataInspector : true
+            dataExplorer: saved?.dataExplorer !== false,
+            dataRecords: saved?.dataRecords !== false,
+            dataInspector: saved?.dataInspector !== false
         };
     } catch {
         return DEFAULT_DATA_PANELS;
@@ -73,7 +70,7 @@ function DataWorkspace() {
     const document = useCurrentDocument();
     const effects = useEffects();
     const history = useDocumentHistory(document.id);
-    const [panels, setPanels] = useState<DataPanelsState>(loadDataPanels);
+    const [panels, setPanels] = useState(() => loadDataPanels(effects));
     const toggles = useRef<HTMLDivElement>(null);
     const canUndo = !document.locked && history.canUndo;
     const canRedo = !document.locked && history.canRedo;
@@ -89,26 +86,25 @@ function DataWorkspace() {
 
     usePageHistoryShortcuts(document.id, canUndo, canRedo);
 
-    const updatePanels = (next: (previous: DataPanelsState) => DataPanelsState) =>
-        setPanels((previous) => {
-            const updated = next(previous);
-            try {
-                localStorage.setItem(DATA_PANELS_KEY, JSON.stringify(updated));
-            } catch {
-                // Storage may be unavailable in private browsing modes.
-            }
-
-            return updated;
-        });
-    const togglePanel = (id: DataPanelId) =>
-        updatePanels((previous) => ({ ...previous, [id]: !previous[id] }));
+    const togglePanel = (id: DataPanelId) => {
+        const next = { ...panels, [id]: !panels[id] };
+        setPanels(next);
+        try {
+            effects.saveState(DATA_PANELS_KEY, next);
+        } catch {
+            // Storage may be unavailable in private browsing modes.
+        }
+    };
     /** Closed from its own header, a panel leaves the focus on the button that shows it again. */
     const closePanel = (id: DataPanelId) => {
         togglePanel(id);
         toggles.current?.querySelector<HTMLElement>(`[data-toggle="${id}"]`)?.focus();
     };
-    const showPanel = (id: DataPanelId) =>
-        updatePanels((previous) => (previous[id] ? previous : { ...previous, [id]: true }));
+    const showPanel = (id: DataPanelId) => {
+        if (!panels[id]) {
+            togglePanel(id);
+        }
+    };
 
     return (
         <main className={styles.page} style={APPLICATION_BAR_STYLE}>
