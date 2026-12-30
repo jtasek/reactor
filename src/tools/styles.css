@@ -11,6 +11,10 @@
     stroke: var(--shape-stroke, var(--selection-color));
 }
 
+.draft .shape {
+    vector-effect: non-scaling-stroke;
+}
+
 .penAnchor,
 .penHandle {
     stroke: var(--selection-color);

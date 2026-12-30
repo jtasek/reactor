@@ -172,3 +172,39 @@ test('drawing dimensions use canvas units when zoomed, follow reverse drags and 
     await expect(label).toHaveCount(0);
     await expect(shapes(page)).toHaveCount(0);
 });
+
+test('creation border, handles and size labels keep their screen size when zoomed', async ({
+    page
+}) => {
+    await openEditor(page);
+    await page.keyboard.press('r');
+    await pointer(page, 'pointerdown', { x: 300, y: 300 });
+    await pointer(page, 'pointermove', { x: 420, y: 380 });
+    const draftLabel = page.locator('#tools [data-size-label]');
+    const labelHeightAt100 = (await draftLabel.boundingBox())!.height;
+    await pointer(page, 'pointercancel', { x: 420, y: 380 });
+
+    await page.getByRole('button', { name: 'Zoom 100%' }).click();
+    await page.getByRole('button', { name: '200%', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('r');
+    await pointer(page, 'pointerdown', { x: 300, y: 300 });
+    await pointer(page, 'pointermove', { x: 540, y: 460 });
+
+    const preview = page.locator('#tools rect[data-cy]');
+    const vectorEffect = await preview.evaluate((el) => getComputedStyle(el).vectorEffect);
+    expect(vectorEffect).toBe('non-scaling-stroke');
+
+    const draftLabelHeightAt200 = (await draftLabel.boundingBox())!.height;
+    expect(Math.abs(draftLabelHeightAt200 - labelHeightAt100)).toBeLessThan(2);
+
+    await pointer(page, 'pointerup', { x: 540, y: 460 });
+    const created = shapes(page).last();
+    const handleBox = (await created.locator('[data-handle][data-type="topLeft"]').boundingBox())!;
+    expect(handleBox.width).toBeGreaterThanOrEqual(8);
+    expect(handleBox.width).toBeLessThanOrEqual(14);
+
+    const selectedLabelHeightAt200 = (await created.locator('[data-size-label]').boundingBox())!
+        .height;
+    expect(Math.abs(selectedLabelHeightAt200 - labelHeightAt100)).toBeLessThan(2);
+});
