@@ -1,5 +1,6 @@
 declare namespace StylesCssNamespace {
   export interface IStylesCss {
+    addColumn: string;
     attention: string;
     autoLayout: string;
     card: string;
@@ -7,7 +8,7 @@ declare namespace StylesCssNamespace {
     cardField: string;
     cardHeader: string;
     checkbox: string;
-    columnName: string;
+    columnButton: string;
     condition: string;
     conditions: string;
     confirmation: string;
@@ -16,11 +17,13 @@ declare namespace StylesCssNamespace {
     destructive: string;
     dockedWorkspace: string;
     drawerHeader: string;
+    emptyActions: string;
     emptyCard: string;
     emptyState: string;
     emptyWorkspace: string;
     explorerBody: string;
     field: string;
+    fieldBackRow: string;
     fieldDetail: string;
     fieldLine: string;
     formActions: string;
@@ -29,6 +32,7 @@ declare namespace StylesCssNamespace {
     iconButton: string;
     inline: string;
     inlineRename: string;
+    issuesPill: string;
     links: string;
     listAction: string;
     listCount: string;

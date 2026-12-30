@@ -1,15 +1,18 @@
 import React, { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import {
+    ArrowLeft,
     Check,
     ChevronDown,
     ChevronRight,
     LayoutGrid,
     Pencil,
     Plus,
+    Sparkles,
     Table2,
     Trash2,
     TriangleAlert
 } from 'lucide-react';
+import { useAiAvailable } from 'src/app/aiHooks';
 import { useActions, useAppState, usePanelLayout } from 'src/app/hooks';
 import { isReadOnly } from 'src/app/documentAccess';
 import {
@@ -31,6 +34,7 @@ import { DataRules } from './DataRules';
 import { DataMap, layoutEntities, type MapEntity } from './DataMap';
 import { InlineNameInput, useFieldDrag } from './fieldOrdering';
 import { TypeIcon } from './TypeIcon';
+import { EditWithWords } from '../EditWithWords';
 import { DockablePanel, PanelLayout } from '../PanelLayout';
 import { STATUS_BAR_STYLE } from '../PanelLayout/geometry';
 import { ZoomControl } from '../ZoomControl';
@@ -558,6 +562,9 @@ function DataEditorContent({
     const map = useRef<HTMLDivElement>(null);
     const panelLayout = usePanelLayout();
     const narrow = useMediaQuery(NARROW);
+    const aiAvailable = useAiAvailable();
+    const aiOpen = useAppState((state) => state.aiEditDocumentId === state.currentDocumentId);
+    const toggleAi = () => (aiOpen ? actions.closeAiEdit() : actions.requestAiEdit('panel'));
     const entityId = data.entity?.id ?? '';
     // The entity chosen for a new reference field may have been deleted since.
     const addTarget = data.entities.some((entity) => entity.id === target)
@@ -645,6 +652,7 @@ function DataEditorContent({
     };
     const addFieldTo = (owner: string) => {
         choose(owner, true);
+        setSelectedField(undefined);
         setTab('fields');
         requestAnimationFrame(() => newField.current?.focus());
     };
@@ -711,6 +719,14 @@ function DataEditorContent({
             )}
         </>
     );
+    const issueCount = Object.values(data.fieldProblems).reduce((sum, count) => sum + count, 0);
+    const jumpToFirstIssue = () => {
+        const badCell = panel.current?.querySelector<HTMLElement>(
+            'td[data-problem] input, td[data-problem] select'
+        );
+        badCell?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        badCell?.focus();
+    };
     const records = entity && (
         <>
             <div className={styles.recordsBar}>
@@ -726,6 +742,12 @@ function DataEditorContent({
                         </option>
                     ))}
                 </select>
+                {issueCount > 0 && (
+                    <button type="button" className={styles.issuesPill} onClick={jumpToFirstIssue}>
+                        <TriangleAlert aria-hidden size={12} />
+                        {issueCount} {issueCount === 1 ? 'issue' : 'issues'}
+                    </button>
+                )}
                 <button
                     type="button"
                     className={styles.tinted}
@@ -767,7 +789,11 @@ function DataEditorContent({
                                     </th>
                                     {columns.map((field) => (
                                         <th key={field.id} scope="col" data-type={field.type}>
-                                            <span className={styles.columnName}>
+                                            <button
+                                                type="button"
+                                                className={styles.columnButton}
+                                                onClick={() => selectField(entity.id, field.id)}
+                                            >
                                                 <TypeIcon type={field.type} />
                                                 <span
                                                     title={field.required ? 'Required' : undefined}
@@ -779,11 +805,20 @@ function DataEditorContent({
                                                 >
                                                     {field.name}
                                                 </span>
-                                            </span>
+                                            </button>
                                         </th>
                                     ))}
-                                    <th scope="col" className={styles.rowActions}>
-                                        <span className={styles.visuallyHidden}>Actions</span>
+                                    <th scope="col" className={styles.addColumn}>
+                                        <button
+                                            type="button"
+                                            className={styles.iconButton}
+                                            aria-label="Add column"
+                                            title="Add column"
+                                            disabled={data.disabled}
+                                            onClick={() => addFieldTo(entity.id)}
+                                        >
+                                            <Plus aria-hidden size={14} />
+                                        </button>
                                     </th>
                                 </tr>
                             </thead>
@@ -867,90 +902,119 @@ function DataEditorContent({
             </p>
         </>
     );
+    const focusedField = selectedField
+        ? data.fields.find((field) => field.id === selectedField)
+        : undefined;
+    const shownFields = focusedField ? [focusedField] : data.fields;
     const fieldsPanel = entity && (
         <>
-            <form
-                className={styles.newField}
-                aria-label="New field"
-                onSubmit={(event) => {
-                    event.preventDefault();
-                    const result = edit({
-                        kind: 'addField',
-                        entityId: entity.id,
-                        name: fieldName,
-                        type,
-                        required,
-                        ...(type === 'choice' && { options: optionLines(options) }),
-                        ...(type === 'reference' && { targetEntityId: addTarget })
-                    });
-                    if (result.applied) {
-                        setFieldName('');
-                        setOptions('');
-                    }
-                }}
-            >
-                <label>
-                    Field name
-                    <input
-                        ref={newField}
-                        value={fieldName}
-                        disabled={data.disabled}
-                        onChange={(event) => setFieldName(event.target.value)}
-                        placeholder="Name"
-                    />
-                </label>
-                <label>
-                    Field type
-                    <select
-                        value={type}
-                        disabled={data.disabled}
-                        onChange={(event) => setType(event.target.value as DataType)}
+            {focusedField ? (
+                <div className={styles.fieldBackRow}>
+                    <button
+                        type="button"
+                        className={styles.plain}
+                        onClick={() => setSelectedField(undefined)}
                     >
-                        {TYPES.map((type) => (
-                            <option key={type} value={type}>
-                                {TYPE_NAMES[type]}
-                            </option>
-                        ))}
-                    </select>
-                </label>
-                {type === 'choice' && (
-                    <label className={styles.wide}>
-                        Options, one per line
-                        <textarea
-                            value={options}
+                        <ArrowLeft aria-hidden size={14} />
+                        All fields
+                    </button>
+                    <button
+                        type="button"
+                        className={styles.plain}
+                        disabled={data.disabled}
+                        onClick={() => addFieldTo(entity.id)}
+                    >
+                        <Plus aria-hidden size={14} />
+                        New field
+                    </button>
+                </div>
+            ) : (
+                <form
+                    className={styles.newField}
+                    aria-label="New field"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const result = edit({
+                            kind: 'addField',
+                            entityId: entity.id,
+                            name: fieldName,
+                            type,
+                            required,
+                            ...(type === 'choice' && { options: optionLines(options) }),
+                            ...(type === 'reference' && { targetEntityId: addTarget })
+                        });
+                        if (result.applied) {
+                            setFieldName('');
+                            setOptions('');
+                        }
+                    }}
+                >
+                    <label>
+                        Field name
+                        <input
+                            ref={newField}
+                            value={fieldName}
                             disabled={data.disabled}
-                            rows={3}
-                            onChange={(event) => setOptions(event.target.value)}
-                            placeholder={'Active\nPaused'}
+                            onChange={(event) => setFieldName(event.target.value)}
+                            placeholder="Name"
                         />
                     </label>
-                )}
-                {type === 'reference' && (
-                    <EntitySelect
-                        label="Refers to"
-                        entities={data.entities}
-                        value={addTarget}
-                        disabled={data.disabled}
-                        change={setTarget}
-                    />
-                )}
-                <label className={styles.checkbox}>
-                    <input
-                        type="checkbox"
-                        checked={required}
-                        disabled={data.disabled}
-                        onChange={(event) => setRequired(event.target.checked)}
-                    />
-                    Required
-                </label>
-                <button className={styles.primary} disabled={data.disabled || !fieldName.trim()}>
-                    <Plus aria-hidden size={16} />
-                    Add field
-                </button>
-            </form>
-            {data.fields.length > 0 && (
+                    <label>
+                        Field type
+                        <select
+                            value={type}
+                            disabled={data.disabled}
+                            onChange={(event) => setType(event.target.value as DataType)}
+                        >
+                            {TYPES.map((type) => (
+                                <option key={type} value={type}>
+                                    {TYPE_NAMES[type]}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    {type === 'choice' && (
+                        <label className={styles.wide}>
+                            Options, one per line
+                            <textarea
+                                value={options}
+                                disabled={data.disabled}
+                                rows={3}
+                                onChange={(event) => setOptions(event.target.value)}
+                                placeholder={'Active\nPaused'}
+                            />
+                        </label>
+                    )}
+                    {type === 'reference' && (
+                        <EntitySelect
+                            label="Refers to"
+                            entities={data.entities}
+                            value={addTarget}
+                            disabled={data.disabled}
+                            change={setTarget}
+                        />
+                    )}
+                    <label className={styles.checkbox}>
+                        <input
+                            type="checkbox"
+                            checked={required}
+                            disabled={data.disabled}
+                            onChange={(event) => setRequired(event.target.checked)}
+                        />
+                        Required
+                    </label>
+                    <button
+                        className={styles.primary}
+                        disabled={data.disabled || !fieldName.trim()}
+                    >
+                        <Plus aria-hidden size={16} />
+                        Add field
+                    </button>
+                </form>
+            )}
+            {shownFields.length > 0 && (
                 <ul className={styles.group} aria-label="Fields">
-                    {data.fields.map((field) => (
+                    {shownFields.map((field) => (
                         <li
                             className={styles.field}
                             key={field.id}
@@ -1450,7 +1514,7 @@ function DataEditorContent({
     );
 
     const emptyCard = !data.entities.length && (
-        <div className={styles.emptyCard}>
+        <div className={`${styles.dataView} ${styles.emptyCard}`}>
             {notices}
             <h3>No entities yet.</h3>
             <p>
@@ -1458,6 +1522,19 @@ function DataEditorContent({
                 beside Entities to create one, then define its fields, default values, rules and
                 sample records.
             </p>
+            {aiAvailable && (
+                <div className={styles.emptyActions}>
+                    <button
+                        type="button"
+                        className={styles.tinted}
+                        disabled={data.disabled}
+                        onClick={toggleAi}
+                    >
+                        <Sparkles aria-hidden size={14} />
+                        Generate with AI
+                    </button>
+                </div>
+            )}
         </div>
     );
     const recordsContent = records && (
@@ -1468,6 +1545,11 @@ function DataEditorContent({
         return (
             <section ref={panel} className={styles.stacked} aria-label="Data">
                 {emptyCard}
+                {aiOpen && (
+                    <div className={styles.stackedPanel}>
+                        <EditWithWords />
+                    </div>
+                )}
                 <div className={styles.stackedPanel}>{explorerContent}</div>
                 {recordsContent && <div className={styles.stackedPanel}>{recordsContent}</div>}
                 {inspectorContent && <div className={styles.stackedPanel}>{inspectorContent}</div>}
@@ -1476,12 +1558,16 @@ function DataEditorContent({
     }
 
     /** Whether a shown panel is docked at an edge of the map. */
-    const covers = (edge: 'left' | 'right' | 'bottom') =>
-        (Object.keys(panels) as DataPanelId[]).some((id) => {
+    const covers = (edge: 'left' | 'right' | 'bottom') => {
+        const dataCovers = (Object.keys(panels) as DataPanelId[]).some((id) => {
             const dock = panelLayout[id].dock;
 
             return panels[id] && (edge === 'bottom' ? dock === edge : dock?.endsWith(edge));
-        }) || undefined;
+        });
+        const aiCovers = aiOpen && edge !== 'bottom' && panelLayout.aiEdit.dock?.endsWith(edge);
+
+        return dataCovers || aiCovers || undefined;
+    };
 
     return (
         <section
@@ -1529,6 +1615,15 @@ function DataEditorContent({
             )}
             <PanelLayout>
                 <DockablePanel
+                    id="aiEdit"
+                    title="AI chat"
+                    docking="vertical"
+                    visible={aiOpen}
+                    onClose={() => actions.closeAiEdit()}
+                >
+                    <EditWithWords />
+                </DockablePanel>
+                <DockablePanel
                     id="dataExplorer"
                     title="Explorer"
                     docking="vertical"
@@ -1565,6 +1660,19 @@ function DataEditorContent({
                         } as CSSProperties
                     }
                 >
+                    {aiAvailable && (
+                        <button
+                            type="button"
+                            className={styles.autoLayout}
+                            aria-label="Edit with words"
+                            title="Edit with words"
+                            aria-pressed={aiOpen}
+                            disabled={data.disabled}
+                            onClick={toggleAi}
+                        >
+                            <Sparkles aria-hidden size={16} />
+                        </button>
+                    )}
                     <button
                         type="button"
                         className={styles.autoLayout}

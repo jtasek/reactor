@@ -505,3 +505,50 @@ test('the Data page toggles dockable Explorer, Records and Inspector panels and 
     await expect(explorerButton).toHaveAttribute('aria-pressed', 'true');
     await expect(panel.getByRole('navigation', { name: 'Entities', exact: true })).toBeVisible();
 });
+
+test('the Data page focuses a single field from Records headers, jumps to issues and persists panel visibility', async ({
+    page
+}) => {
+    await page.goto('/data');
+    const panel = page.getByRole('region', { name: 'Data', exact: true });
+    await addDataEntity(panel, 'Customers');
+
+    await panel.getByLabel('Field name', { exact: true }).fill('Name');
+    await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+    await panel.getByLabel('Field name', { exact: true }).fill('Age');
+    await panel.getByRole('button', { name: 'Add field', exact: true }).click();
+
+    // Clicking a Records column header focuses only that field in Inspector.
+    await panel.getByRole('columnheader', { name: 'Age' }).getByRole('button').click();
+    await expect(panel.getByLabel('Field Age', { exact: true })).toBeVisible();
+    await expect(panel.getByLabel('Field Name', { exact: true })).toHaveCount(0);
+
+    // Returning to All fields restores the full list and New field form.
+    await panel.getByRole('button', { name: 'All fields', exact: true }).click();
+    await expect(panel.getByLabel('Field Name', { exact: true })).toBeVisible();
+    await expect(panel.getByLabel('Field Age', { exact: true })).toBeVisible();
+
+    // Clicking + Add column in the Records header focuses Field name.
+    await panel.getByRole('button', { name: 'Add column', exact: true }).click();
+    await expect(panel.getByLabel('Field name', { exact: true })).toBeFocused();
+
+    // The issue count pill jumps to and focuses the first failing cell.
+    await panel.getByRole('button', { name: 'Add record', exact: true }).click();
+    const ageCell = panel.getByLabel('Age, record 1', { exact: true });
+    await ageCell.fill('not-a-number');
+    await ageCell.press('Enter');
+    await panel.getByRole('combobox', { name: 'Type for Age', exact: true }).selectOption('number');
+    const issuesPill = panel.getByRole('button', { name: '1 issue', exact: true });
+    await expect(issuesPill).toBeVisible();
+    await issuesPill.click();
+    await expect(ageCell).toBeFocused();
+
+    // Panel visibility persists across reloads.
+    const toggles = page.getByRole('group', { name: 'Panels', exact: true });
+    const inspectorButton = toggles.getByRole('button', { name: 'Inspector', exact: true });
+    await inspectorButton.click();
+    await expect(inspectorButton).toHaveAttribute('aria-pressed', 'false');
+    await expectSaved(page);
+    await page.reload();
+    await expect(inspectorButton).toHaveAttribute('aria-pressed', 'false');
+});

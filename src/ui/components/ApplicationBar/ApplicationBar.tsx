@@ -32,9 +32,7 @@ interface Props {
 
 const CanvasPanelButtons: FC = () => {
     const { explorer, components, inspector, controlPanel } = useControls();
-    const { ui, requestAiEdit, closeAiEdit } = useActions();
-    const aiAvailable = useAiAvailable();
-    const aiOpen = useAppState((state) => state.aiEditDocumentId === state.currentDocumentId);
+    const { ui } = useActions();
 
     return (
         <>
@@ -79,30 +77,19 @@ const CanvasPanelButtons: FC = () => {
             >
                 <Icon icon={{ component: Ellipsis, size: 20 }} />
             </button>
-            {aiAvailable && (
-                <>
-                    <span className={styles.divider} aria-hidden="true" />
-                    <button
-                        className={styles.button}
-                        type="button"
-                        aria-label="Edit with words"
-                        title="Edit with words"
-                        aria-pressed={aiOpen}
-                        onClick={() => (aiOpen ? closeAiEdit() : requestAiEdit())}
-                    >
-                        <Icon icon={{ component: Sparkles, size: 20 }} />
-                    </button>
-                </>
-            )}
         </>
     );
 };
 
 export const ApplicationBar: FC<Props> = ({ page = 'canvas' }) => {
     const isCanvas = page === 'canvas';
+    const hasAiPanel = isCanvas || page === 'data';
     const rulersVisible = useAppState((state) => isCanvas && state.ui.rulers.visible);
     const account = useAccount();
     const documentId = useAppState((state) => state.currentDocumentId);
+    const { requestAiEdit, closeAiEdit } = useActions();
+    const aiAvailable = useAiAvailable();
+    const aiOpen = useAppState((state) => state.aiEditDocumentId === state.currentDocumentId);
 
     return (
         <nav
@@ -179,6 +166,23 @@ export const ApplicationBar: FC<Props> = ({ page = 'canvas' }) => {
                 <>
                     <span className={styles.divider} aria-hidden="true" />
                     <CanvasPanelButtons />
+                </>
+            )}
+            {hasAiPanel && aiAvailable && (
+                <>
+                    <span className={styles.divider} aria-hidden="true" />
+                    <button
+                        className={styles.button}
+                        type="button"
+                        aria-label="Edit with words"
+                        title="Edit with words"
+                        aria-pressed={aiOpen}
+                        onClick={() =>
+                            aiOpen ? closeAiEdit() : requestAiEdit(isCanvas ? undefined : 'panel')
+                        }
+                    >
+                        <Icon icon={{ component: Sparkles, size: 20 }} />
+                    </button>
                 </>
             )}
             {account.kind === 'signedIn' && (
