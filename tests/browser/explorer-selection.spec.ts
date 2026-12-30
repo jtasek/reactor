@@ -259,6 +259,13 @@ test('adjacent selected Explorer siblings merge their inner corners and Search s
     const search = explorer.getByRole('searchbox', { name: 'Search', exact: true });
     await expect(search.locator('xpath=preceding-sibling::*[local-name()="svg"]')).toHaveCount(1);
 
+    await explorer.getByRole('button', { name: 'Filter', exact: true }).click();
+    const filterMenu = page.getByRole('menu', { name: 'Filter', exact: true });
+    await expect(filterMenu.locator('button svg')).toHaveCount(
+        await filterMenu.locator('button').count()
+    );
+    await page.keyboard.press('Escape');
+
     const first = explorer.getByRole('treeitem', { name: 'Rectangle 2', exact: true });
     const second = explorer.getByRole('treeitem', { name: 'Rectangle 1', exact: true });
 
