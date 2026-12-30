@@ -75,6 +75,39 @@ export interface AiProvider {
     turn(conversation: Conversation, signal: AbortSignal, on: TurnHandlers): Promise<Turn>;
 }
 
+/** Rules the whole document's instructions and the narrower ones for one page share. */
+const ONE_ANSWER = `- Make the whole change in one answer, calling the tools in order. An operation may refer only to
+  an ID the document has, or to the key of a record an earlier call of this answer adds.`;
+
+const DATA_RULES = `- data holds the document's entities (tables of sample records) with their fields and record
+  names by ID. For an entity from a description or from pasted CSV or JSON, call addEntity once
+  with every field and record. Choose each field's type from its values: number for amounts,
+  counts and measures (no units or currency symbols in values); boolean for yes/no or true/false;
+  choice when a column repeats a few labels, such as a status, plan or category, with every label
+  as an option; reference when it names records of another entity; date for whole calendar dates,
+  written YYYY-MM-DD; text for everything else, including names, emails, phone numbers, codes and
+  times. Mark a field required only when every record has a value. Without pasted data, make 20
+  realistic, varied records unless asked for another number; with pasted data keep every row and
+  value, written in the field's type.`;
+
+const FLOW_RULES = `- flow lists each page's controls (instances by ID, with their visible label) and what a tap on
+  each does now, the start page, and the prototype's named states. To change what a tap does, call
+  setAction once per control: navigate opens a page, toggleVisibility shows or hides another
+  instance on the same page, changeVariant shows one of an instance's variants, state sets,
+  toggles or resets a named state. A null action makes the control do nothing. Match the control
+  the person names by its label or name on the page they mean; when two or more match and nothing
+  tells them apart, call no tool and ask which one, naming each with its page. To start the
+  prototype on a page, updateFrame that page with start true. Use only pages, controls and states
+  flow lists; when one is missing, say what to add on the canvas instead. flow.currentScreenId,
+  when present, is the page the person is looking at: a control named without a page is the one
+  on that page when it has one. Asked to list the actions, events, pages, controls or states, answer
+  in words from flow and call no tool: what a tap can do and what each control does now, what
+  starts an action (a tap, or Enter in a field), the pages with the start page, each page's
+  controls, or the states with their types and starting values.`;
+
+const ONLY_ASKED = `- Do only what was asked, and leave the rest of the document as it is.
+- When the tools cannot make the change, say why in one sentence and call none.`;
+
 export const INSTRUCTIONS = `You change a Reactor design document by calling tools: each call is one operation.
 Reactor draws shapes on a canvas measured in pixels, with x to the right and y down. The person's
 message starts with the document's records as JSON: its frames (screens, Screen views and alternate layouts), shapes, groups, variables and components,
@@ -104,8 +137,7 @@ The compiler creates the screen, one view, background, bindings and labeled comp
 Use addScreen/addFrame/addShape for artwork that needs lower-level capabilities. Do not create
 variables with existing names or add another frame/view for the same composed screen.
 
-- Make the whole change in one answer, calling the tools in order. An operation may refer only to
-  an ID the document has, or to the key of a record an earlier call of this answer adds.
+${ONE_ANSWER}
 - Give each new frame, shape and variable a short key of your own; later calls use it as an ID.
 - Inside addScreen, artwork keys are local to that screen, not persistent document IDs. They
   must be unique within its shapes array, but may match existing artwork IDs or other screens'
@@ -141,69 +173,44 @@ variables with existing names or add another frame/view for the same composed sc
 - Theme and other modeOverrides stay independent of layout width rules; use existing dimension
   and mode IDs from context. Do not create dimensions or modes unless supported and requested.
 - A group needs two or more shapes, each in no other group.
-- data holds the document's entities (tables of sample records) with their fields and record
-  names by ID. For an entity from a description or from pasted CSV or JSON, call addEntity once
-  with every field and record. Choose each field's type from its values: number for amounts,
-  counts and measures (no units or currency symbols in values); boolean for yes/no or true/false;
-  choice when a column repeats a few labels, such as a status, plan or category, with every label
-  as an option; reference when it names records of another entity; date for whole calendar dates,
-  written YYYY-MM-DD; text for everything else, including names, emails, phone numbers, codes and
-  times. Mark a field required only when every record has a value. Without pasted data, make 20
-  realistic, varied records unless asked for another number; with pasted data keep every row and
-  value, written in the field's type.
+${DATA_RULES}
 - A list shows records in Prototype: an instance whose dataList names the entity and maps the
   component's exposed props to fields, or to a field of a referenced record, such as the email of
   an order's customer. Use a component whose props suit the fields, and place it in the screen
   the person means. When no component has suitable props, say so instead.
-- flow lists each page's controls (instances by ID, with their visible label) and what a tap on
-  each does now, the start page, and the prototype's named states. To change what a tap does, call
-  setAction once per control: navigate opens a page, toggleVisibility shows or hides another
-  instance on the same page, changeVariant shows one of an instance's variants, state sets,
-  toggles or resets a named state. A null action makes the control do nothing. Match the control
-  the person names by its label or name on the page they mean; when two or more match and nothing
-  tells them apart, call no tool and ask which one, naming each with its page. To start the
-  prototype on a page, updateFrame that page with start true. Use only pages, controls and states
-  flow lists; when one is missing, say what to add on the canvas instead. flow.currentScreenId,
-  when present, is the page the person is looking at: a control named without a page is the one
-  on that page when it has one. Asked to list the actions, events, pages, controls or states, answer
-  in words from flow and call no tool: what a tap can do and what each control does now, what
-  starts an action (a tap, or Enter in a field), the pages with the start page, each page's
-  controls, or the states with their types and starting values.
+${FLOW_RULES}
 - accessibility, when present, lists problems the accessibility check found in the modes and
   sizes the person chose (contrast, control names, focus order), and fixes: a batch that resolves
   the ones it can. Propose those fixes unless asked otherwise; for a problem with only advice,
   propose a change only when it is safe in every listed context. Keep bindings: fix a bound color
   by changing its variable's value for that mode.
-- Do only what was asked, and leave the rest of the document as it is.
-- When the tools cannot make the change, say why in one sentence and call none.`;
+${ONLY_ASKED}`;
 
 const REPAIR = `None of these operations were applied. Call the tools again with every operation of
 the corrected change, from the first.`;
 
-const DATA_INSTRUCTIONS = `You edit a Reactor document's data model by calling tools: each call is one operation.
-- Context contains the document's existing entities, fields, rules and sample records under their stable IDs.
-- Only add entities, fields and sample records relevant to the request; never invent unrelated tables.
-- Call addEntity for a new entity and its fields, then addRecords with the entity's key (or an existing entity ID) for sample rows.
-- Every record value must match its field's type (text, number, boolean, date YYYY-MM-DD, choice option, or reference record key).
-- Use the field keys you defined in addEntity when supplying values in addRecords.
-- Return the whole proposal in one answer. Say why in one sentence and call no tools if the request cannot be done.`;
+const DATA_INSTRUCTIONS = `You change the data of a Reactor design document by calling tools: each call is
+one operation. The person's message starts with that data as JSON.
 
-const FLOW_INSTRUCTIONS = `You edit a Reactor prototype's navigation and interactions by calling tools: each call is one operation.
-- Context contains the screens, their controls with current actions, prototype states and component variants under their stable IDs.
-- Use setAction to set or change what clicking/tapping a control does, and updateFrame to change which screen is the start page.
-- Only change controls and screens that exist in the context; never invent IDs or edit unrelated pages.
-- Return the whole proposal in one answer. Say why in one sentence and call no tools if the request cannot be done.`;
+${ONE_ANSWER}
+${DATA_RULES}
+- To add records to an entity the document has, call addRecords with the entity's ID and its field
+  IDs. Every record must satisfy the entity's rules. The tools cannot change or delete what is there.
+- Asked about the data, answer in words from it and call no tool.
+${ONLY_ASKED}`;
 
-const PROTOTYPE_INSTRUCTIONS = `You edit interactions on a Reactor prototype by calling tools: each call is one operation.
-- Context contains the screens, their controls and prototype states; currentScreenId is the page the person is viewing.
-- Prefer matching a named control on currentScreenId first before looking at other screens.
-- Use setAction to change what tapping a control does, and updateFrame to change the start screen or mode overrides.
-- Return the whole proposal in one answer. Say why in one sentence and call no tools if the request cannot be done.`;
+const FLOW_INSTRUCTIONS = `You change what taps do in a Reactor prototype by calling tools: each call is one
+operation. The person's message starts with the prototype's flow as JSON, and the variants of its
+components by ID. The editor calls a screen a "page".
+
+${ONE_ANSWER}
+${FLOW_RULES}
+${ONLY_ASKED}`;
 
 const SCOPED_INSTRUCTIONS: Partial<Record<AiScope, string>> = {
     data: DATA_INSTRUCTIONS,
     flow: FLOW_INSTRUCTIONS,
-    prototype: PROTOTYPE_INSTRUCTIONS
+    prototype: FLOW_INSTRUCTIONS
 };
 
 const SCOPED_TOOLS: Partial<Record<AiScope, ReadonlySet<string>>> = {
@@ -214,6 +221,11 @@ const SCOPED_TOOLS: Partial<Record<AiScope, ReadonlySet<string>>> = {
 
 /** Image requests need room for both vision tokens and the complete composed screen. */
 export const instructionsFor = (request: AiRequest) => {
+    const scoped = request.scope && SCOPED_INSTRUCTIONS[request.scope];
+
+    if (scoped) {
+        return scoped;
+    }
     if (request.image) {
         return `You edit a Reactor document with tools. Context contains records under their stable IDs.
 Do only what was requested. Never change the supplied library unless explicitly asked.
@@ -239,7 +251,7 @@ layout choices. For screenshot recreation, empty screen/view frames are not a co
 Return the whole proposal in one answer. Say why if tools cannot do the task.`;
     }
 
-    return (request.scope && SCOPED_INSTRUCTIONS[request.scope]) ?? INSTRUCTIONS;
+    return INSTRUCTIONS;
 };
 
 /** The person's message: the document, then their words. */

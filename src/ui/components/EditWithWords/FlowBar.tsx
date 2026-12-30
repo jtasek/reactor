@@ -90,7 +90,7 @@ export const FlowBar: FC<{
         () => ({
             pageScope: 'flow',
             scope: SCOPE,
-            context: (document) => flowDocumentContext(document, undefined, 'flow'),
+            context: (document) => flowDocumentContext(document),
             placeholder: 'Describe a link, like “Open Details when I click Continue”',
             proposal: flowProposal(onPreview)
         }),

@@ -192,7 +192,14 @@ export const localSend: Send = async (path, body, signal) => {
                       { type: 'done' }
                   ]
               }
-            : { status: 404, code: 'NOT_FOUND', events: [] };
+            : {
+                  // A script has no second try: say why its change would not apply.
+                  events: [
+                      { type: 'start', requestId, model: LOCAL_MODEL },
+                      { type: 'message', text: (body as { problem: string }).problem },
+                      { type: 'done' }
+                  ]
+              };
     } else {
         const { prompt, context, scope } = body as {
             prompt: string;
@@ -200,7 +207,7 @@ export const localSend: Send = async (path, body, signal) => {
             scope?: AiScope;
         };
 
-        reply = answer(prompt.trim(), scope ? { scope, ...context } : context);
+        reply = answer(prompt.trim(), scope ? { ...context, scope } : context);
     }
 
     if (reply.status === 0) {
