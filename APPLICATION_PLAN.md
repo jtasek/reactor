@@ -286,11 +286,12 @@ chain, final value, uses and any unresolved reference.
 - **Context.** Keep the existing 32 KiB UTF-8 and 300-record limits. Use the selection
   and relevant dependencies, component roles and props, variables and entity schemas.
   Images go only when attached, and other documents never.
-- **Without AI / offline.** `state.ai` is `unavailable` when the server has no AI configured
-  and no local engine is active; in local/offline mode (`?ai=local` or a self-hosted
-  in-browser engine), the same page-scoped proposal and review flow runs locally. AI code
-  loads lazily, every AI feature speeds up something people can do by hand, and a workspace
-  can turn AI off.
+- **Local testing and availability.** `?ai=local` selects the [local test model](src/ai/localModel.ts)
+  for this tab until `?ai=server` clears the override. Development builds also use it
+  when server AI is unavailable. It exercises the page-scoped proposal and review flow.
+  Reactor has no self-hosted browser inference engine. Without server AI or the test
+  model, `state.ai` is `unavailable`. Workspace admins can disable both. AI loads lazily
+  and every AI-assisted edit remains possible by hand.
 - **Evals.** `tests/ai/cases/` holds cases: a document fixture, a prompt, an optional image, and
   assertions on the resulting document.
     - CI replays recorded model responses to test validation, repair, apply, cancel and undo.
@@ -794,10 +795,12 @@ detail input that read it. Selecting a result opens the owning instance and iden
 the property in Inspector. Start with the [existing fixture](tests/support/dataList.ts).
 
 - Extract the traversal behind [`listsUsing`](src/app/dataLists.ts). Return one result per
-  mapped property with instance ID, property ID and field path, and include reference fields
-  from other entities pointing at the target entity. Keep the deletion warning counting
-  distinct lists, and show a quiet usage count beside each field in Data Inspector. Cover
-  direct and existing one-hop reference bindings.
+  mapped property with instance ID, property ID and field path. In Data Inspector, count
+  the mappings whose direct or one-hop path contains the selected field ID. Keep the
+  deletion warning counting distinct lists.
+- Show incoming references separately on the entity. A Customer → Company reference
+  alone adds no uses to Company → Name. Binding a subtitle to Customer → Company → Name
+  adds one use to each field in that path and none to Company → Address. Test both cases.
 - Read on demand. No new persisted records, graph database, diagram or AI dependency.
   `src/app/__tests__/applicationGraph.test.ts` and `tests/browser/fieldUsage.spec.ts` must show
   correct targets after rename, undo and a concurrent delete. Two sizes of a Page
@@ -823,13 +826,19 @@ contain display text for some actions and guards.
    Preserve the title mapping, navigation, instance ID and manual position. Undo
    should remove only the second AI edit. Cover this in
    `tests/ai/graphEditing.test.ts` and a fixture under `tests/ai/cases/`.
-3. **Review.** Show affected bindings alongside the draft. Bind the proposal to the
-   document and an opaque content revision derived from the document's Yjs state vector
-   (or the committed mutation counter already tracked by `useProposalRevision`). Check it
-   again at acceptance, including local and remote changes. A stale proposal requires fresh
-   inspection. Keep review outside shared state. Use [`checkOperations` and `applyOperations`](src/app/actions/operations.ts)
-   for validation and one attributed undo step. Extend `tests/ai/preview.test.ts` and
-   `tests/dataOperations.test.ts` for stale, dismissed and invalid batches and two copies.
+3. **Review.** Show affected bindings alongside the draft. At inspection, capture an
+   opaque revision scoped to the open document session. Add a counter that advances
+   synchronously on every local or remote content change, including deletions, undo
+   and redo. A deletion can leave the Yjs state vector unchanged. Reserve the debounced
+   [`useProposalRevision`](src/ui/components/EditWithWords/useProposalRevision.ts) for
+   refreshing the preview.
+
+   Keep proposals outside shared state. Use [`checkOperations` and `applyOperations`](src/app/actions/operations.ts)
+   for validation and one attributed undo step. Check the original revision in the same
+   synchronous action that applies the batch. A mismatch requires fresh inspection.
+   Extend `tests/ai/preview.test.ts` and `tests/dataOperations.test.ts` to cover dismissed
+   and invalid batches, acceptance immediately after a local edit, and a deletion from
+   a second copy. Both stale proposals must leave the document unchanged.
 
 #### Phase 3 · G3 Connect one external assistant over MCP (M)
 
