@@ -1336,6 +1336,21 @@ choices directly in Inspector's Data binding picker (`src/ui/components/Inspecto
 Covered by `tests/dataChoices.test.ts`, `tests/dataOperations.test.ts` and
 `tests/browser/dataLists.spec.ts`.
 
+## G1 Show uses for data fields
+
+_Recorded 2026-12-31._
+
+In Data, **Show uses** lists each property that reads a field in a repeated list or a
+selected-record detail. Choosing a result selects the instance and focuses the property in
+Inspector. The [query](src/app/applicationGraph.ts) reads the current document on demand.
+A binding through a reference counts once for each field in the path. Incoming references
+appear separately on the entity. Deletion warnings still count distinct lists.
+
+`src/app/__tests__/applicationGraph.test.ts` and `tests/browser/fieldUsage.spec.ts` cover
+direct and one-hop paths, multiple Page sizes, rename, undo, concurrent deletion and
+navigation to locked bindings. The reverse jump, validation rules and record writes
+remain for the next G1 change.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._

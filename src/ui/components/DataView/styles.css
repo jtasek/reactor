@@ -880,6 +880,45 @@
     font-size: var(--font-size-callout);
 }
 
+.uses {
+    margin: 4px 0 0 18px;
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-callout);
+}
+
+details.uses {
+    margin: 0 0 10px;
+}
+
+.uses summary {
+    padding: 6px;
+    cursor: pointer;
+}
+
+.uses button {
+    padding: 0 8px;
+    background: transparent;
+    color: var(--dv-tint);
+}
+
+.uses .useLink {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: var(--radius-md);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--text-color);
+}
+
+.useLink small {
+    display: block;
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-caption);
+}
+
 .optionsEditor small {
     color: var(--error-color);
 }

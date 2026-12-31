@@ -1,4 +1,6 @@
-import type { ActionWithParamAndResult, Document } from './types';
+import type { ActionWithParam, ActionWithParamAndResult, Document } from './types';
+import type { FieldUse } from './applicationGraph';
+import { shapeComponent } from './componentSelection';
 import type { DataField, DataType, DataValue, DataList, DataRule } from './dataTypes';
 import { isReadOnly } from './documentAccess';
 import { readEntity, readDataList, readMapPosition } from './services/documentStorage';
@@ -14,6 +16,35 @@ import {
 } from './data';
 import { dataListProblems } from './dataLists';
 import { isShapeLocked } from './utils';
+
+/** Recheck the mapping in case a peer changed it while the result was open. */
+export const inspectDataBinding: ActionWithParam<FieldUse & { documentId: string }> = (
+    { state, actions, effects },
+    { documentId, instanceId, propertyId, fieldPath }
+) => {
+    const document = state.currentDocument;
+    const instance = document.shapes[instanceId];
+    if (
+        document.id !== documentId ||
+        instance?.type !== 'instance' ||
+        instance.dataList?.fields[propertyId] !== fieldPath.join('.')
+    ) {
+        return;
+    }
+
+    actions.leaveComponentSource();
+    actions.events.setScreenView(null);
+    const source = shapeComponent(document, instanceId);
+    if (source) {
+        actions.selectComponentChild({ componentId: source.id, shapeId: instanceId });
+    } else {
+        actions.unselectShapes();
+        actions.selectShape(instanceId);
+    }
+    actions.ui.showControl('inspector');
+    state.ui.inspector.bindingFocus = { documentId, instanceId, propertyId };
+    effects.navigate('/');
+};
 
 export type DataChange =
     | { kind: 'setList'; instanceId: string; list: DataList | null }

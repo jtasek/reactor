@@ -74,6 +74,8 @@ declare namespace StylesCssNamespace {
     twisty: string;
     typeIcon: string;
     typeSelect: string;
+    useLink: string;
+    uses: string;
     valueEditor: string;
     visuallyHidden: string;
     wide: string;

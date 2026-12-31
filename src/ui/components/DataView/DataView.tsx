@@ -14,6 +14,8 @@ import {
 } from 'lucide-react';
 import { useAiAvailable, useAiEdit } from 'src/app/aiHooks';
 import { useActions, useAppState, usePanelLayout } from 'src/app/hooks';
+import { useStoreAnswer } from 'src/app/storeAnswer';
+import { fieldUses, incomingReferences } from 'src/app/applicationGraph';
 import { isReadOnly } from 'src/app/documentAccess';
 import {
     dataFields,
@@ -31,6 +33,7 @@ import {
     ruleTarget
 } from 'src/app/data';
 import { DataRules } from './DataRules';
+import { FieldUses } from './FieldUses/FieldUses';
 import { DataMap, layoutEntities, type MapEntity } from './DataMap';
 import { InlineNameInput, useFieldDrag } from './FieldOrdering';
 import { TypeIcon } from './TypeIcon';
@@ -491,6 +494,14 @@ function useDataEditorSnapshot(selectedId: string, deletion: DataEdit | undefine
             choices,
             cellProblems,
             label: entity && labelField(document, entity.id)?.id,
+            incoming: entity
+                ? incomingReferences(document, entity.id).map((field) => ({
+                      id: field.id,
+                      entityId: field.entityId,
+                      name: field.name,
+                      owner: document.dataEntities[field.entityId]?.name
+                  }))
+                : [],
             listsUsingDeletion: target ? listsUsing(document, target) : 0,
             rulesUsingDeletion:
                 deletion?.kind === 'deleteField'
@@ -503,12 +514,7 @@ function useDataEditorSnapshot(selectedId: string, deletion: DataEdit | undefine
                     : 0,
             referencesToDeletion:
                 deletion?.kind === 'deleteEntity'
-                    ? Object.values(document.dataFields).filter(
-                          (field) =>
-                              field.type === 'reference' &&
-                              field.targetEntityId === deletion.id &&
-                              field.entityId !== deletion.id
-                      ).length
+                    ? incomingReferences(document, deletion.id).length
                     : 0,
             hasLeftovers: hasLeftovers(leftovers),
             disabled:
@@ -562,6 +568,11 @@ function DataEditorContent({
     const map = useRef<HTMLDivElement>(null);
     const panelLayout = usePanelLayout();
     const narrow = useMediaQuery(NARROW);
+    const showFields = tab === 'fields' && (narrow || panels.dataInspector);
+    const uses = useStoreAnswer(
+        (state) => (showFields ? fieldUses(state.currentDocument) : undefined),
+        [showFields]
+    );
     const aiAvailable = useAiAvailable();
     const aiOpen = useAiEdit() !== undefined;
     const toggleAi = () => (aiOpen ? actions.closeAiEdit() : actions.requestAiEdit());
@@ -1017,6 +1028,22 @@ function DataEditorContent({
                     </button>
                 </form>
             )}
+            {!focusedField && data.incoming.length > 0 && (
+                <details className={styles.uses}>
+                    <summary>Referenced by ({data.incoming.length})</summary>
+                    {data.incoming.map((field) => (
+                        <button
+                            key={field.id}
+                            type="button"
+                            className={styles.useLink}
+                            disabled={field.owner === undefined}
+                            onClick={() => selectField(field.entityId, field.id)}
+                        >
+                            {field.owner ?? 'Unavailable entity'} → {field.name}
+                        </button>
+                    ))}
+                </details>
+            )}
             {shownFields.length > 0 && (
                 <ul className={styles.group} aria-label="Fields">
                     {shownFields.map((field) => (
@@ -1144,6 +1171,7 @@ function DataEditorContent({
                                     }
                                 />
                             </div>
+                            <FieldUses name={field.name} uses={uses?.get(field.id)} />
                             {confirmation('deleteField', field.id)}
                         </li>
                     ))}
