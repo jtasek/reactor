@@ -9,7 +9,7 @@ import {
 } from 'src/app/componentHooks';
 import { boxCenter } from 'src/app/utils';
 import { Handles } from '../Selectable/Resizable';
-import styles from './componentSelection.css';
+import styles from './ComponentSelection.css';
 
 /** How far above a component's box its name sits, in screen pixels. */
 const NAME_OFFSET = 6;

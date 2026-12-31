@@ -5,7 +5,7 @@ import { ScreenViews } from '../Frames/ScreenViews';
 import { Camera } from './Camera';
 import { ErrorBoundary } from '../ErrorBoundary';
 import { GridContainer as Grid } from '../Grid';
-import { GuideGrips, Guides } from './Guides';
+import { GuideGrips, Guides } from '../Guide';
 import { Rulers } from '../Rulers';
 import { SelectionMenu } from '../SelectionMenu';
 import { SelectionBadge } from '../SelectionMenu/SelectionBadge';
@@ -14,7 +14,7 @@ import { Shapes } from './Shapes';
 import { SnapLines } from '../SnapLines';
 import { Measures } from '../SnapLines/Measures';
 import { Presence } from '../Presence';
-import { Stack } from 'src/tools/components/Stack';
+import { ActiveTools } from 'src/tools/components/ActiveTools';
 import { LargeSelectionBox, LargeSelectionProvider } from '../Selectable/LargeSelection';
 import { Surface } from './Surface';
 import { CanvasLayer } from 'src/canvas/CanvasLayer';
@@ -49,7 +49,7 @@ export const Canvas: FC = () => {
                             <SnapLines />
                             <Measures overlay={overlay} />
                             <LargeSelectionBox overlay={overlay} />
-                            <Stack />
+                            <ActiveTools />
                             <Presence />
                         </ErrorBoundary>
                     </LargeSelectionProvider>

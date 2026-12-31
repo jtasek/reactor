@@ -2,7 +2,7 @@ import React, { forwardRef, useMemo, useRef, useState } from 'react';
 import { Plus, Table2 } from 'lucide-react';
 import type { DataEditResult } from 'src/app/dataEdits';
 import type { DataType, DataValue } from 'src/app/dataTypes';
-import { InlineNameInput, useFieldDrag } from './fieldOrdering';
+import { InlineNameInput, useFieldDrag } from './FieldOrdering';
 import { TypeIcon } from './TypeIcon';
 import styles from './styles.css';
 

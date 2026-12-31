@@ -1,5 +1,5 @@
 import React, { FC } from 'react';
-import { Shell } from './app/components/Shell';
+import { Shell } from './ui/components/Shell/Shell';
 import { config, createAppStore } from './app';
 import { StoreProvider } from './store';
 import { createRoot } from 'react-dom/client';

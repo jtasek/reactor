@@ -189,6 +189,24 @@ The repo uses **pnpm** (`pnpm@11.5.0`, see `pnpm-lock.yaml`). Use `pnpm` for ins
   updates; it never merges rejected offline edits. Read-only account documents ignore peer
   updates/deletions (`TabSync`'s `accepts`), while writable and signed-out tab sync stays intact.
 
+### File naming and layout
+
+- **Components and pages**: `PascalCase.tsx` matching the primary exported component inside a
+  `PascalCase/` directory (`ComponentName/ComponentName.tsx`). Keep pure re-export barrels as
+  `index.ts` (use `.tsx` only when a file contains JSX).
+- **Hooks**: `useCamelCase.ts` (`.tsx` only if returning JSX); shared UI hooks live in `src/ui/`.
+- **Modules, actions, services, commands, server**: `camelCase.ts` (keep command folders only
+  when a command spans multiple files, such as `document/` and `zoom/`).
+- **CSS Modules**: `styles.css` as a component folder's primary stylesheet, or `ComponentName.css`
+  matching its sibling `.tsx` file.
+- **Route-private page helpers**: group under `src/pages/<route>/` (`flow/`, `prototype/`,
+  `sharing/`), keeping top-level route entries at `src/pages/*.tsx`.
+- **Tests**: unit tests live in `__tests__/` beside the tested module and copy the source file's
+  exact name (`Foo.tsx` → `__tests__/Foo.test.tsx`, `bar.ts` → `__tests__/bar.test.ts`).
+  Cross-module feature tests, server tests, AI tests, and Playwright browser specs
+  (`camelCase.spec.ts`) live under `tests/`.
+- **Scripts**: `kebab-case.<ext>` under `scripts/`.
+
 ### Verification baseline (do not treat as regressions)
 
 - Type-checking and all unit and browser tests pass on a clean checkout; keep it that way.
@@ -250,7 +268,7 @@ store re-renders subscribed components.** Components never mutate state directly
 - **Tab sync** (`src/app/services/tabSync.ts`): shares each copy's changes with the other copies
   open on the device through a BroadcastChannel. A copy that missed messages, as while frozen
   or in the back/forward cache, catches up by exchanging state vectors when shown again.
-  `tests/tabSync.test.ts` runs copies over a channel that can freeze one.
+  `src/app/services/__tests__/tabSync.test.ts` runs copies over a channel that can freeze one.
 - **Collaboration** (`src/app/services/collaboration.ts`, `effects.collaboration`): binds the
   store to Yjs, which it loads in `initialize`; with server sync, the only app code that uses
   Yjs. It writes store changes to each shared document's Yjs document, one transaction per
@@ -607,7 +625,7 @@ Move carries descendants; resize changes only the boundary. Deletion releases im
 children; cut removes only the captured subtree. Frame clipboard payloads carry nested frames
 and shape membership/state, reusing the shape clipboard for artwork and dependencies. Keep
 source-only component masters out of frames; their instance keeps the former parent.
-`tests/frameMembership.test.ts` and `tests/browser/frameMembership.spec.ts` exercise these paths.
+`src/app/__tests__/frameMembership.test.ts` and `tests/browser/frameMembership.spec.ts` exercise these paths.
 Frame Hide/Lock applies to the subtree through the local derived `frameStates` projection
 (`frameState.ts`), using the same cycle roots as membership. Never materialize inherited flags
 into descendants or persist/share the projection. Hidden descendants leave hit testing,
@@ -647,7 +665,7 @@ write projected rectangle sizes back into authored bounds. Explicit detach/Free/
 visible sizes as well as positions, and drops the sizing rules of shapes it takes out of
 stack control, as grouping does. Only stack placement stops a frame's canvas move; Hug, Fill or a
 clamped size stops only its canvas resize (`frameSizedByLayout`). Preserve sizing rules through readers, operations, copy,
-collaboration and undo. Tests are `tests/stackSizing.test.ts` and `tests/browser/stackSizing.spec.ts`.
+collaboration and undo. Tests are `src/app/__tests__/stackSizing.test.ts` and `tests/browser/stackSizing.spec.ts`.
 Gesture implementations (`src/events/pointerEdits.ts`) load through `editorHelpers().pointer`;
 startup delegates retain a safe no-op cancellation before editor loading.
 
@@ -1224,7 +1242,7 @@ The initial list role has a label only, not item data/repetition. Roles are expl
 Role edits load through `editorHelpers().roles`; `roleHooks.ts` and the Inspector role fields
 load with the editor. Role settings survive readers, operations, clipboard, clone, library
 fingerprints/snapshots, sync and undo. Library hashes sort semantic map keys. Coverage lives
-in `tests/componentRoles.test.ts` and `tests/browser/componentRoles.spec.ts`.
+in `src/app/__tests__/componentRoles.test.ts` and `tests/browser/componentRoles.spec.ts`.
 
 
 ## Screen interactions
@@ -1246,7 +1264,7 @@ and diagnosable; new destinations must be visible root screen definitions. Previ
 actionable non-input as a native button, using the instance name when no role label exists;
 inputs activate on Enter, never focus. Canvas never executes actions. Library snapshots strip
 both legacy and new document-local navigation; fingerprints exclude destinations. Coverage:
-`tests/screenInteractions.test.ts` and its browser counterpart.
+`src/app/__tests__/screenInteractions.test.ts` and its browser counterpart.
 
 Flow (`/flow`, `pages/Flow.tsx`) is a separately invoked, lazy workspace, available on the
 application bar and through the Open flow command. `flowProjection.ts` projects one node per
@@ -1298,7 +1316,7 @@ share the keyboard model: one Tab stop per Screen (its name), ↑/↓ over `[dat
 elements (`walkScreen`), Return opens the Inspector, ⌫ removes its link, Esc returns from a
 task or closes the Inspector and restores focus. Link changes are announced in a polite live
 region (`[data-flow-announce]`) by comparing each link's `sentence()` before and after.
-Tests: `tests/flowProjection.test.ts`, `tests/flowMachine.test.ts` and
+Tests: `src/app/__tests__/flowProjection.test.ts`, `src/app/__tests__/flowMachine.test.ts` and
 `tests/browser/flows.spec.ts`.
 
 
@@ -1356,7 +1374,7 @@ bounded by `config.accessibility.maxContexts`), draws each with `contextSession`
 into `AccessibilityIssue`s, lists them by cause (`accessibilityCauses`) and derives fixes (`fixOperations` merges one operation per record).
 The Prototype page's `AccessibilityCheck` dialog proposes fixes through `propose()` with an
 `accessibility` context key; Download writes the same contexts as package `views`. Tests:
-`tests/accessibilityAudit.test.ts`, `tests/themes.test.ts`, `tests/browser/themes.spec.ts`.
+`src/preview/__tests__/accessibilityAudit.test.ts`, `tests/themes.test.ts`, `tests/browser/themes.spec.ts`.
 
 ## SVG export
 
@@ -1457,7 +1475,7 @@ lists that use a field or entity (`listsUsing`). Clipboard
 and clone retain bindings; library snapshots strip these document-local references.
 A mapping may also read one reference deep, as `referenceFieldId.targetFieldId`
 (`parseListFieldRef`, `resolveListField`); offer choices through `listFieldOptions`.
-Tests: `tests/dataLists.test.ts` and `tests/browser/dataLists.spec.ts`.
+Tests: `src/preview/__tests__/dataLists.test.ts` and `tests/browser/dataLists.spec.ts`.
 
 
 Schema v30 extends the existing binding with optional `mode: 'record'`; omission retains
@@ -1485,7 +1503,7 @@ uses the regular resolver. Saved-record input identities let the runtime clear o
 old input drafts. Restart clears the overlay; remount/reload creates a fresh session. The form
 editor is available only with the editor host; shared snapshots remain read-only. No schema
 migration or form action is introduced in this increment.
-Tests: `tests/recordForms.test.ts`, `tests/browser/recordForms.spec.ts`.
+Tests: `src/preview/__tests__/recordForms.test.ts`, `tests/browser/recordForms.spec.ts`.
 
 
 ## Interactive variants

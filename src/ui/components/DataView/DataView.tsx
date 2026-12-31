@@ -32,7 +32,7 @@ import {
 } from 'src/app/data';
 import { DataRules } from './DataRules';
 import { DataMap, layoutEntities, type MapEntity } from './DataMap';
-import { InlineNameInput, useFieldDrag } from './fieldOrdering';
+import { InlineNameInput, useFieldDrag } from './FieldOrdering';
 import { TypeIcon } from './TypeIcon';
 import { EditWithWords } from '../EditWithWords';
 import { DockablePanel, PanelLayout } from '../PanelLayout';
