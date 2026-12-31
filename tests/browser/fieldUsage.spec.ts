@@ -178,7 +178,13 @@ test('distinguishes rules, inherited writes, overrides, and ignores suppressed a
         fieldId: 'name'
     };
 
+    // Add an alphabetically earlier entity so reverse jump must switch entities on mount.
+    document.dataEntities.accounts = { id: 'accounts', name: 'Accounts' };
     await showFields(page, document);
+    await page
+        .getByRole('treeitem', { name: 'Customers' })
+        .getByRole('button', { name: /^Customers/ })
+        .click();
     const show = page.getByRole('button', { name: 'Show uses for Name' });
     // 1 read (Name field) + 2 writes (Name field inherited, Override button override) + 1 rule; Suppressed button excluded.
     await expect(show).toContainText('4');

@@ -561,6 +561,8 @@ function DataEditorContent({
     const newField = useRef<HTMLInputElement>(null);
     const panel = useRef<HTMLElement>(null);
     const [selectedField, setSelectedField] = useState<string>();
+    const [pendingFieldFocus, setPendingFieldFocus] = useState<string>();
+    const [pendingRuleFocus, setPendingRuleFocus] = useState<string>();
     const [renaming, setRenaming] = useState<{ kind: 'entity' | 'field'; id: string }>();
     const [filter, setFilter] = useState('');
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -660,27 +662,20 @@ function DataEditorContent({
         choose(owner, true);
         setSelectedField(fieldId);
         setTab('fields');
-        requestAnimationFrame(() => {
-            const row = panel.current?.querySelector<HTMLElement>(
-                `[data-field-id="${CSS.escape(fieldId)}"]`
+        if (focus) {
+            setPendingFieldFocus(fieldId);
+        } else {
+            requestAnimationFrame(() =>
+                panel.current
+                    ?.querySelector(`[data-field-id="${CSS.escape(fieldId)}"]`)
+                    ?.scrollIntoView?.({ block: 'nearest' })
             );
-            row?.scrollIntoView?.({ block: focus ? 'center' : 'nearest' });
-            if (focus) {
-                const input = row?.querySelector<HTMLInputElement>('input');
-                (input && !input.disabled ? input : row)?.focus({ preventScroll: true });
-            }
-        });
+        }
     };
     const inspectRule = (owner: string, ruleId: string) => {
         choose(owner, true);
         setTab('rules');
-        requestAnimationFrame(() => {
-            const row = panel.current?.querySelector<HTMLElement>(
-                `[data-rule-id="${CSS.escape(ruleId)}"]`
-            );
-            row?.scrollIntoView?.({ block: 'center' });
-            row?.focus({ preventScroll: true });
-        });
+        setPendingRuleFocus(ruleId);
     };
     const focusFieldRef = useRef(selectField);
     focusFieldRef.current = selectField;
@@ -692,6 +687,35 @@ function DataEditorContent({
         focusFieldRef.current(fieldFocus.entityId, fieldFocus.fieldId, true);
         clearFieldFocus();
     }, [fieldFocus, clearFieldFocus]);
+    useEffect(() => {
+        if (!pendingFieldFocus || tab !== 'fields' || (!narrow && !panels.dataInspector)) {
+            return;
+        }
+        const row = panel.current?.querySelector<HTMLElement>(
+            `[data-field-id="${CSS.escape(pendingFieldFocus)}"]`
+        );
+        if (!row) {
+            return;
+        }
+        row.scrollIntoView?.({ block: 'center' });
+        const input = row.querySelector<HTMLInputElement>('input');
+        (input && !input.disabled ? input : row).focus({ preventScroll: true });
+        setPendingFieldFocus(undefined);
+    }, [pendingFieldFocus, entityId, tab, narrow, panels.dataInspector]);
+    useEffect(() => {
+        if (!pendingRuleFocus || tab !== 'rules' || (!narrow && !panels.dataInspector)) {
+            return;
+        }
+        const row = panel.current?.querySelector<HTMLElement>(
+            `[data-rule-id="${CSS.escape(pendingRuleFocus)}"]`
+        );
+        if (!row) {
+            return;
+        }
+        row.scrollIntoView?.({ block: 'center' });
+        row.focus({ preventScroll: true });
+        setPendingRuleFocus(undefined);
+    }, [pendingRuleFocus, entityId, tab, narrow, panels.dataInspector]);
     const addFieldTo = (owner: string) => {
         choose(owner, true);
         setSelectedField(undefined);
