@@ -1,49 +1,47 @@
-import { editorLoaded, subscribeToEditorHelpers } from '../editorHelpers';
+import { editorLoaded, subscribeToEditorHelpers } from 'src/app/editorHelpers';
 import React, { FC, Suspense, lazy, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
-import { useAccount, useActions, useCurrentPage, useLoading } from '../hooks';
+import { useAccount, useActions, useCurrentPage, useLoading } from 'src/app/hooks';
 import { useClipboardDriver } from 'src/events/drivers/useClipboardDriver';
 import { useKeyboardDriver } from 'src/events/drivers/useKeyboardDriver';
-import { usePreventNativePinchZoom } from './usePreventNativePinchZoom';
-import { Notification } from './Notification';
+import { usePreventNativePinchZoom } from '../../usePreventNativePinchZoom';
+import { Notification } from '../Notification';
 
 /** The editor page, with the commands and tools it registers; a second load reuses the first. */
-const loadDesigner = () => import('../../pages/Designer');
+const loadDesigner = () => import('src/pages/Designer');
 
 const Designer = lazy(() => loadDesigner().then((module) => ({ default: module.Designer })));
 const Account = lazy(() =>
-    import('../../pages/Account').then((module) => ({ default: module.Account }))
+    import('src/pages/Account').then((module) => ({ default: module.Account }))
 );
-const Legal = lazy(() => import('../../pages/Legal').then((module) => ({ default: module.Legal })));
+const Legal = lazy(() => import('src/pages/Legal').then((module) => ({ default: module.Legal })));
 const LegalAgreement = lazy(() =>
-    import('../../pages/LegalAgreement').then((module) => ({ default: module.LegalAgreement }))
+    import('src/pages/LegalAgreement').then((module) => ({ default: module.LegalAgreement }))
 );
 const Documents = lazy(() =>
-    import('../../pages/Documents').then((module) => ({ default: module.Documents }))
+    import('src/pages/Documents').then((module) => ({ default: module.Documents }))
 );
 const Variables = lazy(() =>
-    import('../../pages/Variables').then((module) => ({ default: module.VariablesPage }))
+    import('src/pages/Variables').then((module) => ({ default: module.VariablesPage }))
 );
-const Data = lazy(() =>
-    import('../../pages/Data').then((module) => ({ default: module.DataPage }))
-);
+const Data = lazy(() => import('src/pages/Data').then((module) => ({ default: module.DataPage })));
 
 const Flow = lazy(() =>
-    import(/* webpackChunkName: "flow" */ '../../pages/Flow').then((module) => ({
+    import(/* webpackChunkName: "flow" */ 'src/pages/Flow').then((module) => ({
         default: module.FlowPage
     }))
 );
 
 const Prototype = lazy(() =>
-    import(/* webpackChunkName: "prototype" */ '../../pages/Prototype').then((module) => ({
+    import(/* webpackChunkName: "prototype" */ 'src/pages/Prototype').then((module) => ({
         default: module.PrototypePage
     }))
 );
 
 const Sharing = lazy(() =>
-    import('../../pages/Sharing').then((module) => ({ default: module.Sharing }))
+    import('src/pages/Sharing').then((module) => ({ default: module.Sharing }))
 );
 const Invitation = lazy(() =>
-    import('../../pages/Invitation').then((module) => ({ default: module.Invitation }))
+    import('src/pages/Invitation').then((module) => ({ default: module.Invitation }))
 );
 
 /** Apart from the Shell: whether the editor takes input changes with every press. */

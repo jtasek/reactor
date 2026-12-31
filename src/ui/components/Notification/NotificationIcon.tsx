@@ -1,6 +1,6 @@
 import React from 'react';
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from 'lucide-react';
-import type { Icon as IconType, NotificationType } from '../../types';
+import type { Icon as IconType, NotificationType } from 'src/app/types';
 import { Icon } from 'src/ui/components/Icon';
 
 const ICON_SIZE = 18;

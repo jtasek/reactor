@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect } from 'react';
 import styles from './styles.css';
-import { useActions, useNotifications } from '../../hooks';
-import type { Notification as NotificationData, NotificationType } from '../../types';
+import { useActions, useNotifications } from 'src/app/hooks';
+import type { Notification as NotificationData, NotificationType } from 'src/app/types';
 
 const VARIANTS: Record<NotificationType, string> = {
     info: styles.info,
