@@ -6,7 +6,7 @@ import { checkRecordDraft } from 'src/preview/recordForms';
 import { dateInputProps } from 'src/ui/dateInputProps';
 import { Button } from '../Controls';
 import { Dialog } from '../Dialog/Dialog';
-import styles from './recordForm.css';
+import styles from './RecordForm.css';
 
 export function RecordForm({
     record,

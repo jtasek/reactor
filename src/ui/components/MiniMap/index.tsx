@@ -5,7 +5,7 @@ import { useControls, useCurrentDocument } from 'src/app/hooks';
 import { Frames } from '../Frames/Frames';
 import { ScreenViews } from '../Frames/ScreenViews';
 import { MiniMap } from './MiniMap';
-import { Guides } from '../Surface/Guides';
+import { Guides } from '../Guide';
 import { Shapes } from '../Surface/Shapes';
 
 const STATIC_CAMERA = { position: { x: 0, y: 0 }, scale: 1 };

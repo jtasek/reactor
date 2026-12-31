@@ -4,7 +4,7 @@ import type { useScreenViewContainers } from 'src/app/frameHooks';
 import { boxCenter } from 'src/app/utils';
 import { Handles } from '../Selectable/Resizable';
 import groupStyles from '../GroupSelection/styles.css';
-import componentStyles from '../Shape/componentSelection.css';
+import componentStyles from '../Shape/ComponentSelection.css';
 
 type ContainerSelection = ReturnType<typeof useScreenViewContainers>[number];
 

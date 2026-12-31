@@ -3,7 +3,7 @@ import { useActiveToolsIds } from 'src/app/hooks';
 import styles from '../../styles.css';
 import { Tool } from './Tool';
 
-export const Stack: FC = () => {
+export const ActiveTools: FC = () => {
     const activeToolsIds = useActiveToolsIds();
 
     return (

@@ -4,7 +4,7 @@ import {
     restoreDeletedDocument,
     type DeletedDocument
 } from 'src/app/services/documentHistory';
-import styles from './serverDeleted.css';
+import styles from './ServerDeleted.css';
 
 const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
