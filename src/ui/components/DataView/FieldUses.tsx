@@ -4,7 +4,7 @@ import type { FieldUse } from 'src/app/applicationGraph';
 import { instanceComponent } from 'src/app/componentSource';
 import { useActions, useAppState } from 'src/app/hooks';
 import { layoutTreeRoot } from 'src/app/screenLayouts';
-import styles from '../styles.css';
+import styles from './styles.css';
 
 function BindingLink({ use }: { use: FieldUse }) {
     const { inspectDataBinding } = useActions();
@@ -20,7 +20,7 @@ function BindingLink({ use }: { use: FieldUse }) {
 
         return {
             documentId: document.id,
-            page: layout && document.frames[layout].name,
+            page: layout && document.frames[layout]?.name,
             owner: instance.name || component?.name || instanceId,
             property: property?.label ?? `Unavailable property ${propertyId}`,
             mode: instance.dataList?.mode === 'record' ? 'Selected record' : 'Repeated list'

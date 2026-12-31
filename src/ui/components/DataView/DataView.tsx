@@ -33,7 +33,7 @@ import {
     ruleTarget
 } from 'src/app/data';
 import { DataRules } from './DataRules';
-import { FieldUses } from './FieldUses/FieldUses';
+import { FieldUses } from './FieldUses';
 import { DataMap, layoutEntities, type MapEntity } from './DataMap';
 import { InlineNameInput, useFieldDrag } from './FieldOrdering';
 import { TypeIcon } from './TypeIcon';
