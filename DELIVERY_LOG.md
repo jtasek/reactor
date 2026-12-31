@@ -1361,6 +1361,10 @@ Data and report surviving broken field references at their source. Extended
 reverse navigation, validation rules, inherited/overridden/suppressed writes and broken
 reference diagnostics.
 
+Inspector explains every record action that cannot run with the same check the Prototype uses,
+and says why a chosen action was refused. An instance inside a component always shows its
+action, so clearing it leaves the picker in place.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._

@@ -88,15 +88,18 @@ export const ComponentInteractions: FC<{
             clearBindingFocus();
         }
     }, [focusWrite, clearBindingFocus]);
+    const [refusal, setRefusal] = useState<string>();
     if (!data) {
         return null;
     }
     const update = (settings: InteractionSettings) =>
-        editInteractions({
-            target: instanceId ? 'instance' : 'component',
-            id: instanceId ?? componentId!,
-            settings
-        });
+        setRefusal(
+            editInteractions({
+                target: instanceId ? 'instance' : 'component',
+                id: instanceId ?? componentId!,
+                settings
+            })
+        );
     const stateAction = data.activation?.type === 'state' ? data.activation : undefined;
     const actedState = stateAction && data.states.find((value) => value.id === stateAction.stateId);
     const recordAction = data.activation?.type === 'recordField' ? data.activation : undefined;
@@ -113,8 +116,6 @@ export const ComponentInteractions: FC<{
                 : recordAction?.change === 'set' && typeof recordAction.value !== 'boolean'
                   ? actedField.type !== 'boolean'
                   : actedField.type === 'boolean'));
-    const missingRecordField = Boolean(recordAction && !actedField);
-    const brokenRecordField = Boolean(recordAction && actedField && !recordOffered);
     const stateOffered =
         actedState &&
         (stateAction?.change === 'reset' ||
@@ -625,16 +626,11 @@ export const ComponentInteractions: FC<{
                                         </button>
                                     )}
                                 </div>
-                                {missingRecordField && (
+                                {(refusal ?? data.recordProblem) && (
                                     <small role="status" className={styles.note}>
-                                        This action refers to a deleted data field. Choose an
-                                        available field or remove the action.
-                                    </small>
-                                )}
-                                {brokenRecordField && actedField && (
-                                    <small role="status" className={styles.note}>
-                                        This action no longer matches {actedField.name}’s type.
-                                        Choose a compatible change.
+                                        {refusal
+                                            ? `Not changed. ${refusal}`
+                                            : `This action does nothing. ${data.recordProblem}`}
                                     </small>
                                 )}
                             </div>

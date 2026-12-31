@@ -201,6 +201,12 @@ test('distinguishes rules, inherited writes, overrides, and ignores suppressed a
     await expect(page.getByRole('tab', { name: /Rules/ })).toHaveAttribute('aria-selected', 'true');
     const ruleRow = page.locator('[data-rule-id="requiredName"]');
     await expect(ruleRow).toBeFocused();
+    await expect(ruleRow).toHaveCSS('outline-style', 'solid');
+
+    await ruleRow.getByRole('button', { name: /^Edit rule/ }).click();
+    const treeRule = page.getByRole('treeitem', { name: 'Name must be set' }).getByRole('button');
+    await treeRule.click();
+    await expect(treeRule).toBeFocused();
 
     await page.getByRole('tab', { name: /Fields/ }).click();
     await page.getByRole('button', { name: 'Show uses for Name' }).click();
@@ -247,7 +253,7 @@ test('reports surviving broken field references at their source in Inspector', a
 
     const interactions = page.getByRole('region', { name: 'Interactions' });
     await expect(interactions.getByRole('status')).toContainText(
-        'This action refers to a deleted data field.'
+        'This action does nothing. The field it changes was deleted.'
     );
     await expect(interactions.getByRole('button', { name: /Go to .* in Data/ })).toHaveCount(0);
 
@@ -256,4 +262,50 @@ test('reports surviving broken field references at their source in Inspector', a
         'Data mapping label refers to a missing or incompatible field or property.'
     );
     await expect(binding.getByRole('button', { name: /Go to .* in Data/ })).toHaveCount(0);
+});
+
+test('keeps the action of an instance inside a component editable from a field it changes', async ({
+    page
+}) => {
+    const { document, instance } = dataListFixture();
+    delete instance.dataList;
+    document.dataFields.age = {
+        id: 'age',
+        entityId: 'customers',
+        name: 'Age',
+        type: 'number',
+        order: 1,
+        required: false
+    };
+    instance.interactions = {
+        activate: {
+            type: 'recordField',
+            change: 'set',
+            entityId: 'customers',
+            fieldId: 'age',
+            value: 'VIP'
+        }
+    };
+    delete instance.parentFrameId;
+    document.components.card = createComponent({
+        id: 'card',
+        name: 'Customer card',
+        shapesIds: [instance.id]
+    });
+    await showFields(page, document);
+    await page.getByRole('button', { name: 'Show uses for Age' }).click();
+    await page.getByRole('button', { name: /Name field · Set/ }).click();
+
+    const interactions = page.getByRole('region', { name: 'Interactions' });
+    const action = interactions.getByLabel('On Enter: action');
+    await expect(action).toBeFocused();
+    await expect(interactions.getByRole('status')).toHaveText(
+        'This action does nothing. Age must be number.'
+    );
+    await action.selectOption({ label: 'Reset Name' });
+    await expect(interactions.getByRole('status')).toHaveText('Not changed. It is not on a page.');
+
+    await interactions.getByRole('button', { name: 'No action', exact: true }).click();
+    await expect(interactions.getByRole('status')).toHaveCount(0);
+    await expect(action).toBeVisible();
 });

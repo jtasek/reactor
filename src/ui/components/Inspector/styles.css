@@ -310,7 +310,9 @@
     width: var(--field-height);
 }
 
-.inspector tbody tr:not(:first-child):is(:hover, :focus-within)
+.inspector
+    tbody
+    tr:not(:first-child):is(:hover, :focus-within)
     .pairField:not(:hover, :focus-within)
     > .variablePicker {
     opacity: 0;
@@ -410,7 +412,7 @@
     padding-bottom: var(--heading-gap);
 }
 
-.dataList :is(select, tr):focus {
+:is(.dataList, .interactions) :is(select, tr):focus {
     outline: var(--focus-ring-width) solid var(--focus-ring-color);
     outline-offset: 1px;
 }
@@ -900,7 +902,8 @@
     flex-wrap: wrap;
     gap: 4px 8px;
     justify-content: space-between;
-    padding: var(--section-gap) calc(var(--inspector-inset) + var(--card-padding)) var(--heading-gap);
+    padding: var(--section-gap) calc(var(--inspector-inset) + var(--card-padding))
+        var(--heading-gap);
 }
 
 .instanceSectionHeading .heading {

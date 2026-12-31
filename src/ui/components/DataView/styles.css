@@ -37,7 +37,9 @@
     border: 0;
     border-radius: var(--radius-md);
     background-color: var(--field-background);
-    transition: box-shadow 120ms, background-color 120ms;
+    transition:
+        box-shadow 120ms,
+        background-color 120ms;
 }
 
 .dataView textarea {
@@ -686,6 +688,13 @@
 .dataView .valueEditor[data-problem] input {
     outline: var(--focus-ring-width) solid var(--error-color);
     outline-offset: 0;
+}
+
+/* A jump moves focus here, also after a click, where :focus-visible does not match. */
+.dataView [data-field-id]:focus,
+.dataView [data-rule-id]:focus {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: -2px;
 }
 
 /* The issue count moves focus here, also after a click, where :focus-visible does not match. */

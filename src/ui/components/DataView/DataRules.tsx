@@ -348,6 +348,8 @@ function RuleForm({
     return (
         <form
             className={styles.ruleForm}
+            data-rule-id={rule?.id}
+            tabIndex={-1}
             aria-label={rule ? `Edit rule ${rule.message}` : 'New rule'}
             onSubmit={(event) => {
                 event.preventDefault();
