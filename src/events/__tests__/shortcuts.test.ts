@@ -1,4 +1,4 @@
-import { KeyPress, matchesShortcut } from './shortcuts';
+import { KeyPress, matchesShortcut } from '../shortcuts';
 
 const press = (key: string, modifiers: Partial<Omit<KeyPress, 'key'>> = {}): KeyPress => ({
     key,

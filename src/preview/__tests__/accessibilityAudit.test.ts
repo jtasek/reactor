@@ -20,8 +20,8 @@ import { DEFAULT_ACCESSIBILITY_RULES as RULES } from 'src/preview/accessibilityR
 import { DEFAULT_VIEWPORT_PRESETS as PRESETS } from 'src/app/services/viewportPresets';
 import type { PreviewSession } from 'src/preview/project';
 import type { PreviewNode } from 'src/shared/previewProtocol';
-import { accessibilityFixture } from './support/accessibility';
-import { createTestStore } from './support/store';
+import { accessibilityFixture } from '../../../tests/support/accessibility';
+import { createTestStore } from '../../../tests/support/store';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 
 const session: PreviewSession = {

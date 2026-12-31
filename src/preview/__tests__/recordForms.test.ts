@@ -1,4 +1,4 @@
-import { recordDetailFixture } from './support/dataList';
+import { recordDetailFixture } from '../../../tests/support/dataList';
 import { projectPreview } from 'src/preview/project';
 import {
     hasRecordDetails,

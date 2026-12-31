@@ -1,14 +1,19 @@
-import { responsiveVariantsDocument } from './support/responsiveVariants';
+import { responsiveVariantsDocument } from '../../../tests/support/responsiveVariants';
 import type { InstanceShape } from 'src/app/types';
 import { writeClipboard, readClipboard } from 'src/app/clipboard';
-import { dataListFixture } from './support/dataList';
+import { dataListFixture } from '../../../tests/support/dataList';
 import { projectPreview, type PreviewDiagnostic } from 'src/preview/project';
 import { readPreview, type PreviewNode } from 'src/shared/previewProtocol';
 import { listsUsing } from 'src/app/dataLists';
 import { readEntity, copyDocument } from 'src/app/services/documentStorage';
 import { buildVariable } from 'src/app/variables';
-import { createCopies, settle, DOCUMENT_ID, shownDocument } from './support/collaboration';
-import { createTestStore } from './support/store';
+import {
+    createCopies,
+    settle,
+    DOCUMENT_ID,
+    shownDocument
+} from '../../../tests/support/collaboration';
+import { createTestStore } from '../../../tests/support/store';
 import { librarySnapshot } from 'src/app/componentLibrary';
 import { createComponent, createShape } from 'src/app/factories';
 

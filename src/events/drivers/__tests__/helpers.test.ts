@@ -1,4 +1,4 @@
-import { clientToSurface, screenDeltaToSurface, screenToCanvas } from './helpers';
+import { clientToSurface, screenDeltaToSurface, screenToCanvas } from '../helpers';
 
 describe('SVG coordinate conversion', () => {
     const surface = {
