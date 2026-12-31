@@ -14,6 +14,10 @@ model updated 2026-10-23; current state, budgets and the S1 milestone added 2026
 roadmap and architecture review. Work is planned unless it says it is built; what each built
 step delivered is in the [delivery log](DELIVERY_LOG.md).
 
+**Next implementation sequence** — [Trace one field, edit the app with AI, connect an
+MCP client and run a local workflow](#application-graph-ai-editing-and-mcp). Start with
+the customer list and detail already in Reactor. Each phase delivers a usable improvement.
+
 ## Current state
 
 | Capability                 | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -26,9 +30,10 @@ step delivered is in the [delivery log](DELIVERY_LOG.md).
 | Accounts | Implemented: email, Google and GitHub sign-in, password reset, workspaces, member management, workspace invitations with sharing/acceptance UI, and a read-only viewer preview. Presence: other people's named pointers and selections on the canvas (S1 step 3). Not built: document-level invitations and comments. People delete their own account, agree to the terms of use and privacy policy, and send feedback from the editor (R7 steps 2–6); the weekly beta measures are behind the metrics token (R7 step 1). Admins turn AI on or off per workspace on Sharing (S1 step 4). Once signed in, the editor offers to move this browser's signed-out documents into the account (S1 step 5). |
 | Undo and redo              | Implemented: each person undoes and redoes their own changes to a document's records, also while others edit ([collaboration.ts](src/app/services/collaboration.ts)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Operations                 | Implemented: paste goes through `applyOperations`, applied whole as one undo step that records its author ([#177](https://github.com/jtasek/reactor/pull/177)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| AI                         | Gateway implemented: `/api/ai` streams operations from Claude Haiku 5.5 or any OpenAI-compatible provider, checked and repaired once, with daily limits, and recorded eval cases replayed in CI ([#178](https://github.com/jtasek/reactor/pull/178)). Edit with words has a movable, dockable chat with local conversation history; it proposes added, changed and deleted shapes, variables and groups, applied as one undo step once accepted ([#179](https://github.com/jtasek/reactor/pull/179)). Requests use the selection with its group, variable and component dependencies, or the document when nothing is selected, bounded to 32 KiB of UTF-8 JSON and 300 records ([context.ts](src/ai/context.ts)). |
+| AI | Built. [Edit with words](src/ui/components/EditWithWords/useChat.ts) uses [scoped context](src/ai/context.ts) for Canvas, Data, Flow and Prototype. The gateway streams proposals with one repair attempt. Users can inspect a draft and accept changes as one undo step. [Tools](server/aiTasks.ts) include Page composition, entities, sample records, list bindings and `setAction` for selected kinds of single actions. |
+| Application graph and MCP | [List bindings](src/app/dataLists.ts), [Flow](src/app/flowProjection.ts) and AI each read parts of the document. A shared, typed field-usage query and an external Model Context Protocol (MCP) server are planned. |
 | Screens, data and behavior | Implemented: frames and stacks with hug/fill sizing, explicit screens with equal Screen views, alternate and automatic screen layouts, component variants (manual and responsive by width), roles, Activate → Navigate interactions, Flow (`/flow`), interactive variants, visibility and named yes/no, text and number state with set/add/toggle/reset actions, and set/add/toggle/reset actions on a field of the player's current record. Data: entities with Text/Number/Boolean/Date/Choice/Reference fields, sample records, the 1,000-record limit, repeated lists, list-to-detail records, session-only record forms, validation rules written as condition trees, and Edit with words making entities, records and lists (R5.1–R5.5). |
-| Export and runtime | Implemented: one player, the Prototype page (`/prototype`), on a sandboxed preview runtime; read-only prototype links on the separate preview domain, SVG export, starter templates and a downloadable standalone web package (R5.4) that plays the same as the Prototype page (R6.1). An accessibility check of contrast, names and Tab order per mode and size, with fixes the AI proposes (R6.3). |
+| Export and runtime | Built. Prototype, shared links and the standalone web package use the sandboxed player. [Record edits](src/ui/components/InteractivePreview/InteractivePreview.tsx) require the editor host and stay in the session. Shared and downloaded snapshots are read-only for records. SVG export, starter templates and accessibility checks with proposed AI fixes are available. |
 
 The editor surface depends on SVG: input converts through `getScreenCTM`
 ([helpers.ts](src/events/drivers/helpers.ts)) and shapes are measured with `getBBox`. That
@@ -49,6 +54,8 @@ documents, shared links (preview protocol v3) and AI operations keep working.
 | Layout | Only a frame's stack: Free, Row or Column. | `stack` |
 | Sizes | The one variable dimension selected by page width. A later width-selected dimension counts as manual. | dimension with `selection: 'width'` |
 | Data | Where entities and records are edited (was "Data View"). | `dataEntities`, `dataRecords` |
+| Application graph | The typed relationships between Pages, controls, data, rules and behavior. | Derived from document IDs and references on demand |
+| Workflow | The steps and outcomes of an interaction. A single Activate action is the simplest case. | Existing `interactions.activate` for one action, sequences planned in R9 |
 
 ## Rules for every milestone
 
@@ -84,8 +91,9 @@ documents, shared links (preview protocol v3) and AI operations keep working.
 ### Document and identity
 
 One document holds one application. Typed tables stay authoritative: shapes, components,
-variables and the new records below. A pure graph reader exposes the relations between them;
-there is no universal node and edge store. The generated application has its own contract,
+variables, entities, fields, records, rules, Pages and interactions. Build the graph reader
+one query at a time. Derive forward and reverse uses from the same references. Keep the
+document as the only editable model. The generated application has its own contract,
 apart from the store's `Application` type. IDs are stable and scoped to their document.
 Copying records into another document remaps everything they depend on, and a name is a label
 that never changes a reference.
@@ -185,8 +193,8 @@ Actions address logical controls/property IDs, not transient canvas-view or vari
 Flow opens on explicit request and visualizes screen definitions and their authored actions.
 Several canvas views of Home produce one Home flow node. Choosing a control and target in Flow
 edits the same interaction as Inspector. Moving a flow node changes only diagram placement.
-Canvas coordinates never define navigation order. R9 later extends these actions with conditions
-and asynchronous branches rather than introducing another behavior graph.
+Canvas coordinates never define navigation order. [R9](#r9-workflows-l) starts with two
+ordered local actions. Conditions and asynchronous outcomes follow as separate increments.
 
 Prototype opens on explicit request, using a chosen start screen, viewport and modes, optionally
 seeded from a selected canvas view. Buttons execute actions and inputs accept values only there.
@@ -203,11 +211,9 @@ and Prototype load only when invoked; the canvas editor remains usable without r
 
 ### Data
 
-- **Entities** use a subset of JSON Schema:
-    - string, number, integer, boolean, enum, date and a reference to another entity;
-    - required fields, minimum and maximum, length and pattern.
-
-    One vocabulary validates the preview's forms and later describes generated APIs.
+- **Entities** have [typed fields](src/app/dataTypes.ts) with required flags, optional
+  defaults, choices and references. Reuse the same types and validation rules in forms,
+  AI proposals and any future service contract.
 
 - **Expressions** use a small typed grammar: field references, literals, comparisons, and `and`,
   `or` and `not`. Conditions, visibility and validation use it; there is no arbitrary code.
@@ -271,18 +277,21 @@ chain, final value, uses and any unresolved reference.
   and the `Origin`. It holds the provider keys, limits use per workspace and per person, caches
   instructions and design-system context, and routes each task to a model through a provider
   adapter.
-- **Operations only.** Models produce operations and nothing else: no document bytes, code or
-  CSS. Operations are validated as above, which rejects references to records that do not
-  exist. On failure, the diagnostics go back to the model once, then to the person.
+- **Operations only for edits.** A model can answer in words. To change the app it proposes
+  typed operations. Check each against its allowed scope and the document. The gateway
+  supports one repair attempt. Never accept replacement document bytes or executable code.
 - **Proposals.** Operations stream into a proposal view outside the shared document. Accepting
   applies them as one undo step. Cancel aborts the request in the browser and at the provider
   and discards the proposal. AI never changes a shared document unless a person accepts.
-- **Context.** The selection and its slice, the components with their roles and props, the
-  variables with their current values, and the entity schemas. It stays within a token budget.
+- **Context.** Keep the existing 32 KiB UTF-8 and 300-record limits. Use the selection
+  and relevant dependencies, component roles and props, variables and entity schemas.
   Images go only when attached, and other documents never.
-- **Without AI.** `state.ai` is `unavailable` when the server has no AI configured, or when
-  signed out. AI code loads lazily, and every AI feature speeds up something people can do by
-  hand. A workspace can turn AI off.
+- **Local testing and availability.** `?ai=local` selects the [local test model](src/ai/localModel.ts)
+  for this tab until `?ai=server` clears the override. Development builds also use it
+  when server AI is unavailable. It exercises the page-scoped proposal and review flow.
+  Reactor has no self-hosted browser inference engine. Without server AI or the test
+  model, `state.ai` is `unavailable`. Workspace admins can disable both. AI loads lazily
+  and every AI-assisted edit remains possible by hand.
 - **Evals.** `tests/ai/cases/` holds cases: a document fixture, a prompt, an optional image, and
   assertions on the resulting document.
     - CI replays recorded model responses to test validation, repair, apply, cancel and undo.
@@ -343,7 +352,13 @@ flowchart LR
     R0 --> R1 --> R2
     R0 --> R3
     R1 --> V1 --> V2 --> V3 --> V4 --> V5
-    V1 --> R4 --> S1 --> R5 --> R8 --> R9 --> R10
+    V1 --> R4 --> S1 --> R5
+    R5 --> G1[G1 Field uses] --> G2[G2 AI edits]
+    R2 --> G2
+    G2 --> G3[G3 MCP]
+    G2 --> R9[R9 Local workflows]
+    R9 --> R8[R8 Live HTTP source]
+    R9 --> R10[R10 Hosted runtime]
     R3 --> S1
     S1 --> R7
     V3 --> R4
@@ -672,8 +687,8 @@ prototype.
 Scope reset (2026-11-09): before list/detail is called done, add references between entities
 and enums, enforce the 1,000-record limit, and decide how interactive state, form state and R9
 workflow conditions share one action and expression vocabulary. All three are done as of
-2026-11-16 (R5.1b and the "Actions and expressions" decision below). Dates and further
-expression operators can follow outside users' needs.
+2026-11-16 (R5.1b and the "Actions and expressions" decision below).
+[Date fields](DELIVERY_LOG.md#data-date-fields) have since shipped.
 
 1. Entities, sample records and their editor, with schema diagnostics.
    R5.1 built; see the [delivery log](DELIVERY_LOG.md#r51-entities-fields-and-sample-records).
@@ -689,9 +704,9 @@ expression operators can follow outside users' needs.
    them on request.
    R5.3a built; see the [delivery log](DELIVERY_LOG.md#r53a-record-forms-in-the-player).
    R5.3b built (rules per entity as condition trees, checked in forms and Data View); see the
-   [delivery log](DELIVERY_LOG.md#r53b-validation-rules-as-expressions). Typed
-   `set`/`toggle`/`reset` actions on state values are built (typed-state step); actions on a
-   record field are not.
+   [delivery log](DELIVERY_LOG.md#r53b-validation-rules-as-expressions). State and current
+   record fields support `set`, numeric `add`, `toggle` and `reset`. See
+   [record field action tests](tests/recordFieldActions.test.ts).
 4. Export as a standalone web package.
    R5.4 built; see the [delivery log](DELIVERY_LOG.md#r54-standalone-web-package). Not yet:
    record forms in the package (as in shared links), and a zip with separate files for hosts
@@ -710,8 +725,8 @@ Steps 1 to 4 are done when `tests/data.test.ts` (schemas, expressions, list keys
 and `tests/browser/dataForms.spec.ts` (list, details, rejected and saved edits, the exported
 package behaving as the preview) pass.
 
-Afterward, agent mode: the AI plans, proposes, previews and asks for acceptance in rounds with
-the user.
+Continue with [G1–G3](#application-graph-ai-editing-and-mcp). Prove one reviewed edit
+and a later revision before considering multi-round agent mode.
 
 ### R6 Design-system portability and accessibility (M)
 
@@ -762,44 +777,159 @@ R8 and R10 start only if beta users ask for real data and for publishing.
    lists it behind the metrics token. Acceptance: `tests/server/feedback.test.ts`. Built; see the
    [delivery log](DELIVERY_LOG.md#r7-step-6-send-feedback).
 
-### R8 One HTTP source (L)
+### Application graph, AI editing and MCP
 
-The user's list shows live records from an API, with loading, empty, error and retry states,
-and falls back to sample records for offline work. The source runs through the server proxy
-with the connector rules above. Pagination, filtering and sorting follow, as the source needs
-them.
+Use one customer directory throughout. Create it with AI, change it by hand, ask a
+fresh assistant to extend it, then run and diagnose its behavior in Prototype. Aim for
+G1, G2, G3 and R9 in that order. G3 and R9 can ship independently after G2. Keep the
+existing R numbers. Local workflows come before the optional R8 and R10 services.
+Each step names tests to add or extend in the same change.
 
-Done when `tests/server/connector.test.ts` (allowlist, private addresses and DNS rebinding
-refused, time and size limits, no credentials in exports) and `tests/browser/liveData.spec.ts`
-(each state, a stale request canceled, the offline fallback) pass.
+For the reasoning behind this order, see the [workflow review](design/graph-and-workflows.md)
+and the [original research and portability goals](design/application-graph.md).
+
+#### Phase 1 · G1 Show where a field is used (S)
+
+**First PR.** In Data, choose **Show uses** on Customer → Name. List the row title and
+detail input that read it. Selecting a result opens the owning instance and identifies
+the property in Inspector. Start with the [existing fixture](tests/support/dataList.ts).
+
+- Extract the traversal behind [`listsUsing`](src/app/dataLists.ts). Return one result per
+  mapped property with instance ID, property ID and field path. In Data Inspector, count
+  the mappings whose direct or one-hop path contains the selected field ID. Keep the
+  deletion warning counting distinct lists.
+- Show incoming references separately on the entity. A Customer → Company reference
+  alone adds no uses to Company → Name. Binding a subtitle to Customer → Company → Name
+  adds one use to each field in that path and none to Company → Address. Test both cases.
+- Read on demand. No new persisted records, graph database, diagram or AI dependency.
+  `src/app/__tests__/applicationGraph.test.ts` and `tests/browser/fieldUsage.spec.ts` must show
+  correct targets after rename, undo and a concurrent delete. Two sizes of a Page
+  must not double-count a binding.
+
+**Next PR.** Add the reverse jump from Inspector. Distinguish reads, validation rules
+and writes to the current record. Resolve the [effective action](src/app/screenInteractions.ts)
+including inheritance, replacement and explicit removal. Report a surviving broken
+reference at its source. Extend the G1 tests with a rule, an inherited write and a
+suppressed override. Use typed IDs throughout. [Flow summaries](src/app/flowMachine.ts)
+contain display text for some actions and guards.
+
+#### Phase 2 · G2 Create and revise one app with AI (M)
+
+1. **Inspect.** Use G1 in [AI context](src/ai/context.ts) to describe a selected control
+   or field, its bindings, rules and effective action targets. Keep the existing scope
+   and size limits. If the slice is too large, ask for a smaller selection. Extend
+   `tests/ai/context.test.ts` to check stable IDs, scope and omitted unrelated records.
+2. **Propose.** Reuse `addEntity`, `addRecords` and shape bindings. Start with a
+   two-line row component and list and detail Pages. Ask for customers with Name and
+   Company fields and bind Name to the row title. Accept, move the list by hand and
+   link the row to the detail Page. In a fresh chat, ask to show Company on line two.
+   Preserve the title mapping, navigation, instance ID and manual position. Undo
+   should remove only the second AI edit. Cover this in
+   `tests/ai/graphEditing.test.ts` and a fixture under `tests/ai/cases/`.
+3. **Review.** Show affected bindings alongside the draft. At inspection, capture an
+   opaque revision scoped to the open document session. Add a counter that advances
+   synchronously on every local or remote content change, including deletions, undo
+   and redo. A deletion can leave the Yjs state vector unchanged. Reserve the debounced
+   [`useProposalRevision`](src/ui/components/EditWithWords/useProposalRevision.ts) for
+   refreshing the preview.
+
+   Keep proposals outside shared state. Use [`checkOperations` and `applyOperations`](src/app/actions/operations.ts)
+   for validation and one attributed undo step. Check the original revision in the same
+   synchronous action that applies the batch. A mismatch requires fresh inspection.
+   Extend `tests/ai/preview.test.ts` and `tests/dataOperations.test.ts` to cover dismissed
+   and invalid batches, acceptance immediately after a local edit, and a deletion from
+   a second copy. Both stale proposals must leave the document unchanged.
+
+#### Phase 3 · G3 Connect one external assistant over MCP (M)
+
+Start with Reactor as the MCP server and one explicitly paired, signed-in editor tab.
+The person chooses the document and sees the connected client. The live editor supplies
+the current graph and owns acceptance. Route proposals through G2. The external
+assistant supplies its own model. No second inference call is needed.
+
+| Increment | Tools | Acceptance |
+| --- | --- | --- |
+| Read only | `inspect_app` returns a bounded overview or selected slice, permitted operations and the G2 revision. Default to schema and design metadata. | `tests/server/mcp.test.ts` verifies pairing, workspace AI policy, document permissions, revocation and isolation. No credentials, record values or unrelated documents. |
+| Reviewed edits | `propose_changes` takes a revision and scoped operations. It returns diagnostics or a proposal ID. `proposal_status` reports pending, dismissed, stale or applied, with new IDs after acceptance. | `tests/browser/mcpEditing.spec.ts` repeats G2 through an external client. Repeated delivery cannot apply twice. Closing the tab ends access. |
+
+Check identity, scope and permission on every call and again at acceptance. Expose the
+server over Streamable HTTP (`/api/mcp`) with short-lived paired bearer tokens so it works
+in both local and self-hosted Docker deployments. Enforce a bounded tab heartbeat/timeout
+(for example 30 s) so a frozen or closed browser tab fails fast with `TAB_DISCONNECTED`
+instead of hanging a tool call. Invalidate pending requests on disconnect or access loss.
+Only the person can accept in Reactor. Defer background editing, an MCP client inside
+Reactor and access to live business data.
 
 ### R9 Workflows (L)
 
-The user extends R4.9's explicitly invoked Flow view beyond simple navigation, using the same
-interaction records and prototype executor. Basic screen navigation is already usable in R4.
+**Phase 4 · Run one local interaction end to end.** Add a Boolean Active field and a
+rule requiring Company for active customers. On Grace's detail Page, choose
+**Activate customer**. Set Active on the current record and return to the list only
+if validation succeeds. If Company is missing, stay on Grace and show the rule's error.
+Ada and the authored samples must remain unchanged.
 
-- Conditions, success and error branches, and a bounded interpreter with cancellation.
-- Traces stay local, and reloading never replays an action.
-- Moving a node in the diagram never changes behavior.
+1. **R9.1 · Add a next action.** Start with one current-record change followed by
+   navigation on success. Edit it in Inspector and show the same steps in Flow (authoring
+   a step is a single Yjs undo step; session-only record edits in Prototype stay outside
+   document undo). Keep existing single actions readable and editable. Use the [record session](src/preview/recordForms.ts)
+   and wait for the editor host to confirm that specific change before navigating.
+   Ignore replies after navigation, restart or a change of record. Disable
+   unsupported sequences in shared and downloaded snapshots so no later step runs alone.
+   `tests/workflows.test.ts` and `tests/browser/workflows.spec.ts` cover both outcomes,
+   restart, old documents and the read-only player.
+2. **R9.2 · Make behavior editable by AI.** Include step targets and outcomes in the
+   graph. Extend the existing `setAction` tool schema, reader and scope checks to cover
+   the record change and its continuation. Prove parity with manual edits, rejection
+   of invalid targets and one-step undo in `tests/ai/flowActions.test.ts`. Once G3 ships,
+   exercise the same proposal through `tests/browser/mcpEditing.spec.ts`.
+3. **R9.3 · Explain and retest.** Add a local trace of event, step, affected IDs and
+   outcome. Jump to the failing rule, fix the fixture and rerun from a fresh session.
+   When a second case needs branching, add a guard using [existing conditions](src/shared/conditions.ts)
+   and explicit success and error paths. Bound steps, reject cycles, cancel stale work
+   and ignore late replies. Extend the R9.1 specs for cancellation, reload without
+   replay, and unchanged behavior after moving Flow nodes.
 
-Done when `tests/workflows.test.ts` (branches, cancellation, run bounds, no replay on reload,
-moved nodes) and `tests/browser/workflows.spec.ts` pass.
+**Stop here for the first local release.** The designer can build, inspect, edit, play,
+diagnose and repair the example with sample data. Run it signed out with AI disabled
+as well. No separate workflow canvas, background worker or generator is required.
+
+### R8 One HTTP source (L)
+
+**Phase 5 · External reads, on demand.** Bind the same list to one read-only HTTP
+query through the [server proxy](#connectors-and-runtime). Map the response to typed
+fields. Show loading, empty, error and retry states. Switching back to sample records
+is explicit. Keep the source read-only even when a local workflow can edit samples.
+
+Done when `tests/server/connector.test.ts` (allowlist, private addresses and DNS rebinding
+refused, time and size limits, no credentials in exports) and `tests/browser/liveData.spec.ts`
+(schema mismatch, stale responses, explicit sample mode and refused writes) pass.
 
 ### R10 Hosted runtime and generated API (XL)
 
-The user publishes the prototype, and it reads and writes real records.
+**Phase 6 · Internal application records, on demand.** Publish the same example against
+Reactor-managed storage. Keep app users, business records and permissions separate from
+workspace roles and shared design samples. This can ship independently of R8.
 
 1. Release records with immutable, atomic activation; a failed build keeps the running app.
 2. App users and their permissions; record storage per app; tests that apps and users are
    isolated from each other.
 3. Generated list, create and update operations, described in OpenAPI from the entity schemas,
-   with server validation, transactions and idempotent retries.
+   with server validation, revision checks, transactions and idempotent retries.
 
 Done when `tests/server/runtime.test.ts` (atomic activation, isolation between apps and users,
-refused invalid and forbidden requests, retries that change nothing twice) passes.
+refused invalid and forbidden requests, conflicting updates and retries after a lost
+response) passes. Verify the record survives restart and the previous release still
+works after rollback.
 
 ### Later, on evidence
 
+- Extract a named workflow when two controls need the same sequence. Add a sandboxed
+  scenario runner for AI and MCP once a person can reliably replay a failure in Prototype.
+- Consider Temporal when a process such as manager approval must survive restarts and
+  long waits. Simulate the deadline first. Keep durable execution behind a server
+  operation and test duplicate decisions and retries before connecting a live service.
+- Let generator plugins run outside the editor against a versioned application package.
+  Prove the same customer scenario in Reactor first. Choose target languages later.
 - Advanced package publishing and update policies beyond V4's explicit import/update choices.
 - DTCG constructs beyond the subset validated in V5.
 - Contract diffs and migrations for published APIs.
@@ -844,9 +974,9 @@ Data and behavior (decided 2026-11-16):
 
 | Decision | Default | Delivered by |
 | --- | --- | --- |
-| Enums and references | A field is Text, Number, Boolean, Choice (one of its listed options) or Reference (a record ID of one target entity). Schema edits never rewrite values; a value that no longer fits is a diagnostic. A record shows as its entity's chosen text field, else the first, else "Entity N". | R5.1b |
+| Enums and references | A field is Text, Number, Boolean, Date, Choice (one of its listed options) or Reference (a record ID of one target entity). Schema edits never rewrite values. A value that no longer fits is a diagnostic. A record shows as its entity's chosen text field, else the first, else "Entity N". | R5.1b and subsequent field additions |
 | Record limit | 1,000 sample records per entity, refused when adding; more from concurrent adds is reported, never trimmed. | R5.1b |
-| Actions and expressions | One vocabulary for interactive state, forms and R9 workflows. Actions are typed records `set`, `toggle` and `reset` on a target: a named state value or a field of the player's current record; navigation and variant changes stay their own actions. Conditions and validation rules are typed trees stored as JSON, never formula strings: comparisons (`equals`, `notEquals`, `less`, `greater`, `isSet`, `contains`) between operands (state value, current record field, literal), combined with `and`, `or` and `not`. One checker validates them against the state and entity schemas, and one evaluator runs them in the player. Today's `setState`, `toggleState` and `prototypeVisibilityWhen` are its first cases and are read into it when the next typed-state step lands. No text formula language until users ask for one. Conditions, their checker and evaluator are built (`src/shared/conditions.ts`, `src/app/expressions.ts`, R5.3b); `set`/`toggle`/`reset` on state values and visibility conditions are built (typed-state step, 2026-11-17); actions on a record field are not yet. | R5.3b, typed-state step, R9 |
+| Actions and expressions | Named state and current-record fields support `set`, numeric `add`, `toggle` and `reset`. Navigation and variant changes remain distinct actions. Reuse typed conditions and their checker and evaluator (`src/shared/conditions.ts`, `src/app/expressions.ts`) for validation, visibility and future workflow guards. | R5.3b, typed state and record actions built. Sequences planned in R9. |
 
 ## Keeping this plan current
 
