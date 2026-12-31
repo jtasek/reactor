@@ -310,9 +310,7 @@
     width: var(--field-height);
 }
 
-.inspector
-    tbody
-    tr:not(:first-child):is(:hover, :focus-within)
+.inspector tbody tr:not(:first-child):is(:hover, :focus-within)
     .pairField:not(:hover, :focus-within)
     > .variablePicker {
     opacity: 0;
@@ -902,8 +900,7 @@
     flex-wrap: wrap;
     gap: 4px 8px;
     justify-content: space-between;
-    padding: var(--section-gap) calc(var(--inspector-inset) + var(--card-padding))
-        var(--heading-gap);
+    padding: var(--section-gap) calc(var(--inspector-inset) + var(--card-padding)) var(--heading-gap);
 }
 
 .instanceSectionHeading .heading {

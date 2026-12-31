@@ -37,9 +37,7 @@
     border: 0;
     border-radius: var(--radius-md);
     background-color: var(--field-background);
-    transition:
-        box-shadow 120ms,
-        background-color 120ms;
+    transition: box-shadow 120ms, background-color 120ms;
 }
 
 .dataView textarea {
