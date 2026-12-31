@@ -121,7 +121,8 @@ export function listsUsing(document: Document, target: { entityId?: string; fiel
     if (target.fieldId !== undefined) {
         const uses = fieldUses(document).get(target.fieldId);
 
-        return new Set(uses?.map((use) => use.instanceId)).size;
+        return new Set(uses?.filter((use) => use.kind === 'read').map((use) => use.instanceId))
+            .size;
     }
 
     return Object.values(document.shapes).filter((shape) => {

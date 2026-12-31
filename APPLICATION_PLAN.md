@@ -31,7 +31,7 @@ the customer list and detail already in Reactor. Each phase delivers a usable im
 | Undo and redo              | Implemented: each person undoes and redoes their own changes to a document's records, also while others edit ([collaboration.ts](src/app/services/collaboration.ts)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Operations                 | Implemented: paste goes through `applyOperations`, applied whole as one undo step that records its author ([#177](https://github.com/jtasek/reactor/pull/177)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | AI | Built. [Edit with words](src/ui/components/EditWithWords/useChat.ts) uses [scoped context](src/ai/context.ts) for Canvas, Data, Flow and Prototype. The gateway streams proposals with one repair attempt. Users can inspect a draft and accept changes as one undo step. [Tools](server/aiTasks.ts) include Page composition, entities, sample records, list bindings and `setAction` for selected kinds of single actions. |
-| Application graph and MCP | Data uses the [field usage query](src/app/applicationGraph.ts) to show list and selected-record bindings. [Flow](src/app/flowProjection.ts) and AI still read the document separately. An external Model Context Protocol (MCP) server is planned. |
+| Application graph and MCP | Data uses the [field usage query](src/app/applicationGraph.ts) to show reads, validation rules and effective record writes with round-trip navigation between Data and Inspector. [Flow](src/app/flowProjection.ts) and AI still read the document separately. An external Model Context Protocol (MCP) server is planned. |
 | Screens, data and behavior | Implemented: frames and stacks with hug/fill sizing, explicit screens with equal Screen views, alternate and automatic screen layouts, component variants (manual and responsive by width), roles, Activate → Navigate interactions, Flow (`/flow`), interactive variants, visibility and named yes/no, text and number state with set/add/toggle/reset actions, and set/add/toggle/reset actions on a field of the player's current record. Data: entities with Text/Number/Boolean/Date/Choice/Reference fields, sample records, the 1,000-record limit, repeated lists, list-to-detail records, session-only record forms, validation rules written as condition trees, and Edit with words making entities, records and lists (R5.1–R5.5). |
 | Export and runtime | Built. Prototype, shared links and the standalone web package use the sandboxed player. [Record edits](src/ui/components/InteractivePreview/InteractivePreview.tsx) require the editor host and stay in the session. Shared and downloaded snapshots are read-only for records. SVG export, starter templates and accessibility checks with proposed AI fixes are available. |
 
@@ -790,14 +790,10 @@ and the [original research and portability goals](design/application-graph.md).
 
 #### Phase 1 · G1 Show where a field is used (S)
 
-**Built.** [Show uses](DELIVERY_LOG.md#g1-show-uses-for-data-fields) lists direct and one-hop field bindings in Data and opens the mapped property in Inspector. Reverse navigation, rules and writes remain open.
-
-**Next PR.** Add the reverse jump from Inspector. Distinguish reads, validation rules
-and writes to the current record. Resolve the [effective action](src/app/screenInteractions.ts)
-including inheritance, replacement and explicit removal. Report a surviving broken
-reference at its source. Extend the G1 tests with a rule, an inherited write and a
-suppressed override. Use typed IDs throughout. [Flow summaries](src/app/flowMachine.ts)
-contain display text for some actions and guards.
+**Built.** [Show uses](DELIVERY_LOG.md#g1-show-uses-for-data-fields) lists direct and one-hop
+reads, validation rules and effective record writes (including inheritance, overrides and
+explicit removal), navigates between Data and Inspector in both directions, and reports
+surviving broken field references at their source. Next: Phase 2 (G2).
 
 #### Phase 2 · G2 Create and revise one app with AI (M)
 

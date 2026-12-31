@@ -14,6 +14,8 @@ declare namespace StylesCssNamespace {
     eachSide: string;
     exposeButton: string;
     exposureStatus: string;
+    fieldJump: string;
+    fieldLinkRow: string;
     footnote: string;
     frameHint: string;
     headerActions: string;

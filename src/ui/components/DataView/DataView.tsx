@@ -573,6 +573,11 @@ function DataEditorContent({
         (state) => (showFields ? fieldUses(state.currentDocument) : undefined),
         [showFields]
     );
+    const fieldFocus = useAppState((state) => {
+        const request = state.ui.inspector.fieldFocus;
+
+        return request?.documentId === state.currentDocumentId ? request : undefined;
+    });
     const aiAvailable = useAiAvailable();
     const aiOpen = useAiEdit() !== undefined;
     const toggleAi = () => (aiOpen ? actions.closeAiEdit() : actions.requestAiEdit());
@@ -651,16 +656,42 @@ function DataEditorContent({
             setTab('fields');
         }
     };
-    const selectField = (owner: string, fieldId: string) => {
+    const selectField = (owner: string, fieldId: string, focus = false) => {
         choose(owner, true);
         setSelectedField(fieldId);
         setTab('fields');
-        requestAnimationFrame(() =>
-            panel.current
-                ?.querySelector(`[data-field-id="${CSS.escape(fieldId)}"]`)
-                ?.scrollIntoView?.({ block: 'nearest' })
-        );
+        requestAnimationFrame(() => {
+            const row = panel.current?.querySelector<HTMLElement>(
+                `[data-field-id="${CSS.escape(fieldId)}"]`
+            );
+            row?.scrollIntoView?.({ block: focus ? 'center' : 'nearest' });
+            if (focus) {
+                const input = row?.querySelector<HTMLInputElement>('input');
+                (input && !input.disabled ? input : row)?.focus({ preventScroll: true });
+            }
+        });
     };
+    const inspectRule = (owner: string, ruleId: string) => {
+        choose(owner, true);
+        setTab('rules');
+        requestAnimationFrame(() => {
+            const row = panel.current?.querySelector<HTMLElement>(
+                `[data-rule-id="${CSS.escape(ruleId)}"]`
+            );
+            row?.scrollIntoView?.({ block: 'center' });
+            row?.focus({ preventScroll: true });
+        });
+    };
+    const focusFieldRef = useRef(selectField);
+    focusFieldRef.current = selectField;
+    const { clearFieldFocus } = actions;
+    useEffect(() => {
+        if (!fieldFocus) {
+            return;
+        }
+        focusFieldRef.current(fieldFocus.entityId, fieldFocus.fieldId, true);
+        clearFieldFocus();
+    }, [fieldFocus, clearFieldFocus]);
     const addFieldTo = (owner: string) => {
         choose(owner, true);
         setSelectedField(undefined);
@@ -1052,6 +1083,7 @@ function DataEditorContent({
                             key={field.id}
                             data-field-id={field.id}
                             data-selected={field.id === selectedField || undefined}
+                            tabIndex={data.disabled ? -1 : undefined}
                         >
                             <div className={styles.fieldLine}>
                                 <TypeIcon type={field.type} />
@@ -1171,7 +1203,11 @@ function DataEditorContent({
                                     }
                                 />
                             </div>
-                            <FieldUses name={field.name} uses={uses?.get(field.id)} />
+                            <FieldUses
+                                name={field.name}
+                                uses={uses?.get(field.id)}
+                                onInspectRule={inspectRule}
+                            />
                             {confirmation('deleteField', field.id)}
                         </li>
                     ))}
@@ -1430,10 +1466,7 @@ function DataEditorContent({
                                                 type="button"
                                                 className={styles.treeField}
                                                 data-explorer-row=""
-                                                onClick={() => {
-                                                    choose(item.id, true);
-                                                    setTab('rules');
-                                                }}
+                                                onClick={() => inspectRule(item.id, rule.id)}
                                             >
                                                 <Check aria-hidden size={12} />
                                                 <span>{rule.message}</span>

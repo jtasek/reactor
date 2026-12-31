@@ -252,7 +252,7 @@ export function DataRules({
                         }}
                     />
                 ) : (
-                    <div className={styles.rule} key={rule.id}>
+                    <div className={styles.rule} key={rule.id} data-rule-id={rule.id} tabIndex={-1}>
                         <p>
                             <strong>{rule.message}</strong>
                             <span>

@@ -1,8 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { useActions, useAppState } from 'src/app/hooks';
 import { isReadOnly } from 'src/app/documentAccess';
 import { isShapeLocked } from 'src/app/utils';
-import { dataListProblems, DEFAULT_LIST_GAP, listFieldOptions } from 'src/app/dataLists';
+import {
+    dataListProblems,
+    DEFAULT_LIST_GAP,
+    listFieldOptions,
+    resolveListField
+} from 'src/app/dataLists';
 import { dataRecords } from 'src/app/data';
 import type { DataList as ListBinding } from 'src/app/dataTypes';
 import { InspectorTable, PropertyGroup } from './PropertyGroup';
@@ -11,12 +17,14 @@ import styles from './styles.css';
 
 /** A component instance supplies the item artwork; bindings never alter its source. */
 export function DataList({ instanceId }: { instanceId: string }) {
-    const { editData, clearBindingFocus } = useActions();
+    const { editData, clearBindingFocus, inspectDataField } = useActions();
     const target = useRef<HTMLSelectElement>(null);
     const focusProperty = useAppState((state) => {
         const request = state.ui.inspector.bindingFocus;
 
-        return request?.documentId === state.currentDocumentId && request.instanceId === instanceId
+        return request?.kind === 'read' &&
+            request.documentId === state.currentDocumentId &&
+            request.instanceId === instanceId
             ? request.propertyId
             : undefined;
     });
@@ -50,11 +58,25 @@ export function DataList({ instanceId }: { instanceId: string }) {
             list: list ? { ...list, fields: { ...list.fields } } : undefined,
             entities: Object.values(document.dataEntities).map(({ id, name }) => ({ id, name })),
             count: list ? dataRecords(document, list.entityId).length : 0,
-            properties: [...propIds].map((id) => ({
-                id,
-                label: props.find((prop) => prop.id === id)?.label ?? `Unavailable property ${id}`,
-                fields: list ? listFieldOptions(document, instance, list.entityId, id) : []
-            })),
+            properties: [...propIds].map((id) => {
+                const ref = list?.fields[id];
+                const resolved =
+                    list && ref ? resolveListField(document, list.entityId, ref) : undefined;
+
+                return {
+                    id,
+                    label:
+                        props.find((prop) => prop.id === id)?.label ?? `Unavailable property ${id}`,
+                    fields: list ? listFieldOptions(document, instance, list.entityId, id) : [],
+                    target: resolved
+                        ? {
+                              entityId: resolved.field.entityId,
+                              fieldId: resolved.field.id,
+                              name: resolved.field.name
+                          }
+                        : undefined
+                };
+            }),
             problems: list ? dataListProblems(document, instance, list) : [],
             disabled:
                 !component ||
@@ -195,37 +217,60 @@ export function DataList({ instanceId }: { instanceId: string }) {
                                             <label htmlFor={`list-${prop.id}`}>{prop.label}</label>
                                         </th>
                                         <td>
-                                            <select
-                                                ref={prop.id === focusProperty ? target : undefined}
-                                                id={`list-${prop.id}`}
-                                                aria-label={`Data field for ${prop.label}`}
-                                                value={value}
-                                                disabled={data.disabled}
-                                                onChange={(event) => {
-                                                    const fields = { ...data.list!.fields };
-                                                    if (event.target.value) {
-                                                        fields[prop.id] = event.target.value;
-                                                    } else {
-                                                        delete fields[prop.id];
+                                            <div className={styles.fieldLinkRow}>
+                                                <select
+                                                    ref={
+                                                        prop.id === focusProperty
+                                                            ? target
+                                                            : undefined
                                                     }
-                                                    update({ ...data.list!, fields });
-                                                }}
-                                            >
-                                                <option value="">Use template value</option>
-                                                {value &&
-                                                    !prop.fields.some(
-                                                        (field) => field.id === value
-                                                    ) && (
-                                                        <option value={value}>
-                                                            Unavailable or incompatible field
+                                                    id={`list-${prop.id}`}
+                                                    aria-label={`Data field for ${prop.label}`}
+                                                    value={value}
+                                                    disabled={data.disabled}
+                                                    onChange={(event) => {
+                                                        const fields = { ...data.list!.fields };
+                                                        if (event.target.value) {
+                                                            fields[prop.id] = event.target.value;
+                                                        } else {
+                                                            delete fields[prop.id];
+                                                        }
+                                                        update({ ...data.list!, fields });
+                                                    }}
+                                                >
+                                                    <option value="">Use template value</option>
+                                                    {value &&
+                                                        !prop.fields.some(
+                                                            (field) => field.id === value
+                                                        ) && (
+                                                            <option value={value}>
+                                                                Unavailable or incompatible field
+                                                            </option>
+                                                        )}
+                                                    {prop.fields.map((field) => (
+                                                        <option key={field.id} value={field.id}>
+                                                            {field.name}
                                                         </option>
-                                                    )}
-                                                {prop.fields.map((field) => (
-                                                    <option key={field.id} value={field.id}>
-                                                        {field.name}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                    ))}
+                                                </select>
+                                                {prop.target && (
+                                                    <button
+                                                        type="button"
+                                                        className={styles.fieldJump}
+                                                        aria-label={`Go to ${prop.target.name} in Data`}
+                                                        title={`Go to ${prop.target.name} in Data`}
+                                                        onClick={() =>
+                                                            inspectDataField({
+                                                                documentId: data.documentId,
+                                                                entityId: prop.target!.entityId,
+                                                                fieldId: prop.target!.fieldId
+                                                            })
+                                                        }
+                                                    >
+                                                        <ArrowUpRight aria-hidden size={14} />
+                                                    </button>
+                                                )}
+                                            </div>
                                         </td>
                                     </tr>
                                 );

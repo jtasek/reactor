@@ -15,6 +15,7 @@ import { InstanceProps } from './InstanceProps';
 import { ComponentDetails, SourceChildBreadcrumb } from './ComponentDetails';
 import { InspectorHeader } from './InspectorHeader';
 import { useComponentExposure, useSelectedComponentContext } from 'src/app/componentHooks';
+import { recordWrite } from 'src/app/applicationGraph';
 import { useActions, useActiveToolsIds, useCurrentDocument } from 'src/app/hooks';
 import { canBind } from 'src/app/variables';
 import type { SelectionIdentity } from '../selectionIdentity';
@@ -186,6 +187,8 @@ export const Inspector: FC<Props> = ({
     const instanceId = instance && shapeIds.length === 1 ? shapeIds[0] : null;
     const child = componentContext?.kind === 'child' && document.shapes[componentContext.shapeId];
     const bindingId = child && child.type === 'instance' && child.dataList ? child.id : instanceId;
+    const interactionId =
+        child && child.type === 'instance' && recordWrite(document, child) ? child.id : instanceId;
     const frameFields = (
         <PropertyGroup name="Frame">
             <FrameParent shapeIds={shapeIds} />
@@ -238,7 +241,7 @@ export const Inspector: FC<Props> = ({
                 lockedExposure={exposureFor('locked')}
             />
             {instance && <InstanceProps />}
-            {instanceId && <ComponentInteractions instanceId={instanceId} />}
+            {interactionId && <ComponentInteractions instanceId={interactionId} />}
             <AlignSection />
             <InspectorTable>
                 {!instance && frameFields}

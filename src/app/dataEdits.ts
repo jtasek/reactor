@@ -1,5 +1,5 @@
 import type { ActionWithParam, ActionWithParamAndResult, Document } from './types';
-import type { FieldUse } from './applicationGraph';
+import { recordWrite, type InstanceFieldUse } from './applicationGraph';
 import { shapeComponent } from './componentSelection';
 import type { DataField, DataType, DataValue, DataList, DataRule } from './dataTypes';
 import { isReadOnly } from './documentAccess';
@@ -17,18 +17,23 @@ import {
 import { dataListProblems } from './dataLists';
 import { isShapeLocked } from './utils';
 
-/** Recheck the mapping in case a peer changed it while the result was open. */
-export const inspectDataBinding: ActionWithParam<FieldUse & { documentId: string }> = (
+/** Recheck the source in case a peer changed it while the result was open. */
+export const inspectDataBinding: ActionWithParam<InstanceFieldUse & { documentId: string }> = (
     { state, actions, effects },
-    { documentId, instanceId, propertyId, fieldPath }
+    use
 ) => {
+    const { documentId, instanceId } = use;
     const document = state.currentDocument;
     const instance = document.shapes[instanceId];
-    if (
-        document.id !== documentId ||
-        instance?.type !== 'instance' ||
-        instance.dataList?.fields[propertyId] !== fieldPath.join('.')
-    ) {
+    if (document.id !== documentId || instance?.type !== 'instance') {
+        return;
+    }
+    if (use.kind === 'write') {
+        const action = recordWrite(document, instance);
+        if (action?.entityId !== use.entityId || action.fieldId !== use.fieldId) {
+            return;
+        }
+    } else if (instance.dataList?.fields[use.propertyId] !== use.fieldPath.join('.')) {
         return;
     }
 
@@ -42,7 +47,7 @@ export const inspectDataBinding: ActionWithParam<FieldUse & { documentId: string
         actions.selectShape(instanceId);
     }
     actions.ui.showControl('inspector');
-    state.ui.inspector.bindingFocus = { documentId, instanceId, propertyId };
+    state.ui.inspector.bindingFocus = use;
     effects.navigate('/');
 };
 
