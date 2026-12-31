@@ -286,9 +286,11 @@ chain, final value, uses and any unresolved reference.
 - **Context.** Keep the existing 32 KiB UTF-8 and 300-record limits. Use the selection
   and relevant dependencies, component roles and props, variables and entity schemas.
   Images go only when attached, and other documents never.
-- **Without AI.** `state.ai` is `unavailable` when the server has no AI configured, or when
-  signed out. AI code loads lazily, and every AI feature speeds up something people can do by
-  hand. A workspace can turn AI off.
+- **Without AI / offline.** `state.ai` is `unavailable` when the server has no AI configured
+  and no local engine is active; in local/offline mode (`?ai=local` or a self-hosted
+  in-browser engine), the same page-scoped proposal and review flow runs locally. AI code
+  loads lazily, every AI feature speeds up something people can do by hand, and a workspace
+  can turn AI off.
 - **Evals.** `tests/ai/cases/` holds cases: a document fixture, a prompt, an optional image, and
   assertions on the resulting document.
     - CI replays recorded model responses to test validation, repair, apply, cancel and undo.
@@ -354,8 +356,8 @@ flowchart LR
     R2 --> G2
     G2 --> G3[G3 MCP]
     G2 --> R9[R9 Local workflows]
-    R9 --> R8
-    R9 --> R10
+    R9 --> R8[R8 Live HTTP source]
+    R9 --> R10[R10 Hosted runtime]
     R3 --> S1
     S1 --> R7
     V3 --> R4
@@ -792,10 +794,12 @@ detail input that read it. Selecting a result opens the owning instance and iden
 the property in Inspector. Start with the [existing fixture](tests/support/dataList.ts).
 
 - Extract the traversal behind [`listsUsing`](src/app/dataLists.ts). Return one result per
-  mapped property with instance ID, property ID and field path. Keep the deletion warning
-  counting distinct lists. Cover direct and existing one-hop reference bindings.
+  mapped property with instance ID, property ID and field path, and include reference fields
+  from other entities pointing at the target entity. Keep the deletion warning counting
+  distinct lists, and show a quiet usage count beside each field in Data Inspector. Cover
+  direct and existing one-hop reference bindings.
 - Read on demand. No new persisted records, graph database, diagram or AI dependency.
-  `tests/applicationGraph.test.ts` and `tests/browser/fieldUsage.spec.ts` must show
+  `src/app/__tests__/applicationGraph.test.ts` and `tests/browser/fieldUsage.spec.ts` must show
   correct targets after rename, undo and a concurrent delete. Two sizes of a Page
   must not double-count a binding.
 
@@ -820,9 +824,10 @@ contain display text for some actions and guards.
    should remove only the second AI edit. Cover this in
    `tests/ai/graphEditing.test.ts` and a fixture under `tests/ai/cases/`.
 3. **Review.** Show affected bindings alongside the draft. Bind the proposal to the
-   document and an opaque content revision. Check it again at acceptance, including
-   local and remote changes. A stale proposal requires fresh inspection. Keep review
-   outside shared state. Use [`checkOperations` and `applyOperations`](src/app/actions/operations.ts)
+   document and an opaque content revision derived from the document's Yjs state vector
+   (or the committed mutation counter already tracked by `useProposalRevision`). Check it
+   again at acceptance, including local and remote changes. A stale proposal requires fresh
+   inspection. Keep review outside shared state. Use [`checkOperations` and `applyOperations`](src/app/actions/operations.ts)
    for validation and one attributed undo step. Extend `tests/ai/preview.test.ts` and
    `tests/dataOperations.test.ts` for stale, dismissed and invalid batches and two copies.
 
@@ -838,9 +843,13 @@ assistant supplies its own model. No second inference call is needed.
 | Read only | `inspect_app` returns a bounded overview or selected slice, permitted operations and the G2 revision. Default to schema and design metadata. | `tests/server/mcp.test.ts` verifies pairing, workspace AI policy, document permissions, revocation and isolation. No credentials, record values or unrelated documents. |
 | Reviewed edits | `propose_changes` takes a revision and scoped operations. It returns diagnostics or a proposal ID. `proposal_status` reports pending, dismissed, stale or applied, with new IDs after acceptance. | `tests/browser/mcpEditing.spec.ts` repeats G2 through an external client. Repeated delivery cannot apply twice. Closing the tab ends access. |
 
-Check identity, scope and permission on every call and again at acceptance. Invalidate
-pending requests on disconnect or access loss. Only the person can accept in Reactor.
-Defer background editing, an MCP client inside Reactor and access to live business data.
+Check identity, scope and permission on every call and again at acceptance. Expose the
+server over Streamable HTTP (`/api/mcp`) with short-lived paired bearer tokens so it works
+in both local and self-hosted Docker deployments. Enforce a bounded tab heartbeat/timeout
+(for example 30 s) so a frozen or closed browser tab fails fast with `TAB_DISCONNECTED`
+instead of hanging a tool call. Invalidate pending requests on disconnect or access loss.
+Only the person can accept in Reactor. Defer background editing, an MCP client inside
+Reactor and access to live business data.
 
 ### R9 Workflows (L)
 
@@ -851,8 +860,9 @@ if validation succeeds. If Company is missing, stay on Grace and show the rule's
 Ada and the authored samples must remain unchanged.
 
 1. **R9.1 · Add a next action.** Start with one current-record change followed by
-   navigation on success. Edit it in Inspector and show the same steps in Flow. Keep
-   existing single actions readable and editable. Use the [record session](src/preview/recordForms.ts)
+   navigation on success. Edit it in Inspector and show the same steps in Flow (authoring
+   a step is a single Yjs undo step; session-only record edits in Prototype stay outside
+   document undo). Keep existing single actions readable and editable. Use the [record session](src/preview/recordForms.ts)
    and wait for the editor host to confirm that specific change before navigating.
    Ignore replies after navigation, restart or a change of record. Disable
    unsupported sequences in shared and downloaded snapshots so no later step runs alone.

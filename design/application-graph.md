@@ -1,11 +1,9 @@
 # Design the UI and data together. Generate an application from both.
 
-**Earlier proposal · 31 December 2026**
-
-Use the [application roadmap](../APPLICATION_PLAN.md#application-graph-ai-editing-and-mcp)
-for implementation order. This document preserves the initial research and portability
-criteria. The [workflow review](graph-and-workflows.md) explains why local execution
-and testing come before generators.
+> **Historical proposal · Superseded for implementation order by
+> [`APPLICATION_PLAN.md`](../APPLICATION_PLAN.md#application-graph-ai-editing-and-mcp).**
+> Preserved for initial research, portability criteria and generator boundaries; see the
+> [workflow review](graph-and-workflows.md) for why local execution and testing come first.
 
 **Decision requested** — Make a portable application graph the handoff between Reactor and
 external tools. Ship the first useful feature inside the editor first. A designer selecting a
