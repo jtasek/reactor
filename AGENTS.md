@@ -189,6 +189,24 @@ The repo uses **pnpm** (`pnpm@11.5.0`, see `pnpm-lock.yaml`). Use `pnpm` for ins
   updates; it never merges rejected offline edits. Read-only account documents ignore peer
   updates/deletions (`TabSync`'s `accepts`), while writable and signed-out tab sync stays intact.
 
+### File naming and layout
+
+- **Components and pages**: `PascalCase.tsx` matching the primary exported component inside a
+  `PascalCase/` directory (`ComponentName/ComponentName.tsx`). Keep pure re-export barrels as
+  `index.ts` (use `.tsx` only when a file contains JSX).
+- **Hooks**: `useCamelCase.ts` (`.tsx` only if returning JSX); shared UI hooks live in `src/ui/`.
+- **Modules, actions, services, commands, server**: `camelCase.ts` (keep command folders only
+  when a command spans multiple files, such as `document/` and `zoom/`).
+- **CSS Modules**: `styles.css` as a component folder's primary stylesheet, or `ComponentName.css`
+  matching its sibling `.tsx` file.
+- **Route-private page helpers**: group under `src/pages/<route>/` (`flow/`, `prototype/`,
+  `sharing/`), keeping top-level route entries at `src/pages/*.tsx`.
+- **Tests**: unit tests live in `__tests__/` beside the tested module and copy the source file's
+  exact name (`Foo.tsx` → `__tests__/Foo.test.tsx`, `bar.ts` → `__tests__/bar.test.ts`).
+  Cross-module feature tests, server tests, AI tests, and Playwright browser specs
+  (`camelCase.spec.ts`) live under `tests/`.
+- **Scripts**: `kebab-case.<ext>` under `scripts/`.
+
 ### Verification baseline (do not treat as regressions)
 
 - Type-checking and all unit and browser tests pass on a clean checkout; keep it that way.
