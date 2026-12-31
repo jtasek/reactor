@@ -184,6 +184,8 @@ export const Inspector: FC<Props> = ({
     const instance = componentContext?.kind === 'instance';
     // What a component is set to and where it leads come first; where it sits comes after.
     const instanceId = instance && shapeIds.length === 1 ? shapeIds[0] : null;
+    const child = componentContext?.kind === 'child' && document.shapes[componentContext.shapeId];
+    const bindingId = child && child.type === 'instance' && child.dataList ? child.id : instanceId;
     const frameFields = (
         <PropertyGroup name="Frame">
             <FrameParent shapeIds={shapeIds} />
@@ -252,7 +254,7 @@ export const Inspector: FC<Props> = ({
                 {instanceId && <ModeFields target={{ instanceId }} />}
             </InspectorTable>
             {instanceId && <ComponentRole instanceId={instanceId} />}
-            {instanceId && <DataList key={instanceId} instanceId={instanceId} />}
+            {bindingId && <DataList key={bindingId} instanceId={bindingId} />}
         </div>
     );
 };

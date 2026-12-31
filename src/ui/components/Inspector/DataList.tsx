@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useActions, useAppState } from 'src/app/hooks';
 import { isReadOnly } from 'src/app/documentAccess';
 import { isShapeLocked } from 'src/app/utils';
@@ -11,7 +11,23 @@ import styles from './styles.css';
 
 /** A component instance supplies the item artwork; bindings never alter its source. */
 export function DataList({ instanceId }: { instanceId: string }) {
-    const { editData } = useActions();
+    const { editData, clearBindingFocus } = useActions();
+    const target = useRef<HTMLSelectElement>(null);
+    const focusProperty = useAppState((state) => {
+        const request = state.ui.inspector.bindingFocus;
+
+        return request?.documentId === state.currentDocumentId && request.instanceId === instanceId
+            ? request.propertyId
+            : undefined;
+    });
+    useEffect(() => {
+        if (focusProperty) {
+            const select = target.current;
+            select?.scrollIntoView({ block: 'center' });
+            (select?.disabled ? select.closest('tr') : select)?.focus({ preventScroll: true });
+            clearBindingFocus();
+        }
+    }, [focusProperty, clearBindingFocus]);
     const [problem, setProblem] = useState('');
     const data = useAppState((state) => {
         const document = state.currentDocument;
@@ -174,12 +190,13 @@ export function DataList({ instanceId }: { instanceId: string }) {
                                 const value = data.list!.fields[prop.id] ?? '';
 
                                 return (
-                                    <tr key={prop.id}>
+                                    <tr key={prop.id} tabIndex={data.disabled ? -1 : undefined}>
                                         <th scope="row">
                                             <label htmlFor={`list-${prop.id}`}>{prop.label}</label>
                                         </th>
                                         <td>
                                             <select
+                                                ref={prop.id === focusProperty ? target : undefined}
                                                 id={`list-${prop.id}`}
                                                 aria-label={`Data field for ${prop.label}`}
                                                 value={value}

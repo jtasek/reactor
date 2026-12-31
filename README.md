@@ -28,6 +28,9 @@ out), the development build's AI chat answers from a local test model in the bro
 `?debug=on` shows developer readouts (status bar pointer and keyboard, Document Info,
 Stats) in that tab until `?debug=off`.
 
+In **Data → Fields**, choose **Show uses** on a field to see which list and detail
+properties read it. Choose a result to open that binding in Inspector.
+
 To try Prototype, sharing and Download locally, run `pnpm start:local` instead: it builds the
 preview runtime and starts the editor on http://localhost:4000 and the runtime on port 4001
 (`PORT` and `PREVIEW_PORT` change them). Open `localhost`, not `127.0.0.1`.

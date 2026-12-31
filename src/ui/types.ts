@@ -22,7 +22,9 @@ export interface UI {
     groupPanel: Control;
     layerPanel: Control;
     miniMap: Control;
-    inspector: Control;
+    inspector: Control & {
+        bindingFocus?: { documentId: string; instanceId: string; propertyId: string };
+    };
     guides: Control;
     rulers: Control;
     stats: Control;

@@ -410,6 +410,11 @@
     padding-bottom: var(--heading-gap);
 }
 
+.dataList :is(select, tr):focus {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+    outline-offset: 1px;
+}
+
 /* Notes about a whole section sit under its card, like a footnote row. */
 .dataList > p {
     color: var(--label-secondary);

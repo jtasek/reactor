@@ -4,6 +4,9 @@ import { acceptsComponentValue, resolveComponentProp, exposableProperties } from
 import { dataFields, dataValueProblem, recordLabels } from './data';
 import { instanceComponent } from './componentSource';
 import { escapeTemplate } from './variables';
+import { fieldUses, parseListFieldRef } from './applicationGraph';
+
+export { parseListFieldRef } from './applicationGraph';
 
 export const DEFAULT_LIST_GAP = 8;
 
@@ -12,21 +15,6 @@ const listValueType = (field: DataField) =>
     field.type === 'choice' || field.type === 'reference' || field.type === 'date'
         ? 'text'
         : field.type;
-
-/** Parses a `DataList.fields` value: either a direct `fieldId` or `refFieldId.targetFieldId`. */
-export function parseListFieldRef(ref: string): { fieldId: string; subFieldId?: string } {
-    const dot = ref.indexOf('.');
-    if (dot === -1) {
-        return { fieldId: ref };
-    }
-    const fieldId = ref.slice(0, dot);
-    const subFieldId = ref.slice(dot + 1);
-    if (!fieldId || !subFieldId || subFieldId.includes('.')) {
-        return { fieldId: '' };
-    }
-
-    return { fieldId, subFieldId };
-}
 
 /** Resolves a direct field or a one-hop reference sub-field on `entityId`. */
 export function resolveListField(
@@ -130,6 +118,12 @@ export function dataListProblems(
 
 /** How many repeated lists use an entity or one of its fields; Data View warns before deleting. */
 export function listsUsing(document: Document, target: { entityId?: string; fieldId?: string }) {
+    if (target.fieldId !== undefined) {
+        const uses = fieldUses(document).get(target.fieldId);
+
+        return new Set(uses?.map((use) => use.instanceId)).size;
+    }
+
     return Object.values(document.shapes).filter((shape) => {
         if (shape.type !== 'instance' || !shape.dataList) {
             return false;
@@ -141,12 +135,6 @@ export function listsUsing(document: Document, target: { entityId?: string; fiel
 
         return Object.values(list.fields).some((ref) => {
             const { fieldId, subFieldId } = parseListFieldRef(ref);
-            if (
-                target.fieldId !== undefined &&
-                (fieldId === target.fieldId || subFieldId === target.fieldId)
-            ) {
-                return true;
-            }
             if (target.entityId !== undefined && subFieldId !== undefined) {
                 const via = document.dataFields[fieldId];
 

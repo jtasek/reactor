@@ -31,7 +31,7 @@ the customer list and detail already in Reactor. Each phase delivers a usable im
 | Undo and redo              | Implemented: each person undoes and redoes their own changes to a document's records, also while others edit ([collaboration.ts](src/app/services/collaboration.ts)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Operations                 | Implemented: paste goes through `applyOperations`, applied whole as one undo step that records its author ([#177](https://github.com/jtasek/reactor/pull/177)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | AI | Built. [Edit with words](src/ui/components/EditWithWords/useChat.ts) uses [scoped context](src/ai/context.ts) for Canvas, Data, Flow and Prototype. The gateway streams proposals with one repair attempt. Users can inspect a draft and accept changes as one undo step. [Tools](server/aiTasks.ts) include Page composition, entities, sample records, list bindings and `setAction` for selected kinds of single actions. |
-| Application graph and MCP | [List bindings](src/app/dataLists.ts), [Flow](src/app/flowProjection.ts) and AI each read parts of the document. A shared, typed field-usage query and an external Model Context Protocol (MCP) server are planned. |
+| Application graph and MCP | Data uses the [field usage query](src/app/applicationGraph.ts) to show list and selected-record bindings. [Flow](src/app/flowProjection.ts) and AI still read the document separately. An external Model Context Protocol (MCP) server is planned. |
 | Screens, data and behavior | Implemented: frames and stacks with hug/fill sizing, explicit screens with equal Screen views, alternate and automatic screen layouts, component variants (manual and responsive by width), roles, Activate → Navigate interactions, Flow (`/flow`), interactive variants, visibility and named yes/no, text and number state with set/add/toggle/reset actions, and set/add/toggle/reset actions on a field of the player's current record. Data: entities with Text/Number/Boolean/Date/Choice/Reference fields, sample records, the 1,000-record limit, repeated lists, list-to-detail records, session-only record forms, validation rules written as condition trees, and Edit with words making entities, records and lists (R5.1–R5.5). |
 | Export and runtime | Built. Prototype, shared links and the standalone web package use the sandboxed player. [Record edits](src/ui/components/InteractivePreview/InteractivePreview.tsx) require the editor host and stay in the session. Shared and downloaded snapshots are read-only for records. SVG export, starter templates and accessibility checks with proposed AI fixes are available. |
 
@@ -790,21 +790,7 @@ and the [original research and portability goals](design/application-graph.md).
 
 #### Phase 1 · G1 Show where a field is used (S)
 
-**First PR.** In Data, choose **Show uses** on Customer → Name. List the row title and
-detail input that read it. Selecting a result opens the owning instance and identifies
-the property in Inspector. Start with the [existing fixture](tests/support/dataList.ts).
-
-- Extract the traversal behind [`listsUsing`](src/app/dataLists.ts). Return one result per
-  mapped property with instance ID, property ID and field path. In Data Inspector, count
-  the mappings whose direct or one-hop path contains the selected field ID. Keep the
-  deletion warning counting distinct lists.
-- Show incoming references separately on the entity. A Customer → Company reference
-  alone adds no uses to Company → Name. Binding a subtitle to Customer → Company → Name
-  adds one use to each field in that path and none to Company → Address. Test both cases.
-- Read on demand. No new persisted records, graph database, diagram or AI dependency.
-  `src/app/__tests__/applicationGraph.test.ts` and `tests/browser/fieldUsage.spec.ts` must show
-  correct targets after rename, undo and a concurrent delete. Two sizes of a Page
-  must not double-count a binding.
+**Built.** [Show uses](DELIVERY_LOG.md#g1-show-uses-for-data-fields) lists direct and one-hop field bindings in Data and opens the mapped property in Inspector. Reverse navigation, rules and writes remain open.
 
 **Next PR.** Add the reverse jump from Inspector. Distinguish reads, validation rules
 and writes to the current record. Resolve the [effective action](src/app/screenInteractions.ts)
