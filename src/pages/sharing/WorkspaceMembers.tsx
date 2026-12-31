@@ -2,7 +2,7 @@ import React, { FC, useEffect, useRef, useState } from 'react';
 import { members, type WorkspaceMember } from 'src/app/services/members';
 import { Avatars } from 'src/ui/components/Avatars';
 import { Button, Problem, Select } from 'src/ui/components/Controls';
-import styles from './Sharing.css';
+import styles from '../Sharing.css';
 
 export const WorkspaceMembers: FC<{ workspaceId: string; onRemoved: (email: string) => void }> = ({
     workspaceId,

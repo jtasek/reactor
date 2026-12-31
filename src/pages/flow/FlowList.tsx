@@ -4,7 +4,7 @@ import { Icon } from 'src/ui/components/Icon';
 import { sentence, type Machine } from 'src/app/flowMachine';
 import type { Point } from 'src/app/types';
 import { describeRow, keysHint, rowKeys, walkScreen, type FlowSelection } from './FlowBoard';
-import styles from './Flow.css';
+import styles from '../Flow.css';
 
 const NOWHERE: Point = { x: 0, y: 0 };
 

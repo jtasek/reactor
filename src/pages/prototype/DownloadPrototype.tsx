@@ -10,7 +10,7 @@ import {
     writeStandalonePackage
 } from 'src/preview/standalonePackage';
 import type { CheckContext } from 'src/app/accessibilityCheck';
-import styles from './Prototype.css';
+import styles from '../Prototype.css';
 
 /** Saves the prototype as one web page that plays offline, as a shared link would. */
 export function DownloadPrototype({

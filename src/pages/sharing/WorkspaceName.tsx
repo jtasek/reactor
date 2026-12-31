@@ -2,7 +2,7 @@ import React, { FC, SubmitEvent, useState } from 'react';
 import { sharingRequest } from 'src/app/services/invitations';
 import type { Workspace } from 'src/app/services/api';
 import { Button, Field, Problem } from 'src/ui/components/Controls';
-import styles from './Sharing.css';
+import styles from '../Sharing.css';
 
 /** The name an invitation shows; an admin can change it. */
 export const WorkspaceName: FC<{ workspace: Workspace; onChanged: (name: string) => void }> = ({

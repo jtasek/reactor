@@ -22,7 +22,7 @@ import {
 } from 'src/preview/shareRequests';
 import { openAfterSignIn } from 'src/app/firstRun';
 import { loginFrom } from 'src/app/services/accounts';
-import styles from './Prototype.css';
+import styles from '../Prototype.css';
 
 /** What a new link opens: the start page as drawn, its page count, size and modes. */
 function ShareSummary({ session, title }: { session: PreviewSession; title: string }) {

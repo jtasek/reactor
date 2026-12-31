@@ -1,6 +1,6 @@
-import { WorkspaceMembers } from './WorkspaceMembers';
-import { WorkspaceAi } from './WorkspaceAi';
-import { WorkspaceName } from './WorkspaceName';
+import { WorkspaceMembers } from './sharing/WorkspaceMembers';
+import { WorkspaceAi } from './sharing/WorkspaceAi';
+import { WorkspaceName } from './sharing/WorkspaceName';
 import React, { FC, SubmitEvent, useEffect, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { useAccount, useActions, useAppState, useEffects } from 'src/app/hooks';

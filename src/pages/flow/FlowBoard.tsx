@@ -31,7 +31,7 @@ import {
 } from 'src/app/flowMachine';
 import { FLOW, pictureScale, type FlowLayout, type FlowLink } from 'src/app/flowLayout';
 import type { Document, Point } from 'src/app/types';
-import styles from './Flow.css';
+import styles from '../Flow.css';
 
 export type FlowSelection = { kind: 'link'; key: string } | { kind: 'screen'; id: string };
 

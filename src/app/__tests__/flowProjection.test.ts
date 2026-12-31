@@ -1,4 +1,4 @@
-import { readFlowPositions } from 'src/pages/flowPositions';
+import { readFlowPositions } from 'src/pages/flow/flowPositions';
 import { projectFlow } from 'src/app/flowProjection';
 import { createComponent, createShape } from 'src/app/factories';
 import {

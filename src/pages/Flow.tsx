@@ -50,12 +50,12 @@ import {
 } from 'src/ui/components/DocumentList/DocumentThumbnail';
 import { useMediaQuery } from 'src/ui/useMediaQuery';
 import { ExplorerMenu, type ExplorerMenuItem } from 'src/ui/components/Explorer/ExplorerMenu';
-import { FlowBoard, type FlowSelection } from './FlowBoard';
-import { FlowCheck } from './FlowCheck';
-import { FlowInspector } from './FlowInspector';
-import { FlowScreenPanel } from './FlowScreenPanel';
-import { FlowList } from './FlowList';
-import { readFlowPositions } from './flowPositions';
+import { FlowBoard, type FlowSelection } from './flow/FlowBoard';
+import { FlowCheck } from './flow/FlowCheck';
+import { FlowInspector } from './flow/FlowInspector';
+import { FlowScreenPanel } from './flow/FlowScreenPanel';
+import { FlowList } from './flow/FlowList';
+import { readFlowPositions } from './flow/flowPositions';
 import styles from './Flow.css';
 import { Viewer } from './Viewer';
 

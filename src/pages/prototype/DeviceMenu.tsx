@@ -8,8 +8,8 @@ import {
 } from 'src/app/services/deviceSizes';
 import type { Size } from 'src/app/types';
 import { Icon } from 'src/ui/components/Icon';
-import { Popover } from './Popover';
-import styles from './Prototype.css';
+import { Popover } from '../Popover';
+import styles from '../Prototype.css';
 
 /** Stable, so the search takes focus once when the menu opens, not on every change. */
 const focusOnOpen = (input: HTMLInputElement | null) => input?.focus({ preventScroll: true });

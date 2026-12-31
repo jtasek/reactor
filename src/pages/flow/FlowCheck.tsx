@@ -4,7 +4,7 @@ import { Icon } from 'src/ui/components/Icon';
 import { pageBarStyles } from 'src/ui/components/PageBar';
 import type { FlowRef, Machine } from 'src/app/flowMachine';
 import type { Point } from 'src/app/types';
-import styles from './Flow.css';
+import styles from '../Flow.css';
 
 /** The one obvious way to put a remark right, when there is one. */
 function fixFor(machine: Machine, ref: FlowRef, problem: boolean): string | undefined {

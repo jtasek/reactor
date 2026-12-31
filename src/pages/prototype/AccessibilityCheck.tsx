@@ -33,7 +33,7 @@ import type { Operation, Provenance } from 'src/app/operations';
 import { authoringKeys } from 'src/app/screenAuthoring';
 import type { PreviewSession } from 'src/preview/project';
 import styles from './AccessibilityCheck.css';
-import pageStyles from './Prototype.css';
+import pageStyles from '../Prototype.css';
 
 const sendToLocalModel: Send = (path, body, signal) =>
     import('src/ai/localModel').then(({ localSend }) => localSend(path, body, signal));

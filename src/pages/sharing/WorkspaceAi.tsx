@@ -2,7 +2,7 @@ import React, { FC, useState } from 'react';
 import { sharingRequest } from 'src/app/services/invitations';
 import type { Workspace } from 'src/app/services/api';
 import { Problem } from 'src/ui/components/Controls';
-import styles from './Sharing.css';
+import styles from '../Sharing.css';
 
 /** An admin's switch for AI in a workspace, with what AI sends and what is kept. */
 export const WorkspaceAi: FC<{ workspace: Workspace; onChanged: (ai: boolean) => void }> = ({
