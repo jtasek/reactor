@@ -8,7 +8,7 @@ import {
     sizeLevel,
     tooLargeMessage
 } from 'src/app/services/documentSize';
-import { MAX_MESSAGE } from '../server/sync';
+import { MAX_MESSAGE } from '../../../../server/sync';
 
 const { warningBytes, uploadBytes } = DEFAULT_DOCUMENT_SIZE;
 

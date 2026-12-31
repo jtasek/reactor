@@ -1,8 +1,13 @@
 import { Collaboration } from 'src/app/services/collaboration';
 import { type Channel, TabSync } from 'src/app/services/tabSync';
-import { Hub } from './support/channel';
-import { type Copy, DOCUMENT_ID, shownDocument, sharedContent } from './support/collaboration';
-import { createTestStore } from './support/store';
+import { Hub } from '../../../../tests/support/channel';
+import {
+    type Copy,
+    DOCUMENT_ID,
+    shownDocument,
+    sharedContent
+} from '../../../../tests/support/collaboration';
+import { createTestStore } from '../../../../tests/support/store';
 
 type Actions = Copy['store']['actions'];
 

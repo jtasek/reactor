@@ -13,8 +13,8 @@ import {
     settle,
     sharedContent,
     sharedState
-} from './support/collaboration';
-import { createTestStore } from './support/store';
+} from '../../../../tests/support/collaboration';
+import { createTestStore } from '../../../../tests/support/store';
 
 type Random = () => number;
 type Actions = Copy['store']['actions'];

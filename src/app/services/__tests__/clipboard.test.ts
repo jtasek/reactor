@@ -2,7 +2,7 @@ import { registerCommand } from 'src/app/actions/startup';
 import type { ShapeInput } from 'src/app/types';
 import { CopyCommand, CutCommand, PasteCommand } from 'src/commands';
 import { getShapeBounds, shapeGeometry } from 'src/app/utils';
-import { createTestStore } from './support/store';
+import { createTestStore } from '../../../../tests/support/store';
 
 const shapes: ShapeInput[] = [
     { type: 'rectangle', position: { x: 10, y: 20 }, size: { width: 40, height: 30 } },

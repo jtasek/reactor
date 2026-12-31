@@ -1,6 +1,6 @@
-import { recoveryDestination } from '../src/shared/authenticationDestination';
-import { passwordResetURL } from '../server/passwordReset';
-import { recoverySignInURL } from '../src/app/services/passwordRecovery';
+import { recoveryDestination } from 'src/shared/authenticationDestination';
+import { passwordResetURL } from '../../../../server/passwordReset';
+import { recoverySignInURL } from 'src/app/services/passwordRecovery';
 
 afterEach(() => vi.unstubAllGlobals());
 

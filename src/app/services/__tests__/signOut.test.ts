@@ -3,7 +3,7 @@ import type { Accounts } from 'src/app/services/accounts';
 import { DocumentDatabase, deleteDocumentDatabase } from 'src/app/services/documentDatabase';
 import { accountCopy } from 'src/app/services/documentSync';
 import { ACCOUNT_DELETED_URL, deleteAccount, signOut, waitForSync } from 'src/app/services/signOut';
-import { createTestStore } from './support/store';
+import { createTestStore } from '../../../../tests/support/store';
 
 const copy = accountCopy('user-ada');
 

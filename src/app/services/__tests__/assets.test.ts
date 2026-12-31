@@ -3,7 +3,7 @@ import { MAX_IMAGE_BYTES, createAssets, readImage } from 'src/app/services/asset
 import { DocumentDatabase } from 'src/app/services/documentDatabase';
 import { registerTool } from 'src/app/actions/startup';
 import { ImageTool, SelectTool } from 'src/tools';
-import { createTestStore } from './support/store';
+import { createTestStore } from '../../../../tests/support/store';
 
 // Tools are registered by application startup, which the test store skips.
 registerTool(ImageTool);

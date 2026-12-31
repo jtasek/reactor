@@ -16,8 +16,8 @@ import {
 } from 'src/app/services/localSave';
 import type { AccountUser, Accounts } from 'src/app/services/accounts';
 import type { Channel } from 'src/app/services/tabSync';
-import { Hub } from './support/channel';
-import { createTestStore } from './support/store';
+import { Hub } from '../../../../tests/support/channel';
+import { createTestStore } from '../../../../tests/support/store';
 
 const rectangle = {
     type: 'rectangle' as const,

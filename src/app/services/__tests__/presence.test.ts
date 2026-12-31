@@ -6,7 +6,7 @@ import {
     readPeers,
     type LocalPresence
 } from 'src/app/services/presence';
-import { createTestStore } from './support/store';
+import { createTestStore } from '../../../../tests/support/store';
 
 describe('presence', () => {
     it('reads the other people with a document open, leaving out this copy and its account', () => {

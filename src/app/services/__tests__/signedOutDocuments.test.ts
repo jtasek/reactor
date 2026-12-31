@@ -12,7 +12,7 @@ import {
     moveSignedOutDocuments
 } from 'src/app/services/signedOutDocuments';
 import { DEFAULT_DOCUMENT_SIZE } from 'src/app/services/documentSize';
-import { createTestStore } from './support/store';
+import { createTestStore } from '../../../../tests/support/store';
 
 const ada: AccountUser = { id: 'user-ada', name: 'Ada', email: 'ada@example.com' };
 

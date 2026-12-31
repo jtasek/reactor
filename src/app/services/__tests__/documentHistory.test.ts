@@ -1,6 +1,6 @@
 import * as Y from 'yjs';
 import { snapshotDocument } from 'src/app/services/documentHistory';
-import { createCopies, DOCUMENT_ID, edit } from './support/collaboration';
+import { createCopies, DOCUMENT_ID, edit } from '../../../../tests/support/collaboration';
 
 describe('a snapshot shown in Document history', () => {
     it('reads as the document it was, under the document shown', async () => {
