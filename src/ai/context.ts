@@ -13,7 +13,9 @@ import { compatibleListField, resolveListField } from 'src/app/dataLists';
 import { effectiveActivation, inheritedActivation } from 'src/app/screenInteractions';
 import { screenOwners } from 'src/app/screenViews';
 import { effectText, flowMachine } from 'src/app/flowMachine';
-import { recordFieldActionProblem, stateActionProblem, stateType } from 'src/app/prototypeState';
+import { stateType } from 'src/app/prototypeState';
+import { activationProblem } from 'src/app/interactionEdits';
+import { screenFrames } from 'src/app/screens';
 
 /** A transport-size budget, not a provider-specific token count. */
 export const MAX_CONTEXT_BYTES = 32 * 1024;
@@ -73,28 +75,6 @@ interface ControlGraphContext {
     action?: EffectiveActionContext;
 }
 
-/** Why an action cannot run, in the words the Inspector uses where it has them. */
-function actionProblem(document: Document, action: ActivationAction): string | undefined {
-    switch (action.type) {
-        case 'navigate':
-            return document.frames[action.screenId]?.kind === 'screen'
-                ? undefined
-                : 'The page it opens was deleted.';
-        case 'recordField':
-            return recordFieldActionProblem(document, action);
-        case 'state':
-            return stateActionProblem(document, action);
-        case 'toggleVisibility':
-            return document.shapes[action.instanceId]
-                ? undefined
-                : 'The instance it shows or hides was deleted.';
-        case 'changeVariant':
-            return document.shapes[action.instanceId] && document.components[action.variantId]
-                ? undefined
-                : 'The instance or variant it changes was deleted.';
-    }
-}
-
 function effectiveActionContext(
     document: Document,
     instance: InstanceShape
@@ -104,7 +84,14 @@ function effectiveActionContext(
     if (!action) {
         return undefined;
     }
-    const problem = actionProblem(document, action);
+    // The editor permits keeping a stale navigation destination while editing other settings.
+    // For inspection we need to know whether the current destination can actually open.
+    const problem =
+        action.type === 'navigate'
+            ? screenFrames(document).some((frame) => frame.id === action.screenId)
+                ? undefined
+                : 'The page it opens is unavailable.'
+            : activationProblem(document, { activate: action }, instance);
 
     return {
         ...action,
@@ -398,8 +385,8 @@ export function documentContext(document: Document) {
     const data = buildDataContext(
         document,
         reserve,
-        whole || selectedFrame ? undefined : scopedEntityIds,
-        bindable
+        whole ? undefined : scopedEntityIds,
+        bindable || Boolean(selectedFrame)
     );
     // Selection edits share only their scoped artwork and dependencies.
     // The whole-document chat also offers navigation authoring.
@@ -505,6 +492,7 @@ function buildDataContext(
                             ])
                         ),
                         ...(rules.length ? { rules } : {}),
+                        ...(!inScope(entity.id) ? { outline: true } : {}),
                         recordCount: names.length,
                         records: Object.fromEntries(records)
                     }

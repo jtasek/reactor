@@ -39,14 +39,14 @@ function useScope(): ChatScope {
     if (selectedFrameId) {
         return {
             label: name ?? 'Selected frame',
-            title: 'Shares the selected frame or page, its page’s designs and sizes, and the document’s variables and components.',
+            title: 'Shares the page’s designs and sizes, variables, components, data schema and related sample names.',
             whole: false
         };
     }
     if (selected.length > 0) {
         return {
             label: selected.length === 1 ? (name ?? '1 item') : `${selected.length} items`,
-            title: 'Shares the selected items, their groups, owning frames and the variables, components and data they use.',
+            title: 'Shares the selection, its dependencies and related sample names. Unbound instances also share the data schema.',
             whole: false
         };
     }

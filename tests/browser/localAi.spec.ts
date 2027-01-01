@@ -266,4 +266,13 @@ test('Data page scopes local AI to entities, fields and sample records', async (
     await expect(chat).toContainText('Field: Price');
     await ask(page, 'list entities');
     await expect(chat).toContainText('Entities shared with Price');
+
+    await data.getByRole('button', { name: 'Delete Price…', exact: true }).click();
+    await data.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(chat).toContainText('Field: Unavailable');
+    await ask(page, 'list entities');
+    await expect(chat.getByRole('alert')).toContainText('The selected field is unavailable');
+    await data.getByRole('button', { name: 'All fields', exact: true }).click();
+    await ask(page, 'list entities');
+    await expect(chat).toContainText('Entities in this document');
 });

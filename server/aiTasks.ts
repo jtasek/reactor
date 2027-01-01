@@ -79,7 +79,7 @@ export interface AiProvider {
 const ONE_ANSWER = `- Make the whole change in one answer, calling the tools in order. An operation may refer only to
   an ID the document has, or to the key of a record an earlier call of this answer adds.`;
 
-const DATA_RULES = `- data holds the document's entities (tables of sample records) with their fields and record
+const DATA_RULES = `- data holds the shared entities (tables of sample records) with their fields and record
   names by ID. For an entity from a description or from pasted CSV or JSON, call addEntity once
   with every field and record. Choose each field's type from its values: number for amounts,
   counts and measures (no units or currency symbols in values); boolean for yes/no or true/false;
@@ -178,11 +178,13 @@ ${DATA_RULES}
   component's exposed props to fields, or to a field of a referenced record, such as the email of
   an order's customer. Use a component whose props suit the fields, and place it in the screen
   the person means. When no component has suitable props, say so instead.
-- With shapes selected, data holds only the entities they use and graph.controls describes the
-  selected instances by ID: bindings gives the field each prop shows (fieldPath passes through a
-  reference; missing means it was deleted), and action what a tap does now, whether it is
-  inherited from the component, and the problem that stops it. An entity listed with a
-  recordCount but no records is there to be bound to; select nothing to see its records.
+- With a selection, graph.controls describes instances by ID. bindings lists the field each
+  property shows. A two-part fieldPath follows a reference. missing means the entity, field or
+  property is unavailable or incompatible. action describes the effective tap, inheritance and
+  any problem. Use this graph to answer questions about the selection even when flow is empty.
+- Selected items share related entities. A page or unbound instance also shares schema for
+  binding. An entity marked outline omits its rules and sample names. Ask the person to clear
+  the selection before working with those records.
 ${FLOW_RULES}
 - accessibility, when present, lists problems the accessibility check found in the modes and
   sizes the person chose (contrast, control names, focus order), and fixes: a batch that resolves

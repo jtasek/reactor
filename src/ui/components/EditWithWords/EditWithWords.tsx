@@ -61,9 +61,13 @@ export const EditWithWords: FC<{
     const entityId = useAppState((state) => {
         const { dataFields, dataEntities } = state.currentDocument;
 
-        return isData
-            ? (dataFields[selectedFieldId ?? '']?.entityId ?? Object.keys(dataEntities)[0])
-            : undefined;
+        if (!isData) {
+            return undefined;
+        }
+
+        return selectedFieldId === undefined
+            ? Object.values(dataEntities)[0]?.id
+            : dataFields[selectedFieldId]?.entityId;
     });
     const entityName = useAppState(
         (state) => state.currentDocument.dataEntities[entityId ?? '']?.name

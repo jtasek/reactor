@@ -1373,19 +1373,20 @@ _Recorded 2027-01-01._
 application graph (`src/app/applicationGraph.ts`, `src/app/dataLists.ts`,
 `src/app/screenInteractions.ts`) to describe selected controls and fields:
 
-- With shapes or a frame selected, `graph.controls[instanceId]` holds each instance's `bindings`
-  (direct and one-hop, `missing: true` when the field is gone) and effective `action`, including
-  inherited ones, with the `problem` that stops it. Selected shapes share only the entities they
-  use and the ones those refer to. An instance with no list yet also gets the other entities'
-  names and fields, without records, so it can be bound.
+- With shapes or a frame selected, `graph.controls[instanceId]` describes direct and one-hop
+  bindings and effective actions, including inherited ones. Unavailable or incompatible
+  bindings carry `missing: true`. Actions report problems with their targets. A selected
+  frame or unbound instance also shares other entities as `outline` entries for binding,
+  with fields and record counts but no rules or sample names.
 - `dataDocumentContext(document, selectedFieldId)` adds `selectedField` with its G1 `uses`, each
-  named by control and page, and shares only the entities the field needs. Oversized context is
-  still refused.
+  named by control and page, and shares only the entities the field needs. An unavailable
+  selection blocks sending until the user chooses another field or All fields. Fields, rules
+  and shared sample names count toward the 300-record limit alongside entities and uses.
 - The gateway's instructions (`server/aiTasks.ts`) explain both, and the local test model says
   when it sees only part of the data.
 
-Covered by `tests/ai/context.test.ts`, `tests/aiScope.test.ts` and
-`src/app/__tests__/dataOperations.test.ts`. G2 steps 2 (Propose) and 3 (Review) remain open.
+Covered by `tests/ai/context.test.ts`, `tests/aiScope.test.ts`, `tests/browser/localAi.spec.ts`
+and `src/app/__tests__/dataOperations.test.ts`. G2 steps 2 (Propose) and 3 (Review) remain open.
 
 ## Earlier audits and measurements
 

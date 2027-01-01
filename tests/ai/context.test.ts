@@ -729,6 +729,7 @@ describe('AI document context', () => {
         expect(documentContext(document).data.customers).toMatchObject({
             name: 'Customers',
             fields: { name: { name: 'Name' } },
+            outline: true,
             recordCount: 2,
             records: {}
         });
@@ -743,6 +744,44 @@ describe('AI document context', () => {
 
         document.selectedFrameId = 'home';
         expect(Object.keys(documentContext(document).graph.controls)).toContain(instance.id);
+    });
+
+    it('keeps unrelated sample names and rules out of a selected page', () => {
+        const { document } = dataListFixture();
+        document.selectedShapesIds = [];
+        document.selectedFrameId = 'details';
+        document.dataRules.required = {
+            id: 'required',
+            entityId: 'customers',
+            order: 0,
+            message: 'Enter a name',
+            check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'name' } }
+        };
+        const { data } = documentContext(document);
+        expect(data.customers.records).toEqual({});
+        expect(data.customers.rules).toBeUndefined();
+        expect(data.customers.fields.name.name).toBe('Name');
+        document.selectedFrameId = 'home';
+        expect(documentContext(document).data.customers.records.ada).toBe('Ada');
+    });
+
+    it('checks action targets against the owning page and component family', () => {
+        const { document, instance } = dataListFixture();
+        document.selectedShapesIds = [instance.id];
+        const problem = () => documentContext(document).graph.controls[instance.id].action?.problem;
+        instance.interactions = { activate: { type: 'toggleVisibility', instanceId: 'next' } };
+        expect(problem()).toBeUndefined();
+        document.shapes.next.parentFrameId = 'details';
+        expect(problem()).toMatch(/on its page/i);
+        document.shapes.next.parentFrameId = 'home';
+        instance.interactions = {
+            activate: { type: 'changeVariant', instanceId: 'next', variantId: 'input' }
+        };
+        expect(problem()).toMatch(/variant/i);
+        instance.interactions = { activate: { type: 'navigate', screenId: 'details' } };
+        expect(problem()).toBeUndefined();
+        document.frames.details.visible = false;
+        expect(problem()).toMatch(/page/i);
     });
 
     it('says why an action whose target still exists cannot run', () => {
