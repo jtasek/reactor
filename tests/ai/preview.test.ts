@@ -170,6 +170,37 @@ describe('visual proposal drafts', () => {
             dataList: { entityId: 'customers', fields: { label: 'name' }, gap: 8 }
         });
         expect(documentRevision(store.state, document.id)).toBe(beforeRevision);
+
+        // Switching binding mode from list to record is also reported as a changed binding.
+        const modeSwitch = previewProposal(document, [
+            {
+                op: 'updateShape',
+                shape: 'name',
+                changes: {
+                    dataList: {
+                        entityId: 'customers',
+                        mode: 'record',
+                        fields: { label: 'name' },
+                        gap: 8
+                    }
+                }
+            }
+        ]);
+        expect(modeSwitch.valid).toBe(true);
+        if (!modeSwitch.valid) {
+            throw new Error(modeSwitch.problem);
+        }
+        expect(modeSwitch.bindings).toEqual([
+            {
+                kind: 'read',
+                change: 'changed',
+                controlId: 'name',
+                control: 'Name field',
+                property: 'Label',
+                previous: 'Customers.Name',
+                target: 'Customers.Name (current record)'
+            }
+        ]);
     });
 
     it('leaves the document unchanged when a proposal is dismissed or invalid', async () => {
@@ -223,9 +254,10 @@ describe('visual proposal drafts', () => {
         expect(JSON.stringify(json(document.shapes))).toBe(beforeSnapshot);
         expect(documentRevision(store.state, document.id)).toBe(revision);
 
-        // Selection and camera changes do not invalidate the revision, but a local edit does immediately.
+        // Selection, camera, and component-edit view state do not invalidate the revision, but a local edit does immediately.
         store.actions.selectShape(id);
         document.camera.position.x = 10;
+        document.editingComponentId = 'comp-1';
         expect(documentRevision(store.state, document.id)).toBe(revision);
 
         store.actions.updateShape({ id, name: 'Manual' });

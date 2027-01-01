@@ -43,18 +43,24 @@ interface BindingSnapshot {
     target: string;
 }
 
-function readTargetLabel(document: Document, entityId: string, ref: string): string {
+function readTargetLabel(
+    document: Document,
+    entityId: string,
+    ref: string,
+    mode: 'list' | 'record'
+): string {
     const entityName = document.dataEntities[entityId]?.name ?? entityId;
     const { fieldId, subFieldId } = parseListFieldRef(ref);
-    const fieldName = document.dataFields[fieldId]?.name ?? fieldId;
+    const fieldName = document.dataFields[fieldId]?.name ?? (fieldId || ref);
+    const suffix = mode === 'record' ? ' (current record)' : '';
 
     if (!subFieldId) {
-        return `${entityName}.${fieldName}`;
+        return `${entityName}.${fieldName}${suffix}`;
     }
 
     const subFieldName = document.dataFields[subFieldId]?.name ?? subFieldId;
 
-    return `${entityName}.${fieldName} → ${subFieldName}`;
+    return `${entityName}.${fieldName} → ${subFieldName}${suffix}`;
 }
 
 function collectBindings(document: Document): Map<string, BindingSnapshot> {
@@ -70,16 +76,20 @@ function collectBindings(document: Document): Map<string, BindingSnapshot> {
 
         if (shape.dataList) {
             const { entityId, fields } = shape.dataList;
+            const mode = shape.dataList.mode ?? 'list';
             const entries = Object.entries(fields);
 
             if (entries.length === 0) {
                 const entityName = document.dataEntities[entityId]?.name ?? entityId;
                 bindings.set(`read:${shape.id}:`, {
                     kind: 'read',
-                    signature: `${entityId}:`,
+                    signature: `${mode}:${entityId}:`,
                     controlId: shape.id,
                     control,
-                    target: `repeats over ${entityName}`
+                    target:
+                        mode === 'record'
+                            ? `shows current ${entityName} record`
+                            : `repeats over ${entityName}`
                 });
             } else {
                 for (const [propertyId, ref] of entries) {
@@ -87,11 +97,11 @@ function collectBindings(document: Document): Map<string, BindingSnapshot> {
                         component?.props?.find(({ id }) => id === propertyId)?.label ?? propertyId;
                     bindings.set(`read:${shape.id}:${propertyId}`, {
                         kind: 'read',
-                        signature: `${entityId}:${ref}`,
+                        signature: `${mode}:${entityId}:${ref}`,
                         controlId: shape.id,
                         control,
                         property,
-                        target: readTargetLabel(document, entityId, ref)
+                        target: readTargetLabel(document, entityId, ref, mode)
                     });
                 }
             }

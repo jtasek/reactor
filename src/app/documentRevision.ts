@@ -9,6 +9,7 @@ const COLLECTION_SET: ReadonlySet<string> = new Set(COLLECTIONS);
 const IGNORED_DOCUMENT_FIELDS: ReadonlySet<string> = new Set([
     ...RUNTIME_FIELDS,
     'camera',
+    'editingComponentId',
     'modified',
     'modifiedBy',
     'created',
