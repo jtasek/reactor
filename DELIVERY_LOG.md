@@ -1389,6 +1389,21 @@ application graph (`src/app/applicationGraph.ts`, `src/app/dataLists.ts`,
 Covered by `tests/ai/context.test.ts`, `tests/aiScope.test.ts`, `tests/browser/localAi.spec.ts`
 and `src/app/__tests__/dataOperations.test.ts`. G2 steps 2 (Propose) and 3 (Review) remain open.
 
+## G2 Step 2 · Propose and revise graph-backed bindings
+
+_Recorded 2027-01-01._
+
+Updated `server/aiTasks.ts` instructions so revising an existing `dataList` updates the
+bound instance in place (preserving instance ID, manual position, navigation/actions,
+`mode`, `gap`, and unchanged `fields` mappings). Added
+`tests/ai/graphEditing.test.ts` exercising the two-chat customer directory scenario over
+two collaborative copies (create `Customers` with `Name` and `Company` and bind `Name` to
+the row title, manually move the list and link it to the detail Page, revise in a fresh
+chat to show `Company` on line two while preserving title mapping, navigation, instance ID
+and position, then undo only the second AI edit) and added the
+`tests/ai/cases/revise-customer-list-binding/case.ts` eval fixture (47 total cases).
+G2 step 3 (Review) remains open.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._

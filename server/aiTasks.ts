@@ -177,7 +177,9 @@ ${DATA_RULES}
 - A list shows records in Prototype: an instance whose dataList names the entity and maps the
   component's exposed props to fields, or to a field of a referenced record, such as the email of
   an order's customer. Use a component whose props suit the fields, and place it in the screen
-  the person means. When no component has suitable props, say so instead.
+  the person means. When no component has suitable props, say so instead. Updating dataList
+  replaces the whole binding: update an existing bound instance in place (never delete and
+  recreate it) and preserve its mode, gap and existing fields mappings not being changed.
 - With a selection, graph.controls describes instances by ID. bindings lists the field each
   property shows. A two-part fieldPath follows a reference. missing means the entity, field or
   property is unavailable or incompatible. action describes the effective tap, inheritance and
