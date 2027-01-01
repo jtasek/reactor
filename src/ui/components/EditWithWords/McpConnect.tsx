@@ -16,7 +16,7 @@ export const McpConnect: FC<{
     onClose: () => void;
 }> = ({ documentId, open, onClose }) => {
     const store = useStore<AppState, AppActions, AppEffects>();
-    const { checkOperations } = useActions();
+    const { checkOperations, requestAiEdit } = useActions();
     const bridge = mcpBridgeFor(documentId);
     const connection = useSyncExternalStore(bridge.subscribe, bridge.getSnapshot);
     const [clientName, setClientName] = useState('External assistant');
@@ -33,7 +33,12 @@ export const McpConnect: FC<{
         setCopied(false);
         void bridge.connect(clientName, {
             getState: () => store.state,
-            checkOperations
+            checkOperations,
+            showChat: () => {
+                if (store.state.aiEditDocumentId !== documentId) {
+                    requestAiEdit();
+                }
+            }
         });
     };
 
@@ -41,15 +46,19 @@ export const McpConnect: FC<{
         if (!connection.token) {
             return;
         }
-        void navigator.clipboard?.writeText(connection.token).then(() => {
-            setCopied(true);
-            clearTimeout(copyTimer.current);
-            copyTimer.current = setTimeout(() => setCopied(false), 1500);
-        });
+        // A refused copy leaves the token on screen to select.
+        void navigator.clipboard?.writeText(connection.token).then(
+            () => {
+                setCopied(true);
+                clearTimeout(copyTimer.current);
+                copyTimer.current = setTimeout(() => setCopied(false), 1500);
+            },
+            () => {}
+        );
     };
 
     return (
-        <section className={styles.card} aria-label="External MCP assistant">
+        <section className={`${styles.card} ${styles.connect}`} aria-label="External MCP assistant">
             <p className={styles.cardTitle}>
                 <Plug aria-hidden="true" size={14} strokeWidth={1.75} />{' '}
                 {connection.status === 'connected' && connection.session
@@ -58,22 +67,24 @@ export const McpConnect: FC<{
             </p>
             {connection.status === 'connected' && connection.session ? (
                 <>
-                    <p className={styles.barPrompt} role="status">
-                        Paired to this document. Proposals appear below for your review; closing
-                        this tab ends access.
-                    </p>
-                    {connection.endpoint && (
-                        <p className={styles.barPrompt}>
+                    {open && (
+                        <p className={styles.connectText} role="status">
+                            Paired to this document. Proposals appear below for your review; closing
+                            this tab ends access.
+                        </p>
+                    )}
+                    {open && connection.endpoint && (
+                        <p className={styles.connectText}>
                             Endpoint: <code data-mcp-endpoint>{connection.endpoint}</code>
                         </p>
                     )}
-                    {connection.token && (
-                        <p className={styles.barPrompt}>
+                    {open && connection.token && (
+                        <p className={styles.connectText}>
                             Bearer token: <code data-mcp-token>{connection.token}</code>
                         </p>
                     )}
                     <div className={styles.actions}>
-                        {connection.token && (
+                        {open && connection.token && (
                             <button type="button" className={styles.button} onClick={copyToken}>
                                 {copied ? (
                                     <Check aria-hidden="true" size={14} strokeWidth={1.75} />
@@ -94,11 +105,12 @@ export const McpConnect: FC<{
                 </>
             ) : (
                 <>
-                    <p className={styles.barPrompt}>
+                    <p className={styles.connectText}>
                         Pair this tab to let an external MCP assistant inspect this document and
                         propose changes for you to accept.
                     </p>
                     <input
+                        className={styles.connectName}
                         type="text"
                         aria-label="Assistant name"
                         value={clientName}
@@ -116,7 +128,14 @@ export const McpConnect: FC<{
                         </p>
                     )}
                     <div className={styles.actions}>
-                        <button type="button" className={styles.button} onClick={onClose}>
+                        <button
+                            type="button"
+                            className={styles.button}
+                            onClick={() => {
+                                bridge.disconnect();
+                                onClose();
+                            }}
+                        >
                             Cancel
                         </button>
                         <button

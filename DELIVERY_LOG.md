@@ -1463,7 +1463,11 @@ _Recorded 2027-01-01._
 - Added `src/ai/mcpBridge.ts` and `Chat.receiveProposal` / `Chat.proposalStatus`
   (`src/ai/chat.ts`) to keep external proposals outside shared state, deduplicate delivered
   requests so repeated delivery cannot apply twice, route review through G2's `ProposalPreview`
-  and `AffectedBindings`, and revoke access on `pagehide`/`beforeunload`.
+  and `AffectedBindings`, and revoke access on `pagehide`. A proposal opens the chat when it is
+  closed; one whose assistant stopped waiting is withdrawn. Accepted proposals stay `applied`
+  after the chat closes.
+- `propose_changes` publishes the JSON schema of every permitted operation, taken from
+  `server/aiTasks.ts`.
 - Added `McpConnect` (`src/ui/components/EditWithWords/McpConnect.tsx`) inside the lazy-loaded
   `EditWithWords` panel so signed-in users can pair a tab, view the connected assistant name
   and one-time bearer token, and disconnect at any time without growing the startup bundle.

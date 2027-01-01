@@ -223,6 +223,12 @@ async function signInWithMcp(page: Page, document: Document, mcpAddress: string)
         });
     });
 
+    // Playwright cannot proxy a request of a closed page, so the closing beacon goes straight there.
+    await page.addInitScript((address) => {
+        const send = navigator.sendBeacon.bind(navigator);
+        navigator.sendBeacon = (url, data) => send(new URL(String(url), address), data);
+    }, mcpAddress);
+
     await page.setViewportSize({ width: 1440, height: 1000 });
 }
 
@@ -236,6 +242,9 @@ function mcpCall(address: string, token: string, body: object) {
         body: JSON.stringify(body)
     });
 }
+
+// Lets the closing beacon reach the in-process server on its own port.
+test.use({ bypassCSP: true });
 
 test('repeats G2 create-and-revise through an external MCP client, prevents duplicate apply, and ends access on tab close', async ({
     page
@@ -434,6 +443,10 @@ test('repeats G2 create-and-revise through an external MCP client, prevents dupl
         const nameFieldId = customerFields.find(([, f]) => f.name === 'Name')![0];
         const companyFieldId = customerFields.find(([, f]) => f.name === 'Company')![0];
 
+        // With the chat closed, the next proposal opens it again.
+        await page.getByRole('textbox', { name: 'Change to make' }).press('Escape');
+        await expect(page.getByText('Connected: Codex')).toBeHidden();
+
         const propose2 = (await (
             await mcpCall(host.address, token, {
                 jsonrpc: '2.0',
@@ -485,6 +498,17 @@ test('repeats G2 create-and-revise through an external MCP client, prevents dupl
             })
         ).json()) as { result: { structuredContent: McpProposalStatusResult } };
         expect(status2.result.structuredContent.status).toBe('applied');
+
+        // The first proposal is still reported as applied after its chat was closed.
+        const statusAfterClose = (await (
+            await mcpCall(host.address, token, {
+                jsonrpc: '2.0',
+                id: 9,
+                method: 'tools/call',
+                params: { name: 'proposal_status', arguments: { proposalId: proposalId1 } }
+            })
+        ).json()) as { result: { structuredContent: McpProposalStatusResult } };
+        expect(statusAfterClose.result.structuredContent).toEqual(status1.result.structuredContent);
 
         // 5. Closing the tab ends access immediately.
         await page.close({ runBeforeUnload: true });
