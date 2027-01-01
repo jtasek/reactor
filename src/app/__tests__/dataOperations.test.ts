@@ -11,6 +11,7 @@ import { projectPreview } from 'src/preview/project';
 import type { PreviewNode } from 'src/shared/previewProtocol';
 import type { Document } from 'src/app/types';
 import { dataListFixture } from '../../../tests/support/dataList';
+import { createTestStore } from '../../../tests/support/store';
 import {
     createCopies,
     DOCUMENT_ID,
@@ -458,6 +459,25 @@ it('describes a list binding by its entity', () => {
         'repeat over “Plans”'
     );
     expect(bind(null)).toContain('stop repeating over records');
+});
+
+it('scopes an inspection to one document even when two documents have equal edit counts', () => {
+    const { store } = createTestStore();
+    store.actions.addDocument({ id: 'first' });
+    store.actions.addDocument({ id: 'second' });
+    const revision = documentRevision(store.state, 'first');
+    const batch = { documentId: 'second', operations: [plans], revision };
+    expect(store.actions.checkOperations(batch)).toEqual({
+        valid: false,
+        problem: STALE_REVISION_PROBLEM
+    });
+    expect(store.actions.applyOperations({ ...batch, by: AI })).toEqual({
+        applied: false,
+        problem: STALE_REVISION_PROBLEM
+    });
+    expect(store.state.documents.second.dataEntities).toEqual({});
+    store.state.documents.second.name = 'Edited elsewhere';
+    expect(documentRevision(store.state, 'first')).toBe(revision);
 });
 
 it('rejects acceptance immediately after a local edit and leaves the document unchanged', async () => {

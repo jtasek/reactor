@@ -1,3 +1,4 @@
+import { STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
 import type { OperationsCheck } from 'src/app/operations';
 import type { AiScope } from 'src/shared/aiScope';
 import { readOperations, type ProposedOperation } from './operations';
@@ -177,7 +178,12 @@ function examine(
     );
     const unread = readings.findIndex((reading) => 'problem' in reading);
     const reading = readings[unread];
+    // Check the revision even for malformed answers, without staging a partial batch.
+    const checked = check(unread === -1 ? operations : []);
 
+    if (!checked.valid && checked.problem === STALE_REVISION_PROBLEM) {
+        return { ...checked, operations };
+    }
     if (reading && 'problem' in reading) {
         return {
             valid: false,
@@ -187,7 +193,6 @@ function examine(
         };
     }
 
-    const checked = check(operations);
     if (checked.valid || checked.operation === undefined) {
         return { ...checked, operations };
     }
@@ -318,7 +323,13 @@ export async function propose({
         const firstCheck = examine(first, checkProposal);
 
         signal.throwIfAborted();
-        if (firstCheck.valid || first.readings.length === 0 || !first.requestId) {
+        // A repair uses the original context and cannot fix a stale inspection.
+        if (
+            firstCheck.valid ||
+            firstCheck.problem === STALE_REVISION_PROBLEM ||
+            first.readings.length === 0 ||
+            !first.requestId
+        ) {
             return conclude(first, firstCheck);
         }
 

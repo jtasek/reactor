@@ -1,4 +1,5 @@
 import { propose, type ProposalEvent, type Send } from 'src/ai/client';
+import { STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
 
 const operation = {
     op: 'addShape',
@@ -76,6 +77,19 @@ const answerWith = (operations: object[]) =>
             .map((event) => JSON.stringify(event))
             .join('\n')}\n`
     );
+
+it('does not request a repair for an unreadable operation after the document changes', async () => {
+    const send = vi.fn(async () => answerWith([{ op: 'unknown' }]));
+    const result = await propose({
+        send,
+        documentId: 'document',
+        request: { task: 'edit', prompt: 'Edit', context: {} },
+        check: () => ({ valid: false, problem: STALE_REVISION_PROBLEM }),
+        signal: new AbortController().signal
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ kind: 'failed', problem: STALE_REVISION_PROBLEM });
+});
 
 it('repairs detached screenshot artwork before offering a proposal, without applying anything', async () => {
     const send = vi
