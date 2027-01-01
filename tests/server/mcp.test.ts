@@ -524,5 +524,36 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
         });
         expect(expired.status).toBe(401);
         expect(await expired.json()).toEqual({ code: 'TOKEN_EXPIRED' });
+
+        // Malformed JSON returns a JSON-RPC Parse error (-32700), and DELETE /api/mcp works even under AI_OFF.
+        const third = await server.json<{ session: McpSessionSummary; token: string }>(
+            server.call('POST', '/mcp/sessions', {
+                cookie: alice.cookie,
+                body: { documentId: doc.id }
+            })
+        );
+        const badJson = await fetch(`${server.address}/api/mcp`, {
+            method: 'POST',
+            headers: {
+                authorization: `Bearer ${third.token}`,
+                'content-type': 'application/json'
+            },
+            body: '{not-json'
+        });
+        expect(badJson.status).toBe(400);
+        expect(await badJson.json()).toMatchObject({
+            jsonrpc: '2.0',
+            error: { code: -32700 }
+        });
+
+        await server.call('PUT', `/workspaces/${alice.personal.id}/ai`, {
+            cookie: alice.cookie,
+            body: { enabled: false }
+        });
+        const closedUnderAiOff = await fetch(`${server.address}/api/mcp`, {
+            method: 'DELETE',
+            headers: { authorization: `Bearer ${third.token}` }
+        });
+        expect(closedUnderAiOff.status).toBe(204);
     });
 });

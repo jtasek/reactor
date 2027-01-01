@@ -21,6 +21,7 @@ const PROTOCOL_VERSION = '2025-03-26';
 const MAX_CLIENT_NAME = 100;
 const MAX_WAIT_MS = 25_000;
 const MAX_SESSIONS_PER_USER = 10;
+const MAX_PENDING_REQUESTS = 8;
 
 /** Keys stripped defensively so credentials and sample record values never leave via `inspect_app`. */
 const FORBIDDEN_CONTEXT_KEYS = new Set([
@@ -234,6 +235,19 @@ export function createMcp({
         closeWaiter(session, 'closed');
     };
 
+    const pruneExpired = () => {
+        const current = now().getTime();
+
+        for (const session of [...byId.values()]) {
+            if (current >= session.expiresAt) {
+                terminate(
+                    session,
+                    new McpToolError(-32002, 'TOKEN_EXPIRED', 'The paired MCP token expired.')
+                );
+            }
+        }
+    };
+
     const documentPolicy = async (
         userId: string,
         documentId: string,
@@ -322,7 +336,7 @@ export function createMcp({
     const enqueueInspect = (
         session: PairedSession,
         scope: McpInspectScope,
-        role: Role
+        signal?: AbortSignal
     ): Promise<McpInspectResult> => {
         if (!isTabConnected(session)) {
             failPending(
@@ -343,6 +357,16 @@ export function createMcp({
             );
         }
 
+        if (session.pending.length >= MAX_PENDING_REQUESTS) {
+            return Promise.reject(
+                new McpToolError(
+                    -32004,
+                    'TOO_MANY_REQUESTS',
+                    'Too many concurrent MCP requests are already pending.'
+                )
+            );
+        }
+
         const request: McpTabRequest = {
             id: randomUUID(),
             tool: 'inspect_app',
@@ -355,25 +379,33 @@ export function createMcp({
                 heartbeatTimeoutMs - (now().getTime() - session.lastSeenAt)
             );
             const timeoutMs = Math.min(requestTimeoutMs, remainingHeartbeat);
+            const removeEntry = () => {
+                const index = session.pending.indexOf(entry);
+                if (index !== -1) {
+                    session.pending.splice(index, 1);
+                }
+            };
+            const onAbort = () => {
+                clearTimeout(entry.timer);
+                removeEntry();
+                reject(
+                    new McpToolError(-32001, 'CLIENT_DISCONNECTED', 'The MCP client disconnected.')
+                );
+            };
             const entry: PendingRequest = {
                 request,
                 delivered: false,
                 resolve: (result) => {
-                    const permittedOperations = allows(role, 'editor')
-                        ? [...MCP_EDITOR_OPERATIONS]
-                        : [];
-
-                    resolve({
-                        ...result,
-                        permittedOperations
-                    });
+                    signal?.removeEventListener('abort', onAbort);
+                    resolve(result);
                 },
-                reject,
+                reject: (error) => {
+                    signal?.removeEventListener('abort', onAbort);
+                    reject(error);
+                },
                 timer: setTimeout(() => {
-                    const index = session.pending.indexOf(entry);
-                    if (index !== -1) {
-                        session.pending.splice(index, 1);
-                    }
+                    removeEntry();
+                    signal?.removeEventListener('abort', onAbort);
                     reject(
                         new McpToolError(
                             -32001,
@@ -385,6 +417,7 @@ export function createMcp({
             };
 
             entry.timer.unref();
+            signal?.addEventListener('abort', onAbort, { once: true });
             session.pending.push(entry);
 
             if (session.waiter) {
@@ -415,20 +448,20 @@ export function createMcp({
         refuse(res, 405, 'METHOD_NOT_ALLOWED');
     });
 
-    publicRoutes.delete('/mcp', async (req, res) => {
-        try {
-            const { session } = await authorizeBearer(req);
-            terminate(
-                session,
-                new McpToolError(-32001, 'TAB_DISCONNECTED', 'The MCP session was closed.')
-            );
-            res.status(204).end();
-        } catch (error) {
-            if (error instanceof McpHttpError) {
-                return refuse(res, error.status, error.code);
-            }
-            throw error;
+    publicRoutes.delete('/mcp', (req, res) => {
+        const token = bearerToken(req);
+        const session = token ? byTokenHash.get(hashToken(token)) : undefined;
+
+        if (!session) {
+            return refuse(res, 401, 'UNAUTHORIZED');
         }
+
+        terminate(
+            session,
+            new McpToolError(-32001, 'TAB_DISCONNECTED', 'The MCP session was closed.')
+        );
+
+        return res.status(204).end();
     });
 
     publicRoutes.post('/mcp', (req, res, next) => {
@@ -441,10 +474,9 @@ export function createMcp({
 
     publicRoutes.post('/mcp', async (req, res) => {
         let session: PairedSession;
-        let role: Role;
 
         try {
-            ({ session, role } = await authorizeBearer(req));
+            ({ session } = await authorizeBearer(req));
         } catch (error) {
             if (error instanceof McpHttpError) {
                 return refuse(res, error.status, error.code);
@@ -517,26 +549,59 @@ export function createMcp({
             );
         }
 
+        const abort = new AbortController();
+        const onClose = () => {
+            if (!res.writableEnded) {
+                abort.abort();
+            }
+        };
+        req.on('close', onClose);
+
         try {
-            const snapshot = await enqueueInspect(session, scope, role);
+            const snapshot = await enqueueInspect(session, scope, abort.signal);
+            // Re-check live role, AI policy, terms and token expiry before returning the snapshot.
+            const { role: currentRole } = await authorizeBearer(req);
+            const result: McpInspectResult = {
+                ...snapshot,
+                permittedOperations: allows(currentRole, 'editor') ? [...MCP_EDITOR_OPERATIONS] : []
+            };
 
             return res.json({
                 jsonrpc: '2.0',
                 id,
                 result: {
-                    content: [{ type: 'text', text: JSON.stringify(snapshot) }],
-                    structuredContent: snapshot
+                    content: [{ type: 'text', text: JSON.stringify(result) }],
+                    structuredContent: result
                 }
             });
         } catch (error) {
+            if (error instanceof McpHttpError) {
+                return refuse(res, error.status, error.code);
+            }
             if (error instanceof McpToolError) {
                 return res.json(
                     jsonRpcError(id, error.rpcCode, error.message, { code: error.code })
                 );
             }
             throw error;
+        } finally {
+            req.off('close', onClose);
         }
     });
+
+    publicRoutes.use(
+        (error: unknown, _req: Request, res: Response, next: (err?: unknown) => void) => {
+            if (
+                error instanceof SyntaxError &&
+                'status' in error &&
+                (error as { status?: number }).status === 400
+            ) {
+                return res.status(400).json(jsonRpcError(null, -32700, 'Parse error.'));
+            }
+
+            return next(error);
+        }
+    );
 
     /** Signed-in editor tab routes (`/api/mcp/sessions...`), behind cookie auth, Origin and terms checks. */
     const tabRoutes = express.Router();
@@ -560,6 +625,7 @@ export function createMcp({
             throw error;
         }
 
+        pruneExpired();
         const userSessions = [...byId.values()].filter((s) => s.userId === req.userId);
         if (userSessions.length >= MAX_SESSIONS_PER_USER) {
             return refuse(res, 429, 'TOO_MANY_SESSIONS');
@@ -593,17 +659,10 @@ export function createMcp({
     tabRoutes.get('/mcp/sessions', (req, res) => {
         const documentId =
             typeof req.query.documentId === 'string' ? req.query.documentId : undefined;
-        const current = now().getTime();
+        pruneExpired();
         const sessions: McpSessionSummary[] = [];
 
-        for (const session of [...byId.values()]) {
-            if (current >= session.expiresAt) {
-                terminate(
-                    session,
-                    new McpToolError(-32002, 'TOKEN_EXPIRED', 'The paired MCP token expired.')
-                );
-                continue;
-            }
+        for (const session of byId.values()) {
             if (session.userId !== req.userId) {
                 continue;
             }
@@ -718,6 +777,15 @@ export function createMcp({
 
         if (!session || session.userId !== req.userId) {
             return refuse(res, 404, 'NOT_FOUND');
+        }
+
+        if (now().getTime() >= session.expiresAt) {
+            terminate(
+                session,
+                new McpToolError(-32002, 'TOKEN_EXPIRED', 'The paired MCP token expired.')
+            );
+
+            return refuse(res, 401, 'TOKEN_EXPIRED');
         }
 
         session.lastSeenAt = now().getTime();
