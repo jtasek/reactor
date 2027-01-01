@@ -266,6 +266,8 @@ export interface ServeOptions {
     assetQuota?: number;
     /** Where AI requests go, and their limits; without it, AI is off. */
     ai?: Parameters<typeof createApi>[0]['ai'];
+    /** Timing overrides for the paired MCP server. */
+    mcp?: Parameters<typeof createApi>[0]['mcp'];
     /** The bearer token `/metrics` takes; without it, there are no metrics routes. */
     metricsToken?: string;
     browserErrorOrigin?: string;
@@ -296,6 +298,7 @@ export async function startServer({
     now,
     assetQuota,
     ai,
+    mcp,
     databasePlugins,
     metricsToken,
     browserErrorOrigin,
@@ -351,7 +354,8 @@ export async function startServer({
             assetQuota,
             previewOrigin,
             prototypeOpenLimits,
-            ai
+            ai,
+            mcp
         })
     );
 

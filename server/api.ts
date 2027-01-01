@@ -31,6 +31,7 @@ import {
     listWorkspaces
 } from './workspaces.ts';
 import { createAi, sendsAiRequest, type AiLimits } from './ai.ts';
+import { createMcp, sendsMcpResponse, type McpOptions } from './mcp.ts';
 import { createInvitations } from './invitations.ts';
 import { legalAgreement, requireTerms } from './legal.ts';
 import { feedbackRoutes } from './feedback.ts';
@@ -109,6 +110,7 @@ export function createApi({
     blobs = postgresBlobs(db),
     assetQuota = WORKSPACE_ASSET_BYTES,
     ai,
+    mcp,
     previewOrigin,
     prototypeOpenLimits,
     history,
@@ -132,8 +134,11 @@ export function createApi({
     assetQuota?: number;
     /** The provider AI requests go to and the limits on them; without it, AI is off. */
     ai?: { provider: AiProvider; limits?: AiLimits };
+    /** Timing overrides for the paired Streamable HTTP MCP server. */
+    mcp?: McpOptions;
 }) {
     const api = express.Router();
+    const mcpServer = createMcp({ db, origin, now, ...mcp });
     api.use(
         publicPrototypeLinks(db, previewOrigin, {
             metrics,
@@ -142,6 +147,7 @@ export function createApi({
             openLimits: prototypeOpenLimits
         })
     );
+    api.use(mcpServer.publicRoutes);
 
     // Only public provider names, so signed-out people see the configured sign-in choices.
     api.get('/sign-in/providers', (_req, res) => {
@@ -183,9 +189,11 @@ export function createApi({
         return { role, workspaceId };
     };
 
-    // An AI request reads its larger body once the user may make one.
+    // An AI request, prototype snapshot or MCP tab snapshot reads its larger body once authorized.
     api.use((req, res, next) =>
-        sendsAiRequest(req) || sendsPrototypeSnapshot(req) ? next() : readJson(req, res, next)
+        sendsAiRequest(req) || sendsPrototypeSnapshot(req) || sendsMcpResponse(req)
+            ? next()
+            : readJson(req, res, next)
     );
     api.use(async (req, res, next) => {
         res.set('Cache-Control', 'no-store');
@@ -207,7 +215,17 @@ export function createApi({
     api.use(prototypeLinks(db, previewOrigin, { metrics, log, now }));
     api.use(feedbackRoutes(db, { metrics, now }));
     api.use(createInvitations(db));
-    api.use(createMembers(db, onAccessChanged, log));
+    api.use(
+        createMembers(
+            db,
+            async (workspaceId, userId) => {
+                await mcpServer.onMemberAccessChanged(workspaceId, userId);
+                await onAccessChanged(workspaceId, userId);
+            },
+            log
+        )
+    );
+    api.use(mcpServer.tabRoutes);
 
     api.get('/workspaces', async (req, res) => {
         await ensurePersonalWorkspace(db, req.userId);
@@ -260,6 +278,7 @@ export function createApi({
             .set({ ai_enabled: enabled })
             .where('id', '=', req.params.workspaceId)
             .execute();
+        mcpServer.onWorkspaceAiChanged(req.params.workspaceId, enabled);
         res.status(204).end();
     });
 
@@ -329,6 +348,7 @@ export function createApi({
             userId: req.userId,
             now: now()
         });
+        mcpServer.onDocumentDeleted(req.params.documentId);
         onDeleted(req.params.documentId);
 
         res.status(204).end();
