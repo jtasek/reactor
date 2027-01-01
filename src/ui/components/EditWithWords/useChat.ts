@@ -5,7 +5,13 @@ import { ContextError, documentContext } from 'src/ai/context';
 import type { ProposedOperation } from 'src/ai/operations';
 import type { Document } from 'src/app/types';
 import type { AiScope } from 'src/shared/aiScope';
-import { useActions, useAppState, useCurrentDocument, useSelectedShapesIds } from 'src/app/hooks';
+import {
+    useActions,
+    useAppState,
+    useCurrentDocument,
+    useDocumentRevision,
+    useSelectedShapesIds
+} from 'src/app/hooks';
 import { useSelectedFrameId } from 'src/app/frameHooks';
 import { authoringKeys } from 'src/app/screenAuthoring';
 import { selectionIdentity } from '../selectionIdentity';
@@ -71,6 +77,7 @@ export interface ChatPage {
 export function useChat(documentId: string, page?: ChatPage) {
     const document = useCurrentDocument();
     const { applyOperations, checkOperations } = useActions();
+    const getRevision = useDocumentRevision();
     const local = useAppState((state) => state.ai === 'local');
     const chat = chatFor(documentId);
     const { draft, turns, problem } = useSyncExternalStore(chat.subscribe, chat.getSnapshot);
@@ -84,6 +91,7 @@ export function useChat(documentId: string, page?: ChatPage) {
         if (pending || !draft.trim()) {
             return false;
         }
+        const revision = getRevision(documentId);
         let context: object;
 
         try {
@@ -99,6 +107,7 @@ export function useChat(documentId: string, page?: ChatPage) {
         void chat.send({
             context,
             scope: pageScope,
+            revision,
             reservedKeys: authoringKeys(document),
             send: local ? sendToLocalModel : undefined,
             check: (operations) => checkOperations({ documentId, operations })
@@ -109,11 +118,12 @@ export function useChat(documentId: string, page?: ChatPage) {
     const accept = useCallback(
         (operations: ProposedOperation[]) =>
             chat.accept(
-                (proposal) =>
+                (proposal, revision) =>
                     applyOperations({
                         documentId,
                         by: { kind: 'ai', model: proposal.model, requestId: proposal.requestId },
-                        operations: proposal.operations
+                        operations: proposal.operations,
+                        revision
                     }),
                 operations
             ),

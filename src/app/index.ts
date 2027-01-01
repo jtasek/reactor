@@ -4,6 +4,7 @@ import * as events from '../events';
 import * as tools from '../tools/store';
 import * as ui from '../ui';
 import { state } from './state';
+import { trackDocumentRevisions } from './documentRevision';
 import type { Application } from './types';
 import type { Events } from '../events/types';
 import type { Tools } from '../tools/types';
@@ -55,6 +56,7 @@ export function createAppStore(
     } = {}
 ): AppStore {
     const store = createStore(config, options);
+    trackDocumentRevisions(store);
 
     return Object.assign(store, {
         onInitialize: () => store.actions.onInitialize()

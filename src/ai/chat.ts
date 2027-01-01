@@ -11,6 +11,8 @@ export interface ChatTurn {
     status: 'proposing' | 'proposed' | 'accepted' | 'discarded' | 'cancelled' | 'failed';
     operations: ProposedOperation[];
     messages: string[];
+    /** Opaque document-session revision captured at inspection. */
+    revision?: string;
     proposal?: Proposal;
     problem?: string;
     repairing?: string;
@@ -80,12 +82,15 @@ export class Chat {
     async send({
         context,
         scope,
+        revision,
         check,
         reservedKeys,
         send
     }: {
         context: object;
         scope?: AiScope;
+        /** Opaque document-session revision captured at inspection. */
+        revision?: string;
         reservedKeys?: readonly string[];
         check: (operations: ProposedOperation[]) => OperationsCheck;
         send?: Send;
@@ -109,7 +114,8 @@ export class Chat {
                     prompt,
                     status: 'proposing',
                     operations: [],
-                    messages: []
+                    messages: [],
+                    revision
                 }
             ]
         });
@@ -181,14 +187,17 @@ export class Chat {
     };
 
     /** Applies the `chosen` changes of the latest proposal; whether they applied. */
-    accept = (apply: (proposal: Proposal) => BatchResult, chosen?: ProposedOperation[]) => {
+    accept = (
+        apply: (proposal: Proposal, revision?: string) => BatchResult,
+        chosen?: ProposedOperation[]
+    ) => {
         const last = this.state.turns.at(-1);
 
         if (last?.status !== 'proposed' || !last.proposal) {
             return false;
         }
         const operations = chosen ?? last.operations;
-        const result = apply({ ...last.proposal, operations });
+        const result = apply({ ...last.proposal, operations }, last.revision);
 
         this.update(last.id, (turn) =>
             result.applied

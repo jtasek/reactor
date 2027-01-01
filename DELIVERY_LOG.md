@@ -1405,6 +1405,29 @@ lines and navigate with the correct record. Undo restores the manually edited ve
 Its offline responses are hand-authored for both adapters.
 G2 step 3 (Review) remains open.
 
+## G2 Step 3 · Review affected bindings and session revisions
+
+_Recorded 2027-01-01._
+
+- `src/app/documentRevision.ts` tracks an opaque, session-scoped content revision per open
+  document via `store.addMutationListener`, advancing synchronously on every local or remote
+  content change (including deletions, undo and redo) while ignoring view-only state, selection
+  and async `modified` timestamp flushes.
+- `applyOperations` and `checkOperations` (`src/app/actions/operations.ts`) accept an optional
+  `revision` and reject mismatches synchronously in the same action with
+  `STALE_REVISION_PROBLEM`, leaving the document unchanged.
+- `useChat` captures the inspection revision into local `Chat` state (outside shared state),
+  passes it to `applyOperations` on Accept, and keeps debounced `useProposalRevision` reserved
+  for preview refresh.
+- `previewProposal` (`src/ai/preview.ts`) computes added, changed and removed data read and
+  write bindings (`bindings`) alongside the draft, and `ProposalPreview`, `FlowBar` and
+  `PrototypeBar` render affected bindings and surface stale proposals before Accept.
+
+Covered by `tests/ai/preview.test.ts` and `src/app/__tests__/dataOperations.test.ts` (affected
+bindings, dismissed and invalid batches, acceptance immediately after a local edit, deletion
+from a second copy leaving the Yjs state vector unchanged, and undo/redo). Completes Phase 2
+(G2); next: Phase 3 (G3) or Phase 4 (R9).
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._

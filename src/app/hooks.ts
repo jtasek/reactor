@@ -18,6 +18,7 @@ import { editorLoaded, subscribeToEditorHelpers } from './editorHelpers';
 import { componentSource } from './componentSource';
 import { groupFrame, selectionScope } from './membership';
 import { documentHistory } from './session';
+import { documentRevision } from './documentRevision';
 import {
     useCommandEnabled,
     useCommandOn,
@@ -30,6 +31,13 @@ export { useCommandEnabled, useCommandOn, useCommandsEnabled, useCommandsOn };
 export const useActions = () => useStore<AppState, AppActions, AppEffects>().actions;
 export const useEffects = () => useStore<AppState, AppActions, AppEffects>().effects;
 export const useReaction = () => useStoreReaction<AppState>();
+
+/** Reads the current opaque session revision of `documentId` without subscribing to edits. */
+export const useDocumentRevision = () => {
+    const store = useStore<AppState, AppActions, AppEffects>();
+
+    return useCallback((documentId: string) => documentRevision(store.state, documentId), [store]);
+};
 
 /**
  * Reads from the reactive store and subscribes only to the exact signals accessed
