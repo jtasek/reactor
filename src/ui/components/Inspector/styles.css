@@ -1154,6 +1154,36 @@
     color: var(--label-secondary);
 }
 
+.fieldLinkRow {
+    align-items: center;
+    display: flex;
+    gap: 4px;
+    min-width: 0;
+}
+
+.fieldLinkRow select {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.inspector .fieldJump {
+    align-items: center;
+    background: transparent;
+    border-radius: var(--radius-sm);
+    color: var(--label-secondary);
+    display: inline-flex;
+    flex: 0 0 auto;
+    height: var(--field-height);
+    justify-content: center;
+    padding: 0;
+    width: var(--field-height);
+}
+
+.inspector .fieldJump:hover {
+    background: var(--field-background);
+    color: var(--text-color-hover);
+}
+
 /* Interactions: the kind of action and the start visibility are icon switches, named in words. */
 .interactions {
     display: flex;

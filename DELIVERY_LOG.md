@@ -1348,8 +1348,18 @@ appear separately on the entity. Deletion warnings still count distinct lists.
 
 `src/app/__tests__/applicationGraph.test.ts` and `tests/browser/fieldUsage.spec.ts` cover
 direct and one-hop paths, multiple Page sizes, rename, undo, concurrent deletion and
-navigation to locked bindings. The reverse jump, validation rules and record writes
-remain for the next G1 change.
+navigation to locked bindings.
+
+Completed in the follow-up PR: **Show uses** now distinguishes reads, validation rules
+(condition uses and message targets) and effective current-record writes resolved through
+`src/app/screenInteractions.ts` (inheritance, instance overrides and explicit `activate: null`
+suppression). Choosing a rule opens the entity's Rules tab and focuses the rule; choosing a
+write opens the instance in Inspector and focuses its action picker. Inspector's Data binding
+and Interactions sections add reverse jumps (`Go to <field> in Data`) back to the field in
+Data and report surviving broken field references at their source. Extended
+`src/app/__tests__/applicationGraph.test.ts` and `tests/browser/fieldUsage.spec.ts` with
+reverse navigation, validation rules, inherited/overridden/suppressed writes and broken
+reference diagnostics.
 
 ## Earlier audits and measurements
 

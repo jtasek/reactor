@@ -90,6 +90,7 @@ export const useRoleEditor = (componentId?: string, instanceId?: string) =>
         const recordAction = activation?.type === 'recordField' ? activation : undefined;
 
         return {
+            documentId: document.id,
             states: Object.values(document.prototypeBooleans).map((value) => ({ ...value })),
             recordEntities: Object.values(document.dataEntities).map((entity) => ({
                 id: entity.id,

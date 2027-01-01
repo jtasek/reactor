@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createComponent } from 'src/app/factories';
 import { serializePersistedState } from 'src/app/services/documentStorage';
-import { recordDetailFixture } from '../support/dataList';
+import { dataListFixture, recordDetailFixture } from '../support/dataList';
 import { openData } from './support/dataView';
 import { openEditor } from './support/editor';
 
@@ -99,12 +99,17 @@ test('distinguishes an incoming reference from the one company field bound throu
     const unused = page.getByRole('button', { name: 'Show uses for Address' });
     await expect(unused).toContainText('0');
     await unused.click();
-    await expect(page.getByRole('group', { name: 'Uses of Address' })).toHaveText('No bindings');
+    await expect(page.getByRole('group', { name: 'Uses of Address' })).toHaveText('No uses');
     const show = page.getByRole('button', { name: 'Show uses for Name' });
     await expect(show).toContainText('1');
     await show.click();
     await page.getByRole('button', { name: /Name field · Label/ }).click();
     await expect(page.getByLabel('Data field for Label')).toHaveValue('company.title');
+    await page.getByRole('button', { name: 'Go to Name in Data' }).click();
+    await expect(page).toHaveURL(/\/data$/);
+    const fieldName = page.getByRole('textbox', { name: 'Field Name', exact: true });
+    await expect(fieldName).toBeFocused();
+    await expect(fieldName).toBeInViewport();
 });
 
 test('removes a deleted instance from open results while another tab edits the canvas', async ({
@@ -125,4 +130,130 @@ test('removes a deleted instance from open results while another tab edits the c
     await expect(uses.getByRole('button')).toHaveCount(1);
     await expect(uses).toContainText('Name field');
     await peer.close();
+});
+
+test('distinguishes rules, inherited writes, overrides, and ignores suppressed actions with round-trip navigation', async ({
+    page
+}) => {
+    const { document, instance } = dataListFixture();
+    const source = document.components[instance.componentId];
+    source.interactions = {
+        activate: {
+            type: 'recordField',
+            change: 'reset',
+            entityId: 'customers',
+            fieldId: 'name'
+        }
+    };
+    delete instance.interactions;
+    document.shapes.override = {
+        ...instance,
+        id: 'override',
+        name: 'Override button',
+        dataList: undefined,
+        interactions: {
+            activate: {
+                type: 'recordField',
+                change: 'set',
+                entityId: 'customers',
+                fieldId: 'name',
+                value: 'VIP'
+            }
+        }
+    };
+    document.shapes.suppressed = {
+        ...instance,
+        id: 'suppressed',
+        name: 'Suppressed button',
+        dataList: undefined,
+        interactions: { activate: null }
+    };
+    document.shapesIds.push('override', 'suppressed');
+    document.dataRules.requiredName = {
+        id: 'requiredName',
+        entityId: 'customers',
+        order: 0,
+        message: 'Name must be set',
+        check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'name' } },
+        fieldId: 'name'
+    };
+
+    // Add an alphabetically earlier entity so reverse jump must switch entities on mount.
+    document.dataEntities.accounts = { id: 'accounts', name: 'Accounts' };
+    await showFields(page, document);
+    await page
+        .getByRole('treeitem', { name: 'Customers' })
+        .getByRole('button', { name: /^Customers/ })
+        .click();
+    const show = page.getByRole('button', { name: 'Show uses for Name' });
+    // 1 read (Name field) + 2 writes (Name field inherited, Override button override) + 1 rule; Suppressed button excluded.
+    await expect(show).toContainText('4');
+    await show.click();
+    const uses = page.getByRole('group', { name: 'Uses of Name' });
+    await expect(uses.getByRole('button')).toHaveCount(4);
+    await expect(uses).toContainText('Reads');
+    await expect(uses).toContainText('Writes · Inherited');
+    await expect(uses).toContainText('Writes · Override');
+    await expect(uses).toContainText('Validation rule');
+    await expect(uses).not.toContainText('Suppressed button');
+
+    await uses.getByRole('button', { name: /Name must be set/ }).click();
+    await expect(page.getByRole('tab', { name: /Rules/ })).toHaveAttribute('aria-selected', 'true');
+    const ruleRow = page.locator('[data-rule-id="requiredName"]');
+    await expect(ruleRow).toBeFocused();
+
+    await page.getByRole('tab', { name: /Fields/ }).click();
+    await page.getByRole('button', { name: 'Show uses for Name' }).click();
+    await page
+        .getByRole('group', { name: 'Uses of Name' })
+        .getByRole('button', { name: /Name field · Reset/ })
+        .click();
+    const actionSelect = page.getByLabel('On Enter: action');
+    await expect(actionSelect).toBeFocused();
+    await expect(actionSelect).toBeInViewport();
+
+    await page
+        .getByRole('region', { name: 'Interactions' })
+        .getByRole('button', { name: 'Go to Name in Data' })
+        .click();
+    await expect(page).toHaveURL(/\/data$/);
+    await expect(page.getByRole('textbox', { name: 'Field Name', exact: true })).toBeFocused();
+});
+
+test('reports surviving broken field references at their source in Inspector', async ({ page }) => {
+    const { document, instance } = dataListFixture();
+    instance.dataList!.fields = { label: 'deleted-field' };
+    instance.interactions = {
+        activate: {
+            type: 'recordField',
+            change: 'reset',
+            entityId: 'customers',
+            fieldId: 'deleted-field'
+        }
+    };
+    const saved = serializePersistedState({
+        currentDocumentId: document.id,
+        documents: { [document.id]: document }
+    });
+    await page.addInitScript(
+        (value) => localStorage.setItem('reactor', value),
+        JSON.stringify(saved)
+    );
+    await openEditor(page, ['Explorer', 'Inspector']);
+    await page
+        .getByRole('region', { name: 'Explorer' })
+        .getByRole('button', { name: 'Name field', exact: true })
+        .click();
+
+    const interactions = page.getByRole('region', { name: 'Interactions' });
+    await expect(interactions.getByRole('status')).toContainText(
+        'This action refers to a deleted data field.'
+    );
+    await expect(interactions.getByRole('button', { name: /Go to .* in Data/ })).toHaveCount(0);
+
+    const binding = page.getByRole('region', { name: 'Data binding' });
+    await expect(binding.getByRole('status')).toContainText(
+        'Data mapping label refers to a missing or incompatible field or property.'
+    );
+    await expect(binding.getByRole('button', { name: /Go to .* in Data/ })).toHaveCount(0);
 });

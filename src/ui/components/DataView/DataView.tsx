@@ -561,6 +561,8 @@ function DataEditorContent({
     const newField = useRef<HTMLInputElement>(null);
     const panel = useRef<HTMLElement>(null);
     const [selectedField, setSelectedField] = useState<string>();
+    const [pendingFieldFocus, setPendingFieldFocus] = useState<string>();
+    const [pendingRuleFocus, setPendingRuleFocus] = useState<string>();
     const [renaming, setRenaming] = useState<{ kind: 'entity' | 'field'; id: string }>();
     const [filter, setFilter] = useState('');
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -573,6 +575,11 @@ function DataEditorContent({
         (state) => (showFields ? fieldUses(state.currentDocument) : undefined),
         [showFields]
     );
+    const fieldFocus = useAppState((state) => {
+        const request = state.ui.inspector.fieldFocus;
+
+        return request?.documentId === state.currentDocumentId ? request : undefined;
+    });
     const aiAvailable = useAiAvailable();
     const aiOpen = useAiEdit() !== undefined;
     const toggleAi = () => (aiOpen ? actions.closeAiEdit() : actions.requestAiEdit());
@@ -651,16 +658,64 @@ function DataEditorContent({
             setTab('fields');
         }
     };
-    const selectField = (owner: string, fieldId: string) => {
+    const selectField = (owner: string, fieldId: string, focus = false) => {
         choose(owner, true);
         setSelectedField(fieldId);
         setTab('fields');
-        requestAnimationFrame(() =>
-            panel.current
-                ?.querySelector(`[data-field-id="${CSS.escape(fieldId)}"]`)
-                ?.scrollIntoView?.({ block: 'nearest' })
-        );
+        if (focus) {
+            setPendingFieldFocus(fieldId);
+        } else {
+            requestAnimationFrame(() =>
+                panel.current
+                    ?.querySelector(`[data-field-id="${CSS.escape(fieldId)}"]`)
+                    ?.scrollIntoView?.({ block: 'nearest' })
+            );
+        }
     };
+    const inspectRule = (owner: string, ruleId: string) => {
+        choose(owner, true);
+        setTab('rules');
+        setPendingRuleFocus(ruleId);
+    };
+    const focusFieldRef = useRef(selectField);
+    focusFieldRef.current = selectField;
+    const { clearFieldFocus } = actions;
+    useEffect(() => {
+        if (!fieldFocus) {
+            return;
+        }
+        focusFieldRef.current(fieldFocus.entityId, fieldFocus.fieldId, true);
+        clearFieldFocus();
+    }, [fieldFocus, clearFieldFocus]);
+    useEffect(() => {
+        if (!pendingFieldFocus || tab !== 'fields' || (!narrow && !panels.dataInspector)) {
+            return;
+        }
+        const row = panel.current?.querySelector<HTMLElement>(
+            `[data-field-id="${CSS.escape(pendingFieldFocus)}"]`
+        );
+        if (!row) {
+            return;
+        }
+        row.scrollIntoView?.({ block: 'center' });
+        const input = row.querySelector<HTMLInputElement>('input');
+        (input && !input.disabled ? input : row).focus({ preventScroll: true });
+        setPendingFieldFocus(undefined);
+    }, [pendingFieldFocus, entityId, tab, narrow, panels.dataInspector]);
+    useEffect(() => {
+        if (!pendingRuleFocus || tab !== 'rules' || (!narrow && !panels.dataInspector)) {
+            return;
+        }
+        const row = panel.current?.querySelector<HTMLElement>(
+            `[data-rule-id="${CSS.escape(pendingRuleFocus)}"]`
+        );
+        if (!row) {
+            return;
+        }
+        row.scrollIntoView?.({ block: 'center' });
+        row.focus({ preventScroll: true });
+        setPendingRuleFocus(undefined);
+    }, [pendingRuleFocus, entityId, tab, narrow, panels.dataInspector]);
     const addFieldTo = (owner: string) => {
         choose(owner, true);
         setSelectedField(undefined);
@@ -1052,6 +1107,7 @@ function DataEditorContent({
                             key={field.id}
                             data-field-id={field.id}
                             data-selected={field.id === selectedField || undefined}
+                            tabIndex={data.disabled ? -1 : undefined}
                         >
                             <div className={styles.fieldLine}>
                                 <TypeIcon type={field.type} />
@@ -1171,7 +1227,11 @@ function DataEditorContent({
                                     }
                                 />
                             </div>
-                            <FieldUses name={field.name} uses={uses?.get(field.id)} />
+                            <FieldUses
+                                name={field.name}
+                                uses={uses?.get(field.id)}
+                                onInspectRule={inspectRule}
+                            />
                             {confirmation('deleteField', field.id)}
                         </li>
                     ))}
@@ -1430,10 +1490,7 @@ function DataEditorContent({
                                                 type="button"
                                                 className={styles.treeField}
                                                 data-explorer-row=""
-                                                onClick={() => {
-                                                    choose(item.id, true);
-                                                    setTab('rules');
-                                                }}
+                                                onClick={() => inspectRule(item.id, rule.id)}
                                             >
                                                 <Check aria-hidden size={12} />
                                                 <span>{rule.message}</span>

@@ -1,3 +1,4 @@
+import type { InstanceFieldUse } from '../app/applicationGraph';
 import { Point } from '../app/types';
 
 export interface Control {
@@ -23,7 +24,8 @@ export interface UI {
     layerPanel: Control;
     miniMap: Control;
     inspector: Control & {
-        bindingFocus?: { documentId: string; instanceId: string; propertyId: string };
+        bindingFocus?: InstanceFieldUse & { documentId: string };
+        fieldFocus?: { documentId: string; entityId: string; fieldId: string };
     };
     guides: Control;
     rulers: Control;

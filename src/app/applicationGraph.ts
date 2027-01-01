@@ -1,4 +1,6 @@
-import type { Document } from './types';
+import { conditionFields } from './expressions';
+import { effectiveActivation, inheritedActivation } from './screenInteractions';
+import type { Document, InstanceShape, RecordFieldAction } from './types';
 
 /** Parses a `DataList.fields` value: either a direct `fieldId` or `refFieldId.targetFieldId`. */
 export function parseListFieldRef(ref: string): { fieldId: string; subFieldId?: string } {
@@ -15,31 +17,77 @@ export function parseListFieldRef(ref: string): { fieldId: string; subFieldId?: 
     return { fieldId, subFieldId };
 }
 
-export interface FieldUse {
-    instanceId: string;
-    propertyId: string;
-    fieldPath: string[];
+export type InstanceFieldUse =
+    | { kind: 'read'; instanceId: string; propertyId: string; fieldPath: string[] }
+    | {
+          kind: 'write';
+          instanceId: string;
+          entityId: string;
+          fieldId: string;
+          change: RecordFieldAction['change'];
+          inherited: boolean;
+      };
+
+export type FieldUse =
+    | InstanceFieldUse
+    | { kind: 'rule'; ruleId: string; entityId: string; messageOnly: boolean };
+
+export function recordWrite(document: Document, instance: InstanceShape) {
+    const component = document.components[instance.componentId];
+    const action = component && effectiveActivation(component, instance);
+
+    return action?.type === 'recordField' ? action : undefined;
 }
 
-/** Index authored mappings once, independent of the number of records and Page sizes. */
+/** Index authored uses once, independent of the number of records and Page sizes.
+ * Keep even missing field IDs so a surviving source can still identify its target. */
 export function fieldUses(document: Document) {
     const uses = new Map<string, FieldUse[]>();
+    const add = (fieldId: string, use: FieldUse) => {
+        const entries = uses.get(fieldId) ?? [];
+        entries.push(use);
+        uses.set(fieldId, entries);
+    };
+
     for (const shape of Object.values(document.shapes)) {
-        if (shape.type !== 'instance' || !shape.dataList) {
+        if (shape.type !== 'instance') {
             continue;
         }
-        for (const [propertyId, ref] of Object.entries(shape.dataList.fields)) {
+        const instanceId = shape.id;
+        for (const [propertyId, ref] of Object.entries(shape.dataList?.fields ?? {})) {
             const { fieldId, subFieldId } = parseListFieldRef(ref);
             if (!fieldId) {
                 continue;
             }
             const fieldPath = subFieldId ? [fieldId, subFieldId] : [fieldId];
-            const use = { instanceId: shape.id, propertyId, fieldPath };
             for (const id of new Set(fieldPath)) {
-                const entries = uses.get(id) ?? [];
-                entries.push(use);
-                uses.set(id, entries);
+                add(id, { kind: 'read', instanceId, propertyId, fieldPath });
             }
+        }
+        const write = recordWrite(document, shape);
+        if (write) {
+            add(write.fieldId, {
+                kind: 'write',
+                instanceId,
+                entityId: write.entityId,
+                fieldId: write.fieldId,
+                change: write.change,
+                inherited: inheritedActivation(shape)
+            });
+        }
+    }
+
+    for (const rule of Object.values(document.dataRules)) {
+        const fields = new Set([
+            ...conditionFields(rule.check),
+            ...(rule.when ? conditionFields(rule.when) : [])
+        ]);
+        const source = { kind: 'rule', ruleId: rule.id, entityId: rule.entityId } as const;
+        for (const id of fields) {
+            add(id, { ...source, messageOnly: false });
+        }
+        if (rule.fieldId && !fields.has(rule.fieldId)) {
+            add(rule.fieldId, { ...source, messageOnly: true });
         }
     }
 
