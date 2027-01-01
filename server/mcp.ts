@@ -26,6 +26,7 @@ const MAX_PENDING_REQUESTS = 8;
 /** Keys stripped defensively so credentials and sample record values never leave via `inspect_app`. */
 const FORBIDDEN_CONTEXT_KEYS = new Set([
     'records',
+    'datarecords',
     'recordvalues',
     'samplerecords',
     'authorization',
@@ -33,6 +34,10 @@ const FORBIDDEN_CONTEXT_KEYS = new Set([
     'cookies',
     'password',
     'token',
+    'accesstoken',
+    'refreshtoken',
+    'sessiontoken',
+    'clientsecret',
     'secret',
     'apikey',
     'credential',
@@ -130,7 +135,7 @@ function sanitizeContext(value: unknown): unknown {
         const clean: Record<string, unknown> = {};
 
         for (const [key, entry] of Object.entries(value)) {
-            if (FORBIDDEN_CONTEXT_KEYS.has(key.toLowerCase())) {
+            if (FORBIDDEN_CONTEXT_KEYS.has(key.toLowerCase().replace(/[-_]/g, ''))) {
                 continue;
             }
             clean[key] = sanitizeContext(entry);
@@ -804,7 +809,13 @@ export function createMcp({
         const body = req.body as Record<string, unknown> | undefined;
 
         if (typeof body?.error === 'string') {
-            entry.reject(new McpToolError(-32000, 'INSPECT_FAILED', body.error));
+            entry.reject(
+                new McpToolError(
+                    -32000,
+                    'INSPECT_FAILED',
+                    'The paired tab could not inspect the document.'
+                )
+            );
 
             return res.status(204).end();
         }
@@ -834,9 +845,25 @@ export function createMcp({
             return refuse(res, 400, 'INVALID_SNAPSHOT');
         }
 
-        const cleanContext = sanitizeContext(context) as Record<string, unknown>;
+        let cleanContext: Record<string, unknown>;
+        let bytes: number;
+        try {
+            cleanContext = sanitizeContext(context) as Record<string, unknown>;
+            bytes = Buffer.byteLength(JSON.stringify(cleanContext), 'utf8');
+        } catch {
+            // A deeply nested response can exceed the stack even within the body limit.
+            entry.reject(
+                new McpToolError(
+                    -32000,
+                    'INVALID_SNAPSHOT',
+                    'The paired tab returned an invalid snapshot.'
+                )
+            );
 
-        if (Buffer.byteLength(JSON.stringify(cleanContext), 'utf8') > MCP_MAX_CONTEXT_BYTES) {
+            return refuse(res, 400, 'INVALID_SNAPSHOT');
+        }
+
+        if (bytes > MCP_MAX_CONTEXT_BYTES) {
             entry.reject(
                 new McpToolError(
                     -32000,
