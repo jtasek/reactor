@@ -741,13 +741,13 @@ function DataEditorContent({
         const box = map.current;
         if (box && width && height) {
             // The map runs under the docked panels; fit what they leave open.
+            const px = (value: string) => parseFloat(value) || 0;
             const room = getComputedStyle(box);
             const openWidth =
-                box.clientWidth -
-                parseFloat(room.scrollPaddingLeft) -
-                parseFloat(room.scrollPaddingRight);
-            const openHeight = box.clientHeight - parseFloat(room.scrollPaddingBottom);
+                box.clientWidth - px(room.scrollPaddingLeft) - px(room.scrollPaddingRight);
+            const openHeight = box.clientHeight - px(room.scrollPaddingBottom);
             zoom(Math.min(1, openWidth / width, openHeight / height));
+            box.scrollTo?.(0, 0);
         }
     };
     const placed = data.model.some((entity) => entity.position);
