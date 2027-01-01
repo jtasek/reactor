@@ -1380,8 +1380,9 @@ application graph (`src/app/applicationGraph.ts`, `src/app/dataLists.ts`,
   with fields and record counts but no rules or sample names.
 - `dataDocumentContext(document, selectedFieldId)` adds `selectedField` with its G1 `uses`, each
   named by control and page, and shares only the entities the field needs. An unavailable
-  selection blocks sending until the user chooses another field or All fields. Fields, rules
-  and shared sample names count toward the 300-record limit alongside entities and uses.
+  selection blocks sending until the user chooses another field or All fields. Fields and
+  rules count toward the 300-record limit alongside entities and uses; sample names count only
+  toward the 32 KiB limit.
 - The gateway's instructions (`server/aiTasks.ts`) explain both, and the local test model says
   when it sees only part of the data.
 

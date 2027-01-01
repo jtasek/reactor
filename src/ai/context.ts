@@ -13,7 +13,7 @@ import { compatibleListField, resolveListField } from 'src/app/dataLists';
 import { effectiveActivation, inheritedActivation } from 'src/app/screenInteractions';
 import { screenOwners } from 'src/app/screenViews';
 import { effectText, flowMachine } from 'src/app/flowMachine';
-import { stateType } from 'src/app/prototypeState';
+import { recordFieldActionProblem, stateActionProblem, stateType } from 'src/app/prototypeState';
 import { activationProblem } from 'src/app/interactionEdits';
 import { screenFrames } from 'src/app/screens';
 
@@ -75,6 +75,37 @@ interface ControlGraphContext {
     action?: EffectiveActionContext;
 }
 
+/**
+ * Why an action cannot run. The editor gives no new action to an instance inside a component,
+ * which is on no page itself, but Prototype runs the one it has wherever the component is placed.
+ */
+function actionProblem(document: Document, action: ActivationAction, instance: InstanceShape) {
+    // The editor permits keeping a stale navigation destination while editing other settings.
+    // For inspection we need to know whether the current destination can actually open.
+    if (action.type === 'navigate') {
+        return screenFrames(document).some((frame) => frame.id === action.screenId)
+            ? undefined
+            : 'The page it opens is unavailable.';
+    }
+    const insideComponent =
+        !screenOwners(document.frames).get(instance.parentFrameId ?? '') &&
+        Object.values(document.components).some(({ shapesIds }) => shapesIds.includes(instance.id));
+    if (!insideComponent) {
+        return activationProblem(document, { activate: action }, instance);
+    }
+    if (action.type === 'recordField') {
+        return recordFieldActionProblem(document, action);
+    }
+    if (action.type === 'state') {
+        return stateActionProblem(document, action);
+    }
+
+    return document.shapes[action.instanceId] &&
+        (action.type !== 'changeVariant' || document.components[action.variantId])
+        ? undefined
+        : 'The instance or variant it changes was deleted.';
+}
+
 function effectiveActionContext(
     document: Document,
     instance: InstanceShape
@@ -84,14 +115,7 @@ function effectiveActionContext(
     if (!action) {
         return undefined;
     }
-    // The editor permits keeping a stale navigation destination while editing other settings.
-    // For inspection we need to know whether the current destination can actually open.
-    const problem =
-        action.type === 'navigate'
-            ? screenFrames(document).some((frame) => frame.id === action.screenId)
-                ? undefined
-                : 'The page it opens is unavailable.'
-            : activationProblem(document, { activate: action }, instance);
+    const problem = actionProblem(document, action, instance);
 
     return {
         ...action,
@@ -472,7 +496,6 @@ function buildDataContext(
                 );
                 fields.forEach(reserve);
                 rules.forEach(reserve);
-                records.forEach(reserve);
 
                 return [
                     entity.id,

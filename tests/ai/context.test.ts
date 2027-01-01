@@ -329,11 +329,11 @@ describe('AI document context', () => {
         expect(() => documentContext(document)).toThrow(/select a page or some shapes/i);
     });
 
-    it('charges fields, runnable rules and shared record names to the same context budget', () => {
+    it('charges fields and runnable rules to the same context budget, but not record names', () => {
         const { document, instance } = dataListFixture();
         document.selectedShapesIds = [instance.id];
-        // One entity, 296 fields, one rule and two sample names fit exactly.
-        for (let index = 1; index < 296; index++) {
+        // One entity, 298 fields and one rule fit exactly.
+        for (let index = 1; index < 298; index++) {
             const id = `f${index}`;
             document.dataFields[id] = { ...document.dataFields.name, id };
         }
@@ -347,6 +347,8 @@ describe('AI document context', () => {
         expect(() => dataDocumentContext(document)).not.toThrow();
         expect(() => documentContext(document)).toThrow(/too large/i);
         document.dataRecords.third = { ...document.dataRecords.ada, id: 'third' };
+        expect(() => dataDocumentContext(document)).not.toThrow();
+        document.dataFields.last = { ...document.dataFields.name, id: 'last' };
         expect(() => dataDocumentContext(document)).toThrow(/too much data/i);
     });
 
@@ -816,11 +818,13 @@ describe('AI document context', () => {
             name: 'Card',
             shapesIds: [instance.id]
         });
+        delete instance.parentFrameId;
         document.shapes.card = {
             ...structuredClone(instance),
             id: 'card',
             componentId: 'card',
             overrides: {},
+            parentFrameId: 'home',
             dataList: { entityId: 'customers', fields: {}, gap: 8 },
             interactions: { activate: null }
         };
@@ -829,7 +833,10 @@ describe('AI document context', () => {
 
         const context = documentContext(document);
 
-        expect(context.graph.controls[instance.id].action).toMatchObject({ fieldId: 'name' });
+        expect(context.graph.controls[instance.id].action).toEqual({
+            ...instance.interactions.activate,
+            inherited: false
+        });
         expect(context.data.customers.recordCount).toBe(2);
     });
 });
