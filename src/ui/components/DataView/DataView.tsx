@@ -740,7 +740,14 @@ function DataEditorContent({
         const { width, height } = layoutEntities(data.model);
         const box = map.current;
         if (box && width && height) {
-            zoom(Math.min(1, box.clientWidth / width, box.clientHeight / height));
+            // The map runs under the docked panels; fit what they leave open.
+            const px = (value: string) => parseFloat(value) || 0;
+            const room = getComputedStyle(box);
+            const openWidth =
+                box.clientWidth - px(room.scrollPaddingLeft) - px(room.scrollPaddingRight);
+            const openHeight = box.clientHeight - px(room.scrollPaddingBottom);
+            zoom(Math.min(1, openWidth / width, openHeight / height));
+            box.scrollTo?.(0, 0);
         }
     };
     const placed = data.model.some((entity) => entity.position);
@@ -1299,8 +1306,14 @@ function DataEditorContent({
                 />
             )}
             <div className={styles.listHeading}>
-                <span>Entities</span>
-                <span className={styles.listCount}>{data.entities.length}</span>
+                {data.entities.length > 0 ? (
+                    <>
+                        <span>Entities</span>
+                        <span className={styles.listCount}>{data.entities.length}</span>
+                    </>
+                ) : (
+                    <span className={styles.listEmpty}>No entities yet</span>
+                )}
                 {narrow && aiButton}
                 <button
                     type="button"
@@ -1627,8 +1640,7 @@ function DataEditorContent({
             <h3>No entities yet.</h3>
             <p>
                 An entity is a kind of thing your prototype shows, like Customers or Orders. Use +
-                beside Entities to create one, then define its fields, default values, rules and
-                sample records.
+                to create one, then define its fields, default values, rules and sample records.
             </p>
             {aiAvailable && (narrow || !aiOpen) && (
                 <div className={styles.emptyActions}>

@@ -79,7 +79,39 @@ test('fields are dragged into another order in the Explorer and on the map', asy
     await expect.poll(order).toEqual(['One', 'Two', 'Three']);
 });
 
-test('the end of a tall entity scrolls clear of the Records panel', async ({ page }) => {
+test('the map fills the page under the docked panels, and Fit uses what they leave open', async ({
+    page
+}) => {
+    await openData(page);
+    const panel = data(page);
+    const entities = panel.getByRole('navigation', { name: 'Entities', exact: true });
+    await expect(entities.getByText('No entities yet', { exact: true })).toBeVisible();
+    for (const name of ['Customers', 'Invoices', 'Orders', 'Products', 'Suppliers']) {
+        await addDataEntity(panel, name);
+        await addField(page, 'Name');
+    }
+    await expect(entities.getByText('No entities yet')).toHaveCount(0);
+
+    const map = panel.getByRole('group', { name: 'Data model map' });
+    expect(await map.boundingBox()).toEqual(await panel.boundingBox());
+
+    const zoom = page.getByRole('group', { name: 'Map zoom' });
+    await zoom.getByRole('button', { name: 'Zoom 100%', exact: true }).click();
+    await zoom.getByRole('button', { name: /fit/i }).click();
+    const records = (await page.locator('[data-panel="dataRecords"]').boundingBox())!;
+    const last = map.getByRole('button', { name: 'Add field to Suppliers', exact: true });
+    await expect
+        .poll(async () => {
+            const box = (await last.boundingBox())!;
+
+            return box.y + box.height;
+        })
+        .toBeLessThanOrEqual(records.y);
+});
+
+test('the end of a tall entity scrolls clear of the Records panel and the zoom buttons', async ({
+    page
+}) => {
     await openData(page);
     const panel = data(page);
     await addDataEntity(panel, 'Customers');
@@ -94,6 +126,18 @@ test('the end of a tall entity scrolls clear of the Records panel', async ({ pag
     const records = (await page.locator('[data-panel="dataRecords"]').boundingBox())!;
 
     expect(last.y + last.height).toBeLessThanOrEqual(records.y);
+
+    await page
+        .getByRole('group', { name: 'Panels', exact: true })
+        .getByRole('button', { name: 'Records', exact: true })
+        .click();
+    await map.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    const add = (await map
+        .getByRole('button', { name: 'Add field to Customers', exact: true })
+        .boundingBox())!;
+    const zoom = (await page.getByRole('group', { name: 'Map zoom' }).boundingBox())!;
+
+    expect(add.y + add.height).toBeLessThanOrEqual(zoom.y);
 });
 
 test('a narrow window lists the entities, records and fields one after another', async ({
