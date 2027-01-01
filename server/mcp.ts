@@ -17,7 +17,8 @@ import { agreedToTerms } from './legal.ts';
 import type { Db, Role } from './schema.ts';
 import { allows, workspaceRole } from './workspaces.ts';
 
-const PROTOCOL_VERSION = '2025-03-26';
+/** Newest first. Later revisions drop `initialize`; their clients fall back to it on a 400. */
+const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18'];
 const MAX_CLIENT_NAME = 100;
 const MAX_WAIT_MS = 25_000;
 const MAX_SESSIONS_PER_USER = 10;
@@ -106,12 +107,10 @@ class McpHttpError extends Error {
 }
 
 class McpToolError extends Error {
-    rpcCode: number;
     code: string;
 
-    constructor(rpcCode: number, code: string, message: string) {
+    constructor(code: string, message: string) {
         super(message);
-        this.rpcCode = rpcCode;
         this.code = code;
     }
 }
@@ -176,6 +175,13 @@ function jsonRpcError(
         error: { code, message, ...(data ? { data } : {}) }
     };
 }
+
+/** A failed tool call is a result, not a JSON-RPC error, so the assistant's model can read it. */
+const toolFailure = ({ code, message }: McpToolError) => ({
+    content: [{ type: 'text', text: `${code}: ${message}` }],
+    structuredContent: { code, message },
+    isError: true
+});
 
 /**
  * Streamable HTTP MCP server (`/api/mcp`) paired to one explicitly chosen, signed-in
@@ -242,7 +248,7 @@ export function createMcp({
             if (current >= session.expiresAt) {
                 terminate(
                     session,
-                    new McpToolError(-32002, 'TOKEN_EXPIRED', 'The paired MCP token expired.')
+                    new McpToolError('TOKEN_EXPIRED', 'The paired MCP token expired.')
                 );
             }
         }
@@ -280,33 +286,30 @@ export function createMcp({
         return { workspaceId: doc.workspace_id, role: role! };
     };
 
+    const bearerSession = (req: Request) => {
+        const token = bearerToken(req);
+
+        return token ? byTokenHash.get(hashToken(token)) : undefined;
+    };
+
     const authorizeBearer = async (
         req: Request
     ): Promise<{ session: PairedSession; role: Role }> => {
-        const token = bearerToken(req);
-
-        if (!token) {
-            throw new McpHttpError(401, 'UNAUTHORIZED');
-        }
-
-        const session = byTokenHash.get(hashToken(token));
+        const session = bearerSession(req);
 
         if (!session) {
             throw new McpHttpError(401, 'UNAUTHORIZED');
         }
 
         if (now().getTime() >= session.expiresAt) {
-            terminate(
-                session,
-                new McpToolError(-32002, 'TOKEN_EXPIRED', 'The paired MCP token expired.')
-            );
+            terminate(session, new McpToolError('TOKEN_EXPIRED', 'The paired MCP token expired.'));
             throw new McpHttpError(401, 'TOKEN_EXPIRED');
         }
 
         if (!(await agreedToTerms(db, session.userId))) {
             failPending(
                 session,
-                new McpToolError(-32003, 'TERMS_REQUIRED', 'Terms of use must be accepted.')
+                new McpToolError('TERMS_REQUIRED', 'Terms of use must be accepted.')
             );
             throw new McpHttpError(403, 'TERMS_REQUIRED');
         }
@@ -314,18 +317,23 @@ export function createMcp({
         try {
             const { role } = await documentPolicy(session.userId, session.documentId, true);
 
+            // The session may have been revoked during the checks.
+            if (!byId.has(session.id)) {
+                throw new McpHttpError(401, 'UNAUTHORIZED');
+            }
+
             return { session, role };
         } catch (error) {
             if (error instanceof McpHttpError) {
                 if (error.code === 'AI_OFF') {
                     failPending(
                         session,
-                        new McpToolError(-32003, 'AI_OFF', 'AI is turned off for this workspace.')
+                        new McpToolError('AI_OFF', 'AI is turned off for this workspace.')
                     );
                 } else {
                     terminate(
                         session,
-                        new McpToolError(-32003, error.code, 'Access to this document ended.')
+                        new McpToolError(error.code, 'Access to this document ended.')
                     );
                 }
             }
@@ -336,31 +344,28 @@ export function createMcp({
     const enqueueInspect = (
         session: PairedSession,
         scope: McpInspectScope,
-        signal?: AbortSignal
+        signal: AbortSignal
     ): Promise<McpInspectResult> => {
+        if (signal.aborted) {
+            return Promise.reject(
+                new McpToolError('CLIENT_DISCONNECTED', 'The MCP client disconnected.')
+            );
+        }
+
         if (!isTabConnected(session)) {
             failPending(
                 session,
-                new McpToolError(
-                    -32001,
-                    'TAB_DISCONNECTED',
-                    'The paired editor tab is disconnected.'
-                )
+                new McpToolError('TAB_DISCONNECTED', 'The paired editor tab is disconnected.')
             );
 
             return Promise.reject(
-                new McpToolError(
-                    -32001,
-                    'TAB_DISCONNECTED',
-                    'The paired editor tab is disconnected.'
-                )
+                new McpToolError('TAB_DISCONNECTED', 'The paired editor tab is disconnected.')
             );
         }
 
         if (session.pending.length >= MAX_PENDING_REQUESTS) {
             return Promise.reject(
                 new McpToolError(
-                    -32004,
                     'TOO_MANY_REQUESTS',
                     'Too many concurrent MCP requests are already pending.'
                 )
@@ -388,27 +393,24 @@ export function createMcp({
             const onAbort = () => {
                 clearTimeout(entry.timer);
                 removeEntry();
-                reject(
-                    new McpToolError(-32001, 'CLIENT_DISCONNECTED', 'The MCP client disconnected.')
-                );
+                reject(new McpToolError('CLIENT_DISCONNECTED', 'The MCP client disconnected.'));
             };
             const entry: PendingRequest = {
                 request,
                 delivered: false,
                 resolve: (result) => {
-                    signal?.removeEventListener('abort', onAbort);
+                    signal.removeEventListener('abort', onAbort);
                     resolve(result);
                 },
                 reject: (error) => {
-                    signal?.removeEventListener('abort', onAbort);
+                    signal.removeEventListener('abort', onAbort);
                     reject(error);
                 },
                 timer: setTimeout(() => {
                     removeEntry();
-                    signal?.removeEventListener('abort', onAbort);
+                    signal.removeEventListener('abort', onAbort);
                     reject(
                         new McpToolError(
-                            -32001,
                             'TAB_DISCONNECTED',
                             'The paired editor tab did not respond in time.'
                         )
@@ -417,7 +419,7 @@ export function createMcp({
             };
 
             entry.timer.unref();
-            signal?.addEventListener('abort', onAbort, { once: true });
+            signal.addEventListener('abort', onAbort, { once: true });
             session.pending.push(entry);
 
             if (session.waiter) {
@@ -449,17 +451,13 @@ export function createMcp({
     });
 
     publicRoutes.delete('/mcp', (req, res) => {
-        const token = bearerToken(req);
-        const session = token ? byTokenHash.get(hashToken(token)) : undefined;
+        const session = bearerSession(req);
 
         if (!session) {
             return refuse(res, 401, 'UNAUTHORIZED');
         }
 
-        terminate(
-            session,
-            new McpToolError(-32001, 'TAB_DISCONNECTED', 'The MCP session was closed.')
-        );
+        terminate(session, new McpToolError('TAB_DISCONNECTED', 'The MCP session was closed.'));
 
         return res.status(204).end();
     });
@@ -468,11 +466,25 @@ export function createMcp({
         if (!req.is('application/json')) {
             return refuse(res, 415, 'JSON_REQUIRED');
         }
+        // The body is read only for a paired token.
+        if (!bearerSession(req)) {
+            return refuse(res, 401, 'UNAUTHORIZED');
+        }
+
+        const version = req.get('MCP-Protocol-Version');
+
+        if (version !== undefined && !PROTOCOL_VERSIONS.includes(version)) {
+            return refuse(res, 400, 'UNSUPPORTED_PROTOCOL_VERSION');
+        }
 
         return readMcpJson(req, res, next);
     });
 
     publicRoutes.post('/mcp', async (req, res) => {
+        const abort = new AbortController();
+        // The request closes once its body is read; only the response follows the connection.
+        res.on('close', () => abort.abort());
+
         let session: PairedSession;
 
         try {
@@ -492,16 +504,22 @@ export function createMcp({
             return res.status(400).json(jsonRpcError(id, -32600, 'Invalid JSON-RPC request.'));
         }
 
-        if (method === 'notifications/initialized') {
+        // Notifications have no id and get no answer.
+        if (body.id === undefined) {
             return res.status(202).end();
         }
 
         if (method === 'initialize') {
+            const requested = (body.params as { protocolVersion?: unknown } | undefined)
+                ?.protocolVersion;
+
             return res.json({
                 jsonrpc: '2.0',
                 id,
                 result: {
-                    protocolVersion: PROTOCOL_VERSION,
+                    protocolVersion:
+                        PROTOCOL_VERSIONS.find((version) => version === requested) ??
+                        PROTOCOL_VERSIONS[0],
                     capabilities: { tools: {} },
                     serverInfo: { name: 'reactor', version: '0.0.2' }
                 }
@@ -536,26 +554,20 @@ export function createMcp({
             );
         }
 
-        const scope: McpInspectScope =
-            args.scope === undefined
-                ? 'overview'
-                : isMcpInspectScope(args.scope)
-                  ? args.scope
-                  : ('invalid' as McpInspectScope);
+        const scope = args.scope === undefined ? 'overview' : args.scope;
 
         if (!isMcpInspectScope(scope)) {
-            return res.json(
-                jsonRpcError(id, -32602, 'Invalid inspect_app scope.', { code: 'INVALID_SCOPE' })
-            );
+            return res.json({
+                jsonrpc: '2.0',
+                id,
+                result: toolFailure(
+                    new McpToolError(
+                        'INVALID_SCOPE',
+                        `The scope must be one of: ${MCP_INSPECT_SCOPES.join(', ')}.`
+                    )
+                )
+            });
         }
-
-        const abort = new AbortController();
-        const onClose = () => {
-            if (!res.writableEnded) {
-                abort.abort();
-            }
-        };
-        req.on('close', onClose);
 
         try {
             const snapshot = await enqueueInspect(session, scope, abort.signal);
@@ -579,13 +591,9 @@ export function createMcp({
                 return refuse(res, error.status, error.code);
             }
             if (error instanceof McpToolError) {
-                return res.json(
-                    jsonRpcError(id, error.rpcCode, error.message, { code: error.code })
-                );
+                return res.json({ jsonrpc: '2.0', id, result: toolFailure(error) });
             }
             throw error;
-        } finally {
-            req.off('close', onClose);
         }
     });
 
@@ -684,7 +692,7 @@ export function createMcp({
 
         terminate(
             session,
-            new McpToolError(-32001, 'TAB_DISCONNECTED', 'The paired editor tab disconnected.')
+            new McpToolError('TAB_DISCONNECTED', 'The paired editor tab disconnected.')
         );
 
         return res.status(204).end();
@@ -698,10 +706,7 @@ export function createMcp({
         }
 
         if (now().getTime() >= session.expiresAt) {
-            terminate(
-                session,
-                new McpToolError(-32002, 'TOKEN_EXPIRED', 'The paired MCP token expired.')
-            );
+            terminate(session, new McpToolError('TOKEN_EXPIRED', 'The paired MCP token expired.'));
 
             return refuse(res, 401, 'TOKEN_EXPIRED');
         }
@@ -713,18 +718,25 @@ export function createMcp({
                 if (error.code === 'AI_OFF') {
                     failPending(
                         session,
-                        new McpToolError(-32003, 'AI_OFF', 'AI is turned off for this workspace.')
+                        new McpToolError('AI_OFF', 'AI is turned off for this workspace.')
                     );
                 } else {
                     terminate(
                         session,
-                        new McpToolError(-32003, error.code, 'Access to this document ended.')
+                        new McpToolError(error.code, 'Access to this document ended.')
                     );
                 }
 
                 return refuse(res, error.status, error.code);
             }
             throw error;
+        }
+
+        if (!byId.has(session.id)) {
+            return refuse(res, 410, 'SESSION_CLOSED');
+        }
+        if (res.destroyed || res.closed) {
+            return undefined;
         }
 
         session.lastSeenAt = now().getTime();
@@ -758,7 +770,7 @@ export function createMcp({
 
             timer.unref();
             session.waiter = { resolve, timer };
-            req.on('close', () => {
+            res.on('close', () => {
                 if (session.waiter?.resolve === resolve) {
                     closeWaiter(session, null);
                 }
@@ -780,10 +792,7 @@ export function createMcp({
         }
 
         if (now().getTime() >= session.expiresAt) {
-            terminate(
-                session,
-                new McpToolError(-32002, 'TOKEN_EXPIRED', 'The paired MCP token expired.')
-            );
+            terminate(session, new McpToolError('TOKEN_EXPIRED', 'The paired MCP token expired.'));
 
             return refuse(res, 401, 'TOKEN_EXPIRED');
         }
@@ -804,7 +813,7 @@ export function createMcp({
         const body = req.body as Record<string, unknown> | undefined;
 
         if (typeof body?.error === 'string') {
-            entry.reject(new McpToolError(-32000, 'INSPECT_FAILED', body.error));
+            entry.reject(new McpToolError('INSPECT_FAILED', body.error));
 
             return res.status(204).end();
         }
@@ -818,17 +827,13 @@ export function createMcp({
             documentId !== session.documentId ||
             typeof revision !== 'string' ||
             revision.trim().length === 0 ||
-            !isMcpInspectScope(scope) ||
+            scope !== entry.request.input.scope ||
             context === null ||
             typeof context !== 'object' ||
             Array.isArray(context)
         ) {
             entry.reject(
-                new McpToolError(
-                    -32000,
-                    'INVALID_SNAPSHOT',
-                    'The paired tab returned an invalid snapshot.'
-                )
+                new McpToolError('INVALID_SNAPSHOT', 'The paired tab returned an invalid snapshot.')
             );
 
             return refuse(res, 400, 'INVALID_SNAPSHOT');
@@ -839,7 +844,6 @@ export function createMcp({
         if (Buffer.byteLength(JSON.stringify(cleanContext), 'utf8') > MCP_MAX_CONTEXT_BYTES) {
             entry.reject(
                 new McpToolError(
-                    -32000,
                     'CONTEXT_TOO_LARGE',
                     'The inspected snapshot exceeds the 32 KiB bound.'
                 )
@@ -851,7 +855,7 @@ export function createMcp({
         entry.resolve({
             documentId: session.documentId,
             revision,
-            scope,
+            scope: entry.request.input.scope,
             permittedOperations: [],
             context: cleanContext
         });
@@ -864,7 +868,7 @@ export function createMcp({
             if (session.documentId === documentId) {
                 terminate(
                     session,
-                    new McpToolError(-32003, 'NOT_FOUND', 'The paired document was deleted.')
+                    new McpToolError('NOT_FOUND', 'The paired document was deleted.')
                 );
             }
         }
@@ -881,7 +885,7 @@ export function createMcp({
             if (session.workspaceId === workspaceId && session.userId === userId) {
                 terminate(
                     session,
-                    new McpToolError(-32003, 'FORBIDDEN', 'Access to this workspace ended.')
+                    new McpToolError('FORBIDDEN', 'Access to this workspace ended.')
                 );
             }
         }
@@ -895,7 +899,7 @@ export function createMcp({
             if (session.workspaceId === workspaceId) {
                 failPending(
                     session,
-                    new McpToolError(-32003, 'AI_OFF', 'AI is turned off for this workspace.')
+                    new McpToolError('AI_OFF', 'AI is turned off for this workspace.')
                 );
             }
         }

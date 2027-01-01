@@ -1444,6 +1444,8 @@ _Recorded 2027-01-01._
 - Added `inspectAppSnapshot` (`src/ai/mcpInspect.ts`) and defensive server sanitization so
   `inspect_app` returns a bounded overview or selected slice, permitted operations, and the
   synchronous G2 revision without credentials, sample record values, or unrelated documents.
+- Speaks MCP revisions 2025-11-25 and 2025-06-18; a client on a later revision gets a 400 and
+  falls back to `initialize`. Failed tool calls come back as `isError` results with their code.
 
 Covered by `tests/server/mcp.test.ts` and `tests/server/sharedCode.test.ts`. G3 Increment 2
 (Reviewed edits: `propose_changes`, `proposal_status`, editor pairing UI, and

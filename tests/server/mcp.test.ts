@@ -9,7 +9,9 @@ import {
 import { snapshot as json } from 'src/store';
 import { dataListFixture } from '../support/dataList';
 import { createTestStore } from '../support/store';
-import { serve, type DocumentSummary } from './support';
+import { ORIGIN, serve, type DocumentSummary } from './support';
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function mcpCall(
     address: string,
@@ -102,19 +104,42 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
                 id: 1,
                 method: 'initialize',
                 params: {
-                    protocolVersion: '2025-03-26',
+                    protocolVersion: '2025-06-18',
                     capabilities: {},
                     clientInfo: { name: 'test', version: '1' }
                 }
             })
-        ).json()) as { result: { serverInfo: { name: string }; capabilities: { tools: object } } };
+        ).json()) as {
+            result: {
+                protocolVersion: string;
+                serverInfo: { name: string };
+                capabilities: { tools: object };
+            };
+        };
         expect(init.result.serverInfo.name).toBe('reactor');
+        expect(init.result.protocolVersion).toBe('2025-06-18');
+
+        // A client on a later revision falls back to `initialize` on this 400.
+        const later = await mcpCall(
+            server.address,
+            paired.token,
+            { jsonrpc: '2.0', id: 1, method: 'server/discover' },
+            { 'mcp-protocol-version': '2026-07-28' }
+        );
+        expect(later.status).toBe(400);
 
         const initialized = await mcpCall(server.address, paired.token, {
             jsonrpc: '2.0',
             method: 'notifications/initialized'
         });
         expect(initialized.status).toBe(202);
+        const cancelled = await mcpCall(server.address, paired.token, {
+            jsonrpc: '2.0',
+            method: 'notifications/cancelled',
+            params: { requestId: 1 }
+        });
+        expect(cancelled.status).toBe(202);
+        expect(await cancelled.text()).toBe('');
 
         const listed = (await (
             await mcpCall(server.address, paired.token, {
@@ -249,9 +274,9 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
         expect(badReply.status).toBe(400);
 
         const rpc = (await (await callPromise).json()) as {
-            error: { data: { code: string } };
+            result: { isError: boolean; structuredContent: { code: string } };
         };
-        expect(rpc.error.data.code).toBe('INVALID_SNAPSHOT');
+        expect(rpc.result.structuredContent.code).toBe('INVALID_SNAPSHOT');
     });
 
     it('enforces workspace AI policy (AI_OFF) at pairing, during pending calls, and on every call', async () => {
@@ -296,9 +321,9 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
 
         // Pending request is invalidated immediately with AI_OFF.
         const pendingResult = (await (await pendingCall).json()) as {
-            error: { data: { code: string } };
+            result: { isError: boolean; structuredContent: { code: string } };
         };
-        expect(pendingResult.error.data.code).toBe('AI_OFF');
+        expect(pendingResult.result.structuredContent.code).toBe('AI_OFF');
 
         // Subsequent MCP calls and new pairings are refused with 403 AI_OFF.
         const nextCall = await mcpCall(server.address, paired.token, {
@@ -468,8 +493,8 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
                 method: 'tools/call',
                 params: { name: 'inspect_app', arguments: {} }
             })
-        ).json()) as { error: { data: { code: string } } };
-        expect(disconnected.error.data.code).toBe('TAB_DISCONNECTED');
+        ).json()) as { result: { structuredContent: { code: string } } };
+        expect(disconnected.result.structuredContent.code).toBe('TAB_DISCONNECTED');
 
         // A fresh tab heartbeat restores connectivity.
         const heartbeat = await server.call('POST', `/mcp/sessions/${paired.session.id}/poll`, {
@@ -498,9 +523,9 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
         expect(revoked.status).toBe(204);
 
         const revokedResult = (await (await pendingCall).json()) as {
-            error: { data: { code: string } };
+            result: { isError: boolean; structuredContent: { code: string } };
         };
-        expect(revokedResult.error.data.code).toBe('TAB_DISCONNECTED');
+        expect(revokedResult.result.structuredContent.code).toBe('TAB_DISCONNECTED');
 
         const afterRevoke = await mcpCall(server.address, paired.token, {
             jsonrpc: '2.0',
@@ -555,5 +580,83 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
             headers: { authorization: `Bearer ${third.token}` }
         });
         expect(closedUnderAiOff.status).toBe(204);
+    });
+
+    it('drops a call whose client left and keeps a call for the next poll when the tab left', async () => {
+        const server = await serve();
+        const alice = await server.user('alice@example.com');
+        const doc = await server.json<DocumentSummary>(
+            server.call('POST', `/workspaces/${alice.personal.id}/documents`, {
+                cookie: alice.cookie,
+                body: { name: 'Disconnects' }
+            })
+        );
+        const { session, token } = await server.json<{
+            session: McpSessionSummary;
+            token: string;
+        }>(
+            server.call('POST', '/mcp/sessions', {
+                cookie: alice.cookie,
+                body: { documentId: doc.id }
+            })
+        );
+        const inspect = (signal?: AbortSignal) =>
+            fetch(`${server.address}/api/mcp`, {
+                method: 'POST',
+                headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+                body: JSON.stringify({
+                    jsonrpc: '2.0',
+                    id: 1,
+                    method: 'tools/call',
+                    params: { name: 'inspect_app', arguments: {} }
+                }),
+                signal
+            });
+        const poll = (waitMs: number, signal?: AbortSignal) =>
+            fetch(`${server.address}/api/mcp/sessions/${session.id}/poll`, {
+                method: 'POST',
+                headers: {
+                    cookie: alice.cookie,
+                    origin: ORIGIN,
+                    'content-type': 'application/json'
+                },
+                body: JSON.stringify({ waitMs }),
+                signal
+            });
+        const nextRequest = async (waitMs: number) =>
+            ((await (await poll(waitMs)).json()) as { request: McpTabRequest | null }).request;
+
+        const client = new AbortController();
+        const abandoned = inspect(client.signal).catch(() => undefined);
+        await pause(200);
+        client.abort();
+        await abandoned;
+        await pause(100);
+        expect(await nextRequest(0)).toBeNull();
+
+        const tab = new AbortController();
+        const lostPoll = poll(5_000, tab.signal).catch(() => undefined);
+        await pause(200);
+        tab.abort();
+        await lostPoll;
+        await pause(100);
+
+        const waiting = inspect();
+        const request = await nextRequest(1_000);
+        expect(request).not.toBeNull();
+
+        // A snapshot of another scope than the one asked for is refused.
+        const wrongScope = await server.call(
+            'POST',
+            `/mcp/sessions/${session.id}/responses/${request!.id}`,
+            {
+                cookie: alice.cookie,
+                body: { documentId: doc.id, revision: 'rev-1-0', scope: 'data', context: {} }
+            }
+        );
+        expect(wrongScope.status).toBe(400);
+        expect(await (await waiting).json()).toMatchObject({
+            result: { isError: true, structuredContent: { code: 'INVALID_SNAPSHOT' } }
+        });
     });
 });
