@@ -64,11 +64,11 @@ export const EditWithWords: FC<{
             : undefined
     );
     const dataPage: ChatPage | undefined = isData
-        ? selectedFieldName && dataSelection?.fieldId
+        ? dataSelection?.fieldId !== undefined
             ? {
                   pageScope: 'data',
                   scope: {
-                      label: `Field: ${selectedFieldName}`,
+                      label: `Field: ${selectedFieldName ?? 'Unavailable'}`,
                       title: 'Shares this field, its entity, rules and where it is used across the app.',
                       whole: false
                   },

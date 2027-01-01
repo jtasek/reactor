@@ -303,6 +303,15 @@ describe('AI document context', () => {
         expect(Object.keys(documentContext(document).shapes)).toEqual(['title']);
     });
 
+    it('never widens a stale field selection to the full Data context', () => {
+        const { document } = dataListFixture();
+        const selection = { entityId: 'customers', fieldId: 'name' };
+        delete document.dataEntities.customers;
+        expect(() => dataDocumentContext(document, selection)).toThrow(/field is unavailable/i);
+        delete document.dataFields.name;
+        expect(() => dataDocumentContext(document, selection)).toThrow(/field is unavailable/i);
+    });
+
     it('bounds the number of records even when their JSON would fit', () => {
         const document = fixtureDocument({
             variables: Object.fromEntries(
@@ -319,6 +328,37 @@ describe('AI document context', () => {
 
         document.selectedShapesIds = [];
         expect(() => documentContext(document)).toThrow(/select a page or some shapes/i);
+    });
+
+    it('charges fields, runnable rules and shared record names to the same context budget', () => {
+        const { document, instance } = dataListFixture();
+        document.selectedShapesIds = [instance.id];
+        // One entity, 296 fields, one rule and two sample names fit exactly.
+        for (let index = 1; index < 296; index++) {
+            const id = `f${index}`;
+            document.dataFields[id] = { ...document.dataFields.name, id };
+        }
+        document.dataRules.required = {
+            id: 'required',
+            entityId: 'customers',
+            order: 0,
+            message: 'Enter a name',
+            check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'name' } }
+        };
+        expect(() => dataDocumentContext(document)).not.toThrow();
+        expect(() => documentContext(document)).toThrow(/too large/i);
+        document.dataRecords.third = { ...document.dataRecords.ada, id: 'third' };
+        expect(() => dataDocumentContext(document)).toThrow(/too much data/i);
+    });
+
+    it('flags bindings whose entity or component property no longer exists', () => {
+        const { document, instance } = dataListFixture();
+        document.selectedShapesIds = [instance.id];
+        const binding = () => documentContext(document).graph.controls[instance.id].bindings!;
+        instance.dataList!.fields.deleted = 'name';
+        expect(binding().fields.deleted).toMatchObject({ fieldPath: ['name'], missing: true });
+        delete document.dataEntities.customers;
+        expect(binding().fields.label).toMatchObject({ fieldPath: ['name'], missing: true });
     });
 
     it('keeps component source drawing order and ends cyclic component references', () => {

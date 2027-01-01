@@ -979,7 +979,7 @@ function DataEditorContent({
     const shownFields = focusedField ? [focusedField] : data.fields;
     const fieldsPanel = entity && (
         <>
-            {focusedField ? (
+            {selectedField ? (
                 <div className={styles.fieldBackRow}>
                     <button
                         type="button"
