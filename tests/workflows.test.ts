@@ -162,6 +162,14 @@ describe('R9.1 workflows: record change followed by navigation on success', () =
         // Restart clears the session back to authored samples.
         const restarted: RecordSession = { documentId: document.id, records: {} };
         expect(sessionDocument(document, restarted).dataRecords.ada.values.active).toBe(false);
+
+        // readPreview rejects a tampered thenNavigateTo referring to a missing page.
+        const broken = structuredClone(drawing);
+        const brokenControl = nodes(broken.screens.find((s) => s.id === 'details')!.nodes).find(
+            (node) => node.control?.label === 'Activate customer'
+        )?.control;
+        brokenControl!.changeRecordField!.thenNavigateTo = 'missing-page';
+        expect(() => readPreview({ ...broken, images: {} })).toThrow(/missing or hidden page/);
     });
 
     it('preserves old single actions and round-trips recordField + then through durable storage', () => {

@@ -83,6 +83,7 @@ let pendingRecordAction: {
     screenId: string;
     recordId: string;
     entityId: string;
+    usesSelectedRecord: boolean;
     thenNavigateTo: string;
 } | null = null;
 
@@ -413,6 +414,7 @@ function activate(control: NonNullable<PreviewNode['control']>) {
                       screenId: currentScreen,
                       recordId: targetId,
                       entityId,
+                      usesSelectedRecord: control.changeRecordField.recordId === undefined,
                       thenNavigateTo
                   }
                 : null;
@@ -748,13 +750,17 @@ window.addEventListener('message', (event) => {
         }
         if (event.data?.type === 'record-action-result') {
             const pending = pendingRecordAction;
+            const recordMismatch = pending?.usesSelectedRecord
+                ? selectedRecord?.id !== pending.recordId ||
+                  selectedRecord?.entityId !== pending.entityId
+                : selectedRecord !== undefined &&
+                  (selectedRecord.id !== pending?.recordId ||
+                      selectedRecord.entityId !== pending?.entityId);
             if (
                 !pending ||
                 event.data.actionId !== pending.actionId ||
                 currentScreen !== pending.screenId ||
-                (selectedRecord !== undefined &&
-                    (selectedRecord.id !== pending.recordId ||
-                        selectedRecord.entityId !== pending.entityId))
+                recordMismatch
             ) {
                 return;
             }

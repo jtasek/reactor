@@ -565,7 +565,14 @@ export function readPreview(
                 : { layoutChoice: screen.layoutChoice as string | null })
         };
     });
-    if (nodes.some((node) => node.control?.navigateTo && !screenIds.has(node.control.navigateTo))) {
+    if (
+        nodes.some((node) => {
+            const target =
+                node.control?.navigateTo ?? node.control?.changeRecordField?.thenNavigateTo;
+
+            return Boolean(target && !screenIds.has(target));
+        })
+    ) {
         throw new Error('A button refers to a missing or hidden page. Choose another target.');
     }
 

@@ -111,7 +111,11 @@ function brokenReason(control: Control, effect: Effect, names: Map<string, strin
         case 'toggleVisibility':
             return 'What it shows or hides is no longer on this page';
         case 'recordField':
-            return 'The record field it changes is gone or its value no longer fits';
+            return !control.changesRecord?.missing && control.target
+                ? names.has(control.target)
+                    ? `${names.get(control.target)} is hidden or inside another page`
+                    : 'The page it goes to was deleted'
+                : 'The record field it changes is gone or its value no longer fits';
         default:
             return 'The state it uses was deleted';
     }
