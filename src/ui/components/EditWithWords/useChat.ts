@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { chatFor } from 'src/ai/chat';
 import type { Send } from 'src/ai/client';
-import { ContextTooLarge, documentContext } from 'src/ai/context';
+import { ContextError, documentContext } from 'src/ai/context';
 import type { ProposedOperation } from 'src/ai/operations';
 import type { Document } from 'src/app/types';
 import type { AiScope } from 'src/shared/aiScope';
@@ -89,7 +89,7 @@ export function useChat(documentId: string, page?: ChatPage) {
         try {
             context = (page?.context ?? documentContext)(document);
         } catch (error) {
-            if (!(error instanceof ContextTooLarge)) {
+            if (!(error instanceof ContextError)) {
                 throw error;
             }
             chat.setProblem(error.message);

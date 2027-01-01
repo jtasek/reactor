@@ -9,7 +9,7 @@ import { describeVariable } from 'src/app/variableDescription';
 import { componentSource, sourceMembers } from 'src/app/componentSource';
 import { dataFields, recordLabels, runnableRules } from 'src/app/data';
 import { fieldUses, parseListFieldRef } from 'src/app/applicationGraph';
-import { resolveListField } from 'src/app/dataLists';
+import { compatibleListField, resolveListField } from 'src/app/dataLists';
 import { effectiveActivation, inheritedActivation } from 'src/app/screenInteractions';
 import { screenOwners } from 'src/app/screenViews';
 import { effectText, flowMachine } from 'src/app/flowMachine';
@@ -24,7 +24,9 @@ const MAX_RECORD_NAMES = 50;
 /** What a shape keeps for the editor alone, or names elsewhere, as its ID. */
 const EDITOR_FIELDS = new Set(['id', 'order']);
 
-export class ContextTooLarge extends Error {
+export class ContextError extends Error {}
+
+export class ContextTooLarge extends ContextError {
     constructor(
         whole = false,
         problem = whole
@@ -129,7 +131,9 @@ function controlGraphContext(
                           propertyId,
                           {
                               fieldPath: [fieldId, subFieldId].filter(Boolean) as string[],
-                              ...(resolved
+                              ...(document.dataEntities[list.entityId] &&
+                              resolved &&
+                              compatibleListField(document, instance, propertyId, resolved.field)
                                   ? {
                                         entityId: resolved.field.entityId,
                                         fieldId: resolved.field.id
@@ -468,6 +472,8 @@ function buildDataContext(
             .map((entity) => {
                 reserve();
                 const names = [...recordLabels(document, entity.id)];
+                const records = inScope(entity.id) ? names.slice(0, MAX_RECORD_NAMES) : [];
+                const fields = dataFields(document, entity.id);
                 const rules = (inScope(entity.id) ? runnableRules(document, entity.id) : []).map(
                     ({ id, when, check, message, fieldId }) => ({
                         id,
@@ -477,6 +483,9 @@ function buildDataContext(
                         ...(fieldId ? { fieldId } : {})
                     })
                 );
+                fields.forEach(reserve);
+                rules.forEach(reserve);
+                records.forEach(reserve);
 
                 return [
                     entity.id,
@@ -484,24 +493,20 @@ function buildDataContext(
                         name: entity.name,
                         ...(entity.labelFieldId ? { labelFieldId: entity.labelFieldId } : {}),
                         fields: Object.fromEntries(
-                            dataFields(document, entity.id).map(
-                                ({ id, name, type, required, options, targetEntityId }) => [
-                                    id,
-                                    {
-                                        name,
-                                        type,
-                                        required,
-                                        ...(type === 'choice' ? { options } : {}),
-                                        ...(type === 'reference' ? { targetEntityId } : {})
-                                    }
-                                ]
-                            )
+                            fields.map(({ id, name, type, required, options, targetEntityId }) => [
+                                id,
+                                {
+                                    name,
+                                    type,
+                                    required,
+                                    ...(type === 'choice' ? { options } : {}),
+                                    ...(type === 'reference' ? { targetEntityId } : {})
+                                }
+                            ])
                         ),
                         ...(rules.length ? { rules } : {}),
                         recordCount: names.length,
-                        records: Object.fromEntries(
-                            inScope(entity.id) ? names.slice(0, MAX_RECORD_NAMES) : []
-                        )
+                        records: Object.fromEntries(records)
                     }
                 ];
             })
@@ -546,6 +551,11 @@ function selectedFieldContext(document: Document, field: DataField, reserve: () 
 /** What the chat on Data shares: entities, fields, rules and record names, without canvas artwork. */
 export function dataDocumentContext(document: Document, selectedFieldId?: string) {
     const field = document.dataFields[selectedFieldId ?? ''];
+    if (selectedFieldId !== undefined && (!field || !document.dataEntities[field.entityId])) {
+        throw new ContextError(
+            'The selected field is unavailable. Select another field or choose All fields.'
+        );
+    }
     const tooLarge = () =>
         new ContextTooLarge(
             false,

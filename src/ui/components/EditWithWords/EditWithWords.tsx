@@ -69,12 +69,12 @@ export const EditWithWords: FC<{
         (state) => state.currentDocument.dataEntities[entityId ?? '']?.name
     );
     const dataPage: ChatPage =
-        fieldName === undefined
+        selectedFieldId === undefined
             ? DATA_PAGE
             : {
                   pageScope: 'data',
                   scope: {
-                      label: `Field: ${fieldName}`,
+                      label: `Field: ${fieldName ?? 'Unavailable'}`,
                       title: 'Shares this field, where it is used, and the entities, rules and record names it needs.',
                       whole: false
                   },
