@@ -17,6 +17,8 @@ const count = (operations: readonly unknown[]) =>
 /** How a proposal is shown before Accept: its result, its changes (`children`), Discard and Accept. */
 export type ProposalView = FC<{
     operations: ProposedOperation[];
+    /** Opaque document-session revision captured at inspection. */
+    revision?: string;
     onDiscard: () => void;
     /** Applies the proposal; whether it applied. */
     onAccept: () => boolean;
@@ -75,10 +77,11 @@ const Changes: FC<{
 /** The proposal under review: all its changes are chosen until a person leaves some out. */
 const Proposed: FC<{
     operations: ProposedOperation[];
+    revision?: string;
     proposal: ProposalView;
     onDiscard: () => void;
     onAccept: (operations: ProposedOperation[]) => boolean;
-}> = ({ operations, proposal: Proposal, onDiscard, onAccept }) => {
+}> = ({ operations, revision, proposal: Proposal, onDiscard, onAccept }) => {
     const [left, setLeft] = useState<ReadonlySet<number>>(new Set());
     const needed = useMemo(() => neededChanges(operations), [operations]);
     const chosen = useMemo(
@@ -93,6 +96,7 @@ const Proposed: FC<{
             </p>
             <Proposal
                 operations={chosen}
+                revision={revision}
                 onDiscard={onDiscard}
                 onAccept={() => chosen.length > 0 && onAccept(chosen)}
             >
@@ -179,6 +183,7 @@ export const Reply: FC<{
                 <Proposed
                     key={turn.id}
                     operations={turn.operations}
+                    revision={turn.revision}
                     proposal={proposal ?? ProposalPreview}
                     onDiscard={onDiscard}
                     onAccept={onAccept}

@@ -1,5 +1,6 @@
 import type { ActionWithParamAndResult } from '../types';
 import type { Batch, BatchResult, OperationsCheck } from '../operations';
+import { documentRevision, STALE_REVISION_PROBLEM } from '../documentRevision';
 import { editorHelpers } from '../editorHelpers';
 import { untracked } from '../untracked';
 
@@ -15,6 +16,13 @@ export const applyOperations: ActionWithParamAndResult<Batch, BatchResult> = (
 
     if (!document) {
         return { applied: false, problem: `There is no document ${batch.documentId}.` };
+    }
+
+    if (
+        batch.revision !== undefined &&
+        batch.revision !== documentRevision(state, batch.documentId)
+    ) {
+        return { applied: false, problem: STALE_REVISION_PROBLEM };
     }
 
     const { stageBatch, writeBatch } = editorHelpers().operations;
@@ -43,13 +51,17 @@ export const applyOperations: ActionWithParamAndResult<Batch, BatchResult> = (
 /** Whether a batch would apply to its document, without applying it; else the first problem. */
 export const checkOperations: ActionWithParamAndResult<Omit<Batch, 'by'>, OperationsCheck> = (
     { state },
-    { documentId, operations }
+    { documentId, operations, revision }
 ) => {
     const document = state.documents[documentId];
     let checked = 0;
 
     if (!document) {
         return { valid: false, problem: `There is no document ${documentId}.` };
+    }
+
+    if (revision !== undefined && revision !== documentRevision(state, documentId)) {
+        return { valid: false, problem: STALE_REVISION_PROBLEM };
     }
 
     const result = editorHelpers().operations.stageBatch(

@@ -330,6 +330,15 @@ test('pasted CSV becomes an entity with valid records once accepted, as one undo
     // Data alone changes nothing a drawing of the canvas could show.
     await expect(chat.getByRole('figure', { name: 'Proposed result' })).toHaveCount(0);
 
+    await drawRect(page, { x: 400, y: 300 }, { x: 450, y: 350 });
+    await expect(chat.getByRole('status')).toContainText('The document changed');
+    await expect(records).toHaveCount(0);
+    await chat.getByRole('button', { name: 'Discard' }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(shapes(page)).toHaveCount(0);
+    await expect(prompt).toHaveValue(csvCase.prompt);
+    await prompt.press('Enter');
+    await expect(records).toBeVisible();
     await chat.getByRole('button', { name: 'Accept' }).click();
     await expect(chat).toContainText(/Applied \d+ changes?\./);
     // One step takes the whole entity away, and one brings it back.
@@ -473,6 +482,41 @@ test('rejects oversized context locally and keeps the prompt available', async (
     await expect(shapes(page)).toHaveCount(0);
 });
 
+test('an edit while AI is answering requires fresh inspection without a repair request', async ({
+    page
+}) => {
+    const pending = Promise.withResolvers<string>();
+    const started = Promise.withResolvers<void>();
+    await signInWithAi(page, () => {
+        started.resolve();
+        return pending.promise;
+    });
+    const repairs: string[] = [];
+    await page.route('**/requests/*/repairs', (route) => {
+        repairs.push(route.request().url());
+        return route.abort();
+    });
+    await openEditor(page);
+    await editWithWords(page).click();
+    const chat = page.getByRole('region', { name: 'AI chat', exact: true });
+    const prompt = chat.getByRole('textbox', { name: 'Change to make' });
+    await prompt.fill('Add a sign-in button');
+    await prompt.press('Enter');
+    await started.promise;
+    await drawRect(page, { x: 400, y: 300 }, { x: 450, y: 350 });
+    pending.resolve(
+        lines(
+            { type: 'start', requestId: 'stale', model: 'example-model' },
+            { type: 'operation', operation: SIGN_IN_BUTTON },
+            { type: 'done' }
+        )
+    );
+    await expect(chat.getByRole('alert')).toContainText('The document changed');
+    await expect(prompt).toHaveValue('Add a sign-in button');
+    await expect(chat.getByRole('button', { name: 'Accept' })).toHaveCount(0);
+    expect(repairs).toEqual([]);
+});
+
 test('chat stays beside an editable canvas and keeps its conversation when docked', async ({
     page
 }) => {
@@ -501,12 +545,13 @@ test('chat stays beside an editable canvas and keeps its conversation when docke
 
     const visualDraft = chat.getByRole('figure', { name: 'Proposed result' });
     await expect(visualDraft.locator(ARTWORK_RECTS)).toHaveCount(2);
-    await drawRect(page, { x: 500, y: 300 }, { x: 550, y: 350 });
-    await expect(visualDraft.locator(ARTWORK_RECTS)).toHaveCount(3);
     // The view stays fitted to what the proposal adds, outlined.
     await expect
         .poll(() => shownWhole(visualDraft, visualDraft.locator('[data-changed] rect')))
         .toBe(true);
+    await drawRect(page, { x: 500, y: 300 }, { x: 550, y: 350 });
+    await expect(chat.getByRole('status')).toContainText('The document changed');
+    await expect(chat.getByRole('button', { name: 'Accept' })).toBeDisabled();
 
     const header = chat.getByRole('button', { name: /^Move AI chat/ });
 
@@ -515,6 +560,10 @@ test('chat stays beside an editable canvas and keeps its conversation when docke
     await expect(header).toBeFocused();
     await expect(chat.getByRole('log')).toContainText('Add a sign-in button');
     expect(requests).toHaveLength(1);
+    // Discarding returns the words, to ask again about the document as it is now.
+    await chat.getByRole('button', { name: 'Discard' }).click();
+    await expect(prompt).toHaveValue('Add a sign-in button');
+    await prompt.press('Enter');
     await chat.getByRole('button', { name: 'Accept' }).click();
     await expect(shapes(page)).toHaveCount(3);
     await expect(chat).toContainText(/Applied \d+ changes?\./);
@@ -660,7 +709,7 @@ test('a proposal whose shape is deleted on the canvas can no longer be accepted'
         .getByRole('button', { name: 'Delete', exact: true })
         .click();
     await expect(shapes(page)).toHaveCount(0);
-    await expect(chat.getByRole('status')).toContainText('Preview unavailable');
+    await expect(chat.getByRole('status')).toContainText('The document changed');
     await expect(chat.getByRole('button', { name: 'Accept' })).toBeDisabled();
     await expect(chat.getByRole('button', { name: 'Discard' })).toBeEnabled();
 });

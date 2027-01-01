@@ -797,6 +797,8 @@ surviving broken field references at their source. Next: Phase 2 (G2).
 
 #### Phase 2 · G2 Create and revise one app with AI (M)
 
+**Built.** Inspect, propose and review are complete; next: Phase 3 (G3) or Phase 4 (R9).
+
 1. **Inspect (built).** [AI context](src/ai/context.ts) uses G1 to describe a selected control
    or field, its bindings, rules and effective action targets within the existing scope
    and size limits; see the [delivery log](DELIVERY_LOG.md#g2-step-1-inspect-controls-and-fields-in-ai-context).
@@ -805,19 +807,14 @@ surviving broken field references at their source. Next: Phase 2 (G2).
    and one-step undo; covered by `tests/ai/graphEditing.test.ts` and
    `tests/ai/cases/revise-customer-list-binding/case.ts`. See the
    [delivery log](DELIVERY_LOG.md#g2-step-2-propose-and-revise-graph-backed-bindings).
-3. **Review.** Show affected bindings alongside the draft. At inspection, capture an
-   opaque revision scoped to the open document session. Add a counter that advances
-   synchronously on every local or remote content change, including deletions, undo
-   and redo. A deletion can leave the Yjs state vector unchanged. Reserve the debounced
-   [`useProposalRevision`](src/ui/components/EditWithWords/useProposalRevision.ts) for
-   refreshing the preview.
-
-   Keep proposals outside shared state. Use [`checkOperations` and `applyOperations`](src/app/actions/operations.ts)
-   for validation and one attributed undo step. Check the original revision in the same
-   synchronous action that applies the batch. A mismatch requires fresh inspection.
-   Extend `tests/ai/preview.test.ts` and `tests/dataOperations.test.ts` to cover dismissed
-   and invalid batches, acceptance immediately after a local edit, and a deletion from
-   a second copy. Both stale proposals must leave the document unchanged.
+3. **Review (built).** Shows affected read and write bindings alongside the draft, captures an
+   opaque session-scoped revision ([`documentRevision.ts`](src/app/documentRevision.ts)) that
+   advances synchronously on every local or remote content change (including deletions, undo
+   and redo), reserves debounced [`useProposalRevision`](src/ui/components/EditWithWords/useProposalRevision.ts)
+   for preview refresh, and checks the original revision synchronously in `applyOperations`
+   and `checkOperations`. Covered by `tests/ai/preview.test.ts` and
+   `src/app/__tests__/dataOperations.test.ts`; see the
+   [delivery log](DELIVERY_LOG.md#g2-step-3-review-affected-bindings-and-session-revisions).
 
 #### Phase 3 · G3 Connect one external assistant over MCP (M)
 

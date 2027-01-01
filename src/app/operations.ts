@@ -227,6 +227,11 @@ export interface Batch {
     by: Provenance;
     operations: Operation[];
     /**
+     * Opaque document-session revision captured at inspection. When supplied,
+     * applying or checking the batch fails if the document changed since.
+     */
+    revision?: string;
+    /**
      * Paste only: keep values copied instances saved for properties an imported
      * component no longer exposes. Authored batches cannot add unknown properties.
      */

@@ -1,6 +1,10 @@
+import { Chat } from 'src/ai/chat';
 import { readOperation } from 'src/ai/operations';
 import { previewProposal } from 'src/ai/preview';
+import { documentRevision, STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
 import type { Operation } from 'src/app/operations';
+import { snapshot as json } from 'src/store';
+import { dataListFixture } from '../support/dataList';
 import { createTestStore } from '../support/store';
 import { operations as screenOperations } from './cases/create-responsive-screen/case';
 
@@ -101,5 +105,169 @@ describe('visual proposal drafts', () => {
         expect(result.changes.removed).toHaveLength(1);
         expect(result.changes.removed[0].topLeft).toEqual({ x: 100, y: 50 });
         expect(result.changes.removed[0].width).toBe(30);
+    });
+
+    it('lists affected read and write bindings alongside the draft without mutating the document', () => {
+        const { document: seed } = dataListFixture();
+        const { store } = createTestStore();
+        store.actions.addDocument({ ...json(seed), id: 'bindings-doc' });
+        store.actions.openDocument('bindings-doc');
+        const document = store.state.currentDocument;
+        const emailFieldId = 'email';
+        document.dataFields[emailFieldId] = {
+            id: emailFieldId,
+            entityId: 'customers',
+            name: 'Email',
+            type: 'text',
+            required: false,
+            order: 1
+        };
+
+        const beforeRevision = documentRevision(store.state, document.id);
+        const result = previewProposal(document, [
+            {
+                op: 'updateShape',
+                shape: 'name',
+                changes: {
+                    dataList: { entityId: 'customers', fields: { label: emailFieldId }, gap: 8 },
+                    interactions: {
+                        activate: {
+                            type: 'recordField',
+                            entityId: 'customers',
+                            fieldId: emailFieldId,
+                            change: 'set',
+                            value: 'updated@example.com'
+                        }
+                    }
+                }
+            }
+        ]);
+
+        expect(result.valid).toBe(true);
+        if (!result.valid) {
+            throw new Error(result.problem);
+        }
+
+        expect(result.bindings).toEqual([
+            {
+                kind: 'read',
+                change: 'changed',
+                controlId: 'name',
+                control: 'Name field',
+                property: 'Label',
+                previous: 'Customers.Name',
+                target: 'Customers.Email'
+            },
+            {
+                kind: 'write',
+                change: 'added',
+                controlId: 'name',
+                control: 'Name field',
+                target: 'sets Email to “updated@example.com”'
+            }
+        ]);
+        expect(document.shapes.name).toMatchObject({
+            dataList: { entityId: 'customers', fields: { label: 'name' }, gap: 8 }
+        });
+        expect(documentRevision(store.state, document.id)).toBe(beforeRevision);
+
+        // Switching binding mode from list to record is also reported as a changed binding.
+        const modeSwitch = previewProposal(document, [
+            {
+                op: 'updateShape',
+                shape: 'name',
+                changes: {
+                    dataList: {
+                        entityId: 'customers',
+                        mode: 'record',
+                        fields: { label: 'name' },
+                        gap: 8
+                    }
+                }
+            }
+        ]);
+        expect(modeSwitch.valid).toBe(true);
+        if (!modeSwitch.valid) {
+            throw new Error(modeSwitch.problem);
+        }
+        expect(modeSwitch.bindings).toEqual([
+            {
+                kind: 'read',
+                change: 'changed',
+                controlId: 'name',
+                control: 'Name field',
+                property: 'Label',
+                previous: 'Customers.Name',
+                target: 'Customers.Name (current record)'
+            }
+        ]);
+    });
+
+    it('leaves the document unchanged when a proposal is dismissed or invalid', async () => {
+        const { store } = createTestStore();
+        const document = store.state.currentDocument;
+        store.actions.addShape({
+            type: 'rectangle',
+            name: 'Card',
+            position: { x: 0, y: 0 },
+            size: { width: 40, height: 20 }
+        });
+        const id = document.shapesIds[0];
+        const beforeSnapshot = JSON.stringify(json(document.shapes));
+        const revision = documentRevision(store.state, document.id);
+
+        // Dismissed proposal in local Chat state never mutates the document.
+        const chat = new Chat(document.id);
+        chat.setDraft('Rename Card');
+        const responseLine = JSON.stringify({
+            type: 'operation',
+            operation: { op: 'updateShape', shape: id, changes: { name: 'Renamed' } }
+        });
+        const doneLine = JSON.stringify({ type: 'done', model: 'test', requestId: 'req-1' });
+        await chat.send({
+            context: {},
+            revision,
+            check: (operations) =>
+                store.actions.checkOperations({ documentId: document.id, operations }),
+            send: async () =>
+                new Response(`${responseLine}\n${doneLine}\n`, {
+                    status: 200,
+                    headers: { 'content-type': 'application/x-ndjson' }
+                })
+        });
+
+        expect(chat.getSnapshot().turns[0].status).toBe('proposed');
+        expect(chat.getSnapshot().turns[0].revision).toBe(revision);
+        chat.discard();
+        expect(chat.getSnapshot().turns[0].status).toBe('discarded');
+        expect(JSON.stringify(json(document.shapes))).toBe(beforeSnapshot);
+        expect(documentRevision(store.state, document.id)).toBe(revision);
+
+        // Invalid batch fails cleanly without mutating the document.
+        const invalid = store.actions.applyOperations({
+            documentId: document.id,
+            by: { kind: 'ai', model: 'test', requestId: 'req-2' },
+            revision,
+            operations: [{ op: 'updateShape', shape: 'missing-shape', changes: { name: 'Nope' } }]
+        });
+        expect(invalid.applied).toBe(false);
+        expect(JSON.stringify(json(document.shapes))).toBe(beforeSnapshot);
+        expect(documentRevision(store.state, document.id)).toBe(revision);
+
+        // Selection, camera, and component-edit view state do not invalidate the revision, but a local edit does immediately.
+        store.actions.selectShape(id);
+        document.camera.position.x = 10;
+        document.editingComponentId = 'comp-1';
+        expect(documentRevision(store.state, document.id)).toBe(revision);
+
+        store.actions.updateShape({ id, name: 'Manual' });
+        const stale = store.actions.applyOperations({
+            documentId: document.id,
+            by: { kind: 'ai', model: 'test', requestId: 'req-3' },
+            revision,
+            operations: [{ op: 'updateShape', shape: id, changes: { name: 'Stale' } }]
+        });
+        expect(stale).toEqual({ applied: false, problem: STALE_REVISION_PROBLEM });
+        expect(document.shapes[id].name).toBe('Manual');
     });
 });

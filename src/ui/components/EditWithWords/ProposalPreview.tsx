@@ -1,11 +1,13 @@
 import { Maximize2 } from 'lucide-react';
 import React, { type FC, type ReactNode, memo, useMemo, useState } from 'react';
 import { previewProposal } from 'src/ai/preview';
-import { useCurrentDocument } from 'src/app/hooks';
+import { STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
+import { useCurrentDocument, useDocumentRevision } from 'src/app/hooks';
 import type { Operation } from 'src/app/operations';
 import { untracked } from 'src/app/untracked';
 import { DocumentThumbnail } from '../DocumentList/DocumentThumbnail';
 import { Dialog } from '../Dialog';
+import { AffectedBindings } from './AffectedBindings';
 import styles from './styles.css';
 import { useProposalRevision } from './useProposalRevision';
 
@@ -15,14 +17,23 @@ import { useProposalRevision } from './useProposalRevision';
  */
 export const ProposalPreview: FC<{
     operations: Operation[];
+    revision?: string;
     onDiscard: () => void;
     onAccept: () => void;
     children?: ReactNode;
-}> = memo(function ProposalPreview({ operations, onDiscard, onAccept, children }) {
+}> = memo(function ProposalPreview({
+    operations,
+    revision: inspectedRevision,
+    onDiscard,
+    onAccept,
+    children
+}) {
     // Only the document's identity is tracked here; its edits arrive through the settled revision.
     const document = useCurrentDocument();
+    const getRevision = useDocumentRevision();
     const revision = useProposalRevision(document.id);
     const [expanded, setExpanded] = useState(false);
+    const stale = inspectedRevision !== undefined && inspectedRevision !== getRevision(document.id);
     const preview = useMemo(
         () => previewProposal(untracked(document), operations),
         // `revision` stands for the document's contents, which are read untracked.
@@ -36,7 +47,9 @@ export const ProposalPreview: FC<{
 
     return (
         <>
-            {preview.valid &&
+            {!stale && preview.valid && <AffectedBindings bindings={preview.bindings} />}
+            {!stale &&
+                preview.valid &&
                 preview.records.map(({ entity, fields, rows, total }) => (
                     <figure
                         key={entity}
@@ -78,7 +91,11 @@ export const ProposalPreview: FC<{
                         </div>
                     </figure>
                 ))}
-            {!preview.valid ? (
+            {stale ? (
+                <p className={styles.problem} role="status">
+                    {STALE_REVISION_PROBLEM}
+                </p>
+            ) : !preview.valid ? (
                 <p className={styles.problem} role="status">
                     Preview unavailable: {preview.problem} Discard this proposal and request a new
                     one.
@@ -130,7 +147,7 @@ export const ProposalPreview: FC<{
                     type="button"
                     className={styles.button}
                     data-variant="primary"
-                    disabled={!preview.valid || operations.length === 0}
+                    disabled={stale || !preview.valid || operations.length === 0}
                     onClick={onAccept}
                 >
                     Accept

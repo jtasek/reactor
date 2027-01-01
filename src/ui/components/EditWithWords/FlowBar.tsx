@@ -1,10 +1,12 @@
 import React, { FC, useEffect, useMemo } from 'react';
 import { flowDocumentContext } from 'src/ai/context';
 import { previewProposal } from 'src/ai/preview';
-import { useCurrentDocument } from 'src/app/hooks';
+import { STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
+import { useCurrentDocument, useDocumentRevision } from 'src/app/hooks';
 import type { Document } from 'src/app/types';
 import { untracked } from 'src/app/untracked';
 import { CanvasBar, type BarPage } from './CanvasBar';
+import { AffectedBindings } from './AffectedBindings';
 import type { ProposalView } from './Reply';
 import styles from './styles.css';
 import { useProposalRevision } from './useProposalRevision';
@@ -26,9 +28,18 @@ const SCOPE = {
  * Discard and Accept while it applies.
  */
 function flowProposal(onPreview: (preview?: FlowPreview) => void): ProposalView {
-    return function FlowProposal({ operations, onDiscard, onAccept, children }) {
+    return function FlowProposal({
+        operations,
+        revision: inspectedRevision,
+        onDiscard,
+        onAccept,
+        children
+    }) {
         const document = useCurrentDocument();
+        const getRevision = useDocumentRevision();
         const revision = useProposalRevision(document.id);
+        const stale =
+            inspectedRevision !== undefined && inspectedRevision !== getRevision(document.id);
         const preview = useMemo(
             () => previewProposal(untracked(document), operations),
             // eslint-disable-next-line react-hooks/exhaustive-deps -- revision tracks the untracked document contents.
@@ -36,7 +47,7 @@ function flowProposal(onPreview: (preview?: FlowPreview) => void): ProposalView 
         );
 
         useEffect(() => {
-            if (!preview.valid) {
+            if (stale || !preview.valid) {
                 return undefined;
             }
             const draft = preview.document;
@@ -52,14 +63,20 @@ function flowProposal(onPreview: (preview?: FlowPreview) => void): ProposalView 
             });
 
             return () => onPreview(undefined);
-        }, [preview]);
+        }, [preview, stale]);
 
         return (
             <>
-                <p className={styles.barPrompt}>
-                    {preview.valid
-                        ? 'Not applied yet. Changed links and the start page have dashed outlines.'
-                        : `This no longer applies: ${preview.problem}`}
+                {!stale && preview.valid && <AffectedBindings bindings={preview.bindings} />}
+                <p
+                    className={stale || !preview.valid ? styles.problem : styles.barPrompt}
+                    role="status"
+                >
+                    {stale
+                        ? `This no longer applies: ${STALE_REVISION_PROBLEM}`
+                        : preview.valid
+                          ? 'Not applied yet. Changed links and the start page have dashed outlines.'
+                          : `This no longer applies: ${preview.problem}`}
                 </p>
                 {children}
                 <div className={styles.actions}>
@@ -70,7 +87,7 @@ function flowProposal(onPreview: (preview?: FlowPreview) => void): ProposalView 
                         type="button"
                         className={styles.button}
                         data-variant="primary"
-                        disabled={!preview.valid || operations.length === 0}
+                        disabled={stale || !preview.valid || operations.length === 0}
                         onClick={onAccept}
                     >
                         Accept

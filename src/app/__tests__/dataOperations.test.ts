@@ -1,5 +1,6 @@
 import { snapshot as json } from 'src/store';
 import { dataProblems, dataRecords, MAX_RECORDS_PER_ENTITY, recordLabel } from 'src/app/data';
+import { documentRevision, STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
 import type { AddEntity, Operation } from 'src/app/operations';
 import { stageBatch } from 'src/app/operationBatches';
 import { readOperation } from 'src/ai/operations';
@@ -10,6 +11,7 @@ import { projectPreview } from 'src/preview/project';
 import type { PreviewNode } from 'src/shared/previewProtocol';
 import type { Document } from 'src/app/types';
 import { dataListFixture } from '../../../tests/support/dataList';
+import { createTestStore } from '../../../tests/support/store';
 import {
     createCopies,
     DOCUMENT_ID,
@@ -457,4 +459,111 @@ it('describes a list binding by its entity', () => {
         'repeat over “Plans”'
     );
     expect(bind(null)).toContain('stop repeating over records');
+});
+
+it('scopes an inspection to one document even when two documents have equal edit counts', () => {
+    const { store } = createTestStore();
+    store.actions.addDocument({ id: 'first' });
+    store.actions.addDocument({ id: 'second' });
+    const revision = documentRevision(store.state, 'first');
+    const batch = { documentId: 'second', operations: [plans], revision };
+    expect(store.actions.checkOperations(batch)).toEqual({
+        valid: false,
+        problem: STALE_REVISION_PROBLEM
+    });
+    expect(store.actions.applyOperations({ ...batch, by: AI })).toEqual({
+        applied: false,
+        problem: STALE_REVISION_PROBLEM
+    });
+    expect(store.state.documents.second.dataEntities).toEqual({});
+    store.state.documents.second.name = 'Edited elsewhere';
+    expect(documentRevision(store.state, 'first')).toBe(revision);
+});
+
+it('rejects acceptance immediately after a local edit and leaves the document unchanged', async () => {
+    const [a] = await fixtureCopies();
+    const revision = documentRevision(a.store.state, DOCUMENT_ID);
+    const operations: Operation[] = [
+        plans,
+        {
+            op: 'updateShape',
+            shape: 'name',
+            changes: { dataList: { entityId: 'plans', fields: { label: 'title' }, gap: 12 } }
+        }
+    ];
+
+    expect(
+        a.store.actions.checkOperations({ documentId: DOCUMENT_ID, operations, revision })
+    ).toEqual({ valid: true });
+
+    // Local edit without flushing collaboration yet must synchronously advance the revision.
+    a.store.actions.updateShape({ id: 'name', name: 'Customer label' });
+    const afterLocalEdit = sharedContent(a);
+    const nextRevision = documentRevision(a.store.state, DOCUMENT_ID);
+    expect(nextRevision).not.toBe(revision);
+
+    expect(
+        a.store.actions.checkOperations({ documentId: DOCUMENT_ID, operations, revision })
+    ).toEqual({ valid: false, problem: STALE_REVISION_PROBLEM });
+    expect(
+        a.store.actions.applyOperations({ documentId: DOCUMENT_ID, by: AI, operations, revision })
+    ).toEqual({ applied: false, problem: STALE_REVISION_PROBLEM });
+    expect(sharedContent(a)).toEqual(afterLocalEdit);
+
+    // Fresh inspection succeeds in one undo step, and undo/redo advance the revision synchronously.
+    const applied = a.store.actions.applyOperations({
+        documentId: DOCUMENT_ID,
+        by: AI,
+        operations,
+        revision: nextRevision
+    });
+    expect(applied.applied).toBe(true);
+    const afterApplyRevision = documentRevision(a.store.state, DOCUMENT_ID);
+    expect(afterApplyRevision).not.toBe(nextRevision);
+
+    a.collaboration.undo(DOCUMENT_ID);
+    const afterUndoRevision = documentRevision(a.store.state, DOCUMENT_ID);
+    expect(afterUndoRevision).not.toBe(afterApplyRevision);
+
+    a.collaboration.redo(DOCUMENT_ID);
+    const afterRedoRevision = documentRevision(a.store.state, DOCUMENT_ID);
+    expect(afterRedoRevision).not.toBe(afterUndoRevision);
+});
+
+it('rejects acceptance after a deletion from a second copy even when the Yjs state vector is unchanged', async () => {
+    const copies = await fixtureCopies();
+    const [a, b] = copies;
+    const revision = documentRevision(a.store.state, DOCUMENT_ID);
+    const vectorBefore = a.collaboration.stateVector(DOCUMENT_ID);
+    const operations: Operation[] = [
+        {
+            op: 'addRecords',
+            entity: 'customers',
+            records: [{ values: { name: 'Lin' } }]
+        }
+    ];
+
+    // Second copy deletes an existing record; deleting leaves the Yjs state vector unchanged.
+    b.store.actions.openDocument(DOCUMENT_ID);
+    b.store.actions.editData({
+        documentId: DOCUMENT_ID,
+        kind: 'deleteRecord',
+        id: 'grace'
+    });
+    settle(copies);
+
+    expect(a.collaboration.stateVector(DOCUMENT_ID)).toEqual(vectorBefore);
+    expect(documentRevision(a.store.state, DOCUMENT_ID)).not.toBe(revision);
+
+    const afterRemoteDelete = sharedContent(a);
+    const stale = a.store.actions.applyOperations({
+        documentId: DOCUMENT_ID,
+        by: AI,
+        operations,
+        revision
+    });
+
+    expect(stale).toEqual({ applied: false, problem: STALE_REVISION_PROBLEM });
+    expect(sharedContent(a)).toEqual(afterRemoteDelete);
+    expect(sharedContent(b)).toEqual(afterRemoteDelete);
 });
