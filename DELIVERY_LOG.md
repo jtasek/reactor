@@ -1475,6 +1475,28 @@ _Recorded 2027-01-01._
 Covered by `tests/server/mcp.test.ts`, `tests/server/sharedCode.test.ts`, and
 `tests/browser/mcpEditing.spec.ts`. Completes Phase 3 (G3); next: Phase 4 (R9 Workflows).
 
+## R9.1 · Add a next action
+
+_Recorded 2027-01-01._
+
+- Extended `RecordFieldAction` (`src/app/types.ts`) with optional `then?: NavigateAction`,
+  preserving existing single actions and older documents without a schema migration
+  (`src/app/services/documentStorage.ts`, `src/app/interactionEdits.ts`,
+  `src/app/prototypeState.ts`).
+- Added an **On success** picker in Inspector (`ComponentInteractions.tsx`) and Flow
+  (`FlowInspector.tsx`), and projected both the record change and navigation edge in
+  `src/app/flowProjection.ts` and `src/app/flowMachine.ts`. Authoring the continuation is
+  a single Yjs undo step; session-only record edits in Prototype stay outside document undo.
+- Extended `PreviewRecordFieldChange` (`src/shared/previewProtocol.ts`) with
+  `thenNavigateTo`, verified in `src/preview/project.ts` and `src/preview/recordForms.ts`.
+  `src/preview/runtime.ts` waits for the editor host (`InteractivePreview.tsx`) to confirm
+  each specific `actionId` via `record-action-result` before navigating, ignores replies
+  after navigation, restart or a change of record, and disables unsupported record-action
+  sequences in shared and downloaded standalone snapshots so no later step runs alone.
+
+Covered by `tests/workflows.test.ts` and `tests/browser/workflows.spec.ts`. R9.2 (AI editing
+for workflow steps) and R9.3 (local trace and guards) remain open.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._

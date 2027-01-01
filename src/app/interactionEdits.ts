@@ -421,10 +421,13 @@ export function activationProblem(
     if (toggled && visibilityStates(instance).includes(toggled)) {
         return 'It would hide itself.';
     }
-    const destination = activate?.screenId;
+    const destination =
+        activate?.type === 'recordField' ? activate.then?.screenId : activate?.screenId;
+    const currentDestination =
+        current?.type === 'recordField' ? current.then?.screenId : current?.screenId;
     if (
         destination &&
-        destination !== current?.screenId &&
+        destination !== currentDestination &&
         !screenFrames(document).some((screen) => screen.id === destination)
     ) {
         return `${destination} is not a page.`;

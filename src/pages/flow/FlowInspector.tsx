@@ -542,6 +542,44 @@ export function FlowInspector({
                             {target.name} starts hidden{target.locked && ' · Locked'}
                         </label>
                     )}
+                    {action?.type === 'recordField' && !data.actionInherited && (
+                        <label className={styles.targetSetting}>
+                            On success
+                            <select
+                                aria-label="On success"
+                                value={action.then?.screenId ?? ''}
+                                disabled={off}
+                                onChange={(event) => {
+                                    const nextScreen = event.target.value;
+                                    const { then: _dropped, ...base } = action;
+                                    void _dropped;
+                                    act(
+                                        nextScreen
+                                            ? {
+                                                  ...base,
+                                                  then: { type: 'navigate', screenId: nextScreen }
+                                              }
+                                            : base
+                                    );
+                                }}
+                            >
+                                <option value="">Stay on this page</option>
+                                {action.then &&
+                                    !data.screens.some(
+                                        (screen) => screen.id === action.then?.screenId
+                                    ) && (
+                                        <option value={action.then.screenId}>
+                                            Unavailable page
+                                        </option>
+                                    )}
+                                {data.screens.map((screen) => (
+                                    <option key={screen.id} value={screen.id}>
+                                        Navigate to {screen.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
                     {data.actionInherited && (
                         <p className={styles.note}>Uses the component’s action.</p>
                     )}

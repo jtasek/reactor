@@ -15,7 +15,7 @@ export type PreviewStateChange =
     | { key: string; change: 'toggle' | 'reset' };
 
 /** Changes a field of the player's current record (or a specific list row's `recordId`). */
-export type PreviewRecordFieldChange =
+export type PreviewRecordFieldChange = (
     | {
           entityId: string;
           fieldId: string;
@@ -35,7 +35,11 @@ export type PreviewRecordFieldChange =
           fieldId: string;
           change: 'toggle' | 'reset';
           recordId?: string;
-      };
+      }
+) & {
+    /** Destination screen opened only after the editor host confirms this record change succeeded. */
+    thenNavigateTo?: string;
+};
 
 /** The complete sandbox contract. Contains no document records, user data or executable code. */
 export interface PreviewNode {
@@ -221,7 +225,18 @@ const readRecordFieldChange = (value: unknown): PreviewRecordFieldChange => {
     if (change.recordId !== undefined && !string(change.recordId)) {
         throw new Error('Invalid record field action.');
     }
+    if (
+        change.thenNavigateTo !== undefined &&
+        (!string(change.thenNavigateTo) || !change.thenNavigateTo)
+    ) {
+        throw new Error('Invalid record field continuation.');
+    }
     const recordId = change.recordId;
+    const thenNavigateTo = change.thenNavigateTo;
+    const extra = {
+        ...(recordId ? { recordId } : {}),
+        ...(thenNavigateTo ? { thenNavigateTo } : {})
+    };
     if (change.change === 'set') {
         if (
             change.value !== null &&
@@ -237,7 +252,7 @@ const readRecordFieldChange = (value: unknown): PreviewRecordFieldChange => {
             fieldId: change.fieldId,
             change: 'set',
             value: change.value,
-            ...(recordId ? { recordId } : {})
+            ...extra
         };
     }
     if (change.change === 'add') {
@@ -250,7 +265,7 @@ const readRecordFieldChange = (value: unknown): PreviewRecordFieldChange => {
             fieldId: change.fieldId,
             change: 'add',
             amount: change.amount,
-            ...(recordId ? { recordId } : {})
+            ...extra
         };
     }
     if (change.change === 'toggle' || change.change === 'reset') {
@@ -258,7 +273,7 @@ const readRecordFieldChange = (value: unknown): PreviewRecordFieldChange => {
             entityId: change.entityId,
             fieldId: change.fieldId,
             change: change.change,
-            ...(recordId ? { recordId } : {})
+            ...extra
         };
     }
 

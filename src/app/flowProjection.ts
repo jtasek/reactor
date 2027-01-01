@@ -99,7 +99,10 @@ export function projectFlow(document: Document) {
             enter: effectiveRoleSettings(component, instance).role === 'input',
             inherited: inheritedActivation(instance),
             ...state,
-            target: activation?.screenId,
+            target:
+                activation?.type === 'recordField'
+                    ? activation.then?.screenId
+                    : activation?.screenId,
             ...(activation?.type === 'state' && activation.change === 'set'
                 ? {
                       sets: {

@@ -891,6 +891,16 @@ export function createArtworkProjector(
                 const recordAction = activation?.type === 'recordField' ? activation : undefined;
                 const recordProblem =
                     recordAction && recordFieldActionProblem(document, recordAction);
+                const thenTarget = recordAction?.then?.screenId;
+                const thenNavigateTo =
+                    thenTarget && screenIds.has(thenTarget) ? thenTarget : undefined;
+                if (thenTarget && !thenNavigateTo) {
+                    const message = `${shape.name} links to an unavailable page and stays on this page. Choose another page in Interactions.`;
+                    if (!warnings.includes(message)) {
+                        warnings.push(message);
+                        diagnostics.push({ kind: 'shape', id: shape.id, message });
+                    }
+                }
                 const changeRecordField: PreviewRecordFieldChange | undefined =
                     recordAction && !recordProblem
                         ? recordAction.change === 'set'
@@ -898,19 +908,22 @@ export function createArtworkProjector(
                                   entityId: recordAction.entityId,
                                   fieldId: recordAction.fieldId,
                                   change: 'set',
-                                  value: recordAction.value
+                                  value: recordAction.value,
+                                  ...(thenNavigateTo ? { thenNavigateTo } : {})
                               }
                             : recordAction.change === 'add'
                               ? {
                                     entityId: recordAction.entityId,
                                     fieldId: recordAction.fieldId,
                                     change: 'add',
-                                    amount: recordAction.amount
+                                    amount: recordAction.amount,
+                                    ...(thenNavigateTo ? { thenNavigateTo } : {})
                                 }
                               : {
                                     entityId: recordAction.entityId,
                                     fieldId: recordAction.fieldId,
-                                    change: recordAction.change
+                                    change: recordAction.change,
+                                    ...(thenNavigateTo ? { thenNavigateTo } : {})
                                 }
                         : undefined;
                 if (recordAction && !changeRecordField) {

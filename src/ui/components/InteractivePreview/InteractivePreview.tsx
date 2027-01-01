@@ -240,6 +240,17 @@ export default function InteractivePreview({
         setActionProblem(null);
         channel.port1.onmessage = (event) => {
             if (event.data?.type === 'record-action') {
+                const actionId =
+                    typeof event.data.actionId === 'number' ? event.data.actionId : undefined;
+                const reply = (ok: boolean) => {
+                    if (actionId !== undefined) {
+                        channel.port1.postMessage({
+                            type: 'record-action-result',
+                            actionId,
+                            ok
+                        });
+                    }
+                };
                 const verified = actionableRecordChange(
                     latest.current,
                     event.data.screenId,
@@ -247,6 +258,8 @@ export default function InteractivePreview({
                     event.data.action
                 );
                 if (!verified) {
+                    reply(false);
+
                     return;
                 }
                 const result = applyRecordFieldAction(
@@ -258,6 +271,7 @@ export default function InteractivePreview({
                 const firstProblem = Object.values(result.problems)[0];
                 if (firstProblem) {
                     setActionProblem(firstProblem);
+                    reply(false);
 
                     return;
                 }
@@ -265,6 +279,7 @@ export default function InteractivePreview({
                 // Another press can arrive before the next render.
                 recordsRef.current = result.session;
                 setRecords(result.session);
+                reply(true);
 
                 return;
             }

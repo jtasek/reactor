@@ -373,9 +373,10 @@ export type PrototypeValue =
 
 /**
  * Changes a field of the player's current record in session memory: `set` to a value of its
- * type, `toggle` a yes/no field, or `reset` back to the authored value.
+ * type, `add` to a number, `toggle` a yes/no field, or `reset` back to the authored value.
+ * Optionally navigates to another page only after validation succeeds (`then`).
  */
-export type RecordFieldAction =
+export type RecordFieldAction = (
     | {
           type: 'recordField';
           change: 'set';
@@ -402,7 +403,11 @@ export type RecordFieldAction =
           value?: never;
           amount?: never;
           screenId?: never;
-      };
+      }
+) & {
+    /** Continuation run only after the editor host confirms this record change succeeded. */
+    then?: NavigateAction;
+};
 
 export type ActivationAction =
     | NavigateAction

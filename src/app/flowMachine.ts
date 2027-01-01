@@ -72,6 +72,9 @@ export interface Machine {
 }
 
 function effectOf(control: Control, names: Map<string, string>): Effect | undefined {
+    if (control.changesRecord) {
+        return { kind: 'recordField', text: control.changesRecord.text };
+    }
     if (control.target) {
         return { kind: 'go', to: control.target, name: names.get(control.target) ?? '' };
     }
@@ -86,9 +89,6 @@ function effectOf(control: Control, names: Map<string, string>): Effect | undefi
     }
     if (control.changes) {
         return { kind: 'variant', ...control.changes };
-    }
-    if (control.changesRecord) {
-        return { kind: 'recordField', text: control.changesRecord.text };
     }
     if (control.toggles !== undefined) {
         return control.toggleTarget

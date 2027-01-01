@@ -847,15 +847,14 @@ rule requiring Company for active customers. On Grace's detail Page, choose
 if validation succeeds. If Company is missing, stay on Grace and show the rule's error.
 Ada and the authored samples must remain unchanged.
 
-1. **R9.1 · Add a next action.** Start with one current-record change followed by
-   navigation on success. Edit it in Inspector and show the same steps in Flow (authoring
-   a step is a single Yjs undo step; session-only record edits in Prototype stay outside
-   document undo). Keep existing single actions readable and editable. Use the [record session](src/preview/recordForms.ts)
-   and wait for the editor host to confirm that specific change before navigating.
-   Ignore replies after navigation, restart or a change of record. Disable
-   unsupported sequences in shared and downloaded snapshots so no later step runs alone.
-   `tests/workflows.test.ts` and `tests/browser/workflows.spec.ts` cover both outcomes,
-   restart, old documents and the read-only player.
+1. **R9.1 · Add a next action (built).** Supports one current-record change followed by
+   navigation on success (`RecordFieldAction.then`), edited in Inspector and Flow as a single
+   Yjs undo step while session-only record edits stay outside document undo. Uses
+   [recordForms.ts](src/preview/recordForms.ts) with host-confirmed `actionId` replies
+   (ignoring replies after navigation, restart or record change) and disables unsupported
+   sequences in shared and downloaded snapshots. Covered by `tests/workflows.test.ts` and
+   `tests/browser/workflows.spec.ts`; see the
+   [delivery log](DELIVERY_LOG.md#r91-add-a-next-action). Next: R9.2.
 2. **R9.2 · Make behavior editable by AI.** Include step targets and outcomes in the
    graph. Extend the existing `setAction` tool schema, reader and scope checks to cover
    the record change and its continuation. Prove parity with manual edits, rejection

@@ -759,6 +759,14 @@ export function readInteractions(value: unknown): import('../types').Interaction
     if (type === 'recordField') {
         const data = record(activate);
         const change = data.change;
+        let then: { type: 'navigate'; screenId: string } | undefined;
+        if (data.then !== undefined) {
+            const { type: thenType, screenId: thenScreenId, ...extra } = record(data.then);
+            if (thenType !== 'navigate' || Object.keys(extra).length > 0) {
+                throw new Error('Invalid next action');
+            }
+            then = { type: 'navigate', screenId: id(thenScreenId) };
+        }
         if (change === 'set') {
             return {
                 activate: {
@@ -766,7 +774,8 @@ export function readInteractions(value: unknown): import('../types').Interaction
                     change,
                     entityId: id(entityId),
                     fieldId: id(fieldId),
-                    value: stateValue === null ? null : readStateValue(stateValue)
+                    value: stateValue === null ? null : readStateValue(stateValue),
+                    ...(then ? { then } : {})
                 }
             };
         }
@@ -777,7 +786,8 @@ export function readInteractions(value: unknown): import('../types').Interaction
                     change,
                     entityId: id(entityId),
                     fieldId: id(fieldId),
-                    amount: number(data.amount)
+                    amount: number(data.amount),
+                    ...(then ? { then } : {})
                 }
             };
         }
@@ -790,7 +800,8 @@ export function readInteractions(value: unknown): import('../types').Interaction
                 type,
                 change,
                 entityId: id(entityId),
-                fieldId: id(fieldId)
+                fieldId: id(fieldId),
+                ...(then ? { then } : {})
             }
         };
     }

@@ -169,6 +169,9 @@ export function describeRecordFieldAction(
 ): string {
     const field = document.dataFields[action.fieldId];
     const name = field?.name ?? 'a missing field';
+    const next = action.then
+        ? `, then ${inSentence ? 'opens' : 'open'} “${document.frames[action.then.screenId]?.name ?? 'a missing page'}”`
+        : '';
     if (action.change === 'add') {
         const negative = action.amount < 0;
         const magnitude = Math.abs(action.amount);
@@ -181,22 +184,22 @@ export function describeRecordFieldAction(
               : 'Add';
         const prep = negative ? 'from' : 'to';
 
-        return `${verb} ${magnitude} ${prep} ${name}`;
+        return `${verb} ${magnitude} ${prep} ${name}${next}`;
     }
     const verb = { set: 'Set', toggle: 'Toggle', reset: 'Reset' }[action.change];
     const start = `${inSentence ? `${verb.toLowerCase()}s` : verb} ${name}`;
     if (action.change !== 'set') {
-        return start;
+        return `${start}${next}`;
     }
     const { value } = action;
     if (value === null) {
-        return `${start} to empty`;
+        return `${start} to empty${next}`;
     }
     if (typeof value !== 'string') {
-        return `${start} to ${value}`;
+        return `${start} to ${value}${next}`;
     }
 
-    return `${start} to “${field?.type === 'reference' ? recordLabel(document, value) : value}”`;
+    return `${start} to “${field?.type === 'reference' ? recordLabel(document, value) : value}”${next}`;
 }
 
 const COMPARISON_WORDS: Record<string, string> = {
