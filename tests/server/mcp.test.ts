@@ -1,3 +1,4 @@
+import type { ProposedOperation } from 'src/ai/operations';
 import { inspectAppSnapshot } from 'src/ai/mcpInspect';
 import { documentRevision } from 'src/app/documentRevision';
 import {
@@ -216,7 +217,9 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
         expect(content.documentId).toBe(doc.id);
         expect(content.revision).toBe(expectedRevision);
         expect(content.scope).toBe('overview');
-        expect(content.permittedOperations).toEqual([...MCP_EDITOR_OPERATIONS]);
+        expect(content.permittedOperations).toEqual(
+            MCP_EDITOR_OPERATIONS satisfies readonly ProposedOperation['op'][]
+        );
         expect(content.context).toHaveProperty('data');
         // No credentials, no sample record values (Ada/Grace), no forbidden keys.
         expect(serialized).not.toContain('private-key');
@@ -608,6 +611,63 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
             headers: { authorization: `Bearer ${third.token}` }
         });
         expect(closedUnderAiOff.status).toBe(204);
+    });
+
+    it('validates inspect requests before queueing and drops cancelled calls', async () => {
+        const server = await serve({ mcp: { requestTimeoutMs: 1000 } });
+        const alice = await server.user('alice@example.com');
+        const doc = await server.json<DocumentSummary>(
+            server.call('POST', `/workspaces/${alice.personal.id}/documents`, {
+                cookie: alice.cookie,
+                body: { name: 'Validation' }
+            })
+        );
+        const { session, token } = await server.json<{ session: McpSessionSummary; token: string }>(
+            server.call('POST', '/mcp/sessions', {
+                cookie: alice.cookie,
+                body: { documentId: doc.id }
+            })
+        );
+        const call = (id: unknown, args: unknown) =>
+            mcpCall(server.address, token, {
+                jsonrpc: '2.0',
+                id,
+                method: 'tools/call',
+                params: { name: 'inspect_app', arguments: args }
+            });
+        for (const id of [null, 1.5, false]) {
+            expect((await call(id, {})).status).toBe(400);
+        }
+        for (const args of [null, [], 'selection', { documentId: 'other' }]) {
+            expect(await (await call('invalid', args)).json()).toMatchObject({
+                result: { isError: true, structuredContent: { code: 'INVALID_ARGUMENTS' } }
+            });
+        }
+
+        const pending = call('cancel-me', { scope: 'flow' });
+        const { request } = await server.json<{ request: McpTabRequest }>(
+            server.call('POST', `/mcp/sessions/${session.id}/poll`, {
+                cookie: alice.cookie,
+                body: { waitMs: 1000 }
+            })
+        );
+        expect(request.input.scope).toBe('flow');
+        const cancelled = await mcpCall(server.address, token, {
+            jsonrpc: '2.0',
+            method: 'notifications/cancelled',
+            params: { requestId: 'cancel-me' }
+        });
+        expect(cancelled.status).toBe(202);
+        const late = await server.call(
+            'POST',
+            `/mcp/sessions/${session.id}/responses/${request.id}`,
+            {
+                cookie: alice.cookie,
+                body: { documentId: doc.id, scope: 'flow', revision: 'r1', context: {} }
+            }
+        );
+        expect(late.status).toBe(404);
+        expect((await pending).status).toBe(204);
     });
 
     it('drops a call whose client left and keeps a call for the next poll when the tab left', async () => {

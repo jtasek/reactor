@@ -74,6 +74,8 @@ export interface McpOptions {
 }
 
 interface PendingRequest {
+    rpcId: string | number;
+    controller: AbortController;
     request: McpTabRequest;
     delivered: boolean;
     resolve: (result: McpInspectResult) => void;
@@ -349,8 +351,10 @@ export function createMcp({
     const enqueueInspect = (
         session: PairedSession,
         scope: McpInspectScope,
-        signal: AbortSignal
+        rpcId: string | number,
+        controller: AbortController
     ): Promise<McpInspectResult> => {
+        const { signal } = controller;
         if (signal.aborted) {
             return Promise.reject(
                 new McpToolError('CLIENT_DISCONNECTED', 'The MCP client disconnected.')
@@ -401,6 +405,8 @@ export function createMcp({
                 reject(new McpToolError('CLIENT_DISCONNECTED', 'The MCP client disconnected.'));
             };
             const entry: PendingRequest = {
+                rpcId,
+                controller,
                 request,
                 delivered: false,
                 resolve: (result) => {
@@ -502,7 +508,11 @@ export function createMcp({
         }
 
         const body = req.body as Record<string, unknown> | undefined;
-        const id = typeof body?.id === 'string' || typeof body?.id === 'number' ? body.id : null;
+        const id =
+            typeof body?.id === 'string' ||
+            (typeof body?.id === 'number' && Number.isSafeInteger(body.id))
+                ? body.id
+                : null;
         const method = typeof body?.method === 'string' ? body.method : undefined;
 
         if (!body || body.jsonrpc !== '2.0' || !method) {
@@ -511,7 +521,14 @@ export function createMcp({
 
         // Notifications have no id and get no answer.
         if (body.id === undefined) {
+            if (method === 'notifications/cancelled') {
+                const requestId = (body.params as { requestId?: unknown } | undefined)?.requestId;
+                session.pending.find((entry) => entry.rpcId === requestId)?.controller.abort();
+            }
             return res.status(202).end();
+        }
+        if (id === null) {
+            return res.status(400).json(jsonRpcError(null, -32600, 'Invalid request ID.'));
         }
 
         if (method === 'initialize') {
@@ -549,17 +566,37 @@ export function createMcp({
 
         const params = (body.params ?? {}) as Record<string, unknown>;
         const toolName = params.name;
-        const args = (params.arguments ?? {}) as Record<string, unknown>;
+        const args = params.arguments === undefined ? {} : params.arguments;
 
+        if (typeof toolName !== 'string') {
+            return res.json(jsonRpcError(id, -32602, 'Expected a tool name.'));
+        }
         if (toolName !== 'inspect_app') {
             return res.json(
-                jsonRpcError(id, -32602, `Unknown tool: ${String(toolName)}`, {
+                jsonRpcError(id, -32602, `Unknown tool: ${toolName}`, {
                     code: 'UNKNOWN_TOOL'
                 })
             );
         }
 
-        const scope = args.scope === undefined ? 'overview' : args.scope;
+        if (
+            !args ||
+            typeof args !== 'object' ||
+            Array.isArray(args) ||
+            Object.keys(args).some((key) => key !== 'scope')
+        ) {
+            return res.json({
+                jsonrpc: '2.0',
+                id,
+                result: toolFailure(
+                    new McpToolError(
+                        'INVALID_ARGUMENTS',
+                        'Expected an object with only an optional scope.'
+                    )
+                )
+            });
+        }
+        const scope = 'scope' in args ? args.scope : 'overview';
 
         if (!isMcpInspectScope(scope)) {
             return res.json({
@@ -575,7 +612,7 @@ export function createMcp({
         }
 
         try {
-            const snapshot = await enqueueInspect(session, scope, abort.signal);
+            const snapshot = await enqueueInspect(session, scope, id, abort);
             // Re-check live role, AI policy, terms and token expiry before returning the snapshot.
             const { role: currentRole } = await authorizeBearer(req);
             const result: McpInspectResult = {
@@ -594,6 +631,9 @@ export function createMcp({
         } catch (error) {
             if (error instanceof McpHttpError) {
                 return refuse(res, error.status, error.code);
+            }
+            if (abort.signal.aborted) {
+                return res.status(204).end();
             }
             if (error instanceof McpToolError) {
                 return res.json({ jsonrpc: '2.0', id, result: toolFailure(error) });
