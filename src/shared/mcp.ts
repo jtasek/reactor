@@ -23,7 +23,6 @@ export const MCP_EDITOR_OPERATIONS = [
     'addRecords',
     'addFrame',
     'updateFrame',
-    'deleteFrame',
     'addVariable',
     'updateVariable',
     'deleteVariable',

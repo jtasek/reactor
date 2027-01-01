@@ -219,8 +219,8 @@ export function createApi({
         createMembers(
             db,
             async (workspaceId, userId) => {
-                await mcpServer.onMemberAccessChanged(workspaceId, userId);
                 await onAccessChanged(workspaceId, userId);
+                await mcpServer.onMemberAccessChanged(workspaceId, userId);
             },
             log
         )
