@@ -195,8 +195,12 @@
     line-height: var(--line-height-caption);
 }
 
-.listCount {
+.listCount,
+.listEmpty {
     margin-right: auto;
+}
+
+.listCount {
     font-variant-numeric: tabular-nums;
     font-weight: var(--font-weight-regular);
 }
@@ -311,45 +315,51 @@
     color: var(--warning-color);
 }
 
-/* The map keeps clear of the panels docked over it. */
+/* The map fills the page under the docked panels, with room to scroll its ends clear of them. */
 .mapBackdrop {
     --side-panel-space: calc(min(var(--control-width), 35vw) + 2 * var(--panel-gap));
-    --records-space: calc(var(--records-height) + var(--dock-bottom-inset) + var(--panel-gap));
+    --map-left: var(--application-bar-space);
+    --map-right: 0px;
+    --map-bottom: 0px;
 
     position: absolute;
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding-left: var(--application-bar-space);
 }
 
 .mapBackdrop[data-left] {
-    padding-left: calc(var(--application-bar-space) + var(--side-panel-space));
+    --map-left: calc(var(--application-bar-space) + var(--side-panel-space));
 }
 
 .mapBackdrop[data-right] {
-    padding-right: var(--side-panel-space);
+    --map-right: var(--side-panel-space);
 }
 
 .mapBackdrop[data-bottom] {
-    padding-bottom: var(--records-space);
+    --map-bottom: calc(var(--records-height) + var(--dock-bottom-inset) + var(--panel-gap));
 }
 
+/* Its scrollbars would run under the panels. */
 .map {
     flex: 1;
     min-width: 0;
     min-height: 0;
     overflow: auto;
+    scroll-padding: 0 var(--map-right) var(--map-bottom) var(--map-left);
+    scrollbar-width: none;
 }
 
 .mapSize {
     position: relative;
+    box-sizing: content-box;
+    padding: 0 var(--map-right) var(--map-bottom) var(--map-left);
 }
 
 .mapCanvas {
     position: absolute;
     top: 0;
-    left: 0;
+    left: var(--map-left);
     transform-origin: 0 0;
 }
 
@@ -703,8 +713,13 @@
 }
 
 .tableEmpty {
-    margin: 12px 0 0;
+    margin: 12px 14px 0;
     color: var(--text-secondary-color);
+}
+
+/* In line with the table's text. */
+.records + .hint {
+    margin-inline: 14px;
 }
 
 .valueEditor {
@@ -1114,7 +1129,12 @@ details.uses {
     display: grid;
     flex: none;
     gap: 8px;
-    padding: var(--panel-gap);
+    padding: var(--panel-gap) calc(var(--map-right) + var(--panel-gap)) var(--panel-gap)
+        calc(var(--map-left) + var(--panel-gap));
+}
+
+.notices:empty {
+    display: none;
 }
 
 /* A narrow window has no room for the map, so the panels' contents follow each other. */

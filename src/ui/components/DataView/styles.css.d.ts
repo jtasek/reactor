@@ -36,6 +36,7 @@ declare namespace StylesCssNamespace {
     links: string;
     listAction: string;
     listCount: string;
+    listEmpty: string;
     listHeading: string;
     map: string;
     mapBackdrop: string;

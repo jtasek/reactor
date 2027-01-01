@@ -421,7 +421,7 @@ test('the Data explorer uses an Entities header with + button and arrow-key navi
     await page.goto('/data');
     const panel = page.getByRole('region', { name: 'Data', exact: true });
     const nav = panel.getByRole('navigation', { name: 'Entities', exact: true });
-    const heading = nav.getByText('Entities', { exact: true });
+    const heading = nav.getByText('No entities yet', { exact: true });
     const addButton = nav.getByRole('button', { name: 'Add entity', exact: true });
 
     await expect(heading).toHaveCSS('text-transform', 'none');
