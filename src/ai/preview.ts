@@ -26,7 +26,7 @@ export interface AffectedBinding {
     change: 'added' | 'changed' | 'removed';
     controlId: string;
     control: string;
-    /** Exposed property name when a repeated list reads a field into a property. */
+    /** The exposed property a field is read into; without one, the entity the control shows. */
     property?: string;
     /** Human-readable target after the proposal (for added and changed bindings). */
     target?: string;
@@ -43,24 +43,14 @@ interface BindingSnapshot {
     target: string;
 }
 
-function readTargetLabel(
-    document: Document,
-    entityId: string,
-    ref: string,
-    mode: 'list' | 'record'
-): string {
-    const entityName = document.dataEntities[entityId]?.name ?? entityId;
+const entityLabel = (document: Document, id: string) => document.dataEntities[id]?.name ?? id;
+
+function readTargetLabel(document: Document, entityId: string, ref: string): string {
+    const nameOf = (id: string) => document.dataFields[id]?.name ?? id;
     const { fieldId, subFieldId } = parseListFieldRef(ref);
-    const fieldName = document.dataFields[fieldId]?.name ?? (fieldId || ref);
-    const suffix = mode === 'record' ? ' (current record)' : '';
+    const field = `${entityLabel(document, entityId)}.${nameOf(fieldId || ref)}`;
 
-    if (!subFieldId) {
-        return `${entityName}.${fieldName}${suffix}`;
-    }
-
-    const subFieldName = document.dataFields[subFieldId]?.name ?? subFieldId;
-
-    return `${entityName}.${fieldName} → ${subFieldName}${suffix}`;
+    return subFieldId ? `${field} → ${nameOf(subFieldId)}` : field;
 }
 
 function collectBindings(document: Document): Map<string, BindingSnapshot> {
@@ -72,55 +62,48 @@ function collectBindings(document: Document): Map<string, BindingSnapshot> {
         }
 
         const component = document.components[shape.componentId];
-        const control = shape.name || shape.id;
+        const source = { controlId: shape.id, control: shape.name.trim() || shape.id };
 
         if (shape.dataList) {
-            const { entityId, fields } = shape.dataList;
-            const mode = shape.dataList.mode ?? 'list';
-            const entries = Object.entries(fields);
+            const { entityId, fields, mode } = shape.dataList;
+            const entity = entityLabel(document, entityId);
 
-            if (entries.length === 0) {
-                const entityName = document.dataEntities[entityId]?.name ?? entityId;
-                bindings.set(`read:${shape.id}:`, {
+            // What the control shows and each field it reads change separately.
+            bindings.set(JSON.stringify(['read', shape.id]), {
+                ...source,
+                kind: 'read',
+                signature: JSON.stringify([entityId, mode]),
+                target:
+                    mode === 'record'
+                        ? `shows the selected ${entity} record`
+                        : `repeats over ${entity}`
+            });
+            for (const [propertyId, ref] of Object.entries(fields)) {
+                bindings.set(JSON.stringify(['read', shape.id, propertyId]), {
+                    ...source,
                     kind: 'read',
-                    signature: `${mode}:${entityId}:`,
-                    controlId: shape.id,
-                    control,
-                    target:
-                        mode === 'record'
-                            ? `shows current ${entityName} record`
-                            : `repeats over ${entityName}`
+                    signature: ref,
+                    property:
+                        component?.props?.find(({ id }) => id === propertyId)?.label ?? propertyId,
+                    target: readTargetLabel(document, entityId, ref)
                 });
-            } else {
-                for (const [propertyId, ref] of entries) {
-                    const property =
-                        component?.props?.find(({ id }) => id === propertyId)?.label ?? propertyId;
-                    bindings.set(`read:${shape.id}:${propertyId}`, {
-                        kind: 'read',
-                        signature: `${mode}:${entityId}:${ref}`,
-                        controlId: shape.id,
-                        control,
-                        property,
-                        target: readTargetLabel(document, entityId, ref, mode)
-                    });
-                }
             }
         }
 
         const write = recordWrite(document, shape);
+
         if (write) {
-            const detail =
-                'value' in write
-                    ? JSON.stringify(write.value)
-                    : 'amount' in write
-                      ? String(write.amount)
-                      : '';
-            bindings.set(`write:${shape.id}`, {
+            bindings.set(JSON.stringify(['write', shape.id]), {
+                ...source,
                 kind: 'write',
-                signature: `${write.entityId}:${write.fieldId}:${write.change}:${detail}`,
-                controlId: shape.id,
-                control,
-                target: describeRecordFieldAction(document, write, true)
+                signature: JSON.stringify([
+                    write.entityId,
+                    write.fieldId,
+                    write.change,
+                    'value' in write ? write.value : undefined,
+                    'amount' in write ? write.amount : undefined
+                ]),
+                target: `${describeRecordFieldAction(document, write, true)} in ${entityLabel(document, write.entityId)}`
             });
         }
     }

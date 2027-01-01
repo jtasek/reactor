@@ -1416,9 +1416,9 @@ _Recorded 2027-01-01._
 - `applyOperations` and `checkOperations` (`src/app/actions/operations.ts`) accept an optional
   `revision` and reject mismatches synchronously in the same action with
   `STALE_REVISION_PROBLEM`, leaving the document unchanged.
-- `useChat` captures the inspection revision into local `Chat` state (outside shared state),
-  passes it to `applyOperations` on Accept, and keeps debounced `useProposalRevision` reserved
-  for preview refresh.
+- `useChat` captures the inspection revision into local `Chat` state (outside shared state)
+  and passes it to `checkOperations` on response and `applyOperations` on Accept. Stale
+  responses skip the repair request. `useProposalPreview` refreshes once edits settle.
 - `previewProposal` (`src/ai/preview.ts`) computes added, changed and removed data read and
   write bindings (`bindings`) alongside the draft, and `ProposalPreview`, `FlowBar` and
   `PrototypeBar` render affected bindings and surface stale proposals before Accept.

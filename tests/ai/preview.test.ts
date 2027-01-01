@@ -163,7 +163,7 @@ describe('visual proposal drafts', () => {
                 change: 'added',
                 controlId: 'name',
                 control: 'Name field',
-                target: 'sets Email to “updated@example.com”'
+                target: 'sets Email to “updated@example.com” in Customers'
             }
         ]);
         expect(document.shapes.name).toMatchObject({
@@ -196,11 +196,54 @@ describe('visual proposal drafts', () => {
                 change: 'changed',
                 controlId: 'name',
                 control: 'Name field',
-                property: 'Label',
-                previous: 'Customers.Name',
-                target: 'Customers.Name (current record)'
+                previous: 'repeats over Customers',
+                target: 'shows the selected Customers record'
             }
         ]);
+
+        // Leaving out the last field removes only that read; the list still repeats.
+        const noFields = previewProposal(document, [
+            {
+                op: 'updateShape',
+                shape: 'name',
+                changes: { dataList: { entityId: 'customers', fields: {}, gap: 8 } }
+            }
+        ]);
+        expect(noFields).toMatchObject({
+            valid: true,
+            bindings: [{ change: 'removed', property: 'Label', previous: 'Customers.Name' }]
+        });
+        expect(noFields.valid && noFields.bindings).toHaveLength(1);
+    });
+
+    it('keeps a field read distinct from a list whose control ID contains the property ID', () => {
+        const { document, instance } = dataListFixture();
+        const { store } = createTestStore();
+        document.shapes['name:label'] = {
+            ...structuredClone(instance),
+            id: 'name:label',
+            order: 'a5',
+            name: '',
+            dataList: { entityId: 'customers', fields: {}, gap: 8 }
+        };
+        document.shapesIds.push('name:label');
+        store.actions.addDocument(json(document));
+        const result = previewProposal(store.state.documents[document.id], [
+            { op: 'deleteShapes', shapes: ['name', 'name:label'] }
+        ]);
+        expect(result).toMatchObject({
+            valid: true,
+            bindings: [
+                { change: 'removed', controlId: 'name', previous: 'repeats over Customers' },
+                {
+                    change: 'removed',
+                    controlId: 'name',
+                    property: 'Label',
+                    previous: 'Customers.Name'
+                },
+                { change: 'removed', control: 'name:label', previous: 'repeats over Customers' }
+            ]
+        });
     });
 
     it('leaves the document unchanged when a proposal is dismissed or invalid', async () => {

@@ -810,9 +810,9 @@ surviving broken field references at their source. Next: Phase 2 (G2).
 3. **Review (built).** Shows affected read and write bindings alongside the draft, captures an
    opaque session-scoped revision ([`documentRevision.ts`](src/app/documentRevision.ts)) that
    advances synchronously on every local or remote content change (including deletions, undo
-   and redo), reserves debounced [`useProposalRevision`](src/ui/components/EditWithWords/useProposalRevision.ts)
-   for preview refresh, and checks the original revision synchronously in `applyOperations`
-   and `checkOperations`. Covered by `tests/ai/preview.test.ts` and
+   and redo), refreshes the preview once edits settle
+   ([`useProposalPreview`](src/ui/components/EditWithWords/useProposalPreview.ts)), and checks
+   the original revision synchronously in `applyOperations` and `checkOperations`. Covered by `tests/ai/preview.test.ts` and
    `src/app/__tests__/dataOperations.test.ts`; see the
    [delivery log](DELIVERY_LOG.md#g2-step-3-review-affected-bindings-and-session-revisions).
 

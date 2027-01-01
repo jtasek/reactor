@@ -1,15 +1,11 @@
 import { Maximize2 } from 'lucide-react';
-import React, { type FC, type ReactNode, memo, useMemo, useState } from 'react';
-import { previewProposal } from 'src/ai/preview';
-import { STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
-import { useCurrentDocument, useDocumentRevision } from 'src/app/hooks';
+import React, { type FC, type ReactNode, memo, useState } from 'react';
 import type { Operation } from 'src/app/operations';
-import { untracked } from 'src/app/untracked';
 import { DocumentThumbnail } from '../DocumentList/DocumentThumbnail';
 import { Dialog } from '../Dialog';
 import { AffectedBindings } from './AffectedBindings';
 import styles from './styles.css';
-import { useProposalRevision } from './useProposalRevision';
+import { useProposalPreview } from './useProposalPreview';
 
 /**
  * A proposal's card: its draft result, the list of changes (`children`), then Discard and
@@ -21,25 +17,9 @@ export const ProposalPreview: FC<{
     onDiscard: () => void;
     onAccept: () => void;
     children?: ReactNode;
-}> = memo(function ProposalPreview({
-    operations,
-    revision: inspectedRevision,
-    onDiscard,
-    onAccept,
-    children
-}) {
-    // Only the document's identity is tracked here; its edits arrive through the settled revision.
-    const document = useCurrentDocument();
-    const getRevision = useDocumentRevision();
-    const revision = useProposalRevision(document.id);
+}> = memo(function ProposalPreview({ operations, revision, onDiscard, onAccept, children }) {
     const [expanded, setExpanded] = useState(false);
-    const stale = inspectedRevision !== undefined && inspectedRevision !== getRevision(document.id);
-    const preview = useMemo(
-        () => previewProposal(untracked(document), operations),
-        // `revision` stands for the document's contents, which are read untracked.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [document, operations, revision]
-    );
+    const preview = useProposalPreview(operations, revision);
 
     // A proposal that only adds data changes nothing a drawing could show.
     const drawn =
@@ -47,9 +27,8 @@ export const ProposalPreview: FC<{
 
     return (
         <>
-            {!stale && preview.valid && <AffectedBindings bindings={preview.bindings} />}
-            {!stale &&
-                preview.valid &&
+            {preview.valid && <AffectedBindings bindings={preview.bindings} />}
+            {preview.valid &&
                 preview.records.map(({ entity, fields, rows, total }) => (
                     <figure
                         key={entity}
@@ -91,11 +70,7 @@ export const ProposalPreview: FC<{
                         </div>
                     </figure>
                 ))}
-            {stale ? (
-                <p className={styles.problem} role="status">
-                    {STALE_REVISION_PROBLEM}
-                </p>
-            ) : !preview.valid ? (
+            {!preview.valid ? (
                 <p className={styles.problem} role="status">
                     Preview unavailable: {preview.problem} Discard this proposal and request a new
                     one.
@@ -147,7 +122,7 @@ export const ProposalPreview: FC<{
                     type="button"
                     className={styles.button}
                     data-variant="primary"
-                    disabled={stale || !preview.valid || operations.length === 0}
+                    disabled={!preview.valid || operations.length === 0}
                     onClick={onAccept}
                 >
                     Accept
