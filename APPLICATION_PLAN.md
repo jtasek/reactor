@@ -800,13 +800,11 @@ surviving broken field references at their source. Next: Phase 2 (G2).
 1. **Inspect (built).** [AI context](src/ai/context.ts) uses G1 to describe a selected control
    or field, its bindings, rules and effective action targets within the existing scope
    and size limits; see the [delivery log](DELIVERY_LOG.md#g2-step-1-inspect-controls-and-fields-in-ai-context).
-2. **Propose.** Reuse `addEntity`, `addRecords` and shape bindings. Start with a
-   two-line row component and list and detail Pages. Ask for customers with Name and
-   Company fields and bind Name to the row title. Accept, move the list by hand and
-   link the row to the detail Page. In a fresh chat, ask to show Company on line two.
-   Preserve the title mapping, navigation, instance ID and manual position. Undo
-   should remove only the second AI edit. Cover this in
-   `tests/ai/graphEditing.test.ts` and a fixture under `tests/ai/cases/`.
+2. **Propose (built).** Reuses `addEntity`, `addRecords` and in-place `updateShape`
+   bindings across fresh chats while preserving manual position, navigation, instance ID
+   and one-step undo; covered by `tests/ai/graphEditing.test.ts` and
+   `tests/ai/cases/revise-customer-list-binding/case.ts`. See the
+   [delivery log](DELIVERY_LOG.md#g2-step-2-propose-and-revise-graph-backed-bindings).
 3. **Review.** Show affected bindings alongside the draft. At inspection, capture an
    opaque revision scoped to the open document session. Add a counter that advances
    synchronously on every local or remote content change, including deletions, undo

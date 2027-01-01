@@ -180,9 +180,9 @@ describe('AI eval cases', () => {
         expect(problems).toEqual([]);
     });
 
-    it('has forty-six distinct cases', () => {
-        expect(cases).toHaveLength(46);
-        expect(new Set(cases.map(({ name }) => name)).size).toBe(46);
+    it('has forty-seven distinct cases', () => {
+        expect(cases).toHaveLength(47);
+        expect(new Set(cases.map(({ name }) => name)).size).toBe(47);
     });
 
     it.each(runs)(
