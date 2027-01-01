@@ -216,6 +216,36 @@ describe('visual proposal drafts', () => {
         expect(noFields.valid && noFields.bindings).toHaveLength(1);
     });
 
+    it('keeps a field read distinct from a list whose control ID contains the property ID', () => {
+        const { document, instance } = dataListFixture();
+        const { store } = createTestStore();
+        document.shapes['name:label'] = {
+            ...structuredClone(instance),
+            id: 'name:label',
+            order: 'a5',
+            name: '',
+            dataList: { entityId: 'customers', fields: {}, gap: 8 }
+        };
+        document.shapesIds.push('name:label');
+        store.actions.addDocument(json(document));
+        const result = previewProposal(store.state.documents[document.id], [
+            { op: 'deleteShapes', shapes: ['name', 'name:label'] }
+        ]);
+        expect(result).toMatchObject({
+            valid: true,
+            bindings: [
+                { change: 'removed', controlId: 'name', previous: 'repeats over Customers' },
+                {
+                    change: 'removed',
+                    controlId: 'name',
+                    property: 'Label',
+                    previous: 'Customers.Name'
+                },
+                { change: 'removed', control: 'name:label', previous: 'repeats over Customers' }
+            ]
+        });
+    });
+
     it('leaves the document unchanged when a proposal is dismissed or invalid', async () => {
         const { store } = createTestStore();
         const document = store.state.currentDocument;

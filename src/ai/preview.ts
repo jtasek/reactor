@@ -62,14 +62,14 @@ function collectBindings(document: Document): Map<string, BindingSnapshot> {
         }
 
         const component = document.components[shape.componentId];
-        const source = { controlId: shape.id, control: shape.name };
+        const source = { controlId: shape.id, control: shape.name.trim() || shape.id };
 
         if (shape.dataList) {
             const { entityId, fields, mode } = shape.dataList;
             const entity = entityLabel(document, entityId);
 
             // What the control shows and each field it reads change separately.
-            bindings.set(`read:${shape.id}`, {
+            bindings.set(JSON.stringify(['read', shape.id]), {
                 ...source,
                 kind: 'read',
                 signature: JSON.stringify([entityId, mode]),
@@ -79,7 +79,7 @@ function collectBindings(document: Document): Map<string, BindingSnapshot> {
                         : `repeats over ${entity}`
             });
             for (const [propertyId, ref] of Object.entries(fields)) {
-                bindings.set(`read:${shape.id}:${propertyId}`, {
+                bindings.set(JSON.stringify(['read', shape.id, propertyId]), {
                     ...source,
                     kind: 'read',
                     signature: ref,
@@ -93,7 +93,7 @@ function collectBindings(document: Document): Map<string, BindingSnapshot> {
         const write = recordWrite(document, shape);
 
         if (write) {
-            bindings.set(`write:${shape.id}`, {
+            bindings.set(JSON.stringify(['write', shape.id]), {
                 ...source,
                 kind: 'write',
                 signature: JSON.stringify([
