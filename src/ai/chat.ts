@@ -225,7 +225,8 @@ export class Chat {
 
     /**
      * Stages a validated proposal delivered by a paired external MCP assistant.
-     * Deduplicates by `proposalId`; refuses when another proposal is already open.
+     * Deduplicates by `proposalId`; supersedes an already-stale MCP proposal when a fresh
+     * revision arrives, and refuses while a fresh proposal is open for review.
      */
     receiveProposal = ({
         proposalId,
@@ -245,7 +246,13 @@ export class Chat {
         }
 
         const last = this.state.turns.at(-1);
-        if (last?.status === 'proposing' || last?.status === 'proposed') {
+        const supersedingStale =
+            last?.status === 'proposed' &&
+            Boolean(last.proposalId) &&
+            last.revision !== undefined &&
+            last.revision !== revision;
+
+        if (!supersedingStale && (last?.status === 'proposing' || last?.status === 'proposed')) {
             return {
                 ok: false,
                 problem: 'Another proposal is already open for review in Reactor.'
@@ -259,11 +266,23 @@ export class Chat {
             requestId: proposalId,
             operations
         };
+        const previousTurns = supersedingStale
+            ? this.state.turns.map((turn) =>
+                  turn.id === last.id
+                      ? {
+                            ...turn,
+                            status: 'failed' as const,
+                            problem: STALE_REVISION_PROBLEM,
+                            proposal: undefined
+                        }
+                      : turn
+              )
+            : this.state.turns;
 
         this.publish({
             ...this.state,
             turns: [
-                ...this.state.turns,
+                ...previousTurns,
                 {
                     id,
                     prompt,

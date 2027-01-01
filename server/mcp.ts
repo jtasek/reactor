@@ -1286,16 +1286,36 @@ export function createMcp({
     const onMemberAccessChanged = async (workspaceId: string, userId: string) => {
         const role = await workspaceRole(db, userId, workspaceId);
 
-        if (allows(role, 'viewer')) {
+        if (allows(role, 'editor')) {
             return;
         }
 
         for (const session of [...byId.values()]) {
-            if (session.workspaceId === workspaceId && session.userId === userId) {
+            if (session.workspaceId !== workspaceId || session.userId !== userId) {
+                continue;
+            }
+
+            if (!allows(role, 'viewer')) {
                 terminate(
                     session,
                     new McpToolError('FORBIDDEN', 'Access to this workspace ended.')
                 );
+                continue;
+            }
+
+            // Downgraded from editor to viewer: fail any pending write proposals immediately.
+            for (let index = session.pending.length - 1; index >= 0; index--) {
+                const item = session.pending[index];
+                if (item.request.tool === 'propose_changes') {
+                    session.pending.splice(index, 1);
+                    clearTimeout(item.timer);
+                    item.reject(
+                        new McpToolError(
+                            'FORBIDDEN',
+                            'Editor access is required to propose changes.'
+                        )
+                    );
+                }
             }
         }
     };

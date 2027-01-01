@@ -1,5 +1,5 @@
 import { Check, Copy, Plug } from 'lucide-react';
-import React, { type FC, useState, useSyncExternalStore } from 'react';
+import React, { type FC, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { mcpBridgeFor } from 'src/ai/mcpBridge';
 import type { AppActions, AppEffects, AppState } from 'src/app';
 import { useActions } from 'src/app/hooks';
@@ -21,6 +21,9 @@ export const McpConnect: FC<{
     const connection = useSyncExternalStore(bridge.subscribe, bridge.getSnapshot);
     const [clientName, setClientName] = useState('External assistant');
     const [copied, setCopied] = useState(false);
+    const copyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+    useEffect(() => () => clearTimeout(copyTimer.current), []);
 
     if (!open && connection.status === 'disconnected') {
         return null;
@@ -40,7 +43,8 @@ export const McpConnect: FC<{
         }
         void navigator.clipboard?.writeText(connection.token).then(() => {
             setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+            clearTimeout(copyTimer.current);
+            copyTimer.current = setTimeout(() => setCopied(false), 1500);
         });
     };
 
@@ -99,6 +103,11 @@ export const McpConnect: FC<{
                         aria-label="Assistant name"
                         value={clientName}
                         onChange={(event) => setClientName(event.target.value)}
+                        onKeyDown={(event) => {
+                            if (event.key === 'Enter' && connection.status === 'disconnected') {
+                                pair();
+                            }
+                        }}
                         maxLength={100}
                     />
                     {connection.error && (

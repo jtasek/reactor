@@ -173,6 +173,17 @@ export class McpBridge {
 
     private async pollLoop(session: McpSessionSummary, signal: AbortSignal) {
         while (!signal.aborted) {
+            const state = this.deps?.getState();
+            if (
+                !state ||
+                state.account.kind !== 'signedIn' ||
+                state.currentDocumentId !== this.documentId
+            ) {
+                this.disconnect();
+
+                return;
+            }
+
             try {
                 const response = await fetch(
                     `/api/mcp/sessions/${encodeURIComponent(session.id)}/poll`,
