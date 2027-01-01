@@ -1480,13 +1480,16 @@ Covered by `tests/server/mcp.test.ts`, `tests/server/sharedCode.test.ts`, and
 _Recorded 2027-01-01._
 
 - Extended `RecordFieldAction` (`src/app/types.ts`) with optional `then?: NavigateAction`,
-  preserving existing single actions and older documents without a schema migration
+  preserving existing single actions and older documents without a migration; schema v42
+  keeps an older build from dropping the next step
   (`src/app/services/documentStorage.ts`, `src/app/interactionEdits.ts`,
   `src/app/prototypeState.ts`).
 - Added an **On success** picker in Inspector (`ComponentInteractions.tsx`) and Flow
   (`FlowInspector.tsx`), and projected both the record change and navigation edge in
   `src/app/flowProjection.ts` and `src/app/flowMachine.ts`. Authoring the continuation is
   a single Yjs undo step; session-only record edits in Prototype stay outside document undo.
+  Flow draws the next page as an arrow; aiming it elsewhere, or changing another field,
+  keeps the other step.
 - Extended `PreviewRecordFieldChange` (`src/shared/previewProtocol.ts`) with
   `thenNavigateTo`, verified in `src/preview/project.ts` and `src/preview/recordForms.ts`.
   `src/preview/runtime.ts` waits for the editor host (`InteractivePreview.tsx`) to confirm

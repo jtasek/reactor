@@ -1,4 +1,4 @@
-import type { Machine } from './flowMachine';
+import { destinationOf, type Machine } from './flowMachine';
 import type { Point } from './types';
 
 /** Links leave and arrive at a card's sides, clear of the name under its picture. */
@@ -69,7 +69,7 @@ export function layoutFlow(machine: Machine, previous?: FlowLayout): FlowLayout 
             const next: string[] = [];
             for (const id of frontier) {
                 for (const transition of byId.get(id)!.transitions) {
-                    const to = transition.effect.kind === 'go' ? transition.effect.to : undefined;
+                    const to = destinationOf(transition.effect);
                     if (!to || !byId.has(to) || (drawnOnly && transition.inactive)) {
                         continue;
                     }
@@ -389,8 +389,7 @@ export function controlPorts(
             continue;
         }
         state.transitions.forEach((transition, index) => {
-            const target =
-                transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
+            const target = cards.get(destinationOf(transition.effect) ?? '');
             const side = target && target !== source ? facing(source, target)[0] : 'right';
             const at = anchors.get(transition.key) ?? {
                 x: source.x + source.width / 2,
@@ -424,8 +423,7 @@ export function routeLinks(
             if (!point) {
                 continue;
             }
-            const target =
-                transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
+            const target = cards.get(destinationOf(transition.effect) ?? '');
             const side = target && target !== source ? facing(source, target)[0] : 'right';
             const key = `${source.id}:${side}`;
             const taken = occupied.get(key) ?? [];
@@ -440,8 +438,7 @@ export function routeLinks(
             continue;
         }
         for (const transition of state.transitions) {
-            const target =
-                transition.effect.kind === 'go' ? cards.get(transition.effect.to) : undefined;
+            const target = cards.get(destinationOf(transition.effect) ?? '');
             const start = departures.get(transition.key);
             if (!target || !start) {
                 continue;

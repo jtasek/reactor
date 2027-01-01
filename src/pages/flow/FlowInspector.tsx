@@ -18,6 +18,7 @@ import {
 import { useActions, useAppState, useEffects } from 'src/app/hooks';
 import { useRoleEditor } from 'src/app/roleHooks';
 import { isShapeLocked } from 'src/app/utils';
+import { withNextPage } from 'src/app/prototypeState';
 import type { ActivationAction, InteractionSettings, StateAction, StateValue } from 'src/app/types';
 import { Button, Field, Problem, Select } from 'src/ui/components/Controls';
 import { Icon } from 'src/ui/components/Icon';
@@ -549,19 +550,7 @@ export function FlowInspector({
                                 aria-label="On success"
                                 value={action.then?.screenId ?? ''}
                                 disabled={off}
-                                onChange={(event) => {
-                                    const nextScreen = event.target.value;
-                                    const { then: _dropped, ...base } = action;
-                                    void _dropped;
-                                    act(
-                                        nextScreen
-                                            ? {
-                                                  ...base,
-                                                  then: { type: 'navigate', screenId: nextScreen }
-                                              }
-                                            : base
-                                    );
-                                }}
+                                onChange={(event) => act(withNextPage(action, event.target.value))}
                             >
                                 <option value="">Stay on this page</option>
                                 {action.then &&

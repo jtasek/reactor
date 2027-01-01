@@ -162,6 +162,14 @@ export function recordFieldActionProblem(
 }
 
 /** What a record-field action does: “Set Age to 40”, or “sets Age to 40” inside a sentence. */
+/** The record change with what follows its success: opening a page, or staying when none is given. */
+export function withNextPage(action: RecordFieldAction, screenId?: string): RecordFieldAction {
+    const next = { ...action };
+    delete next.then;
+
+    return screenId ? { ...next, then: { type: 'navigate', screenId } } : next;
+}
+
 export function describeRecordFieldAction(
     document: Document,
     action: RecordFieldAction,

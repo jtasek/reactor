@@ -14,8 +14,13 @@ import {
 import { useActions, useAppState } from 'src/app/hooks';
 import { useRoleEditor } from 'src/app/roleHooks';
 import type { DataValue } from 'src/app/dataTypes';
-import type { InteractionSettings, RecordFieldAction, StateAction } from 'src/app/types';
-import { stateType } from 'src/app/prototypeState';
+import type {
+    ActivationAction,
+    InteractionSettings,
+    RecordFieldAction,
+    StateAction
+} from 'src/app/types';
+import { stateType, withNextPage } from 'src/app/prototypeState';
 import { dateInputProps } from 'src/ui/dateInputProps';
 import { Icon } from '../Icon';
 import {
@@ -319,23 +324,31 @@ export const ComponentInteractions: FC<{
                                                               (field) => field.id === parsed.fieldId
                                                           )
                                                     : undefined;
+                                            const activate: ActivationAction | null =
+                                                parsed === null
+                                                    ? null
+                                                    : typeof parsed === 'string'
+                                                      ? { type: 'navigate', screenId: parsed }
+                                                      : parsed.change === 'add' &&
+                                                          parsed.amount === undefined
+                                                        ? { ...parsed, amount: 1 }
+                                                        : state
+                                                          ? { ...parsed, value: state.initial }
+                                                          : recordField
+                                                            ? {
+                                                                  ...parsed,
+                                                                  value: recordField.initial()
+                                                              }
+                                                            : parsed;
                                             update({
+                                                // Another change of the record still leads on.
                                                 activate:
-                                                    parsed === null
-                                                        ? null
-                                                        : typeof parsed === 'string'
-                                                          ? { type: 'navigate', screenId: parsed }
-                                                          : parsed.change === 'add' &&
-                                                              parsed.amount === undefined
-                                                            ? { ...parsed, amount: 1 }
-                                                            : state
-                                                              ? { ...parsed, value: state.initial }
-                                                              : recordField
-                                                                ? {
-                                                                      ...parsed,
-                                                                      value: recordField.initial()
-                                                                  }
-                                                                : parsed
+                                                    activate?.type === 'recordField'
+                                                        ? withNextPage(
+                                                              activate,
+                                                              recordAction?.then?.screenId
+                                                          )
+                                                        : activate
                                             });
                                         }}
                                     >
@@ -634,50 +647,6 @@ export const ComponentInteractions: FC<{
                                     </small>
                                 )}
                             </div>
-                            {recordAction && !data.actionInherited && instanceId && (
-                                <div className={styles.interactionField}>
-                                    <label>
-                                        On success
-                                        <select
-                                            aria-label="On success"
-                                            value={recordAction.then?.screenId ?? ''}
-                                            disabled={data.disabled}
-                                            onChange={(event) => {
-                                                const nextScreen = event.target.value;
-                                                const { then: _dropped, ...base } = recordAction;
-                                                void _dropped;
-                                                update({
-                                                    activate: nextScreen
-                                                        ? {
-                                                              ...base,
-                                                              then: {
-                                                                  type: 'navigate',
-                                                                  screenId: nextScreen
-                                                              }
-                                                          }
-                                                        : base
-                                                });
-                                            }}
-                                        >
-                                            <option value="">Stay on this page</option>
-                                            {recordAction.then &&
-                                                !data.screens.some(
-                                                    (screen) =>
-                                                        screen.id === recordAction.then?.screenId
-                                                ) && (
-                                                    <option value={recordAction.then.screenId}>
-                                                        Unavailable page
-                                                    </option>
-                                                )}
-                                            {data.screens.map((screen) => (
-                                                <option key={screen.id} value={screen.id}>
-                                                    Navigate to {screen.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                </div>
-                            )}
                             {recordAction?.change === 'set' &&
                                 actedField &&
                                 actedField.type !== 'boolean' &&
@@ -786,6 +755,42 @@ export const ComponentInteractions: FC<{
                                         </label>
                                     </div>
                                 )}
+                            {recordAction && !data.actionInherited && instanceId && (
+                                <div className={styles.interactionField}>
+                                    <label>
+                                        On success
+                                        <select
+                                            aria-label="On success"
+                                            value={recordAction.then?.screenId ?? ''}
+                                            disabled={data.disabled}
+                                            onChange={(event) =>
+                                                update({
+                                                    activate: withNextPage(
+                                                        recordAction,
+                                                        event.target.value
+                                                    )
+                                                })
+                                            }
+                                        >
+                                            <option value="">Stay on this page</option>
+                                            {recordAction.then &&
+                                                !data.screens.some(
+                                                    (screen) =>
+                                                        screen.id === recordAction.then?.screenId
+                                                ) && (
+                                                    <option value={recordAction.then.screenId}>
+                                                        Unavailable page
+                                                    </option>
+                                                )}
+                                            {data.screens.map((screen) => (
+                                                <option key={screen.id} value={screen.id}>
+                                                    Navigate to {screen.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                </div>
+                            )}
                             {stateAction?.change === 'add' &&
                                 actedState &&
                                 stateType(actedState) === 'number' &&
