@@ -166,7 +166,9 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
         (control.labelState !== undefined && formatStateValue(stateValue(control.labelState))) ||
         control.label;
     field.setAttribute('aria-label', label);
-    const unsupportedRecordAction = Boolean(control.changeRecordField) && standalone;
+    // Nothing confirms a record change here, so its button is off; an input still takes text.
+    const unsupportedRecordAction =
+        standalone && control.role === 'button' && Boolean(control.changeRecordField);
     if (
         control.role === 'input' ||
         control.navigateTo ||
@@ -434,17 +436,21 @@ function activate(control: NonNullable<PreviewNode['control']>) {
         variants.set(control.changeVariant.key, control.changeVariant.variantId);
     }
     if (control.navigateTo) {
-        pendingRecordAction = null;
-        // A plain navigation keeps the record only when leaving a screen that shows it.
-        selectedRecord =
-            control.record ??
-            (selectedRecord && recordScreens.get(currentScreen ?? '')?.has(selectedRecord.entityId)
-                ? selectedRecord
-                : undefined);
-        currentScreen = control.navigateTo;
-        remember();
+        openScreen(control.navigateTo, control.record);
     }
     render();
+}
+
+/** Opens a page on `record`; without one, the record stays when the page left shows it. */
+function openScreen(screenId: string, record?: { entityId: string; id: string }) {
+    pendingRecordAction = null;
+    selectedRecord =
+        record ??
+        (selectedRecord && recordScreens.get(currentScreen ?? '')?.has(selectedRecord.entityId)
+            ? selectedRecord
+            : undefined);
+    currentScreen = screenId;
+    remember();
 }
 
 /** Back returns to the page before: each page visited is a step in the browser's history. */
@@ -750,12 +756,11 @@ window.addEventListener('message', (event) => {
         }
         if (event.data?.type === 'record-action-result') {
             const pending = pendingRecordAction;
-            const recordMismatch = pending?.usesSelectedRecord
-                ? selectedRecord?.id !== pending.recordId ||
-                  selectedRecord?.entityId !== pending.entityId
-                : selectedRecord !== undefined &&
-                  (selectedRecord.id !== pending?.recordId ||
-                      selectedRecord.entityId !== pending?.entityId);
+            // A list row names its own record, whichever one a page showed before.
+            const recordMismatch =
+                pending?.usesSelectedRecord &&
+                (selectedRecord?.id !== pending.recordId ||
+                    selectedRecord.entityId !== pending.entityId);
             if (
                 !pending ||
                 event.data.actionId !== pending.actionId ||
@@ -769,13 +774,12 @@ window.addEventListener('message', (event) => {
                 event.data.ok === true &&
                 application?.screens.some((screen) => screen.id === pending.thenNavigateTo)
             ) {
-                selectedRecord =
-                    selectedRecord &&
-                    recordScreens.get(pending.thenNavigateTo)?.has(selectedRecord.entityId)
-                        ? selectedRecord
-                        : undefined;
-                currentScreen = pending.thenNavigateTo;
-                remember();
+                openScreen(
+                    pending.thenNavigateTo,
+                    pending.usesSelectedRecord
+                        ? undefined
+                        : { entityId: pending.entityId, id: pending.recordId }
+                );
                 render();
             }
 

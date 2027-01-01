@@ -26,6 +26,7 @@ import {
     useVariableContext
 } from 'src/app/hooks';
 import {
+    destinationOf,
     flowMachine,
     sentence,
     type FlowRef,
@@ -42,6 +43,8 @@ import {
     type FlowLink
 } from 'src/app/flowLayout';
 import { isOutdated, isReadOnly } from 'src/app/documentAccess';
+import { withNextPage } from 'src/app/prototypeState';
+import { effectiveActivation } from 'src/app/screenInteractions';
 import type { Document, InteractionSettings, Point } from 'src/app/types';
 import {
     drawingDocument,
@@ -221,7 +224,7 @@ function FlowWorkspace() {
             state.id,
             state.reachable,
             state.transitions.map((transition) =>
-                transition.effect.kind === 'go' && !transition.inactive ? transition.effect.to : ''
+                transition.inactive ? '' : (destinationOf(transition.effect) ?? '')
             )
         ])
     );
@@ -646,8 +649,20 @@ function FlowWorkspace() {
                                 if (disabled || preview) {
                                     return;
                                 }
+                                const instance = document.shapes[instanceId];
+                                const component =
+                                    instance?.type === 'instance'
+                                        ? document.components[instance.componentId]
+                                        : undefined;
+                                const action =
+                                    instance?.type === 'instance' && component
+                                        ? effectiveActivation(component, instance)
+                                        : null;
                                 changeInteraction(instanceId, {
-                                    activate: { type: 'navigate', screenId }
+                                    activate:
+                                        action?.type === 'recordField'
+                                            ? withNextPage(json(action), screenId)
+                                            : { type: 'navigate', screenId }
                                 });
                                 const linked = controls.find(
                                     (item) => item.instanceId === instanceId

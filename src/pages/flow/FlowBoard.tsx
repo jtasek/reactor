@@ -23,6 +23,7 @@ import {
     type ScreenDrawing
 } from 'src/ui/components/DocumentList/DocumentThumbnail';
 import {
+    destinationOf,
     sentence,
     type Effect,
     type FlowState,
@@ -194,7 +195,7 @@ const Rows = memo(function Rows({
                         <span id={id} className={styles.hidden}>
                             {describeRow(transition)}
                         </span>
-                        {transition.effect.kind === 'go' && (
+                        {destinationOf(transition.effect) && (
                             <span
                                 className={styles.dot}
                                 aria-hidden="true"

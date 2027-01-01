@@ -1,4 +1,5 @@
 import { flowMachine } from 'src/app/flowMachine';
+import { layoutFlow, routeLinks } from 'src/app/flowLayout';
 import { projectFlow } from 'src/app/flowProjection';
 import {
     migratePersistedState,
@@ -15,83 +16,13 @@ import {
 import { readPreview, type PreviewNode } from 'src/shared/previewProtocol';
 import { snapshot as json } from 'src/store';
 import { createCopies, DOCUMENT_ID, settle, shownDocument } from './support/collaboration';
-import { recordDetailFixture } from './support/dataList';
+import { activationFixture } from './support/activation';
 
 const nodes = (items: PreviewNode[]): PreviewNode[] =>
     items.flatMap((item) => [
         item,
         ...nodes([...(item.children ?? []), ...Object.values(item.records ?? {})])
     ]);
-
-/**
- * Customer activation workflow fixture:
- * - Boolean Active field and optional Company text field on Customers
- * - Rule: when Active is true, Company is required
- * - Ada has a Company (inactive); Grace is missing Company (inactive)
- * - Activate customer button on the detail Page sets Active = true, then returns to Home (list)
- */
-function activationFixture() {
-    const { document } = recordDetailFixture();
-    document.dataFields.company = {
-        id: 'company',
-        entityId: 'customers',
-        name: 'Company',
-        type: 'text',
-        order: 1,
-        required: false
-    };
-    document.dataFields.active = {
-        id: 'active',
-        entityId: 'customers',
-        name: 'Active',
-        type: 'boolean',
-        order: 2,
-        required: true
-    };
-    document.dataRules.activeNeedsCompany = {
-        id: 'activeNeedsCompany',
-        entityId: 'customers',
-        fieldId: 'company',
-        order: 0,
-        message: 'Company is required for active customers.',
-        when: {
-            kind: 'equals',
-            left: { kind: 'field', fieldId: 'active' },
-            right: { kind: 'value', value: true }
-        },
-        check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'company' } }
-    };
-    document.dataRecords.ada.values = { name: 'Ada', company: 'Analytical Engines', active: false };
-    document.dataRecords.grace.values = { name: 'Grace', company: '', active: false };
-
-    const next = document.shapes.next;
-    if (next.type !== 'instance') {
-        throw new Error('Expected instance fixture');
-    }
-    const activateButton = {
-        ...structuredClone(next),
-        id: 'activate',
-        name: 'Activate customer',
-        parentFrameId: 'details',
-        position: { x: 424, y: 180 },
-        order: 'a6',
-        overrides: { label: 'Activate customer' },
-        interactions: {
-            activate: {
-                type: 'recordField' as const,
-                change: 'set' as const,
-                entityId: 'customers',
-                fieldId: 'active',
-                value: true,
-                then: { type: 'navigate' as const, screenId: 'home' }
-            }
-        }
-    };
-    document.shapes.activate = activateButton;
-    document.shapesIds.push('activate');
-
-    return document;
-}
 
 describe('R9.1 workflows: record change followed by navigation on success', () => {
     it('validates the record change before navigation, blocks on rule error, and keeps authored samples unchanged', () => {
@@ -269,8 +200,14 @@ describe('R9.1 workflows: record change followed by navigation on success', () =
             .transitions.find((item) => item.instanceId === 'activate')!;
         expect(transition.effect).toEqual({
             kind: 'recordField',
-            text: 'sets Active to true, then opens “Home”'
+            text: 'sets Active to true, then opens “Home”',
+            to: 'home'
         });
+        // The next page is a link like any other: drawn on the board, and no end of the flow.
+        expect(routeLinks(machine, layoutFlow(machine)).map((link) => link.key)).toContain(
+            'activate'
+        );
+        expect(machine.notes.map((note) => note.text)).not.toContain('Details ends the flow.');
 
         // One undo step removes `then` cleanly across both copies.
         a.collaboration.undo(DOCUMENT_ID);

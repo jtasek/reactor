@@ -1,72 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { serializePersistedState } from 'src/app/services/documentStorage';
-import { recordDetailFixture } from '../support/dataList';
-import { openEditor } from './support/editor';
+import type { Document, RecordFieldAction } from 'src/app/types';
+import { activationFixture } from '../support/activation';
+import { expandExplorer, openEditor } from './support/editor';
 import { openPrototype } from './support/prototypeControls';
 
-function activationDocument() {
-    const { document } = recordDetailFixture();
-    document.dataFields.company = {
-        id: 'company',
-        entityId: 'customers',
-        name: 'Company',
-        type: 'text',
-        order: 1,
-        required: false
-    };
-    document.dataFields.active = {
-        id: 'active',
-        entityId: 'customers',
-        name: 'Active',
-        type: 'boolean',
-        order: 2,
-        required: true
-    };
-    document.dataRules.activeNeedsCompany = {
-        id: 'activeNeedsCompany',
-        entityId: 'customers',
-        fieldId: 'company',
-        order: 0,
-        message: 'Company is required for active customers.',
-        when: {
-            kind: 'equals',
-            left: { kind: 'field', fieldId: 'active' },
-            right: { kind: 'value', value: true }
-        },
-        check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'company' } }
-    };
-    document.dataRecords.ada.values = { name: 'Ada', company: 'Analytical Engines', active: false };
-    document.dataRecords.grace.values = { name: 'Grace', company: '', active: false };
-
-    const next = document.shapes.next;
-    if (next.type !== 'instance') {
-        throw new Error('Expected instance fixture');
-    }
-    document.shapes.activate = {
-        ...structuredClone(next),
-        id: 'activate',
-        name: 'Activate customer',
-        parentFrameId: 'details',
-        position: { x: 424, y: 180 },
-        order: 'a6',
-        overrides: { label: 'Activate customer' },
-        interactions: {
-            activate: {
-                type: 'recordField',
-                change: 'set',
-                entityId: 'customers',
-                fieldId: 'active',
-                value: true,
-                then: { type: 'navigate', screenId: 'home' }
-            }
-        }
-    };
-    document.shapesIds.push('activate');
-
-    return document;
-}
-
-async function openWorkflowPlayer(page: Page, document = activationDocument()) {
+async function seed(page: Page, document: Document) {
     await page.addInitScript(
         (saved) => localStorage.setItem('reactor', saved),
         JSON.stringify(
@@ -76,6 +15,10 @@ async function openWorkflowPlayer(page: Page, document = activationDocument()) {
             })
         )
     );
+}
+
+async function openWorkflowPlayer(page: Page, document = activationFixture()) {
+    await seed(page, document);
     await openEditor(page);
     const preview = await openPrototype(page);
     await expect(page.locator('iframe[title="Prototype"]')).toBeVisible();
@@ -140,11 +83,85 @@ test('stays on Grace with the rule error when Company is missing, navigates back
     await expect(page.getByText('Company is required for active customers.')).toBeVisible();
 });
 
+test('opens the record of the list row whose change succeeded, whichever record was open before', async ({
+    page
+}) => {
+    const document = activationFixture();
+    const { name, activate } = document.shapes;
+    if (name.type !== 'instance' || activate.type !== 'instance') {
+        throw new Error('Expected instance fixtures');
+    }
+    document.shapes.quick = {
+        ...structuredClone(name),
+        id: 'quick',
+        name: 'Quick activate',
+        position: { x: name.position.x, y: 300 },
+        order: 'a7',
+        dataList: { entityId: 'customers', fields: { label: 'company' }, gap: 8 },
+        interactions: {
+            activate: {
+                ...activate.interactions!.activate!,
+                then: { type: 'navigate', screenId: 'details' }
+            } as RecordFieldAction
+        }
+    };
+    document.shapesIds.push('quick');
+    const preview = await openWorkflowPlayer(page, document);
+
+    await preview.getByRole('button', { name: 'Grace', exact: true }).click();
+    await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toBeVisible();
+    await page.getByLabel('Page', { exact: true }).selectOption('home');
+    await preview.getByRole('button', { name: 'Analytical Engines', exact: true }).click();
+    await expect(preview.getByRole('textbox', { name: 'Ada', exact: true })).toBeVisible();
+});
+
+test('re-aims the next page in Flow without losing the record change', async ({ page }) => {
+    await seed(page, activationFixture());
+    await page.goto('/flow');
+    const row = page.locator('[data-flow-control="activate"]');
+    await expect(row).toHaveAccessibleDescription(/sets Active to true, then opens “Home”/);
+    await expect(page.locator('[data-flow-link="activate"]')).toHaveCount(1);
+
+    const from = (await page.locator('[data-flow-dot="activate"]').boundingBox())!;
+    const details = (await page.locator('[data-flow-screen="details"]').boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(details.x + details.width / 2, details.y + details.height / 2, {
+        steps: 4
+    });
+    await page.mouse.up();
+    await expect(row).toHaveAccessibleDescription(/sets Active to true, then opens “Details”/);
+});
+
+test('keeps the next page when the Inspector picks another field', async ({ page }) => {
+    await seed(page, activationFixture());
+    await openEditor(page, ['Explorer', 'Inspector']);
+    await expandExplorer(page);
+    await page
+        .getByRole('region', { name: 'Explorer', exact: true })
+        .getByRole('button', { name: 'Activate customer', exact: true })
+        .first()
+        .click();
+    const next = page.getByLabel('On success', { exact: true });
+    await expect(next).toHaveValue('home');
+    await page
+        .getByLabel('On activation: action', { exact: true })
+        .selectOption({ label: 'Set Company to…' });
+    await expect(page.getByLabel('Value to set Company to', { exact: true })).toBeVisible();
+    await expect(next).toHaveValue('home');
+});
+
 test('disables unsupported record-action sequences in the read-only standalone snapshot so navigation cannot run alone', async ({
     page,
     browser
 }, info) => {
-    const preview = await openWorkflowPlayer(page);
+    const document = activationFixture();
+    const { detail, activate } = document.shapes;
+    if (detail.type !== 'instance' || activate.type !== 'instance') {
+        throw new Error('Expected instance fixtures');
+    }
+    detail.interactions = structuredClone(activate.interactions);
+    const preview = await openWorkflowPlayer(page, document);
     await expect(preview.getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
 
     const downloading = page.waitForEvent('download');
@@ -164,6 +181,12 @@ test('disables unsupported record-action sequences in the read-only standalone s
         });
         await expect(activateButton).toBeVisible();
         await expect(activateButton).toBeDisabled();
+        // An input with the same action still takes text; Enter leads nowhere.
+        const input = played.getByRole('textbox', { name: 'Ada', exact: true });
+        await input.fill('Ada L.');
+        await input.press('Enter');
+        await expect(input).toHaveValue('Ada L.');
+        await expect(activateButton).toBeVisible();
     } finally {
         await offline.close();
     }

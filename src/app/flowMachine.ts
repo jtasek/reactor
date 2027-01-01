@@ -13,7 +13,8 @@ export type Effect =
     | { kind: 'addState'; state: string; amount: number }
     | { kind: 'resetState'; state: string }
     | { kind: 'toggleState'; state: string }
-    | { kind: 'recordField'; text: string };
+    /** Opens `to` once the change succeeds. */
+    | { kind: 'recordField'; text: string; to?: string };
 
 /** When the control is there to act: once something shows it, or while a condition holds. */
 export type Guard = { kind: 'hiddenAtStart' } | { kind: 'state'; text: string };
@@ -73,7 +74,11 @@ export interface Machine {
 
 function effectOf(control: Control, names: Map<string, string>): Effect | undefined {
     if (control.changesRecord) {
-        return { kind: 'recordField', text: control.changesRecord.text };
+        return {
+            kind: 'recordField',
+            text: control.changesRecord.text,
+            ...(control.target ? { to: control.target } : {})
+        };
     }
     if (control.target) {
         return { kind: 'go', to: control.target, name: names.get(control.target) ?? '' };
@@ -202,7 +207,7 @@ export function flowMachine(document: Document): Machine {
             states.length > 1 &&
             !state.transitions.some(
                 (transition) =>
-                    transition.effect.kind === 'go' && !transition.broken && !transition.inactive
+                    destinationOf(transition.effect) && !transition.broken && !transition.inactive
             )
         ) {
             notes.push({ screenId: state.id, text: `${state.name} ends the flow.` });
@@ -210,6 +215,11 @@ export function flowMachine(document: Document): Machine {
     }
 
     return { initial, states, problems, notes };
+}
+
+/** The page an effect opens, right away or after its record change succeeds. */
+export function destinationOf(effect: Effect): string | undefined {
+    return effect.kind === 'go' || effect.kind === 'recordField' ? effect.to : undefined;
 }
 
 /** What a transition does, without its control: “→ Details”, “shows or hides Help”. */
