@@ -25,7 +25,11 @@ export interface McpBridgeDeps {
         operations: ProposedOperation[];
         revision?: string;
     }) => OperationsCheck;
+    /** Opens the chat, where a proposal waits for review. */
+    showChat: () => void;
 }
+
+const PAIRING_ENDED = 'The pairing ended. Pair this tab again to reconnect.';
 
 function errorMessageForCode(code?: string): string {
     switch (code) {
@@ -46,7 +50,7 @@ function errorMessageForCode(code?: string): string {
 /**
  * Local, tab-scoped bridge between one paired editor document and `/api/mcp/sessions`.
  * Never stores tokens or proposals in shared Yjs state, deduplicates delivered requests,
- * and revokes the session on tab unload (`pagehide` / `beforeunload`).
+ * and revokes the session on tab unload (`pagehide`).
  */
 export class McpBridge {
     private state: McpConnectionState = { status: 'disconnected' };
@@ -128,14 +132,18 @@ export class McpBridge {
         }
     }
 
-    disconnect = (error?: string) => {
-        const sessionId = this.state.session?.id;
-
+    private end(error?: string) {
         this.controller?.abort();
         this.controller = undefined;
         this.removeUnload?.();
         this.removeUnload = undefined;
         this.publish({ status: 'disconnected', ...(error ? { error } : {}) });
+    }
+
+    disconnect = (error?: string) => {
+        const sessionId = this.state.session?.id;
+
+        this.end(error);
 
         if (sessionId) {
             void fetch(`/api/mcp/sessions/${encodeURIComponent(sessionId)}`, {
@@ -147,38 +155,27 @@ export class McpBridge {
 
     private installUnload(sessionId: string) {
         this.removeUnload?.();
-        let closed = false;
+        // Not `beforeunload`: the person may still choose to stay on the page.
         const revokeOnClose = () => {
-            if (closed) {
-                return;
-            }
-            closed = true;
-            this.controller?.abort();
-            const closeUrl = `/api/mcp/sessions/${encodeURIComponent(sessionId)}/close`;
-            if (!navigator.sendBeacon?.(closeUrl)) {
-                void fetch(`/api/mcp/sessions/${encodeURIComponent(sessionId)}`, {
-                    method: 'DELETE',
-                    keepalive: true
-                }).catch(() => {});
-            }
+            navigator.sendBeacon(`/api/mcp/sessions/${encodeURIComponent(sessionId)}/close`);
+            // The browser may bring this page back from its cache.
+            this.end(PAIRING_ENDED);
         };
 
         window.addEventListener('pagehide', revokeOnClose);
-        window.addEventListener('beforeunload', revokeOnClose);
-        this.removeUnload = () => {
-            window.removeEventListener('pagehide', revokeOnClose);
-            window.removeEventListener('beforeunload', revokeOnClose);
-        };
+        this.removeUnload = () => window.removeEventListener('pagehide', revokeOnClose);
+    }
+
+    /** Whether the person is still signed in and on the paired document. */
+    private showsDocument() {
+        const state = this.deps?.getState();
+
+        return state?.account.kind === 'signedIn' && state.currentDocumentId === this.documentId;
     }
 
     private async pollLoop(session: McpSessionSummary, signal: AbortSignal) {
         while (!signal.aborted) {
-            const state = this.deps?.getState();
-            if (
-                !state ||
-                state.account.kind !== 'signedIn' ||
-                state.currentDocumentId !== this.documentId
-            ) {
+            if (!this.showsDocument()) {
                 this.disconnect();
 
                 return;
@@ -207,15 +204,12 @@ export class McpBridge {
                         response.status === 404 ||
                         response.status === 410
                     ) {
-                        this.removeUnload?.();
-                        this.removeUnload = undefined;
-                        this.controller = undefined;
-                        this.publish({
-                            status: 'disconnected',
-                            ...(response.status === 410
-                                ? {}
-                                : { error: errorMessageForCode(body.code) })
-                        });
+                        // With AI off the server keeps the session, so end it there too.
+                        this.disconnect(
+                            response.status === 403 || body.code === 'TOKEN_EXPIRED'
+                                ? errorMessageForCode(body.code)
+                                : PAIRING_ENDED
+                        );
 
                         return;
                     }
@@ -224,7 +218,8 @@ export class McpBridge {
                 }
 
                 const { request } = (await response.json()) as { request: McpTabRequest | null };
-                if (request) {
+                // The person may have left the document while the poll waited.
+                if (request && this.showsDocument()) {
                     await this.handleRequest(session, request, signal);
                 }
             } catch {
@@ -293,6 +288,15 @@ export class McpBridge {
                     return;
                 }
 
+                if (deps.getState().documents[this.documentId]?.locked) {
+                    await respond({
+                        status: 'invalid',
+                        diagnostics: [{ problem: 'The document is locked in Reactor.' }]
+                    });
+
+                    return;
+                }
+
                 const check = deps.checkOperations({
                     documentId: this.documentId,
                     operations: parsed,
@@ -316,7 +320,8 @@ export class McpBridge {
                 }
 
                 const proposalId = request.id;
-                const staged = chatFor(this.documentId).receiveProposal({
+                const chat = chatFor(this.documentId);
+                const staged = chat.receiveProposal({
                     proposalId,
                     prompt: request.input.summary ?? `${session.clientName} proposal`,
                     operations: parsed,
@@ -333,11 +338,17 @@ export class McpBridge {
                     return;
                 }
 
-                await respond({
+                deps.showChat();
+
+                const delivered = await respond({
                     status: 'pending',
                     proposalId,
                     revision: request.input.revision
-                });
+                }).catch(() => undefined);
+
+                if (!delivered?.ok) {
+                    chat.withdrawProposal(proposalId);
+                }
 
                 return;
             }

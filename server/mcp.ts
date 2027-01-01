@@ -17,6 +17,7 @@ import {
     type McpSessionSummary,
     type McpTabRequest
 } from '../src/shared/mcp.ts';
+import { TOOLS as AI_TOOLS } from './aiTasks.ts';
 import { agreedToTerms } from './legal.ts';
 import type { Db, Role } from './schema.ts';
 import { allows, workspaceRole } from './workspaces.ts';
@@ -69,6 +70,16 @@ const INSPECT_APP_TOOL = {
     }
 };
 
+/** The same operation schemas Reactor's own AI gets, each named by its `op`. */
+const OPERATION_SCHEMAS = AI_TOOLS.filter(({ name }) => EDITOR_OP_SET.has(name)).map(
+    ({ name, description, parameters }) => ({
+        ...parameters,
+        description,
+        properties: { op: { type: 'string', const: name }, ...parameters.properties },
+        required: ['op', ...parameters.required]
+    })
+);
+
 const PROPOSE_CHANGES_TOOL = {
     name: 'propose_changes',
     description:
@@ -86,11 +97,13 @@ const PROPOSE_CHANGES_TOOL = {
                 type: 'array',
                 minItems: 1,
                 maxItems: MCP_MAX_OPERATIONS,
-                description: 'Typed G2 operations to validate and present for review.',
-                items: { type: 'object' }
+                description:
+                    'Operations in order. Each may refer to an ID from inspect_app or to the key of a record an earlier operation adds.',
+                items: { anyOf: OPERATION_SCHEMAS }
             },
             summary: {
                 type: 'string',
+                maxLength: MAX_SUMMARY_LENGTH,
                 description: 'Optional short summary shown with the proposal in Reactor.'
             }
         }
@@ -747,7 +760,7 @@ export function createMcp({
                     result: toolFailure(
                         new McpToolError(
                             'INVALID_ARGUMENTS',
-                            `Expected a revision and 1–${MCP_MAX_OPERATIONS} operations.`
+                            `Expected a revision, 1–${MCP_MAX_OPERATIONS} operations and a summary of at most ${MAX_SUMMARY_LENGTH} characters.`
                         )
                     )
                 });

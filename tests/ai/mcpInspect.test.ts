@@ -120,9 +120,34 @@ it('supersedes a stale MCP proposal on a fresh revision, blocks fresh overlaps, 
     expect(chat.accept(apply)).toBe(true);
     expect(chat.accept(apply)).toBe(false);
     expect(calls).toBe(1);
-    expect(chat.proposalStatus('p3', 'rev-3')).toEqual({
-        proposalId: 'p3',
-        status: 'applied',
-        ids: { item: 'real-1' }
-    });
+    // Applied is remembered after New chat, and in the next chat once this one closes.
+    chat.clear();
+    for (const open of [chat, new Chat('doc-1')]) {
+        expect(open.proposalStatus('p3', 'rev-3')).toEqual({
+            proposalId: 'p3',
+            status: 'applied',
+            ids: { item: 'real-1' }
+        });
+    }
+});
+
+it('takes back a proposal its assistant never heard of, and keeps its summary out of the prompt', () => {
+    const chat = new Chat('doc-2');
+    const receive = (proposalId: string) =>
+        chat.receiveProposal({
+            proposalId,
+            prompt: 'Rename it',
+            operations: [{ op: 'updateShape', shape: 's1', changes: { name: 'Renamed' } }],
+            revision: 'rev-1',
+            model: 'Codex'
+        });
+
+    receive('q1');
+    chat.withdrawProposal('q1');
+    expect(chat.proposalStatus('q1', 'rev-1')).toEqual({ proposalId: 'q1', status: 'dismissed' });
+
+    expect(receive('q2')).toEqual({ ok: true });
+    chat.discard();
+    expect(chat.proposalStatus('q2', 'rev-1')).toEqual({ proposalId: 'q2', status: 'dismissed' });
+    expect(chat.getSnapshot().draft).toBe('');
 });

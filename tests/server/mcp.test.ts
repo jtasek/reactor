@@ -148,12 +148,31 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
                 id: 2,
                 method: 'tools/list'
             })
-        ).json()) as { result: { tools: Array<{ name: string }> } };
+        ).json()) as {
+            result: {
+                tools: Array<{
+                    name: string;
+                    inputSchema: {
+                        properties: {
+                            operations?: {
+                                items: { anyOf: Array<{ properties: { op: { const: string } } }> };
+                            };
+                        };
+                    };
+                }>;
+            };
+        };
         expect(listed.result.tools.map(({ name }) => name)).toEqual([
             'inspect_app',
             'propose_changes',
             'proposal_status'
         ]);
+        // The assistant sees the shape of every operation it may propose.
+        expect(
+            listed.result.tools[1].inputSchema.properties
+                .operations!.items.anyOf.map(({ properties }) => properties.op.const)
+                .sort()
+        ).toEqual([...MCP_EDITOR_OPERATIONS].sort());
 
         // Build a real live editor document with sample records (Ada, Grace) to verify metadata-only output.
         const { document: seed } = dataListFixture();

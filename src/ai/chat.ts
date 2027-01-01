@@ -17,8 +17,6 @@ export interface ChatTurn {
     revision?: string;
     /** Present for proposals delivered by a paired external MCP assistant. */
     proposalId?: string;
-    /** Real IDs created by `applyOperations` when this turn was accepted. */
-    appliedIds?: Record<string, string>;
     proposal?: Proposal;
     problem?: string;
     repairing?: string;
@@ -31,6 +29,9 @@ interface ChatState {
 }
 
 const sessions = new Map<string, Chat>();
+
+/** IDs each accepted MCP proposal created; they outlive its chat, which closing or New chat ends. */
+const appliedProposals = new Map<string, Record<string, string>>();
 
 /** A local conversation, never saved or shared. It survives moving its panel between docks. */
 export class Chat {
@@ -186,7 +187,7 @@ export class Chat {
 
         if (last?.status === 'proposed') {
             this.update(last.id, (turn) => ({ ...turn, status: 'discarded', proposal: undefined }));
-            if (!this.state.draft.trim()) {
+            if (!last.proposalId && !this.state.draft.trim()) {
                 this.setDraft(last.prompt);
             }
         }
@@ -205,18 +206,15 @@ export class Chat {
         const operations = chosen ?? last.operations;
         const result = apply({ ...last.proposal, operations }, last.revision);
 
+        if (result.applied && last.proposalId) {
+            appliedProposals.set(last.proposalId, result.ids);
+        }
         this.update(last.id, (turn) =>
             result.applied
-                ? {
-                      ...turn,
-                      status: 'accepted',
-                      operations,
-                      appliedIds: result.ids,
-                      proposal: undefined
-                  }
+                ? { ...turn, status: 'accepted', operations, proposal: undefined }
                 : { ...turn, status: 'failed', problem: result.problem, proposal: undefined }
         );
-        if (!result.applied && !this.state.draft.trim()) {
+        if (!result.applied && !last.proposalId && !this.state.draft.trim()) {
             this.setDraft(last.prompt);
         }
 
@@ -299,15 +297,27 @@ export class Chat {
         return { ok: true };
     };
 
+    /** Takes back a proposal still under review, when its assistant never learned its ID. */
+    withdrawProposal = (proposalId: string) => {
+        const turn = this.state.turns.find((item) => item.proposalId === proposalId);
+
+        if (turn?.status === 'proposed') {
+            this.update(turn.id, () => ({ ...turn, status: 'cancelled', proposal: undefined }));
+        }
+    };
+
     /** Reports the current status of an external MCP proposal against `currentRevision`. */
     proposalStatus = (proposalId: string, currentRevision: string): McpProposalStatusResult => {
+        const ids = appliedProposals.get(proposalId);
+
+        if (ids) {
+            return { proposalId, status: 'applied', ids };
+        }
+
         const turn = this.state.turns.find((item) => item.proposalId === proposalId);
 
         if (!turn) {
             return { proposalId, status: 'dismissed', problem: 'Proposal not found.' };
-        }
-        if (turn.status === 'accepted') {
-            return { proposalId, status: 'applied', ids: turn.appliedIds ?? {} };
         }
         if (turn.status === 'discarded' || turn.status === 'cancelled') {
             return { proposalId, status: 'dismissed' };

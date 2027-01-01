@@ -262,6 +262,32 @@ button.example:focus-visible {
     padding: 10px;
 }
 
+.connect {
+    flex: 0 0 auto;
+    margin: 4px 12px 8px;
+}
+
+.connectText {
+    color: var(--text-secondary-color);
+    font-size: var(--font-size-callout);
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.connectName {
+    background-color: var(--field-background);
+    border: 0;
+    border-radius: var(--radius-sm);
+    color: inherit;
+    font: inherit;
+    height: 28px;
+    padding: 0 8px;
+}
+
+.connectName:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring-color);
+}
+
 .cardTitle {
     font-weight: var(--font-weight-semibold);
     margin: 0;

@@ -12,6 +12,9 @@ declare namespace StylesCssNamespace {
     changeDot: string;
     chat: string;
     chip: string;
+    connect: string;
+    connectName: string;
+    connectText: string;
     conversation: string;
     disclosure: string;
     dots: string;

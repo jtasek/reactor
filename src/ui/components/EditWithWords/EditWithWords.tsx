@@ -115,8 +115,12 @@ export const EditWithWords: FC<{
     );
     useChatKeys(chatRoot, closeAiEdit);
     useEffect(() => {
-        // Keyboard docking already focused the panel's header; keep it there.
-        if (!window.document.activeElement?.closest('[data-panel="aiEdit"]')) {
+        // Keyboard docking already focused the panel's header; keep it there. A proposal
+        // from a paired assistant opens the chat by itself and takes no focus.
+        if (
+            !wasPending.current &&
+            !window.document.activeElement?.closest('[data-panel="aiEdit"]')
+        ) {
             promptField.current?.focus();
         }
     }, []);
