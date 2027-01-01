@@ -4,7 +4,7 @@ import { documentRevision, STALE_REVISION_PROBLEM } from 'src/app/documentRevisi
 import type { OperationsCheck } from 'src/app/operations';
 import type { Application } from 'src/app/types';
 import type { McpProposalDiagnostic, McpSessionSummary, McpTabRequest } from 'src/shared/mcp';
-import { chatFor } from './chat';
+import { chatFor, endPairing } from './chat';
 import { inspectAppSnapshot } from './mcpInspect';
 import { readOperation, type ProposedOperation } from './operations';
 
@@ -58,6 +58,7 @@ export class McpBridge {
     private state: McpConnectionState = { status: 'disconnected' };
     private listeners = new Set<() => void>();
     private controller?: AbortController;
+    private userId?: string;
     private deps?: McpBridgeDeps;
     private documentId: string;
     private handledRequests = new Set<string>();
@@ -85,7 +86,15 @@ export class McpBridge {
             return true;
         }
 
+        const { account } = deps.getState();
+        if (account.kind !== 'signedIn') {
+            return false;
+        }
+        const controller = new AbortController();
+        this.controller = controller;
+        this.userId = account.id;
         this.deps = deps;
+        this.installUnload();
         this.publish({ status: 'connecting' });
 
         try {
@@ -100,7 +109,9 @@ export class McpBridge {
 
             if (!response.ok) {
                 const body = (await response.json().catch(() => ({}))) as { code?: string };
-                this.publish({ status: 'disconnected', error: errorMessageForCode(body.code) });
+                if (!controller.signal.aborted) {
+                    this.end(errorMessageForCode(body.code));
+                }
 
                 return false;
             }
@@ -110,11 +121,18 @@ export class McpBridge {
                 token: string;
                 endpoint: string;
             };
-            const controller = new AbortController();
+            // Cancel may race with creation. Revoke the late session without touching a new one.
+            if (controller.signal.aborted) {
+                this.revoke(session.id);
 
-            this.controller = controller;
-            this.handledRequests.clear();
-            this.installUnload(session.id);
+                return false;
+            }
+            if (!this.showsDocument()) {
+                this.end();
+                this.revoke(session.id);
+
+                return false;
+            }
             this.publish({
                 status: 'connected',
                 session,
@@ -125,10 +143,9 @@ export class McpBridge {
 
             return true;
         } catch {
-            this.publish({
-                status: 'disconnected',
-                error: 'Could not reach the server to pair this tab.'
-            });
+            if (!controller.signal.aborted) {
+                this.end('Could not reach the server to pair this tab.');
+            }
 
             return false;
         }
@@ -137,6 +154,10 @@ export class McpBridge {
     private end(error?: string) {
         this.controller?.abort();
         this.controller = undefined;
+        this.deps = undefined;
+        this.userId = undefined;
+        this.handledRequests.clear();
+        endPairing(this.documentId);
         this.removeUnload?.();
         this.removeUnload = undefined;
         this.publish({ status: 'disconnected', ...(error ? { error } : {}) });
@@ -148,18 +169,28 @@ export class McpBridge {
         this.end(error);
 
         if (sessionId) {
-            void fetch(`/api/mcp/sessions/${encodeURIComponent(sessionId)}`, {
-                method: 'DELETE',
-                keepalive: true
-            }).catch(() => {});
+            this.revoke(sessionId);
         }
     };
 
-    private installUnload(sessionId: string) {
+    private revoke(sessionId: string) {
+        void fetch(`/api/mcp/sessions/${encodeURIComponent(sessionId)}`, {
+            method: 'DELETE',
+            keepalive: true
+        }).catch(() => {});
+    }
+
+    private installUnload() {
         this.removeUnload?.();
         // Not `beforeunload`: the person may still choose to stay on the page.
         const revokeOnClose = () => {
-            navigator.sendBeacon(`/api/mcp/sessions/${encodeURIComponent(sessionId)}/close`);
+            const id = this.state.session?.id;
+            if (
+                id &&
+                !navigator.sendBeacon?.(`/api/mcp/sessions/${encodeURIComponent(id)}/close`)
+            ) {
+                this.revoke(id);
+            }
             // The browser may bring this page back from its cache.
             this.end(PAIRING_ENDED);
         };
@@ -172,7 +203,11 @@ export class McpBridge {
     private showsDocument() {
         const state = this.deps?.getState();
 
-        return state?.account.kind === 'signedIn' && state.currentDocumentId === this.documentId;
+        return (
+            state?.account.kind === 'signedIn' &&
+            state.account.id === this.userId &&
+            state.currentDocumentId === this.documentId
+        );
     }
 
     private async pollLoop(session: McpSessionSummary, signal: AbortSignal) {
@@ -200,6 +235,9 @@ export class McpBridge {
 
                 if (!response.ok) {
                     const body = (await response.json().catch(() => ({}))) as { code?: string };
+                    if (signal.aborted) {
+                        return;
+                    }
                     if (
                         response.status === 401 ||
                         response.status === 403 ||
@@ -221,7 +259,7 @@ export class McpBridge {
 
                 const { request } = (await response.json()) as { request: McpTabRequest | null };
                 // The person may have left the document while the poll waited.
-                if (request && this.showsDocument()) {
+                if (request && !signal.aborted && this.showsDocument()) {
                     await this.handleRequest(session, request, signal);
                 }
             } catch {
@@ -255,8 +293,8 @@ export class McpBridge {
         return (
             response?.status === 204 &&
             !signal.aborted &&
-            state?.account.kind === 'signedIn' &&
-            state.currentDocumentId === this.documentId &&
+            this.showsDocument() &&
+            !!state &&
             !!document &&
             !document.locked &&
             !document.deleted &&
@@ -388,11 +426,18 @@ export class McpBridge {
             }
 
             if (request.tool === 'proposal_status') {
+                const { proposalId } = request.input;
+                if (!this.handledRequests.has(proposalId)) {
+                    await respond({
+                        proposalId,
+                        status: 'dismissed',
+                        problem: 'Proposal not found.'
+                    });
+
+                    return;
+                }
                 const currentRevision = documentRevision(deps.getState(), this.documentId);
-                const status = chatFor(this.documentId).proposalStatus(
-                    request.input.proposalId,
-                    currentRevision
-                );
+                const status = chatFor(this.documentId).proposalStatus(proposalId, currentRevision);
                 await respond(status);
             }
         } catch (error) {

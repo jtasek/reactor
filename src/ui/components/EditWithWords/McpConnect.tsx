@@ -128,7 +128,14 @@ export const McpConnect: FC<{
                         </p>
                     )}
                     <div className={styles.actions}>
-                        <button type="button" className={styles.button} onClick={onClose}>
+                        <button
+                            type="button"
+                            className={styles.button}
+                            onClick={() => {
+                                bridge.disconnect();
+                                onClose();
+                            }}
+                        >
                             Cancel
                         </button>
                         <button

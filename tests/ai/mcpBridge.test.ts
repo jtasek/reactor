@@ -12,11 +12,14 @@ async function paired({ polls, answer = 204 }: { polls: Response[]; answer?: num
     const documentId = store.state.currentDocumentId;
     const calls: Array<{ method: string; url: string; body?: Record<string, unknown> }> = [];
     const showChat = vi.fn();
+    let sessionNumber = 0;
 
     store.state.account = {
         kind: 'signedIn',
-        user: { id: 'ada', name: 'Ada', email: 'ada@example.com' }
-    } as unknown as typeof store.state.account;
+        id: 'ada',
+        name: 'Ada',
+        email: 'ada@example.com'
+    };
     vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string, init: RequestInit) => {
@@ -35,7 +38,7 @@ async function paired({ polls, answer = 204 }: { polls: Response[]; answer?: num
             return init.method === 'DELETE'
                 ? new Response(null, { status: 204 })
                 : json(201, {
-                      session: { id: 's1', clientName: 'Codex' },
+                      session: { id: `s${++sessionNumber}`, clientName: 'Codex' },
                       token: 'token',
                       endpoint: '/api/mcp'
                   });
@@ -77,6 +80,7 @@ it('opens the chat on a proposal, and takes it back when the assistant stopped w
     await vi.waitFor(() => expect(kept.showChat).toHaveBeenCalledOnce());
     expect(chatFor(kept.documentId).getSnapshot().turns.at(-1)?.status).toBe('proposed');
     kept.bridge.disconnect();
+    expect(chatFor(kept.documentId).getSnapshot().turns.at(-1)?.status).toBe('cancelled');
 
     const lost = await paired({ polls: [], answer: 404 });
     lost.polls.push(propose(documentRevision(lost.store.state, lost.documentId)));
@@ -86,6 +90,51 @@ it('opens the chat on a proposal, and takes it back when the assistant stopped w
         expect(chatFor(lost.documentId).getSnapshot().turns.at(-1)?.status).toBe('cancelled')
     );
     lost.bridge.disconnect();
+});
+
+it('revokes a late pairing without replacing the connection opened after Cancel', async () => {
+    const { connect, bridge, calls } = await paired({ polls: [] });
+    const first = connect();
+    bridge.disconnect();
+    await connect();
+    expect(await first).toBe(false);
+    expect(calls.filter(({ method }) => method === 'DELETE').map(({ url }) => url)).toEqual([
+        '/api/mcp/sessions/s1'
+    ]);
+    expect(calls.filter(({ url }) => url.endsWith('/poll')).map(({ url }) => url)).toEqual([
+        '/api/mcp/sessions/s2/poll'
+    ]);
+    expect(bridge.getSnapshot().session?.id).toBe('s2');
+    bridge.disconnect();
+});
+
+it('forgets applied IDs when pairing again with a different assistant', async () => {
+    const { store, documentId, connect, bridge, polls, calls, showChat } = await paired({
+        polls: []
+    });
+    const chat = chatFor(documentId);
+    chat.clear();
+    const revision = documentRevision(store.state, documentId);
+    polls.push(propose(revision));
+    await connect();
+    await vi.waitFor(() => expect(showChat).toHaveBeenCalledOnce());
+    expect(chat.accept(() => ({ applied: true, ids: { v: 'real-id' } }))).toBe(true);
+    chat.clear();
+    expect(chat.proposalStatus('proposal', revision).status).toBe('applied');
+    bridge.disconnect();
+    expect(chat.proposalStatus('proposal', revision).status).toBe('dismissed');
+    polls.push(
+        json(200, {
+            request: { id: 'query', tool: 'proposal_status', input: { proposalId: 'proposal' } }
+        })
+    );
+    await connect();
+    await vi.waitFor(() =>
+        expect(calls.find(({ url }) => url.endsWith('/responses/query'))?.body).toMatchObject({
+            status: 'dismissed'
+        })
+    );
+    bridge.disconnect();
 });
 
 it('refuses proposals for a locked document', async () => {
@@ -121,6 +170,20 @@ it('ends the server session when AI is turned off, and answers nothing after the
     release(json(200, { request: { id: 'r', tool: 'inspect_app', input: { scope: 'overview' } } }));
     await vi.waitFor(() => expect(left.bridge.getSnapshot().status).toBe('disconnected'));
     expect(left.calls.some(({ url }) => url.includes('/responses/'))).toBe(false);
+});
+
+it('ends pairing when another signed-in account takes over the same document', async () => {
+    const { store, bridge, connect, calls } = await paired({ polls: [] });
+    const pairing = connect();
+    store.state.account = {
+        kind: 'signedIn',
+        id: 'grace',
+        name: 'Grace',
+        email: 'grace@example.com'
+    };
+    expect(await pairing).toBe(false);
+    expect(bridge.getSnapshot().status).toBe('disconnected');
+    expect(calls.at(-1)).toMatchObject({ method: 'DELETE', url: '/api/mcp/sessions/s1' });
 });
 
 it('stays paired when the person cancels leaving, and ends when the page goes', async () => {

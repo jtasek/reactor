@@ -31,7 +31,17 @@ interface ChatState {
 const sessions = new Map<string, Chat>();
 
 /** IDs each accepted MCP proposal created; they outlive its chat, which closing or New chat ends. */
-const appliedProposals = new Map<string, Record<string, string>>();
+const appliedProposals = new Map<string, Map<string, Record<string, string>>>();
+
+/** Only the current pairing may review or look up its proposals. */
+export function endPairing(documentId: string) {
+    appliedProposals.delete(documentId);
+    const chat = sessions.get(documentId);
+    const last = chat?.getSnapshot().turns.at(-1);
+    if (last?.proposalId) {
+        chat?.withdrawProposal(last.proposalId);
+    }
+}
 
 /** A local conversation, never saved or shared. It survives moving its panel between docks. */
 export class Chat {
@@ -207,7 +217,9 @@ export class Chat {
         const result = apply({ ...last.proposal, operations }, last.revision);
 
         if (result.applied && last.proposalId) {
-            appliedProposals.set(last.proposalId, result.ids);
+            const applied = appliedProposals.get(this.documentId) ?? new Map();
+            applied.set(last.proposalId, result.ids);
+            appliedProposals.set(this.documentId, applied);
         }
         this.update(last.id, (turn) =>
             result.applied
@@ -297,7 +309,7 @@ export class Chat {
         return { ok: true };
     };
 
-    /** Takes back a proposal still under review, when its assistant never learned its ID. */
+    /** Takes back a proposal still under review when delivery fails or the pairing ends. */
     withdrawProposal = (proposalId: string) => {
         const turn = this.state.turns.find((item) => item.proposalId === proposalId);
 
@@ -308,7 +320,7 @@ export class Chat {
 
     /** Reports the current status of an external MCP proposal against `currentRevision`. */
     proposalStatus = (proposalId: string, currentRevision: string): McpProposalStatusResult => {
-        const ids = appliedProposals.get(proposalId);
+        const ids = appliedProposals.get(this.documentId)?.get(proposalId);
 
         if (ids) {
             return { proposalId, status: 'applied', ids };

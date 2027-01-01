@@ -120,6 +120,7 @@ it('supersedes a stale MCP proposal on a fresh revision, blocks fresh overlaps, 
     expect(chat.accept(apply)).toBe(true);
     expect(chat.accept(apply)).toBe(false);
     expect(calls).toBe(1);
+    expect(new Chat('another-doc').proposalStatus('p3', 'rev-3').status).toBe('dismissed');
     // Applied is remembered after New chat, and in the next chat once this one closes.
     chat.clear();
     for (const open of [chat, new Chat('doc-1')]) {
