@@ -48,7 +48,8 @@ export const ProposalPreview: FC<{
     return (
         <>
             {!stale && preview.valid && <AffectedBindings bindings={preview.bindings} />}
-            {preview.valid &&
+            {!stale &&
+                preview.valid &&
                 preview.records.map(({ entity, fields, rows, total }) => (
                     <figure
                         key={entity}

@@ -68,9 +68,12 @@ function flowProposal(onPreview: (preview?: FlowPreview) => void): ProposalView 
         return (
             <>
                 {!stale && preview.valid && <AffectedBindings bindings={preview.bindings} />}
-                <p className={styles.barPrompt}>
+                <p
+                    className={stale || !preview.valid ? styles.problem : styles.barPrompt}
+                    role="status"
+                >
                     {stale
-                        ? STALE_REVISION_PROBLEM
+                        ? `This no longer applies: ${STALE_REVISION_PROBLEM}`
                         : preview.valid
                           ? 'Not applied yet. Changed links and the start page have dashed outlines.'
                           : `This no longer applies: ${preview.problem}`}

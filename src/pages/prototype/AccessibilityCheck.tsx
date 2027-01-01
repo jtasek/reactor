@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState, type FC } from 'react';
 import { Icon } from 'src/ui/components/Icon';
 import { Button, Problem } from 'src/ui/components/Controls';
 import { Dialog } from 'src/ui/components/Dialog';
-import { useActions, useAppState } from 'src/app/hooks';
+import { useActions, useAppState, useDocumentRevision } from 'src/app/hooks';
 import {
     accessibilityCauses,
     accessibilityContext,
@@ -52,7 +52,7 @@ interface Checked {
 type Proposal =
     | { status: 'idle' }
     | { status: 'proposing'; stop: () => void }
-    | { status: 'proposed'; operations: Operation[]; by: Provenance }
+    | { status: 'proposed'; operations: Operation[]; by: Provenance; revision?: string }
     | { status: 'failed'; problem: string };
 
 /**
@@ -72,6 +72,7 @@ export function AccessibilityCheck({
     const rules = useAppState((state) => state.config.accessibility);
     const ai = useAppState((state) => state.ai);
     const { applyOperations, checkOperations } = useActions();
+    const getRevision = useDocumentRevision();
     const [opened, setOpened] = useState(false);
     const [checked, setChecked] = useState<Checked>();
     const [running, setRunning] = useState(false);
@@ -118,6 +119,7 @@ export function AccessibilityCheck({
 
             return;
         }
+        const revision = getRevision(document.id);
         const shapes = [...new Set(issues.flatMap(({ shapeId }) => shapeId ?? []))];
         let context: object;
         try {
@@ -145,13 +147,15 @@ export function AccessibilityCheck({
             documentId: document.id,
             request: { task: 'edit', prompt: FIX_PROMPT, context },
             reservedKeys: authoringKeys(document),
-            check: (operations) => checkOperations({ documentId: document.id, operations }),
+            check: (operations) =>
+                checkOperations({ documentId: document.id, operations, revision }),
             signal: controller.signal
         });
         if (result.kind === 'proposed') {
             setProposal({
                 status: 'proposed',
                 operations: result.operations,
+                revision,
                 by: { kind: 'ai', model: result.model, requestId: result.requestId }
             });
         } else {
@@ -163,8 +167,8 @@ export function AccessibilityCheck({
         }
     }
 
-    const accept = (operations: Operation[], by: Provenance) => {
-        const result = applyOperations({ documentId: document.id, by, operations });
+    const accept = ({ operations, by, revision }: Extract<Proposal, { status: 'proposed' }>) => {
+        const result = applyOperations({ documentId: document.id, by, operations, revision });
         if (!result.applied) {
             setProposal({ status: 'failed', problem: result.problem });
 
@@ -230,7 +234,7 @@ export function AccessibilityCheck({
                                 {proposal.status === 'proposed' ? (
                                     <ProposalReview
                                         operations={proposal.operations}
-                                        onAccept={() => accept(proposal.operations, proposal.by)}
+                                        onAccept={() => accept(proposal)}
                                         onDiscard={() => setProposal({ status: 'idle' })}
                                     />
                                 ) : proposal.status === 'proposing' ? (

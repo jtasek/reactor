@@ -110,7 +110,7 @@ export function useChat(documentId: string, page?: ChatPage) {
             revision,
             reservedKeys: authoringKeys(document),
             send: local ? sendToLocalModel : undefined,
-            check: (operations) => checkOperations({ documentId, operations })
+            check: (operations) => checkOperations({ documentId, operations, revision })
         });
 
         return true;

@@ -62,14 +62,15 @@ test('the AI bar on Flow proposes a link, drawn dashed until Accept', async ({ p
         'data-proposed',
         'true'
     );
-    // Undo a committed link while the proposed start page is still drawn.
+    // Any change to the document, such as an undo, makes the proposal stale.
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect(page.getByText('Flow · 2 pages · 0 links')).toBeVisible();
     await expect(page.locator('[data-flow-link="next"]')).toHaveCount(0);
-    await expect(page.locator('[data-flow-screen="details"]')).toHaveAttribute(
-        'data-proposed',
-        'true'
+    await expect(reply.getByRole('status')).toHaveText(
+        'This no longer applies: The document changed after you asked for this.'
     );
+    await expect(page.locator('[data-flow-screen="details"]')).not.toHaveAttribute('data-proposed');
+    await expect(reply.getByRole('button', { name: 'Accept' })).toBeDisabled();
     await reply.getByRole('button', { name: 'Discard' }).click();
     await expect(reply).toContainText('Discarded. Nothing changed.');
     await bar(page).getByRole('textbox', { name: 'Change to make' }).press('Escape');

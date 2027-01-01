@@ -1,3 +1,4 @@
+import { v4 as newId } from 'uuid';
 import type { Store } from '../store';
 import { COLLECTIONS, RUNTIME_FIELDS } from './services/documentStorage';
 import type { Application } from './types';
@@ -18,7 +19,6 @@ const IGNORED_DOCUMENT_FIELDS: ReadonlySet<string> = new Set([
     'id'
 ]);
 
-let nextSession = 0;
 const trackers = new WeakMap<object, (documentId: string) => string>();
 
 function isContentMutation(field?: string, entityField?: string): boolean {
@@ -28,10 +28,6 @@ function isContentMutation(field?: string, entityField?: string): boolean {
 
     if (COLLECTION_SET.has(field)) {
         return entityField === undefined || !RUNTIME_FIELDS.has(entityField);
-    }
-
-    if (field === 'shapesIds') {
-        return true;
     }
 
     return !IGNORED_DOCUMENT_FIELDS.has(field);
@@ -47,8 +43,9 @@ export function trackDocumentRevisions(
         'state' | 'addMutationListener'
     >
 ): void {
-    const session = ++nextSession;
-    const counts = new Map<string, number>();
+    const session = newId();
+    let next = 0;
+    const revisions = new Map<string, number>();
 
     store.addMutationListener(({ path, delimiter, hasChangedValue }) => {
         if (!hasChangedValue) {
@@ -57,24 +54,28 @@ export function trackDocumentRevisions(
 
         const [root, documentId, field, , entityField] = path.split(delimiter);
 
-        if (root !== 'documents' || !documentId) {
+        if (root !== 'documents') {
             return;
         }
 
-        if (isContentMutation(field, entityField)) {
-            counts.set(documentId, (counts.get(documentId) ?? 0) + 1);
+        if (!documentId) {
+            revisions.clear();
+        } else if (isContentMutation(field, entityField)) {
+            revisions.set(documentId, ++next);
         }
     });
 
-    trackers.set(
-        untracked(store.state),
-        (documentId) => `rev-${session}-${counts.get(documentId) ?? 0}`
-    );
+    trackers.set(untracked(store.state), (documentId) => {
+        // Documents already present in the initial state have no mutation yet.
+        if (!revisions.has(documentId)) {
+            revisions.set(documentId, ++next);
+        }
+        return `${session}:${revisions.get(documentId)}`;
+    });
 }
 
 /** Problem reported when a proposal's inspection revision no longer matches the open document. */
-export const STALE_REVISION_PROBLEM =
-    'The document changed since this proposal was inspected. Request a new proposal.';
+export const STALE_REVISION_PROBLEM = 'The document changed after you asked for this.';
 
 /** Opaque content revision scoped to the open document session in `state`. */
 export function documentRevision(state: Application, documentId: string): string {
