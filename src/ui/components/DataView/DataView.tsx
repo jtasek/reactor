@@ -1490,7 +1490,10 @@ function DataEditorContent({
                                                 type="button"
                                                 className={styles.treeField}
                                                 data-explorer-row=""
-                                                onClick={() => inspectRule(item.id, rule.id)}
+                                                onClick={() => {
+                                                    choose(item.id, true);
+                                                    setTab('rules');
+                                                }}
                                             >
                                                 <Check aria-hidden size={12} />
                                                 <span>{rule.message}</span>

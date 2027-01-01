@@ -20,6 +20,7 @@ import {
     booleanVisibility,
     describeCondition,
     describeRecordFieldAction,
+    recordFieldActionProblem,
     stateEquals,
     stateType,
     visibilityProblems,
@@ -109,6 +110,7 @@ export const useRoleEditor = (componentId?: string, instanceId?: string) =>
                             : undefined
                 }))
             })),
+            recordProblem: recordAction && recordFieldActionProblem(document, recordAction),
             recordChange: recordAction && describeRecordFieldAction(document, recordAction),
             visibleWhen: instance?.prototypeVisibleWhen
                 ? (JSON.parse(JSON.stringify(instance.prototypeVisibleWhen)) as Condition)
