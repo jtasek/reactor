@@ -825,7 +825,7 @@ assistant supplies its own model. No second inference call is needed.
 
 | Increment | Tools | Acceptance |
 | --- | --- | --- |
-| Read only | `inspect_app` returns a bounded overview or selected slice, permitted operations and the G2 revision. Default to schema and design metadata. | `tests/server/mcp.test.ts` verifies pairing, workspace AI policy, document permissions, revocation and isolation. No credentials, record values or unrelated documents. |
+| Read only (**built**) | `inspect_app` returns a bounded overview or selected slice, permitted operations and the G2 revision over Streamable HTTP (`/api/mcp`). Defaults to schema and design metadata. See the [delivery log](DELIVERY_LOG.md#g3-increment-1-read-only-mcp-server). | `tests/server/mcp.test.ts` verifies pairing, workspace AI policy, document permissions, revocation and isolation. No credentials, record values or unrelated documents. |
 | Reviewed edits | `propose_changes` takes a revision and scoped operations. It returns diagnostics or a proposal ID. `proposal_status` reports pending, dismissed, stale or applied, with new IDs after acceptance. | `tests/browser/mcpEditing.spec.ts` repeats G2 through an external client. Repeated delivery cannot apply twice. Closing the tab ends access. |
 
 Check identity, scope and permission on every call and again at acceptance. Expose the

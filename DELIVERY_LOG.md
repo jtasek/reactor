@@ -1428,6 +1428,27 @@ bindings, dismissed and invalid batches, acceptance immediately after a local ed
 from a second copy leaving the Yjs state vector unchanged, and undo/redo). Completes Phase 2
 (G2); next: Phase 3 (G3) or Phase 4 (R9).
 
+## G3 Increment 1 · Read-only MCP server
+
+_Recorded 2027-01-01._
+
+- Added Streamable HTTP MCP endpoint (`/api/mcp`) and signed-in editor-tab pairing, heartbeat
+  polling, snapshot response, and revocation routes (`/api/mcp/sessions...`) in `server/mcp.ts`
+  and `src/shared/mcp.ts`, wired into `server/api.ts`.
+- Paired bearer tokens are short-lived and stored only as SHA-256 hashes. Every call rechecks
+  identity, legal terms, workspace AI policy (`AI_OFF`), and live document permissions
+  (`editor` receives G2 permitted operations; `viewer` receives `[]`; member removal or
+  document deletion immediately terminates the session and invalidates pending calls).
+- Enforces a bounded tab heartbeat timeout (`TAB_DISCONNECTED`) so a frozen or closed tab
+  fails fast instead of hanging tool calls.
+- Added `inspectAppSnapshot` (`src/ai/mcpInspect.ts`) and defensive server sanitization so
+  `inspect_app` returns a bounded overview or selected slice, permitted operations, and the
+  synchronous G2 revision without credentials, sample record values, or unrelated documents.
+
+Covered by `tests/server/mcp.test.ts` and `tests/server/sharedCode.test.ts`. G3 Increment 2
+(Reviewed edits: `propose_changes`, `proposal_status`, editor pairing UI, and
+`tests/browser/mcpEditing.spec.ts`) remains open.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._
