@@ -177,9 +177,10 @@ ${DATA_RULES}
 - A list shows records in Prototype: an instance whose dataList names the entity and maps the
   component's exposed props to fields, or to a field of a referenced record, such as the email of
   an order's customer. Use a component whose props suit the fields, and place it in the screen
-  the person means. When no component has suitable props, say so instead. Updating dataList
-  replaces the whole binding: update an existing bound instance in place (never delete and
-  recreate it) and preserve its mode, gap and existing fields mappings not being changed.
+  the person means. When no component has suitable props, say so instead. To revise a binding,
+  call updateShape on the existing instance ID with only changes.dataList. It replaces the
+  whole binding. Copy the current entityId, mode, gap and unchanged property mappings from
+  shapes[id].dataList, then apply the requested changes. Keep position and actions unless asked.
 - With a selection, graph.controls describes instances by ID. bindings lists the field each
   property shows. A two-part fieldPath follows a reference. missing means the entity, field or
   property is unavailable or incompatible. action describes the effective tap, inheritance and
@@ -424,7 +425,7 @@ const SHAPE = {
                 dataList: {
                     type: 'object',
                     description:
-                        'Repeats this instance in Prototype, one item per record of the entity, gap pixels apart; mode record shows instead the record a list item opened.',
+                        'List mode (default) repeats the instance for each record, gap pixels apart. Record mode shows the selected record. Updates replace the entire binding, so include unchanged property mappings.',
                     properties: {
                         entityId: { type: 'string', description: 'An entity ID or key.' },
                         fields: {
@@ -434,7 +435,7 @@ const SHAPE = {
                             additionalProperties: { type: 'string' }
                         },
                         gap: { type: 'number', minimum: 0 },
-                        mode: { type: 'string', enum: ['record'] }
+                        mode: { type: 'string', enum: ['list', 'record'] }
                     },
                     required: ['entityId', 'fields', 'gap']
                 }

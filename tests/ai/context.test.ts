@@ -532,6 +532,7 @@ describe('AI document context', () => {
             bindings: {
                 entityId: 'customers',
                 mode: 'list',
+                gap: 8,
                 fields: {
                     label: {
                         fieldPath: ['company', 'companyName'],

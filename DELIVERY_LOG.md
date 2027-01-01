@@ -1387,21 +1387,22 @@ application graph (`src/app/applicationGraph.ts`, `src/app/dataLists.ts`,
   when it sees only part of the data.
 
 Covered by `tests/ai/context.test.ts`, `tests/aiScope.test.ts`, `tests/browser/localAi.spec.ts`
-and `src/app/__tests__/dataOperations.test.ts`. G2 steps 2 (Propose) and 3 (Review) remain open.
+and `src/app/__tests__/dataOperations.test.ts`.
 
 ## G2 Step 2 · Propose and revise graph-backed bindings
 
 _Recorded 2027-01-01._
 
-Updated `server/aiTasks.ts` instructions so revising an existing `dataList` updates the
-bound instance in place (preserving instance ID, manual position, navigation/actions,
-`mode`, `gap`, and unchanged `fields` mappings). Added
-`tests/ai/graphEditing.test.ts` exercising the two-chat customer directory scenario over
-two collaborative copies (create `Customers` with `Name` and `Company` and bind `Name` to
-the row title, manually move the list and link it to the detail Page, revise in a fresh
-chat to show `Company` on line two while preserving title mapping, navigation, instance ID
-and position, then undo only the second AI edit) and added the
-`tests/ai/cases/revise-customer-list-binding/case.ts` eval fixture (47 total cases).
+The AI graph exposes row spacing and binding mode. The AI tools accept both `list` and
+`record` and keep the existing document format. Since `updateShape` replaces a complete
+`dataList`, the instructions tell the model to copy unchanged mappings and settings.
+
+`tests/ai/graphEditing.test.ts` replays two chats through the gateway. The first creates
+Customers and binds Name to a row title. A person moves the row and links it to the
+detail Page. A fresh chat binds Company to the second line. Both copies show the two
+lines and navigate with the correct record. Undo restores the manually edited version.
+`tests/ai/cases/revise-customer-list-binding/case.ts` adds the 47th evaluation case.
+Its offline responses are hand-authored for both adapters.
 G2 step 3 (Review) remains open.
 
 ## Earlier audits and measurements

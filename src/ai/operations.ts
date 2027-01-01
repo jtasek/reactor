@@ -58,6 +58,13 @@ function list(value: unknown, what: string, each: string) {
     return value.map((item) => text(item, each));
 }
 
+/** The graph spells out list mode. Saved bindings omit it for repeated rows. */
+function bindingInput(value: unknown) {
+    const binding = fields(value, 'Its data binding');
+
+    return binding.mode === 'list' ? { ...binding, mode: undefined } : binding;
+}
+
 /** Values are checked against their fields when the batch is staged. */
 function records(value: unknown): NewDataRecord[] {
     if (!Array.isArray(value) || value.length === 0) {
@@ -206,7 +213,11 @@ export function readOperation(value: unknown): ProposedOperation {
                 throw new Error('An image cannot be added this way.');
             }
 
-            const input = readCopiedShape({ name: '', ...shape });
+            const input = readCopiedShape({
+                name: '',
+                ...shape,
+                ...(shape.dataList === undefined ? {} : { dataList: bindingInput(shape.dataList) })
+            });
 
             if (shape.parentFrameId !== undefined) {
                 input.parentFrameId = text(shape.parentFrameId, 'Its parent frame');
@@ -285,7 +296,7 @@ export function readOperation(value: unknown): ProposedOperation {
             }
 
             if (changes.dataList !== undefined && changes.dataList !== null) {
-                changes.dataList = readDataList(changes.dataList);
+                changes.dataList = readDataList(bindingInput(changes.dataList));
             }
 
             // Checked against the shape it changes, which the document holds.

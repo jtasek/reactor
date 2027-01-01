@@ -62,6 +62,7 @@ interface ControlGraphContext {
     bindings?: {
         entityId: string;
         mode: 'list' | 'record';
+        gap: number;
         fields: Record<
             string,
             {
@@ -133,6 +134,7 @@ function controlGraphContext(
         ? {
               entityId: list.entityId,
               mode: list.mode ?? ('list' as const),
+              gap: list.gap,
               fields: Object.fromEntries(
                   Object.entries(list.fields).map(([propertyId, ref]) => {
                       const { fieldId, subFieldId } = parseListFieldRef(ref);
