@@ -193,6 +193,12 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
                     context: {
                         ...snapshot.context,
                         authorization: 'Bearer secret',
+                        nested: [
+                            {
+                                api_key: 'private-key',
+                                dataRecords: { a: { values: { name: 'Private' } } }
+                            }
+                        ],
                         cookie: 'session=abc',
                         records: { ada: 'Ada' }
                     }
@@ -213,11 +219,33 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
         expect(content.permittedOperations).toEqual([...MCP_EDITOR_OPERATIONS]);
         expect(content.context).toHaveProperty('data');
         // No credentials, no sample record values (Ada/Grace), no forbidden keys.
+        expect(serialized).not.toContain('private-key');
+        expect(serialized).not.toContain('Private');
         expect(serialized).not.toContain('Bearer secret');
         expect(serialized).not.toContain('session=abc');
         expect(serialized).not.toContain('Ada');
         expect(serialized).not.toContain('Grace');
         expect(serialized).not.toContain('"records"');
+
+        const failed = mcpCall(server.address, paired.token, {
+            jsonrpc: '2.0',
+            id: 4,
+            method: 'tools/call',
+            params: { name: 'inspect_app' }
+        });
+        const { request } = await server.json<{ request: McpTabRequest }>(
+            server.call('POST', `/mcp/sessions/${paired.session.id}/poll`, {
+                cookie: alice.cookie,
+                body: { waitMs: 1000 }
+            })
+        );
+        await server.call('POST', `/mcp/sessions/${paired.session.id}/responses/${request.id}`, {
+            cookie: alice.cookie,
+            body: { error: 'Could not load private customer data' }
+        });
+        const failure = await (await failed).text();
+        expect(failure).toContain('INSPECT_FAILED');
+        expect(failure).not.toContain('private customer data');
     });
 
     it('rejects snapshots for an unrelated document and isolates cross-document access', async () => {

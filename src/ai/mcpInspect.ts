@@ -1,7 +1,7 @@
 import { documentRevision } from 'src/app/documentRevision';
 import type { Application, Document } from 'src/app/types';
 import type { McpInspectScope } from 'src/shared/mcp';
-import { dataDocumentContext, documentContext, flowDocumentContext } from './context';
+import { ContextError, dataDocumentContext, documentContext, flowDocumentContext } from './context';
 
 /** Strips sample record values/names so MCP inspection defaults to schema and design metadata. */
 function withoutRecordValues(value: unknown): unknown {
@@ -44,13 +44,25 @@ export function inspectAppSnapshot(
     scope: McpInspectScope;
     context: Record<string, unknown>;
 } {
-    const document = state.documents[documentId];
+    const source = state.documents[documentId];
 
-    if (!document) {
+    if (!source) {
         throw new Error(`Document ${documentId} is not open.`);
     }
 
     const revision = documentRevision(state, documentId);
+    // Flow descriptions resolve references to record labels. Hide the values before
+    // building any context, keeping IDs and order for validation and record counts.
+    const document = Object.create(source, {
+        dataRecords: {
+            value: Object.fromEntries(
+                Object.values(source.dataRecords).map(({ id, entityId, order }) => [
+                    id,
+                    { id, entityId, order, values: {} }
+                ])
+            )
+        }
+    }) as Document;
     let raw: object;
 
     switch (scope) {
@@ -63,6 +75,12 @@ export function inspectAppSnapshot(
             break;
         }
         case 'selection':
+            if (
+                !document.selectedShapesIds.length &&
+                !document.frames[document.selectedFrameId ?? '']
+            ) {
+                throw new ContextError('Select a shape or frame before inspecting the selection.');
+            }
             raw = documentContext(document);
             break;
         case 'data':
