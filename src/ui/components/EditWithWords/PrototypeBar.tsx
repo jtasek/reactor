@@ -1,15 +1,11 @@
 import React, { FC, useEffect, useMemo } from 'react';
 import { flowDocumentContext } from 'src/ai/context';
-import { previewProposal } from 'src/ai/preview';
-import { STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
-import { useCurrentDocument, useDocumentRevision } from 'src/app/hooks';
 import type { Document } from 'src/app/types';
-import { untracked } from 'src/app/untracked';
-import { CanvasBar, type BarPage } from './CanvasBar';
 import { AffectedBindings } from './AffectedBindings';
+import { CanvasBar, type BarPage } from './CanvasBar';
 import type { ProposalView } from './Reply';
 import styles from './styles.css';
-import { useProposalRevision } from './useProposalRevision';
+import { useProposalPreview } from './useProposalPreview';
 
 /** A proposal as the player shows it: the controls it changes, and the page it starts on. */
 export interface PrototypeProposal {
@@ -34,29 +30,11 @@ function prototypeProposal(
     onPreview: (proposal?: PrototypeProposal) => void,
     onApplied: (proposal: PrototypeProposal) => void
 ): ProposalView {
-    return function PrototypeProposalCard({
-        operations,
-        revision: inspectedRevision,
-        onDiscard,
-        onAccept,
-        children
-    }) {
-        const document = useCurrentDocument();
-        const getRevision = useDocumentRevision();
-        const revision = useProposalRevision(document.id);
-        const stale =
-            inspectedRevision !== undefined && inspectedRevision !== getRevision(document.id);
-        const preview = useMemo(
-            () => previewProposal(untracked(document), operations),
-            // eslint-disable-next-line react-hooks/exhaustive-deps -- revision tracks the untracked document contents.
-            [document, operations, revision]
-        );
+    return function PrototypeProposalCard({ operations, revision, onDiscard, onAccept, children }) {
+        const preview = useProposalPreview(operations, revision);
         const proposal = useMemo(
-            () =>
-                !stale && preview.valid
-                    ? proposalOf(preview.document, preview.changes.ids)
-                    : undefined,
-            [preview, stale]
+            () => (preview.valid ? proposalOf(preview.document, preview.changes.ids) : undefined),
+            [preview]
         );
 
         useEffect(() => {
@@ -70,15 +48,13 @@ function prototypeProposal(
 
         return (
             <>
-                {!stale && preview.valid && <AffectedBindings bindings={preview.bindings} />}
-                <p className={styles.barPrompt}>
-                    {stale
-                        ? STALE_REVISION_PROBLEM
-                        : !proposal
-                          ? `This no longer applies: ${preview.valid ? '' : preview.problem}`
-                          : proposal.controls.length
-                            ? 'Not applied yet. The control is outlined in the player.'
-                            : 'Not applied yet.'}
+                {preview.valid && <AffectedBindings bindings={preview.bindings} />}
+                <p className={preview.valid ? styles.barPrompt : styles.problem} role="status">
+                    {!proposal
+                        ? `This no longer applies: ${preview.valid ? '' : preview.problem}`
+                        : proposal.controls.length
+                          ? 'Not applied yet. The control is outlined in the player.'
+                          : 'Not applied yet.'}
                 </p>
                 {children}
                 <div className={styles.actions}>
@@ -89,7 +65,7 @@ function prototypeProposal(
                         type="button"
                         className={styles.button}
                         data-variant="primary"
-                        disabled={stale || !proposal || operations.length === 0}
+                        disabled={!proposal || operations.length === 0}
                         onClick={() => {
                             if (onAccept() && proposal) {
                                 onApplied(proposal);

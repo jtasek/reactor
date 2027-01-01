@@ -501,12 +501,13 @@ test('chat stays beside an editable canvas and keeps its conversation when docke
 
     const visualDraft = chat.getByRole('figure', { name: 'Proposed result' });
     await expect(visualDraft.locator(ARTWORK_RECTS)).toHaveCount(2);
-    await drawRect(page, { x: 500, y: 300 }, { x: 550, y: 350 });
-    await expect(visualDraft.locator(ARTWORK_RECTS)).toHaveCount(3);
     // The view stays fitted to what the proposal adds, outlined.
     await expect
         .poll(() => shownWhole(visualDraft, visualDraft.locator('[data-changed] rect')))
         .toBe(true);
+    await drawRect(page, { x: 500, y: 300 }, { x: 550, y: 350 });
+    await expect(chat.getByRole('status')).toContainText('The document changed');
+    await expect(chat.getByRole('button', { name: 'Accept' })).toBeDisabled();
 
     const header = chat.getByRole('button', { name: /^Move AI chat/ });
 
@@ -515,6 +516,10 @@ test('chat stays beside an editable canvas and keeps its conversation when docke
     await expect(header).toBeFocused();
     await expect(chat.getByRole('log')).toContainText('Add a sign-in button');
     expect(requests).toHaveLength(1);
+    // Discarding returns the words, to ask again about the document as it is now.
+    await chat.getByRole('button', { name: 'Discard' }).click();
+    await expect(prompt).toHaveValue('Add a sign-in button');
+    await prompt.press('Enter');
     await chat.getByRole('button', { name: 'Accept' }).click();
     await expect(shapes(page)).toHaveCount(3);
     await expect(chat).toContainText(/Applied \d+ changes?\./);

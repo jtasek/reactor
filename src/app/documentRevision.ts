@@ -30,10 +30,6 @@ function isContentMutation(field?: string, entityField?: string): boolean {
         return entityField === undefined || !RUNTIME_FIELDS.has(entityField);
     }
 
-    if (field === 'shapesIds') {
-        return true;
-    }
-
     return !IGNORED_DOCUMENT_FIELDS.has(field);
 }
 
@@ -73,8 +69,7 @@ export function trackDocumentRevisions(
 }
 
 /** Problem reported when a proposal's inspection revision no longer matches the open document. */
-export const STALE_REVISION_PROBLEM =
-    'The document changed since this proposal was inspected. Request a new proposal.';
+export const STALE_REVISION_PROBLEM = 'The document changed after you asked for this.';
 
 /** Opaque content revision scoped to the open document session in `state`. */
 export function documentRevision(state: Application, documentId: string): string {

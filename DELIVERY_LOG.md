@@ -281,37 +281,37 @@ adapters to the shared screen/context projection alongside the standalone Protot
    correct selection/hit tests and gestures, nested stacks, deterministic fallback, runtime
    parity and convergence with no shared derived-value writes.
 
-   **R4.4a — Numeric layout inputs (implemented).** Schema v16 adds number mode values and
-   numeric variable bindings for frame width/height and stack gap/padding. Variables offers
-   numeric mode authoring; Inspector's Layout variables binds frame inputs. Screen views,
-   hit tests, overlays, thumbnails and Preview use one numeric projection before existing
-   stack sizing. Fixed rectangle dimensions follow numeric bindings, including aliases;
-   nested stacks, hug/fill and min/max constraints reuse existing cycle diagnostics.
-   Each view retains its own viewport. Preview snapshots the launched view's viewport and
-   modes; descendant overrides still apply. Definitions, frame references, copy/clone,
-   packages, operations, sync and undo retain authored inputs. Invalid numeric layout values
-   keep their authored fallback with a diagnostic. Projected values never become shared data.
-   Numeric layouts avoid retaining a stale marquee projection when mode values change.
-   Standalone Canvas artwork retains base geometry; contextual numeric geometry is opt-in
-   through Screen views and Preview. Unsupported shape properties and component-source
-   geometry use base values; the UI explains the supported scope and disables incompatible
-   new bindings. Text/boolean modes remain unavailable. Coverage: `contextualLayout.test.ts`
-   and its browser counterpart, alongside existing inherited-mode/sizing tests.
+    **R4.4a — Numeric layout inputs (implemented).** Schema v16 adds number mode values and
+    numeric variable bindings for frame width/height and stack gap/padding. Variables offers
+    numeric mode authoring; Inspector's Layout variables binds frame inputs. Screen views,
+    hit tests, overlays, thumbnails and Preview use one numeric projection before existing
+    stack sizing. Fixed rectangle dimensions follow numeric bindings, including aliases;
+    nested stacks, hug/fill and min/max constraints reuse existing cycle diagnostics.
+    Each view retains its own viewport. Preview snapshots the launched view's viewport and
+    modes; descendant overrides still apply. Definitions, frame references, copy/clone,
+    packages, operations, sync and undo retain authored inputs. Invalid numeric layout values
+    keep their authored fallback with a diagnostic. Projected values never become shared data.
+    Numeric layouts avoid retaining a stale marquee projection when mode values change.
+    Standalone Canvas artwork retains base geometry; contextual numeric geometry is opt-in
+    through Screen views and Preview. Unsupported shape properties and component-source
+    geometry use base values; the UI explains the supported scope and disables incompatible
+    new bindings. Text/boolean modes remain unavailable. Coverage: `contextualLayout.test.ts`
+    and its browser counterpart, alongside existing inherited-mode/sizing tests.
 
-   **R4.4b — Contextual measurement (implemented).** Schema v17 adds text mode values and
-   optional text wrap width. Shared local projections resolve nested component geometry,
-   font size, text templates and exposed instance overrides before measuring and laying out.
-   Bounded measurement caches include instance path, modes, content, typography and available
-   width. Screen views, standalone Canvas, focused source editing, selection/hit testing,
-   thumbnails and the Preview drawing consume the same geometry. Text wraps at an explicit
-   maximum and the frame's available width; Hug-width parents use the explicit limit to avoid
-   a circular dependency. Fill-width/Hug-height stacks reflow after width resolution.
-   Clipboard, packages, operations, persistence, collaboration and undo retain authored inputs;
-   measurements and projected sources remain local. Component property editing loads with the
-   editor, preserving startup/file budgets. Unsupported position/rotation/image-size and boolean
-   mode bindings remain gated. SVG export now consumes the shared projection in R4 delivery.
-   Coverage: `contextualMeasurement.test.ts` and its browser counterpart, with existing
-   contextual-layout, variable, component, clipboard and Preview suites.
+    **R4.4b — Contextual measurement (implemented).** Schema v17 adds text mode values and
+    optional text wrap width. Shared local projections resolve nested component geometry,
+    font size, text templates and exposed instance overrides before measuring and laying out.
+    Bounded measurement caches include instance path, modes, content, typography and available
+    width. Screen views, standalone Canvas, focused source editing, selection/hit testing,
+    thumbnails and the Preview drawing consume the same geometry. Text wraps at an explicit
+    maximum and the frame's available width; Hug-width parents use the explicit limit to avoid
+    a circular dependency. Fill-width/Hug-height stacks reflow after width resolution.
+    Clipboard, packages, operations, persistence, collaboration and undo retain authored inputs;
+    measurements and projected sources remain local. Component property editing loads with the
+    editor, preserving startup/file budgets. Unsupported position/rotation/image-size and boolean
+    mode bindings remain gated. SVG export now consumes the shared projection in R4 delivery.
+    Coverage: `contextualMeasurement.test.ts` and its browser counterpart, with existing
+    contextual-layout, variable, component, clipboard and Preview suites.
 
 5. **R4.5 — Manual component variants (M, implemented).**
    **R4.5a — Manual selection (implemented).** A component can link an existing,
@@ -322,64 +322,64 @@ adapters to the shared screen/context projection alongside the standalone Protot
    components. Source authoring, diagnostics, mapping repair and library lifecycle coverage
    follow in R4.5b–e below.
 
-   **R4.5b — Create an editable variant (implemented).** Inspector's Create variant copies
-   the default's authored artwork into a new source-only component and links it to the family.
-   Shapes and complete source groups get independent identities; exposed properties keep their
-   IDs while targeting the copied shapes. Bindings, text templates, nested component references,
-   instance mode overrides and role settings are retained. The new source opens for renaming
-   and editing, with a path back to the family and Edit actions for its alternates. Existing
-   instances keep their selection and overrides. Creation is a separate undo step and shares
-   through the existing document model; library sources, locked sources and alternates cannot
-   create a nested family. Tests cover independent edits, switching with overrides, names,
-   permissions, snapshots, reload, collaboration and undo. Diagnostics, mapping repair and
-   concurrent library updates follow in R4.5c–e; automatic width-based selection remains R4.6.
+    **R4.5b — Create an editable variant (implemented).** Inspector's Create variant copies
+    the default's authored artwork into a new source-only component and links it to the family.
+    Shapes and complete source groups get independent identities; exposed properties keep their
+    IDs while targeting the copied shapes. Bindings, text templates, nested component references,
+    instance mode overrides and role settings are retained. The new source opens for renaming
+    and editing, with a path back to the family and Edit actions for its alternates. Existing
+    instances keep their selection and overrides. Creation is a separate undo step and shares
+    through the existing document model; library sources, locked sources and alternates cannot
+    create a nested family. Tests cover independent edits, switching with overrides, names,
+    permissions, snapshots, reload, collaboration and undo. Diagnostics, mapping repair and
+    concurrent library updates follow in R4.5c–e; automatic width-based selection remains R4.6.
 
-   **R4.5c — Compatibility diagnostics (implemented).** Family, alternate and instance
-   Inspectors name missing shared properties, changed field mappings, unusable targets,
-   extra unshared fields, role/action drift and invalid family links. The link picker and
-   action use the same compatibility checks, comparing semantic role links independently
-   of object key order. Unavailable saved choices remain visibly distinct from the default.
-   Diagnostics are read-only; compatible instance values survive alternate property removal,
-   switching, reload and concurrent edits/undo. Property-mapping repair is covered by R4.5d below.
+    **R4.5c — Compatibility diagnostics (implemented).** Family, alternate and instance
+    Inspectors name missing shared properties, changed field mappings, unusable targets,
+    extra unshared fields, role/action drift and invalid family links. The link picker and
+    action use the same compatibility checks, comparing semantic role links independently
+    of object key order. Unavailable saved choices remain visibly distinct from the default.
+    Diagnostics are read-only; compatible instance values survive alternate property removal,
+    switching, reload and concurrent edits/undo. Property-mapping repair is covered by R4.5d below.
 
-   **R4.5d — Explicit property mapping repair (implemented).** Each exposed property in the
-   source Inspector names its target shape and field. An alternate lists missing shared
-   properties too, so an author can reconnect them to a compatible field without removing
-   and recreating their IDs. The same picker can repair a default source's stale target.
-   Field kinds/keys stay fixed; another exposed property's target cannot be claimed.
-   Read-only/library sources and ambiguous family membership block edits. Each repair is
-   one undo step; source artwork, instance overrides/bindings, variant choices and role links
-   stay unchanged. Tests cover switching, save/reload, concurrent instance edits with local
-   undo/redo, and library updates carrying the repaired mapping into existing instances.
-   Inspector controls are checked at normal and narrow widths.
+    **R4.5d — Explicit property mapping repair (implemented).** Each exposed property in the
+    source Inspector names its target shape and field. An alternate lists missing shared
+    properties too, so an author can reconnect them to a compatible field without removing
+    and recreating their IDs. The same picker can repair a default source's stale target.
+    Field kinds/keys stay fixed; another exposed property's target cannot be claimed.
+    Read-only/library sources and ambiguous family membership block edits. Each repair is
+    one undo step; source artwork, instance overrides/bindings, variant choices and role links
+    stay unchanged. Tests cover switching, save/reload, concurrent instance edits with local
+    undo/redo, and library updates carrying the repaired mapping into existing instances.
+    Inspector controls are checked at normal and narrow widths.
 
-   **R4.5e — Library lifecycle acceptance (implemented).** Compatible updates replace artwork
-   under stable IDs and retain instance choices, values, bindings and authored actions, including
-   nested instances. Removed/unlinked variants fall back to the default while keeping the saved
-   choice and explaining its unavailability. A replacement with a new ID is offered for explicit
-   selection; the same ID returning restores the saved choice. Published family snapshots omit
-   missing upstream alternates so an old cached source cannot accidentally rejoin the family;
-   cached sources remain available to independent instances. A missing family, an update with
-   empty source artwork, or an unavailable/trashed library leaves the last usable snapshot intact. Removed/incompatible property values
-   remain stored through updates, reload, collaboration and paste, with diagnostics and safe
-   source-value fallback until compatible properties return. Library updates validate their
-   complete dependency set and apply as one undo step, preserving concurrent instance edits.
-   Imported source-only components can be inspected to apply updates. Acceptance:
-   `tests/variantLibrary.test.ts` and `tests/browser/variantLibrary.spec.ts` cover replacements,
-   removals, restored IDs, nested instances, read-only guards, dependency collisions, library
-   disappearance, reload, clipboard, undo/redo and narrow-width diagnostics.
+    **R4.5e — Library lifecycle acceptance (implemented).** Compatible updates replace artwork
+    under stable IDs and retain instance choices, values, bindings and authored actions, including
+    nested instances. Removed/unlinked variants fall back to the default while keeping the saved
+    choice and explaining its unavailability. A replacement with a new ID is offered for explicit
+    selection; the same ID returning restores the saved choice. Published family snapshots omit
+    missing upstream alternates so an old cached source cannot accidentally rejoin the family;
+    cached sources remain available to independent instances. A missing family, an update with
+    empty source artwork, or an unavailable/trashed library leaves the last usable snapshot intact. Removed/incompatible property values
+    remain stored through updates, reload, collaboration and paste, with diagnostics and safe
+    source-value fallback until compatible properties return. Library updates validate their
+    complete dependency set and apply as one undo step, preserving concurrent instance edits.
+    Imported source-only components can be inspected to apply updates. Acceptance:
+    `tests/variantLibrary.test.ts` and `tests/browser/variantLibrary.spec.ts` cover replacements,
+    removals, restored IDs, nested instances, read-only guards, dependency collisions, library
+    disappearance, reload, clipboard, undo/redo and narrow-width diagnostics.
 
-   Add a bounded variant family to reusable components, with a default and explicit instance
-   selection. A family is one level deep: a default plus any number of alternates, which cannot
-   have alternates of their own. Variant trees share stable exposed
-   property IDs and compatible role/action targets; changing variants retains text, bindings,
-   compatible overrides and authored actions. Report incompatible or removed properties instead
-   of silently discarding user values. Define retained values and fallback when a selected
-   variant disappears. Existing components behave as a one-variant family. Support library
-   snapshots, update/import, operations, clipboard, collaboration and undo together.
-   **Acceptance:** `tests/componentVariants.test.ts` and `tests/browser/componentVariants.spec.ts`:
-   manual switch and return, shared property edits, nested instances, library updates, missing
-   variants, incompatibility diagnostics, reload, concurrent edits and undo.
+    Add a bounded variant family to reusable components, with a default and explicit instance
+    selection. A family is one level deep: a default plus any number of alternates, which cannot
+    have alternates of their own. Variant trees share stable exposed
+    property IDs and compatible role/action targets; changing variants retains text, bindings,
+    compatible overrides and authored actions. Report incompatible or removed properties instead
+    of silently discarding user values. Define retained values and fallback when a selected
+    variant disappears. Existing components behave as a one-variant family. Support library
+    snapshots, update/import, operations, clipboard, collaboration and undo together.
+    **Acceptance:** `tests/componentVariants.test.ts` and `tests/browser/componentVariants.spec.ts`:
+    manual switch and return, shared property edits, nested instances, library updates, missing
+    variants, incompatibility diagnostics, reload, concurrent edits and undo.
 
 6. **R4.6 — Automatic responsive component variants (implemented).**
    Families author inclusive minimum-width rules in Inspector, using Screen view width or
@@ -415,38 +415,38 @@ adapters to the shared screen/context projection alongside the standalone Protot
    Home destination at multiple widths, layout-specific edits, shared component updates,
    missing layouts, rule boundaries, navigation targets, state continuity and undo/reload.
 
-   **R4.7a — Alternate layouts and manual selection (implemented).** Existing screen artwork
-   remains the default. A Screen view's Inspector creates a named empty layout and chooses
-   which tree that view edits. Alternate layout roots are ordinary frames owned by the same
-   screen; they never become navigation destinations or slots in its default stack. Canvas
-   drawing, transforms, component focus and Explorer use the chosen tree. Preview snapshots
-   the launch view's layout and viewport while retaining the screen's destination ID. Reusable
-   components share definitions; instance values and layout-specific artwork remain separate.
-   Choices and roots survive schema v21, collaboration, undo and reload. Missing choices retain
-   their references and show the default with a diagnostic. Deleting a layout boundary releases
-   its artwork to Canvas, as with frames, and keeps the screen and views. The Inspector's
-   Edit layout settings opens its name and stack controls; sizing follows each view.
-   **Acceptance:** `tests/screenLayouts.test.ts` and `tests/browser/screenLayouts.spec.ts` cover
-   default/alternate isolation, stack reflow, drawing, Preview, shared components, stale choices,
-   deletion, locking, atomic undo, collaboration, reload, inactive-layout diagnostic isolation,
-   missing-layout Preview warnings, promotion of released layouts and narrow-width controls.
+    **R4.7a — Alternate layouts and manual selection (implemented).** Existing screen artwork
+    remains the default. A Screen view's Inspector creates a named empty layout and chooses
+    which tree that view edits. Alternate layout roots are ordinary frames owned by the same
+    screen; they never become navigation destinations or slots in its default stack. Canvas
+    drawing, transforms, component focus and Explorer use the chosen tree. Preview snapshots
+    the launch view's layout and viewport while retaining the screen's destination ID. Reusable
+    components share definitions; instance values and layout-specific artwork remain separate.
+    Choices and roots survive schema v21, collaboration, undo and reload. Missing choices retain
+    their references and show the default with a diagnostic. Deleting a layout boundary releases
+    its artwork to Canvas, as with frames, and keeps the screen and views. The Inspector's
+    Edit layout settings opens its name and stack controls; sizing follows each view.
+    **Acceptance:** `tests/screenLayouts.test.ts` and `tests/browser/screenLayouts.spec.ts` cover
+    default/alternate isolation, stack reflow, drawing, Preview, shared components, stale choices,
+    deletion, locking, atomic undo, collaboration, reload, inactive-layout diagnostic isolation,
+    missing-layout Preview warnings, promotion of released layouts and narrow-width controls.
 
-   **R4.7b — Automatic selection and prototype continuity (implemented).** Schema v22 adds
-   opt-in screen minimum-width rules and Auto on each Screen view. Greatest inclusive threshold
-   wins; explicit choices (including Default) are preserved. Missing targets fall back with a
-   diagnostic, and duplicate thresholds resolve deterministically with an unreachable-rule
-   warning. Rendering, Explorer, drawing and focused editing use the same selected tree.
-   Preview has local Width and per-screen Layout controls, including Default; width applies
-   across navigation while destination height constraints remain active and inspection choices
-   stay local until Preview closes. Automatic modes follow the new width; explicit/manual
-   launch modes remain fixed. Explicit Input
-   identities share typed state only within one logical screen and the same component family
-   and exposed text Value property. Duplicate, missing or incompatible inputs reset; button
-   destinations remain authored. Authored values, geometry and modes are never rewritten.
-   **Acceptance:** `tests/automaticScreenLayouts.test.ts` and its browser counterpart cover
-   exact thresholds, legacy/manual preservation, editing, missing/duplicate rules, local
-   inspection, navigation, compatible/incompatible input continuity, cloning, undo, sync and
-   reload. Runtime protocol v3 validates layout inspection and input state metadata.
+    **R4.7b — Automatic selection and prototype continuity (implemented).** Schema v22 adds
+    opt-in screen minimum-width rules and Auto on each Screen view. Greatest inclusive threshold
+    wins; explicit choices (including Default) are preserved. Missing targets fall back with a
+    diagnostic, and duplicate thresholds resolve deterministically with an unreachable-rule
+    warning. Rendering, Explorer, drawing and focused editing use the same selected tree.
+    Preview has local Width and per-screen Layout controls, including Default; width applies
+    across navigation while destination height constraints remain active and inspection choices
+    stay local until Preview closes. Automatic modes follow the new width; explicit/manual
+    launch modes remain fixed. Explicit Input
+    identities share typed state only within one logical screen and the same component family
+    and exposed text Value property. Duplicate, missing or incompatible inputs reset; button
+    destinations remain authored. Authored values, geometry and modes are never rewritten.
+    **Acceptance:** `tests/automaticScreenLayouts.test.ts` and its browser counterpart cover
+    exact thresholds, legacy/manual preservation, editing, missing/duplicate rules, local
+    inspection, navigation, compatible/incompatible input continuity, cloning, undo, sync and
+    reload. Runtime protocol v3 validates layout inspection and input state metadata.
 
 8. **R4.8 — Explicit interactions independent of roles (M, implemented).**
    Provide a small Inspector editor for a control's Activate trigger and Navigate action with a
@@ -477,18 +477,18 @@ adapters to the shared screen/context projection alongside the standalone Protot
    node per definition, Flow/Inspector round trips, missing targets, diagram-only movement,
    undo/collaboration, local arrangement and lazy loading without prototype execution.
 
-   **Interaction Inspector refresh (2026-11-30).** Compact screen cards use measured control
-   anchors and facing connector ports, keeping return links in nearby gaps. Selecting a
-   connector or a control in its thumbnail opens When/Do editing: a read-only role-derived
-   event with optional help, searchable grouped actions and targets, visibility, typed state assignments/reset and source
-   inheritance. Each state opens one form and retains its authored value. The header is the
-   single Add interaction entry for unassigned controls; screen selection opens all controls.
-   The selected control names its source screen and Start screen is a status. Explicit Flow
-   changes use separate undo batches, including rapid consecutive Apply actions. Keyboard focus,
-   one-step undo, locked/shared restrictions and AI proposal isolation use the existing guarded actions;
-   narrow windows stack the Inspector below the screen list. No document migration or new
-   event model is introduced. Coverage: `tests/flowMachine.test.ts`,
-   `tests/browser/flows.spec.ts`, `flowAiBar.spec.ts` and `responsivePrototype.spec.ts`.
+    **Interaction Inspector refresh (2026-11-30).** Compact screen cards use measured control
+    anchors and facing connector ports, keeping return links in nearby gaps. Selecting a
+    connector or a control in its thumbnail opens When/Do editing: a read-only role-derived
+    event with optional help, searchable grouped actions and targets, visibility, typed state assignments/reset and source
+    inheritance. Each state opens one form and retains its authored value. The header is the
+    single Add interaction entry for unassigned controls; screen selection opens all controls.
+    The selected control names its source screen and Start screen is a status. Explicit Flow
+    changes use separate undo batches, including rapid consecutive Apply actions. Keyboard focus,
+    one-step undo, locked/shared restrictions and AI proposal isolation use the existing guarded actions;
+    narrow windows stack the Inspector below the screen list. No document migration or new
+    event model is introduced. Coverage: `tests/flowMachine.test.ts`,
+    `tests/browser/flows.spec.ts`, `flowAiBar.spec.ts` and `responsivePrototype.spec.ts`.
 
 10. **R4.10 — Contextual Prototype player (complete).**
     Open prototype on the application bar, command line or Flow opens lazy `/prototype`.
@@ -616,19 +616,20 @@ _Recorded 2026-11-05._
    alternative. No interaction writes document state or creates undo history. Authored action
    edits use the existing guarded editor, persistence and collaboration path.
 
-   **Working example:** Documents → Templates → **Inspector typography** → Open prototype.
-   Four editable component variants compare sentence/medium, sentence/regular, title/semibold
-   and uppercase/semibold headings. Buttons switch the same Inspector artwork and indicate the
-   selected style. Text shapes now carry an optional weight, shared by canvas, measurement,
-   preview and SVG export; missing weight retains the existing regular default.
+    **Working example:** Documents → Templates → **Inspector typography** → Open prototype.
+    Four editable component variants compare sentence/medium, sentence/regular, title/semibold
+    and uppercase/semibold headings. Buttons switch the same Inspector artwork and indicate the
+    selected style. Text shapes now carry an optional weight, shared by canvas, measurement,
+    preview and SVG export; missing weight retains the existing regular default.
 
-   Scope: ordinary screen instances, with artwork replaced at the existing position. Repeated
-   data-list items, nested source targets, cross-screen targets and surrounding stack reflow are
-   not supported in this increment. Referenced alternatives are preprojected and validated under existing
-   preview size/node/resource limits; no executable document code enters the player. SVG export
-   remains the authored design. Existing shared snapshots remain readable.
-   Verification: `tests/interactiveVariants.test.ts`, `tests/browser/interactiveVariants.spec.ts`
-   cover persistence, invalid references, overrides, keyboard switching, session isolation and reset.
+    Scope: ordinary screen instances, with artwork replaced at the existing position. Repeated
+    data-list items, nested source targets, cross-screen targets and surrounding stack reflow are
+    not supported in this increment. Referenced alternatives are preprojected and validated under existing
+    preview size/node/resource limits; no executable document code enters the player. SVG export
+    remains the authored design. Existing shared snapshots remain readable.
+    Verification: `tests/interactiveVariants.test.ts`, `tests/browser/interactiveVariants.spec.ts`
+    cover persistence, invalid references, overrides, keyboard switching, session isolation and reset.
+
 2. **Local boolean visibility (implemented first increment).** Ordinary instances have a
    “Show initially in prototype” checkbox; Interactions can toggle another instance in the same
    screen layout. Preview, Prototype and shared links keep independent session values. Reset
@@ -638,22 +639,22 @@ _Recorded 2026-11-05._
    collaboration, keyboard activation and session isolation are covered by prototypeVisibility
    unit/browser tests.
 
-   **Named boolean state (implemented).** A document can define stable-ID named boolean
-   values with authored initial values. Inspector creates, renames and deletes values, binds
-   ordinary instances' visibility, and assigns toggle actions. Multiple instances and screens
-   share a value within one player session; Reset restores defaults. Renames preserve bindings;
-   missing state falls back to the instance default and reports a diagnostic. Existing local
-   visibility toggles remain supported. Authored values use persistence, undo and collaboration;
-   runtime values never write to the graph. Cross-document pasted references remain diagnostic
-   until explicitly rebound; state definitions are not part of component-library packages.
-   Tests: prototypeState unit/browser.
+    **Named boolean state (implemented).** A document can define stable-ID named boolean
+    values with authored initial values. Inspector creates, renames and deletes values, binds
+    ordinary instances' visibility, and assigns toggle actions. Multiple instances and screens
+    share a value within one player session; Reset restores defaults. Renames preserve bindings;
+    missing state falls back to the instance default and reports a diagnostic. Existing local
+    visibility toggles remain supported. Authored values use persistence, undo and collaboration;
+    runtime values never write to the graph. Cross-document pasted references remain diagnostic
+    until explicitly rebound; state definitions are not part of component-library packages.
+    Tests: prototypeState unit/browser.
 
-   **Explicit boolean actions and conditions (implemented).** Set true/false actions are
-   idempotent; Toggle remains available. A visibility binding can show its instance when the
-   state is true or false, allowing complementary views. Missing state keeps the existing
-   instance fallback without inversion. Readers, Inspector, Flow, copies, undo and collaboration
-   retain authored conditions. Runtime Reset and session isolation remain unchanged.
-   Verification: prototypeState unit tests and prototypeBooleanActions browser tests.
+    **Explicit boolean actions and conditions (implemented).** Set true/false actions are
+    idempotent; Toggle remains available. A visibility binding can show its instance when the
+    state is true or false, allowing complementary views. Missing state keeps the existing
+    instance fallback without inversion. Readers, Inspector, Flow, copies, undo and collaboration
+    retain authored conditions. Runtime Reset and session isolation remain unchanged.
+    Verification: prototypeState unit tests and prototypeBooleanActions browser tests.
 
 ## R5.2b Record details
 
@@ -965,7 +966,6 @@ a document reopened after the move. Step 9 is complete.
 The guide card ("Share your first prototype") was removed on 2026-12-06 at JT's request; the
 starter templates on an empty canvas and Sign in to share stay.
 
-
 ## S1 step 10: Housekeeping
 
 _Recorded 2026-11-16._
@@ -1066,7 +1066,6 @@ padding and margin on selection, with four visual directions first
 - **Tests.** `tests/boxModel.test.ts`, `tests/browser/boxModel.spec.ts`.
 - **Not in this step.** Padding on text and instances (a label's box around its words), dragging
   a grip from zero (set a first value in the Inspector), Alt to mirror a side and Shift to snap.
-
 
 ## R6.1 Package parity
 
@@ -1200,7 +1199,6 @@ dialog's Open link strips the claim from the hash, records `(created_by, hash(pl
 `prototype_authors` (cascading on account deletion, at most `BETA_MEASURES.authorBrowsers` per
 account), and marks that browser's sessions of the author's links as `by_author = true`
 (`reactor_prototype_sessions_total{by="author"}`) without cookies on `/share`.
-
 
 ## R7 step 2: Delete my account
 
@@ -1416,9 +1414,9 @@ _Recorded 2027-01-01._
 - `applyOperations` and `checkOperations` (`src/app/actions/operations.ts`) accept an optional
   `revision` and reject mismatches synchronously in the same action with
   `STALE_REVISION_PROBLEM`, leaving the document unchanged.
-- `useChat` captures the inspection revision into local `Chat` state (outside shared state),
-  passes it to `applyOperations` on Accept, and keeps debounced `useProposalRevision` reserved
-  for preview refresh.
+- `useChat` captures the inspection revision into local `Chat` state (outside shared state)
+  and passes it to `applyOperations` on Accept. `useProposalPreview` rebuilds the draft, or
+  says it is stale, once changes to that revision settle.
 - `previewProposal` (`src/ai/preview.ts`) computes added, changed and removed data read and
   write bindings (`bindings`) alongside the draft, and `ProposalPreview`, `FlowBar` and
   `PrototypeBar` render affected bindings and surface stale proposals before Accept.

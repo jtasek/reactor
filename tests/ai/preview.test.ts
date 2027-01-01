@@ -163,7 +163,7 @@ describe('visual proposal drafts', () => {
                 change: 'added',
                 controlId: 'name',
                 control: 'Name field',
-                target: 'sets Email to “updated@example.com”'
+                target: 'sets Email to “updated@example.com” in Customers'
             }
         ]);
         expect(document.shapes.name).toMatchObject({
@@ -196,11 +196,24 @@ describe('visual proposal drafts', () => {
                 change: 'changed',
                 controlId: 'name',
                 control: 'Name field',
-                property: 'Label',
-                previous: 'Customers.Name',
-                target: 'Customers.Name (current record)'
+                previous: 'repeats over Customers',
+                target: 'shows the selected Customers record'
             }
         ]);
+
+        // Leaving out the last field removes only that read; the list still repeats.
+        const noFields = previewProposal(document, [
+            {
+                op: 'updateShape',
+                shape: 'name',
+                changes: { dataList: { entityId: 'customers', fields: {}, gap: 8 } }
+            }
+        ]);
+        expect(noFields).toMatchObject({
+            valid: true,
+            bindings: [{ change: 'removed', property: 'Label', previous: 'Customers.Name' }]
+        });
+        expect(noFields.valid && noFields.bindings).toHaveLength(1);
     });
 
     it('leaves the document unchanged when a proposal is dismissed or invalid', async () => {
