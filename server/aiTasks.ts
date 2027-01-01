@@ -79,7 +79,7 @@ export interface AiProvider {
 const ONE_ANSWER = `- Make the whole change in one answer, calling the tools in order. An operation may refer only to
   an ID the document has, or to the key of a record an earlier call of this answer adds.`;
 
-const DATA_RULES = `- data holds the document's entities (tables of sample records) with their fields and record
+const DATA_RULES = `- data holds the shared entities (tables of sample records) with their fields and record
   names by ID. For an entity from a description or from pasted CSV or JSON, call addEntity once
   with every field and record. Choose each field's type from its values: number for amounts,
   counts and measures (no units or currency symbols in values); boolean for yes/no or true/false;
@@ -178,6 +178,13 @@ ${DATA_RULES}
   component's exposed props to fields, or to a field of a referenced record, such as the email of
   an order's customer. Use a component whose props suit the fields, and place it in the screen
   the person means. When no component has suitable props, say so instead.
+- With a selection, graph.controls describes instances by ID. bindings lists the field each
+  property shows. A two-part fieldPath follows a reference. missing means the entity, field or
+  property is unavailable or incompatible. action describes the effective tap, inheritance and
+  any problem. Use this graph to answer questions about the selection even when flow is empty.
+- Selected items share related entities. A page or unbound instance also shares schema for
+  binding. An entity marked outline omits its rules and sample names. Ask the person to clear
+  the selection before working with those records.
 ${FLOW_RULES}
 - accessibility, when present, lists problems the accessibility check found in the modes and
   sizes the person chose (contrast, control names, focus order), and fixes: a batch that resolves
@@ -196,7 +203,11 @@ ${ONE_ANSWER}
 ${DATA_RULES}
 - To add records to an entity the document has, call addRecords with the entity's ID and its field
   IDs. Every record must satisfy the entity's rules. The tools cannot change or delete what is there.
-- Asked about the data, answer in words from it and call no tool.
+- selectedField, when present, is the field the person selected and means by "this field", with
+  its uses: controls that read it, controls that write it, and rules (messageOnly: the rule only
+  shows its message there). data then holds only the entities that field needs, and the document
+  may have others: for one that is not listed, ask the person to choose All fields first.
+- Asked about the data, answer in words from it, with names rather than IDs, and call no tool.
 ${ONLY_ASKED}`;
 
 const FLOW_INSTRUCTIONS = `You change what taps do in a Reactor prototype by calling tools: each call is one

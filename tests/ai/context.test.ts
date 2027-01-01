@@ -305,11 +305,10 @@ describe('AI document context', () => {
 
     it('never widens a stale field selection to the full Data context', () => {
         const { document } = dataListFixture();
-        const selection = { entityId: 'customers', fieldId: 'name' };
         delete document.dataEntities.customers;
-        expect(() => dataDocumentContext(document, selection)).toThrow(/field is unavailable/i);
+        expect(() => dataDocumentContext(document, 'name')).toThrow(/field is unavailable/i);
         delete document.dataFields.name;
-        expect(() => dataDocumentContext(document, selection)).toThrow(/field is unavailable/i);
+        expect(() => dataDocumentContext(document, 'name')).toThrow(/field is unavailable/i);
     });
 
     it('bounds the number of records even when their JSON would fit', () => {
@@ -330,11 +329,11 @@ describe('AI document context', () => {
         expect(() => documentContext(document)).toThrow(/select a page or some shapes/i);
     });
 
-    it('charges fields, runnable rules and shared record names to the same context budget', () => {
+    it('charges fields and runnable rules to the same context budget, but not record names', () => {
         const { document, instance } = dataListFixture();
         document.selectedShapesIds = [instance.id];
-        // One entity, 296 fields, one rule and two sample names fit exactly.
-        for (let index = 1; index < 296; index++) {
+        // One entity, 298 fields and one rule fit exactly.
+        for (let index = 1; index < 298; index++) {
             const id = `f${index}`;
             document.dataFields[id] = { ...document.dataFields.name, id };
         }
@@ -348,6 +347,8 @@ describe('AI document context', () => {
         expect(() => dataDocumentContext(document)).not.toThrow();
         expect(() => documentContext(document)).toThrow(/too large/i);
         document.dataRecords.third = { ...document.dataRecords.ada, id: 'third' };
+        expect(() => dataDocumentContext(document)).not.toThrow();
+        document.dataFields.last = { ...document.dataFields.name, id: 'last' };
         expect(() => dataDocumentContext(document)).toThrow(/too much data/i);
     });
 
@@ -533,7 +534,6 @@ describe('AI document context', () => {
                 mode: 'list',
                 fields: {
                     label: {
-                        ref: 'company.companyName',
                         fieldPath: ['company', 'companyName'],
                         entityId: 'companies',
                         fieldId: 'companyName'
@@ -576,14 +576,14 @@ describe('AI document context', () => {
         expect(documentContext(document).graph.controls[instance.id]).toMatchObject({
             bindings: {
                 fields: {
-                    label: { ref: 'deleted-field', fieldPath: ['deleted-field'], missing: true }
+                    label: { fieldPath: ['deleted-field'], missing: true }
                 }
             },
             action: {
                 type: 'recordField',
                 fieldId: 'deleted-field',
                 inherited: false,
-                missing: true
+                problem: 'The field it changes was deleted.'
             }
         });
     });
@@ -630,10 +630,7 @@ describe('AI document context', () => {
             fieldId: 'name'
         };
 
-        const context = dataDocumentContext(document, {
-            entityId: 'customers',
-            fieldId: 'name'
-        });
+        const context = dataDocumentContext(document, 'name');
 
         expect(context.selectedField).toEqual({
             entityId: 'customers',
@@ -646,6 +643,7 @@ describe('AI document context', () => {
                     instanceId: instance.id,
                     instanceName: 'Name field',
                     screenId: 'home',
+                    screenName: document.frames.home.name,
                     propertyId: 'label',
                     fieldPath: ['name']
                 },
@@ -654,6 +652,7 @@ describe('AI document context', () => {
                     instanceId: instance.id,
                     instanceName: 'Name field',
                     screenId: 'home',
+                    screenName: document.frames.home.name,
                     entityId: 'customers',
                     fieldId: 'name',
                     change: 'reset',
@@ -685,7 +684,159 @@ describe('AI document context', () => {
 
         expect(() => dataDocumentContext(document)).toThrow(/select a field/i);
         // Selecting a smaller field from another entity still fits within the budget.
-        const scoped = dataDocumentContext(document, { entityId: 'customers', fieldId: 'name' });
+        const scoped = dataDocumentContext(document, 'name');
         expect(Object.keys(scoped.data)).toEqual(['customers']);
+    });
+
+    it('names the page of a control on a separate design', () => {
+        const { document, instance } = dataListFixture();
+        document.frames.narrow = {
+            ...document.frames.home,
+            id: 'narrow',
+            name: 'Narrow',
+            kind: 'frame',
+            screenLayout: true,
+            parentFrameId: 'home'
+        };
+        instance.parentFrameId = 'narrow';
+
+        expect(dataDocumentContext(document, 'name').selectedField?.uses[0]).toMatchObject({
+            screenId: 'home',
+            screenName: document.frames.home.name
+        });
+    });
+
+    it('shares the entities a selected field’s records refer to', () => {
+        const { document } = dataListFixture();
+        document.dataEntities.companies = { id: 'companies', name: 'Companies' };
+        document.dataFields.company = {
+            ...document.dataFields.name,
+            id: 'company',
+            name: 'Company',
+            type: 'reference',
+            targetEntityId: 'companies'
+        };
+        document.dataRecords.acme = { id: 'acme', entityId: 'companies', order: 0, values: {} };
+
+        const { data } = dataDocumentContext(document, 'name');
+
+        expect(Object.keys(data.companies.records)).toEqual(['acme']);
+    });
+
+    it('offers an instance with no list the entities it can show, without their records', () => {
+        const { document, instance } = dataListFixture();
+        delete instance.dataList;
+        document.selectedShapesIds = [instance.id];
+
+        expect(documentContext(document).data.customers).toMatchObject({
+            name: 'Customers',
+            fields: { name: { name: 'Name' } },
+            outline: true,
+            recordCount: 2,
+            records: {}
+        });
+    });
+
+    it('describes controls only for a selection, since the whole document has them in flow', () => {
+        const { document, instance } = dataListFixture();
+        document.selectedShapesIds = [];
+        expect(
+            documentContext({ ...document, groupsIds: [], componentsIds: [] }).graph.controls
+        ).toEqual({});
+
+        document.selectedFrameId = 'home';
+        expect(Object.keys(documentContext(document).graph.controls)).toContain(instance.id);
+    });
+
+    it('keeps unrelated sample names and rules out of a selected page', () => {
+        const { document } = dataListFixture();
+        document.selectedShapesIds = [];
+        document.selectedFrameId = 'details';
+        document.dataRules.required = {
+            id: 'required',
+            entityId: 'customers',
+            order: 0,
+            message: 'Enter a name',
+            check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'name' } }
+        };
+        const { data } = documentContext(document);
+        expect(data.customers.records).toEqual({});
+        expect(data.customers.rules).toBeUndefined();
+        expect(data.customers.fields.name.name).toBe('Name');
+        document.selectedFrameId = 'home';
+        expect(documentContext(document).data.customers.records.ada).toBe('Ada');
+    });
+
+    it('checks action targets against the owning page and component family', () => {
+        const { document, instance } = dataListFixture();
+        document.selectedShapesIds = [instance.id];
+        const problem = () => documentContext(document).graph.controls[instance.id].action?.problem;
+        instance.interactions = { activate: { type: 'toggleVisibility', instanceId: 'next' } };
+        expect(problem()).toBeUndefined();
+        document.shapes.next.parentFrameId = 'details';
+        expect(problem()).toMatch(/on its page/i);
+        document.shapes.next.parentFrameId = 'home';
+        instance.interactions = {
+            activate: { type: 'changeVariant', instanceId: 'next', variantId: 'input' }
+        };
+        expect(problem()).toMatch(/variant/i);
+        instance.interactions = { activate: { type: 'navigate', screenId: 'details' } };
+        expect(problem()).toBeUndefined();
+        document.frames.details.visible = false;
+        expect(problem()).toMatch(/page/i);
+    });
+
+    it('says why an action whose target still exists cannot run', () => {
+        const { document, instance } = dataListFixture();
+        document.selectedShapesIds = [instance.id];
+        instance.interactions = {
+            activate: {
+                type: 'recordField',
+                change: 'toggle',
+                entityId: 'customers',
+                fieldId: 'name'
+            }
+        };
+
+        expect(documentContext(document).graph.controls[instance.id].action?.problem).toContain(
+            'Only a yes/no field can be switched'
+        );
+    });
+
+    it('describes the instances inside a selected component and the entities they use', () => {
+        const { document, instance } = dataListFixture();
+        instance.interactions = {
+            activate: {
+                type: 'recordField',
+                change: 'reset',
+                entityId: 'customers',
+                fieldId: 'name'
+            }
+        };
+        document.components.card = createComponent({
+            id: 'card',
+            name: 'Card',
+            shapesIds: [instance.id]
+        });
+        delete instance.parentFrameId;
+        document.shapes.card = {
+            ...structuredClone(instance),
+            id: 'card',
+            componentId: 'card',
+            overrides: {},
+            parentFrameId: 'home',
+            dataList: { entityId: 'customers', fields: {}, gap: 8 },
+            interactions: { activate: null }
+        };
+        document.shapesIds.push('card');
+        document.selectedShapesIds = ['card'];
+
+        const context = documentContext(document);
+
+        expect(context.graph.controls[instance.id].action).toEqual({
+            ...instance.interactions.activate,
+            inherited: false
+        });
+        expect(context.data.customers.recordCount).toBe(2);
     });
 });
