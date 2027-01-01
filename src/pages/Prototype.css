@@ -227,7 +227,7 @@
     text-align: left;
     cursor: pointer;
 }
-.deviceRow > span:not(.outlineBox) {
+.deviceRow > span:not(.deviceIcon) {
     flex: 1;
 }
 .prototype .deviceRow[aria-pressed='true'] {
@@ -237,18 +237,12 @@
 .deviceRow[aria-pressed='true'] small {
     color: var(--selection-color);
 }
-.outlineBox {
+.deviceIcon {
     display: flex;
     flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
 }
-.outline {
-    box-sizing: border-box;
-    border: 1.5px solid currentColor;
-    border-radius: var(--radius-sm);
+.deviceIcon[data-turned] {
+    transform: rotate(90deg);
 }
 .deviceEmpty {
     padding: 8px 10px;
@@ -346,7 +340,7 @@
         padding: 0;
         border: 0;
     }
-    .prototype .deviceButton > :not(svg) {
+    .prototype .deviceButton > :not(.deviceIcon) {
         display: none;
     }
 }

@@ -1,4 +1,4 @@
-import { Monitor, RotateCwSquare, Search, Smartphone, Tablet } from 'lucide-react';
+import { RotateCwSquare, Search } from 'lucide-react';
 import React, { type ReactNode, useState } from 'react';
 import {
     DEVICE_SIZES,
@@ -9,6 +9,7 @@ import {
 import type { Size } from 'src/app/types';
 import { Icon } from 'src/ui/components/Icon';
 import { Popover } from '../Popover';
+import { iconOfDevice } from './deviceIcons';
 import styles from '../Prototype.css';
 
 /** Stable, so the search takes focus once when the menu opens, not on every change. */
@@ -20,30 +21,24 @@ const GROUPS: { kind: DeviceKind; label: string }[] = [
     { kind: 'desktop', label: 'Desktops' }
 ];
 
-const KIND_ICONS = { phone: Smartphone, tablet: Tablet, desktop: Monitor };
-
-/** The largest side of a device outline, in pixels. */
-const OUTLINE_PX = 16;
-
 const turned = ({ width, height }: Size): Size => ({ width: height, height: width });
-
-/** A device drawn to the shape of its screen. */
-function Outline({ size }: { size: Size }) {
-    const scale = OUTLINE_PX / Math.max(size.width, size.height);
-
-    return (
-        <span className={styles.outlineBox} aria-hidden="true">
-            <span
-                className={styles.outline}
-                style={{ width: size.width * scale, height: size.height * scale }}
-            />
-        </span>
-    );
-}
 
 // Desktops are always wide; phones and tablets stand upright until turned.
 const isLandscape = (device: DeviceSize | undefined, size: Size) =>
     device?.kind !== 'desktop' && size.width > size.height;
+
+/** A device's picture, on its side when the device is. */
+function DeviceIcon({ device, landscape }: { device?: DeviceSize; landscape: boolean }) {
+    return (
+        <span
+            className={styles.deviceIcon}
+            data-turned={landscape && framed(device) ? true : undefined}
+            aria-hidden="true"
+        >
+            <Icon icon={{ component: iconOfDevice(device), size: 18 }} />
+        </span>
+    );
+}
 
 /** Phones and tablets are drawn in a frame; desktops and custom sizes are not. */
 export const framed = (device: DeviceSize | undefined) =>
@@ -107,7 +102,7 @@ function DeviceList({
                                             close();
                                         }}
                                     >
-                                        <Outline size={deviceSize} />
+                                        <DeviceIcon device={device} landscape={landscape} />
                                         <span>{device.name}</span>
                                         <small>
                                             {deviceSize.width} × {deviceSize.height}
@@ -168,9 +163,7 @@ export function DeviceMenu({
                 className={styles.deviceButton}
                 button={
                     <>
-                        <Icon
-                            icon={{ component: KIND_ICONS[current?.kind ?? 'phone'], size: 16 }}
-                        />
+                        <DeviceIcon device={current} landscape={landscape} />
                         <span>{current?.name ?? 'Custom size'}</span>
                         <small>
                             {size.width} × {size.height}
