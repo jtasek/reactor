@@ -5,11 +5,15 @@ import {
     MCP_HEARTBEAT_TIMEOUT_MS,
     MCP_INSPECT_SCOPES,
     MCP_MAX_CONTEXT_BYTES,
+    MCP_MAX_OPERATIONS,
     MCP_REQUEST_TIMEOUT_MS,
     MCP_TOKEN_TTL_MS,
     isMcpInspectScope,
     type McpInspectResult,
-    type McpInspectScope,
+    type McpProposalDiagnostic,
+    type McpProposalState,
+    type McpProposalStatusResult,
+    type McpProposeResult,
     type McpSessionSummary,
     type McpTabRequest
 } from '../src/shared/mcp.ts';
@@ -20,9 +24,12 @@ import { allows, workspaceRole } from './workspaces.ts';
 /** Newest first. Later revisions drop `initialize`; their clients fall back to it on a 400. */
 const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18'];
 const MAX_CLIENT_NAME = 100;
+const MAX_SUMMARY_LENGTH = 200;
 const MAX_WAIT_MS = 25_000;
 const MAX_SESSIONS_PER_USER = 10;
 const MAX_PENDING_REQUESTS = 8;
+const PROPOSAL_STATES: ReadonlySet<string> = new Set(['pending', 'dismissed', 'stale', 'applied']);
+const EDITOR_OP_SET: ReadonlySet<string> = new Set(MCP_EDITOR_OPERATIONS);
 
 /** Keys stripped defensively so credentials and sample record values never leave via `inspect_app`. */
 const FORBIDDEN_CONTEXT_KEYS = new Set([
@@ -62,6 +69,53 @@ const INSPECT_APP_TOOL = {
     }
 };
 
+const PROPOSE_CHANGES_TOOL = {
+    name: 'propose_changes',
+    description:
+        'Validate a batch of typed G2 operations against the inspected revision and show them for human review in the paired Reactor tab. Never applies changes automatically; returns diagnostics or a proposal ID.',
+    inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['revision', 'operations'],
+        properties: {
+            revision: {
+                type: 'string',
+                description: 'The opaque revision returned by inspect_app.'
+            },
+            operations: {
+                type: 'array',
+                minItems: 1,
+                maxItems: MCP_MAX_OPERATIONS,
+                description: 'Typed G2 operations to validate and present for review.',
+                items: { type: 'object' }
+            },
+            summary: {
+                type: 'string',
+                description: 'Optional short summary shown with the proposal in Reactor.'
+            }
+        }
+    }
+};
+
+const PROPOSAL_STATUS_TOOL = {
+    name: 'proposal_status',
+    description:
+        'Check the current state of a previously submitted proposal: pending, dismissed, stale, or applied (with created IDs after acceptance).',
+    inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['proposalId'],
+        properties: {
+            proposalId: {
+                type: 'string',
+                description: 'The proposal ID returned by propose_changes.'
+            }
+        }
+    }
+};
+
+const TOOLS = [INSPECT_APP_TOOL, PROPOSE_CHANGES_TOOL, PROPOSAL_STATUS_TOOL];
+
 export interface McpOptions {
     /** How long without a tab heartbeat before tool calls fail fast with `TAB_DISCONNECTED`. */
     heartbeatTimeoutMs?: number;
@@ -73,12 +127,14 @@ export interface McpOptions {
     now?: () => Date;
 }
 
+type McpTabResult = McpInspectResult | McpProposeResult | McpProposalStatusResult;
+
 interface PendingRequest {
     rpcId: string | number;
     controller: AbortController;
     request: McpTabRequest;
     delivered: boolean;
-    resolve: (result: McpInspectResult) => void;
+    resolve: (result: McpTabResult) => void;
     reject: (error: McpToolError) => void;
     timer: ReturnType<typeof setTimeout>;
 }
@@ -99,6 +155,7 @@ interface PairedSession {
     expiresAt: number;
     lastSeenAt: number;
     pending: PendingRequest[];
+    reviewId?: string;
     waiter?: PollWaiter;
 }
 
@@ -348,12 +405,12 @@ export function createMcp({
         }
     };
 
-    const enqueueInspect = (
+    const enqueueRequest = <T extends McpTabResult>(
         session: PairedSession,
-        scope: McpInspectScope,
+        request: McpTabRequest,
         rpcId: string | number,
         controller: AbortController
-    ): Promise<McpInspectResult> => {
+    ): Promise<T> => {
         const { signal } = controller;
         if (signal.aborted) {
             return Promise.reject(
@@ -381,13 +438,7 @@ export function createMcp({
             );
         }
 
-        const request: McpTabRequest = {
-            id: randomUUID(),
-            tool: 'inspect_app',
-            input: { scope }
-        };
-
-        return new Promise<McpInspectResult>((resolve, reject) => {
+        return new Promise<T>((resolve, reject) => {
             const remainingHeartbeat = Math.max(
                 1,
                 heartbeatTimeoutMs - (now().getTime() - session.lastSeenAt)
@@ -411,7 +462,7 @@ export function createMcp({
                 delivered: false,
                 resolve: (result) => {
                     signal.removeEventListener('abort', onAbort);
-                    resolve(result);
+                    resolve(result as T);
                 },
                 reject: (error) => {
                     signal.removeEventListener('abort', onAbort);
@@ -497,9 +548,10 @@ export function createMcp({
         res.on('close', () => abort.abort());
 
         let session: PairedSession;
+        let role: Role;
 
         try {
-            ({ session } = await authorizeBearer(req));
+            ({ session, role } = await authorizeBearer(req));
         } catch (error) {
             if (error instanceof McpHttpError) {
                 return refuse(res, error.status, error.code);
@@ -556,7 +608,7 @@ export function createMcp({
             return res.json({
                 jsonrpc: '2.0',
                 id,
-                result: { tools: [INSPECT_APP_TOOL] }
+                result: { tools: TOOLS }
             });
         }
 
@@ -571,7 +623,11 @@ export function createMcp({
         if (typeof toolName !== 'string') {
             return res.json(jsonRpcError(id, -32602, 'Expected a tool name.'));
         }
-        if (toolName !== 'inspect_app') {
+        if (
+            toolName !== 'inspect_app' &&
+            toolName !== 'propose_changes' &&
+            toolName !== 'proposal_status'
+        ) {
             return res.json(
                 jsonRpcError(id, -32602, `Unknown tool: ${toolName}`, {
                     code: 'UNKNOWN_TOOL'
@@ -579,53 +635,229 @@ export function createMcp({
             );
         }
 
-        if (
-            !args ||
-            typeof args !== 'object' ||
-            Array.isArray(args) ||
-            Object.keys(args).some((key) => key !== 'scope')
-        ) {
+        if (!args || typeof args !== 'object' || Array.isArray(args)) {
             return res.json({
                 jsonrpc: '2.0',
                 id,
                 result: toolFailure(
-                    new McpToolError(
-                        'INVALID_ARGUMENTS',
-                        'Expected an object with only an optional scope.'
-                    )
+                    new McpToolError('INVALID_ARGUMENTS', 'Expected an arguments object.')
                 )
             });
         }
-        const scope = 'scope' in args ? args.scope : 'overview';
 
-        if (!isMcpInspectScope(scope)) {
+        const argRecord = args as Record<string, unknown>;
+
+        if (toolName === 'inspect_app') {
+            if (Object.keys(argRecord).some((key) => key !== 'scope')) {
+                return res.json({
+                    jsonrpc: '2.0',
+                    id,
+                    result: toolFailure(
+                        new McpToolError(
+                            'INVALID_ARGUMENTS',
+                            'Expected an object with only an optional scope.'
+                        )
+                    )
+                });
+            }
+            const scope = 'scope' in argRecord ? argRecord.scope : 'overview';
+
+            if (!isMcpInspectScope(scope)) {
+                return res.json({
+                    jsonrpc: '2.0',
+                    id,
+                    result: toolFailure(
+                        new McpToolError(
+                            'INVALID_SCOPE',
+                            `The scope must be one of: ${MCP_INSPECT_SCOPES.join(', ')}.`
+                        )
+                    )
+                });
+            }
+
+            try {
+                const snapshot = await enqueueRequest<McpInspectResult>(
+                    session,
+                    { id: randomUUID(), tool: 'inspect_app', input: { scope } },
+                    id,
+                    abort
+                );
+                // Re-check live role, AI policy, terms and token expiry before returning the snapshot.
+                const { role: currentRole } = await authorizeBearer(req);
+                const result: McpInspectResult = {
+                    ...snapshot,
+                    permittedOperations: allows(currentRole, 'editor')
+                        ? [...MCP_EDITOR_OPERATIONS]
+                        : []
+                };
+
+                return res.json({
+                    jsonrpc: '2.0',
+                    id,
+                    result: {
+                        content: [{ type: 'text', text: JSON.stringify(result) }],
+                        structuredContent: result
+                    }
+                });
+            } catch (error) {
+                if (error instanceof McpHttpError) {
+                    return refuse(res, error.status, error.code);
+                }
+                if (abort.signal.aborted) {
+                    return res.status(204).end();
+                }
+                if (error instanceof McpToolError) {
+                    return res.json({ jsonrpc: '2.0', id, result: toolFailure(error) });
+                }
+                throw error;
+            }
+        }
+
+        if (toolName === 'propose_changes') {
+            if (!allows(role, 'editor')) {
+                return refuse(res, 403, 'FORBIDDEN');
+            }
+
+            const allowedKeys = new Set(['revision', 'operations', 'summary']);
+            if (Object.keys(argRecord).some((key) => !allowedKeys.has(key))) {
+                return res.json({
+                    jsonrpc: '2.0',
+                    id,
+                    result: toolFailure(
+                        new McpToolError(
+                            'INVALID_ARGUMENTS',
+                            'Expected revision, operations and optional summary.'
+                        )
+                    )
+                });
+            }
+
+            const { revision, operations, summary } = argRecord;
+            if (
+                typeof revision !== 'string' ||
+                revision.trim().length === 0 ||
+                !Array.isArray(operations) ||
+                operations.length === 0 ||
+                operations.length > MCP_MAX_OPERATIONS ||
+                (summary !== undefined &&
+                    (typeof summary !== 'string' || summary.trim().length > MAX_SUMMARY_LENGTH))
+            ) {
+                return res.json({
+                    jsonrpc: '2.0',
+                    id,
+                    result: toolFailure(
+                        new McpToolError(
+                            'INVALID_ARGUMENTS',
+                            `Expected a revision and 1–${MCP_MAX_OPERATIONS} operations.`
+                        )
+                    )
+                });
+            }
+
+            for (let index = 0; index < operations.length; index++) {
+                const op = operations[index];
+                if (
+                    !op ||
+                    typeof op !== 'object' ||
+                    Array.isArray(op) ||
+                    typeof (op as { op?: unknown }).op !== 'string' ||
+                    !EDITOR_OP_SET.has((op as { op: string }).op)
+                ) {
+                    return res.json({
+                        jsonrpc: '2.0',
+                        id,
+                        result: toolFailure(
+                            new McpToolError(
+                                'INVALID_OPERATION',
+                                `Operation ${index + 1} is not a permitted G2 operation.`
+                            )
+                        )
+                    });
+                }
+            }
+
+            const trimmedSummary = typeof summary === 'string' ? summary.trim() : undefined;
+
+            try {
+                const proposed = await enqueueRequest<McpProposeResult>(
+                    session,
+                    {
+                        id: randomUUID(),
+                        tool: 'propose_changes',
+                        input: {
+                            revision,
+                            operations,
+                            ...(trimmedSummary ? { summary: trimmedSummary } : {})
+                        }
+                    },
+                    id,
+                    abort
+                );
+                const { role: currentRole } = await authorizeBearer(req);
+                if (!allows(currentRole, 'editor')) {
+                    return refuse(res, 403, 'FORBIDDEN');
+                }
+
+                return res.json({
+                    jsonrpc: '2.0',
+                    id,
+                    result: {
+                        content: [{ type: 'text', text: JSON.stringify(proposed) }],
+                        structuredContent: proposed,
+                        ...(proposed.status !== 'pending' ? { isError: true } : {})
+                    }
+                });
+            } catch (error) {
+                if (error instanceof McpHttpError) {
+                    return refuse(res, error.status, error.code);
+                }
+                if (abort.signal.aborted) {
+                    return res.status(204).end();
+                }
+                if (error instanceof McpToolError) {
+                    return res.json({ jsonrpc: '2.0', id, result: toolFailure(error) });
+                }
+                throw error;
+            }
+        }
+
+        // proposal_status
+        if (Object.keys(argRecord).some((key) => key !== 'proposalId')) {
             return res.json({
                 jsonrpc: '2.0',
                 id,
                 result: toolFailure(
-                    new McpToolError(
-                        'INVALID_SCOPE',
-                        `The scope must be one of: ${MCP_INSPECT_SCOPES.join(', ')}.`
-                    )
+                    new McpToolError('INVALID_ARGUMENTS', 'Expected only proposalId.')
+                )
+            });
+        }
+
+        const { proposalId } = argRecord;
+        if (typeof proposalId !== 'string' || proposalId.trim().length === 0) {
+            return res.json({
+                jsonrpc: '2.0',
+                id,
+                result: toolFailure(
+                    new McpToolError('INVALID_ARGUMENTS', 'Expected a non-empty proposalId.')
                 )
             });
         }
 
         try {
-            const snapshot = await enqueueInspect(session, scope, id, abort);
-            // Re-check live role, AI policy, terms and token expiry before returning the snapshot.
-            const { role: currentRole } = await authorizeBearer(req);
-            const result: McpInspectResult = {
-                ...snapshot,
-                permittedOperations: allows(currentRole, 'editor') ? [...MCP_EDITOR_OPERATIONS] : []
-            };
+            const status = await enqueueRequest<McpProposalStatusResult>(
+                session,
+                { id: randomUUID(), tool: 'proposal_status', input: { proposalId } },
+                id,
+                abort
+            );
+            await authorizeBearer(req);
 
             return res.json({
                 jsonrpc: '2.0',
                 id,
                 result: {
-                    content: [{ type: 'text', text: JSON.stringify(result) }],
-                    structuredContent: result
+                    content: [{ type: 'text', text: JSON.stringify(status) }],
+                    structuredContent: status
                 }
             });
         } catch (error) {
@@ -728,7 +960,7 @@ export function createMcp({
         return res.json(sessions);
     });
 
-    tabRoutes.delete('/mcp/sessions/:sessionId', (req, res) => {
+    const closeSession = (req: Request<{ sessionId: string }>, res: Response) => {
         const session = byId.get(req.params.sessionId);
 
         if (!session || session.userId !== req.userId) {
@@ -739,6 +971,46 @@ export function createMcp({
             session,
             new McpToolError('TAB_DISCONNECTED', 'The paired editor tab disconnected.')
         );
+
+        return res.status(204).end();
+    };
+
+    tabRoutes.delete('/mcp/sessions/:sessionId', closeSession);
+    tabRoutes.post('/mcp/sessions/:sessionId/close', closeSession);
+
+    // The signed-in tab checks access again when the person clicks Accept.
+    tabRoutes.post('/mcp/sessions/:sessionId/authorize', async (req, res) => {
+        const session = byId.get(req.params.sessionId);
+        if (!session || session.userId !== req.userId) {
+            return refuse(res, 404, 'NOT_FOUND');
+        }
+
+        try {
+            const { role, workspaceId } = await documentPolicy(
+                req.userId,
+                session.documentId,
+                true
+            );
+            if (!allows(role, 'editor') || workspaceId !== session.workspaceId) {
+                return refuse(res, 403, 'FORBIDDEN');
+            }
+        } catch (error) {
+            if (error instanceof McpHttpError) {
+                return refuse(res, error.status, error.code);
+            }
+            throw error;
+        }
+
+        if (
+            !byId.has(session.id) ||
+            !session.reviewId ||
+            session.reviewId !== req.body?.proposalId
+        ) {
+            return refuse(res, 404, 'NOT_FOUND');
+        }
+        if (now().getTime() >= session.expiresAt || !isTabConnected(session)) {
+            return refuse(res, 410, 'SESSION_CLOSED');
+        }
 
         return res.status(204).end();
     });
@@ -859,8 +1131,125 @@ export function createMcp({
 
         if (typeof body?.error === 'string') {
             entry.reject(
-                new McpToolError('INSPECT_FAILED', 'The paired tab could not inspect the document.')
+                new McpToolError(
+                    entry.request.tool === 'inspect_app' ? 'INSPECT_FAILED' : 'TOOL_FAILED',
+                    entry.request.tool === 'inspect_app'
+                        ? 'The paired tab could not inspect the document.'
+                        : 'The paired tab could not complete the request.'
+                )
             );
+
+            return res.status(204).end();
+        }
+
+        if (entry.request.tool === 'propose_changes') {
+            const status = body?.status;
+
+            if (status === 'pending') {
+                const proposalId = body?.proposalId;
+                const revision = body?.revision;
+
+                if (
+                    typeof proposalId !== 'string' ||
+                    proposalId.trim().length === 0 ||
+                    revision !== entry.request.input.revision
+                ) {
+                    entry.reject(
+                        new McpToolError(
+                            'INVALID_RESPONSE',
+                            'The paired tab returned an invalid proposal.'
+                        )
+                    );
+
+                    return refuse(res, 400, 'INVALID_RESPONSE');
+                }
+
+                session.reviewId = proposalId;
+                entry.resolve({ status: 'pending', proposalId, revision });
+
+                return res.status(204).end();
+            }
+
+            if (status === 'invalid' || status === 'stale') {
+                const raw = body?.diagnostics;
+                const diagnostics: McpProposalDiagnostic[] = Array.isArray(raw)
+                    ? raw
+                          .filter(
+                              (item): item is McpProposalDiagnostic =>
+                                  Boolean(item) &&
+                                  typeof item === 'object' &&
+                                  typeof (item as { problem?: unknown }).problem === 'string'
+                          )
+                          .map((item) => ({
+                              problem: item.problem,
+                              ...(typeof item.operation === 'number'
+                                  ? { operation: item.operation }
+                                  : {})
+                          }))
+                    : [];
+
+                if (diagnostics.length === 0) {
+                    entry.reject(
+                        new McpToolError(
+                            'INVALID_RESPONSE',
+                            'The paired tab returned empty diagnostics.'
+                        )
+                    );
+
+                    return refuse(res, 400, 'INVALID_RESPONSE');
+                }
+
+                entry.resolve({ status, diagnostics });
+
+                return res.status(204).end();
+            }
+
+            entry.reject(
+                new McpToolError(
+                    'INVALID_RESPONSE',
+                    'The paired tab returned an invalid proposal status.'
+                )
+            );
+
+            return refuse(res, 400, 'INVALID_RESPONSE');
+        }
+
+        if (entry.request.tool === 'proposal_status') {
+            const proposalId = body?.proposalId;
+            const status = body?.status;
+
+            if (
+                proposalId !== entry.request.input.proposalId ||
+                typeof status !== 'string' ||
+                !PROPOSAL_STATES.has(status)
+            ) {
+                entry.reject(
+                    new McpToolError(
+                        'INVALID_RESPONSE',
+                        'The paired tab returned an invalid proposal status.'
+                    )
+                );
+
+                return refuse(res, 400, 'INVALID_RESPONSE');
+            }
+
+            const rawIds = body?.ids;
+            const ids =
+                rawIds && typeof rawIds === 'object' && !Array.isArray(rawIds)
+                    ? Object.fromEntries(
+                          Object.entries(rawIds).filter(
+                              (pair): pair is [string, string] => typeof pair[1] === 'string'
+                          )
+                      )
+                    : undefined;
+            const problem = typeof body?.problem === 'string' ? body.problem : undefined;
+
+            entry.resolve({
+                proposalId,
+                status: status as McpProposalState,
+                ...(status === 'applied' && ids ? { ids } : {}),
+                ...(problem ? { problem } : {})
+            });
 
             return res.status(204).end();
         }
@@ -936,16 +1325,37 @@ export function createMcp({
     const onMemberAccessChanged = async (workspaceId: string, userId: string) => {
         const role = await workspaceRole(db, userId, workspaceId);
 
-        if (allows(role, 'viewer')) {
+        if (allows(role, 'editor')) {
             return;
         }
 
         for (const session of [...byId.values()]) {
-            if (session.workspaceId === workspaceId && session.userId === userId) {
+            if (session.workspaceId !== workspaceId || session.userId !== userId) {
+                continue;
+            }
+
+            if (!allows(role, 'viewer')) {
                 terminate(
                     session,
                     new McpToolError('FORBIDDEN', 'Access to this workspace ended.')
                 );
+                continue;
+            }
+
+            // Downgraded from editor to viewer: fail any pending write proposals immediately.
+            session.reviewId = undefined;
+            for (let index = session.pending.length - 1; index >= 0; index--) {
+                const item = session.pending[index];
+                if (item.request.tool === 'propose_changes') {
+                    session.pending.splice(index, 1);
+                    clearTimeout(item.timer);
+                    item.reject(
+                        new McpToolError(
+                            'FORBIDDEN',
+                            'Editor access is required to propose changes.'
+                        )
+                    );
+                }
             }
         }
     };
@@ -956,6 +1366,7 @@ export function createMcp({
         }
         for (const session of [...byId.values()]) {
             if (session.workspaceId === workspaceId) {
+                session.reviewId = undefined;
                 failPending(
                     session,
                     new McpToolError('AI_OFF', 'AI is turned off for this workspace.')

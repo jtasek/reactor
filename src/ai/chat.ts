@@ -1,5 +1,7 @@
 import type { BatchResult, OperationsCheck } from 'src/app/operations';
+import { STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
 import type { AiScope } from 'src/shared/aiScope';
+import type { McpProposalStatusResult } from 'src/shared/mcp';
 import type { ProposedOperation } from './operations';
 import { propose, type ProposalResult, type Send } from './client';
 
@@ -13,6 +15,10 @@ export interface ChatTurn {
     messages: string[];
     /** Opaque document-session revision captured at inspection. */
     revision?: string;
+    /** Present for proposals delivered by a paired external MCP assistant. */
+    proposalId?: string;
+    /** Real IDs created by `applyOperations` when this turn was accepted. */
+    appliedIds?: Record<string, string>;
     proposal?: Proposal;
     problem?: string;
     repairing?: string;
@@ -201,7 +207,13 @@ export class Chat {
 
         this.update(last.id, (turn) =>
             result.applied
-                ? { ...turn, status: 'accepted', operations, proposal: undefined }
+                ? {
+                      ...turn,
+                      status: 'accepted',
+                      operations,
+                      appliedIds: result.ids,
+                      proposal: undefined
+                  }
                 : { ...turn, status: 'failed', problem: result.problem, proposal: undefined }
         );
         if (!result.applied && !this.state.draft.trim()) {
@@ -209,6 +221,105 @@ export class Chat {
         }
 
         return result.applied;
+    };
+
+    /**
+     * Stages a validated proposal delivered by a paired external MCP assistant.
+     * Deduplicates by `proposalId`; supersedes an already-stale MCP proposal when a fresh
+     * revision arrives, and refuses while a fresh proposal is open for review.
+     */
+    receiveProposal = ({
+        proposalId,
+        prompt,
+        operations,
+        revision,
+        model
+    }: {
+        proposalId: string;
+        prompt: string;
+        operations: ProposedOperation[];
+        revision: string;
+        model: string;
+    }): { ok: true } | { ok: false; problem: string } => {
+        if (this.state.turns.some((turn) => turn.proposalId === proposalId)) {
+            return { ok: true };
+        }
+
+        const last = this.state.turns.at(-1);
+        const supersedingStale =
+            last?.status === 'proposed' &&
+            Boolean(last.proposalId) &&
+            last.revision !== undefined &&
+            last.revision !== revision;
+
+        if (!supersedingStale && (last?.status === 'proposing' || last?.status === 'proposed')) {
+            return {
+                ok: false,
+                problem: 'Another proposal is already open for review in Reactor.'
+            };
+        }
+
+        const id = ++this.nextId;
+        const proposal: Proposal = {
+            kind: 'proposed',
+            model,
+            requestId: proposalId,
+            operations
+        };
+        const previousTurns = supersedingStale
+            ? this.state.turns.map((turn) =>
+                  turn.id === last.id
+                      ? {
+                            ...turn,
+                            status: 'failed' as const,
+                            problem: STALE_REVISION_PROBLEM,
+                            proposal: undefined
+                        }
+                      : turn
+              )
+            : this.state.turns;
+
+        this.publish({
+            ...this.state,
+            turns: [
+                ...previousTurns,
+                {
+                    id,
+                    prompt,
+                    status: 'proposed',
+                    operations,
+                    messages: [],
+                    revision,
+                    proposalId,
+                    proposal
+                }
+            ]
+        });
+
+        return { ok: true };
+    };
+
+    /** Reports the current status of an external MCP proposal against `currentRevision`. */
+    proposalStatus = (proposalId: string, currentRevision: string): McpProposalStatusResult => {
+        const turn = this.state.turns.find((item) => item.proposalId === proposalId);
+
+        if (!turn) {
+            return { proposalId, status: 'dismissed', problem: 'Proposal not found.' };
+        }
+        if (turn.status === 'accepted') {
+            return { proposalId, status: 'applied', ids: turn.appliedIds ?? {} };
+        }
+        if (turn.status === 'discarded' || turn.status === 'cancelled') {
+            return { proposalId, status: 'dismissed' };
+        }
+        if (turn.status === 'failed') {
+            return { proposalId, status: 'stale', problem: turn.problem };
+        }
+        if (turn.revision && turn.revision !== currentRevision) {
+            return { proposalId, status: 'stale', problem: STALE_REVISION_PROBLEM };
+        }
+
+        return { proposalId, status: 'pending' };
     };
 
     clear = () => {

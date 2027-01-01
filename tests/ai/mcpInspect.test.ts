@@ -1,4 +1,6 @@
+import { Chat } from 'src/ai/chat';
 import { inspectAppSnapshot } from 'src/ai/mcpInspect';
+import type { ProposedOperation } from 'src/ai/operations';
 import { snapshot } from 'src/store';
 import { dataListFixture } from '../support/dataList';
 import { createTestStore } from '../support/store';
@@ -56,4 +58,71 @@ it('does not interpolate sample labels into flow descriptions of reference write
         expect(serialized).not.toContain('Ada');
     }
     expect(document.dataRecords.ada.values.name).toBe('Ada');
+});
+
+it('supersedes a stale MCP proposal on a fresh revision, blocks fresh overlaps, and prevents duplicate apply', () => {
+    const chat = new Chat('doc-1');
+    const ops: ProposedOperation[] = [
+        { op: 'updateShape', shape: 's1', changes: { name: 'Renamed' } }
+    ];
+
+    expect(
+        chat.receiveProposal({
+            proposalId: 'p1',
+            prompt: 'First',
+            operations: ops,
+            revision: 'rev-1',
+            model: 'Codex'
+        })
+    ).toEqual({ ok: true });
+
+    // Same revision while pending is refused, and identical proposalId is deduplicated.
+    expect(
+        chat.receiveProposal({
+            proposalId: 'p1',
+            prompt: 'First',
+            operations: ops,
+            revision: 'rev-1',
+            model: 'Codex'
+        })
+    ).toEqual({ ok: true });
+    expect(
+        chat.receiveProposal({
+            proposalId: 'p2',
+            prompt: 'Overlap',
+            operations: ops,
+            revision: 'rev-1',
+            model: 'Codex'
+        })
+    ).toMatchObject({ ok: false });
+
+    // Once rev-1 is stale, a fresh rev-2 proposal supersedes p1 cleanly.
+    expect(chat.proposalStatus('p1', 'rev-2')).toMatchObject({ status: 'stale' });
+    expect(
+        chat.receiveProposal({
+            proposalId: 'p3',
+            prompt: 'Fresh',
+            operations: ops,
+            revision: 'rev-2',
+            model: 'Codex'
+        })
+    ).toEqual({ ok: true });
+    expect(chat.proposalStatus('p1', 'rev-2')).toMatchObject({ status: 'stale' });
+    expect(chat.proposalStatus('p3', 'rev-2')).toEqual({ proposalId: 'p3', status: 'pending' });
+
+    // Accepting applies once; a second accept is a no-op and never applies twice.
+    let calls = 0;
+    const apply = () => {
+        calls++;
+
+        return { applied: true as const, ids: { item: 'real-1' } };
+    };
+    expect(chat.accept(apply)).toBe(true);
+    expect(chat.accept(apply)).toBe(false);
+    expect(calls).toBe(1);
+    expect(chat.proposalStatus('p3', 'rev-3')).toEqual({
+        proposalId: 'p3',
+        status: 'applied',
+        ids: { item: 'real-1' }
+    });
 });
