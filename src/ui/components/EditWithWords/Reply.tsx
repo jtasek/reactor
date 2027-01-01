@@ -21,7 +21,7 @@ export type ProposalView = FC<{
     revision?: string;
     onDiscard: () => void;
     /** Applies the proposal; whether it applied. */
-    onAccept: () => boolean;
+    onAccept: () => Promise<boolean>;
     children?: ReactNode;
 }>;
 
@@ -80,7 +80,7 @@ const Proposed: FC<{
     revision?: string;
     proposal: ProposalView;
     onDiscard: () => void;
-    onAccept: (operations: ProposedOperation[]) => boolean;
+    onAccept: (operations: ProposedOperation[]) => Promise<boolean>;
 }> = ({ operations, revision, proposal: Proposal, onDiscard, onAccept }) => {
     const [left, setLeft] = useState<ReadonlySet<number>>(new Set());
     const needed = useMemo(() => neededChanges(operations), [operations]);
@@ -98,7 +98,7 @@ const Proposed: FC<{
                 operations={chosen}
                 revision={revision}
                 onDiscard={onDiscard}
-                onAccept={() => chosen.length > 0 && onAccept(chosen)}
+                onAccept={async () => chosen.length > 0 && onAccept(chosen)}
             >
                 <Changes
                     operations={operations}
@@ -155,7 +155,7 @@ const Outcome: FC<{ turn: ChatTurn }> = ({ turn }) => {
 export const Reply: FC<{
     turn: ChatTurn;
     onDiscard: () => void;
-    onAccept: (operations: ProposedOperation[]) => boolean;
+    onAccept: (operations: ProposedOperation[]) => Promise<boolean>;
     /** Puts an example from the answer in the prompt; without it, examples are only shown. */
     onExample?: (example: string) => void;
     /** Where the page draws the proposal itself, as Flow does on its board. */

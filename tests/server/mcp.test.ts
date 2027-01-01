@@ -865,6 +865,15 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
             }
         });
 
+        const authorize = (cookie: string, proposalId: string) =>
+            server.call('POST', `/mcp/sessions/${ownerPaired.session.id}/authorize`, {
+                cookie,
+                body: { proposalId }
+            });
+        expect((await authorize(viewer.cookie, 'prop-1')).status).toBe(404);
+        expect((await authorize(owner.cookie, 'other')).status).toBe(404);
+        expect((await authorize(owner.cookie, 'prop-1')).status).toBe(204);
+
         // proposal_status returns applied with real IDs once accepted in the tab.
         const statusCall = mcpCall(server.address, ownerPaired.token, {
             jsonrpc: '2.0',
@@ -903,5 +912,10 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
                 }
             }
         });
+        await server.call('PUT', `/workspaces/${owner.personal.id}/ai`, {
+            cookie: owner.cookie,
+            body: { enabled: false }
+        });
+        expect((await authorize(owner.cookie, 'prop-1')).status).toBe(403);
     });
 });

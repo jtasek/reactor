@@ -1,3 +1,5 @@
+import { aiOffered } from 'src/app/aiAccess';
+import { isReadOnly } from 'src/app/documentAccess';
 import { documentRevision, STALE_REVISION_PROBLEM } from 'src/app/documentRevision';
 import type { OperationsCheck } from 'src/app/operations';
 import type { Application } from 'src/app/types';
@@ -236,6 +238,38 @@ export class McpBridge {
         }
     }
 
+    async canAccept(proposalId: string): Promise<boolean> {
+        const { session } = this.state;
+        const signal = this.controller?.signal;
+        if (!session || !signal) {
+            return false;
+        }
+
+        const response = await fetch(
+            `/api/mcp/sessions/${encodeURIComponent(session.id)}/authorize`,
+            {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ proposalId }),
+                signal
+            }
+        ).catch(() => undefined);
+        const state = this.deps?.getState();
+        const document = state?.documents[this.documentId];
+
+        return (
+            response?.status === 204 &&
+            !signal.aborted &&
+            state?.account.kind === 'signedIn' &&
+            state.currentDocumentId === this.documentId &&
+            !!document &&
+            !document.locked &&
+            !document.deleted &&
+            !isReadOnly(state) &&
+            aiOffered(state)
+        );
+    }
+
     private async handleRequest(
         session: McpSessionSummary,
         request: McpTabRequest,
@@ -306,7 +340,7 @@ export class McpBridge {
                             {
                                 problem: check.problem,
                                 ...(check.operation !== undefined
-                                    ? { operation: check.operation }
+                                    ? { operation: check.operation + 1 }
                                     : {})
                             }
                         ]

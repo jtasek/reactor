@@ -155,6 +155,7 @@ interface PairedSession {
     expiresAt: number;
     lastSeenAt: number;
     pending: PendingRequest[];
+    reviewId?: string;
     waiter?: PollWaiter;
 }
 
@@ -977,6 +978,43 @@ export function createMcp({
     tabRoutes.delete('/mcp/sessions/:sessionId', closeSession);
     tabRoutes.post('/mcp/sessions/:sessionId/close', closeSession);
 
+    // The signed-in tab checks access again when the person clicks Accept.
+    tabRoutes.post('/mcp/sessions/:sessionId/authorize', async (req, res) => {
+        const session = byId.get(req.params.sessionId);
+        if (!session || session.userId !== req.userId) {
+            return refuse(res, 404, 'NOT_FOUND');
+        }
+
+        try {
+            const { role, workspaceId } = await documentPolicy(
+                req.userId,
+                session.documentId,
+                true
+            );
+            if (!allows(role, 'editor') || workspaceId !== session.workspaceId) {
+                return refuse(res, 403, 'FORBIDDEN');
+            }
+        } catch (error) {
+            if (error instanceof McpHttpError) {
+                return refuse(res, error.status, error.code);
+            }
+            throw error;
+        }
+
+        if (
+            !byId.has(session.id) ||
+            !session.reviewId ||
+            session.reviewId !== req.body?.proposalId
+        ) {
+            return refuse(res, 404, 'NOT_FOUND');
+        }
+        if (now().getTime() >= session.expiresAt || !isTabConnected(session)) {
+            return refuse(res, 410, 'SESSION_CLOSED');
+        }
+
+        return res.status(204).end();
+    });
+
     tabRoutes.post('/mcp/sessions/:sessionId/poll', async (req, res) => {
         const session = byId.get(req.params.sessionId);
 
@@ -1126,6 +1164,7 @@ export function createMcp({
                     return refuse(res, 400, 'INVALID_RESPONSE');
                 }
 
+                session.reviewId = proposalId;
                 entry.resolve({ status: 'pending', proposalId, revision });
 
                 return res.status(204).end();
@@ -1304,6 +1343,7 @@ export function createMcp({
             }
 
             // Downgraded from editor to viewer: fail any pending write proposals immediately.
+            session.reviewId = undefined;
             for (let index = session.pending.length - 1; index >= 0; index--) {
                 const item = session.pending[index];
                 if (item.request.tool === 'propose_changes') {
@@ -1326,6 +1366,7 @@ export function createMcp({
         }
         for (const session of [...byId.values()]) {
             if (session.workspaceId === workspaceId) {
+                session.reviewId = undefined;
                 failPending(
                     session,
                     new McpToolError('AI_OFF', 'AI is turned off for this workspace.')

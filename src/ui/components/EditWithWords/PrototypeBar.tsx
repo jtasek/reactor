@@ -66,8 +66,8 @@ function prototypeProposal(
                         className={styles.button}
                         data-variant="primary"
                         disabled={!proposal || operations.length === 0}
-                        onClick={() => {
-                            if (onAccept() && proposal) {
+                        onClick={async () => {
+                            if ((await onAccept()) && proposal) {
                                 onApplied(proposal);
                             }
                         }}
