@@ -109,7 +109,9 @@ test('the map fills the page under the docked panels, and Fit uses what they lea
         .toBeLessThanOrEqual(records.y);
 });
 
-test('the end of a tall entity scrolls clear of the Records panel', async ({ page }) => {
+test('the end of a tall entity scrolls clear of the Records panel and the zoom buttons', async ({
+    page
+}) => {
     await openData(page);
     const panel = data(page);
     await addDataEntity(panel, 'Customers');
@@ -124,6 +126,18 @@ test('the end of a tall entity scrolls clear of the Records panel', async ({ pag
     const records = (await page.locator('[data-panel="dataRecords"]').boundingBox())!;
 
     expect(last.y + last.height).toBeLessThanOrEqual(records.y);
+
+    await page
+        .getByRole('group', { name: 'Panels', exact: true })
+        .getByRole('button', { name: 'Records', exact: true })
+        .click();
+    await map.evaluate((element) => element.scrollTo(0, element.scrollHeight));
+    const add = (await map
+        .getByRole('button', { name: 'Add field to Customers', exact: true })
+        .boundingBox())!;
+    const zoom = (await page.getByRole('group', { name: 'Map zoom' }).boundingBox())!;
+
+    expect(add.y + add.height).toBeLessThanOrEqual(zoom.y);
 });
 
 test('a narrow window lists the entities, records and fields one after another', async ({

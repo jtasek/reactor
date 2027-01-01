@@ -320,7 +320,8 @@
     --side-panel-space: calc(min(var(--control-width), 35vw) + 2 * var(--panel-gap));
     --map-left: var(--application-bar-space);
     --map-right: 0px;
-    --map-bottom: 0px;
+    /* The zoom buttons in the corner. */
+    --map-bottom: calc(42px + var(--panel-gap));
 
     position: absolute;
     inset: 0;
