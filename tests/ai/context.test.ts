@@ -1,7 +1,8 @@
-import { documentContext, MAX_CONTEXT_BYTES } from 'src/ai/context';
+import { dataDocumentContext, documentContext, MAX_CONTEXT_BYTES } from 'src/ai/context';
 import { createComponent, createDocument, createShape } from 'src/app/factories';
 import { fixtureDocument } from './harness';
 import { prototypeDocument } from '../support/prototype';
+import { dataListFixture } from '../support/dataList';
 import { describeComponentProp } from 'src/app/componentProps';
 import { responsiveDocument } from '../support/responsiveModes';
 
@@ -424,5 +425,227 @@ describe('AI document context', () => {
         const { components } = documentContext({ ...document, selectedShapesIds: [] });
 
         expect(Object.keys(components.card.shapes)).toEqual(['bottom', 'top']);
+    });
+
+    it('describes a selected control’s bindings, rules and effective action targets without unrelated entities', () => {
+        const { document, instance } = dataListFixture();
+        document.dataEntities.companies = { id: 'companies', name: 'Companies' };
+        document.dataEntities.secrets = { id: 'secrets', name: 'Private Audit Log' };
+        document.dataFields.company = {
+            ...document.dataFields.name,
+            id: 'company',
+            name: 'Company',
+            type: 'reference',
+            required: false,
+            targetEntityId: 'companies'
+        };
+        document.dataFields.companyName = {
+            ...document.dataFields.name,
+            id: 'companyName',
+            entityId: 'companies',
+            name: 'Company name'
+        };
+        document.dataFields.secretNote = {
+            ...document.dataFields.name,
+            id: 'secretNote',
+            entityId: 'secrets',
+            name: 'Secret note'
+        };
+        document.dataRecords.secret1 = {
+            id: 'secret1',
+            entityId: 'secrets',
+            order: 0,
+            values: { secretNote: 'Top secret' }
+        };
+        document.dataRules.customerNameRequired = {
+            id: 'customerNameRequired',
+            entityId: 'customers',
+            order: 0,
+            message: 'Name is required',
+            check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'name' } },
+            fieldId: 'name'
+        };
+        document.dataRules.secretRule = {
+            id: 'secretRule',
+            entityId: 'secrets',
+            order: 0,
+            message: 'Secret rule',
+            check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'secretNote' } }
+        };
+        instance.dataList!.fields = { label: 'company.companyName' };
+        const source = document.components[instance.componentId];
+        source.interactions = {
+            activate: {
+                type: 'recordField',
+                change: 'reset',
+                entityId: 'customers',
+                fieldId: 'name'
+            }
+        };
+        delete instance.interactions;
+
+        document.selectedShapesIds = [instance.id];
+        const context = documentContext(document);
+
+        expect(context.graph.controls[instance.id]).toEqual({
+            bindings: {
+                entityId: 'customers',
+                mode: 'list',
+                fields: {
+                    label: {
+                        ref: 'company.companyName',
+                        fieldPath: ['company', 'companyName'],
+                        entityId: 'companies',
+                        fieldId: 'companyName'
+                    }
+                }
+            },
+            action: {
+                type: 'recordField',
+                change: 'reset',
+                entityId: 'customers',
+                fieldId: 'name',
+                inherited: true
+            }
+        });
+        expect(Object.keys(context.data).sort()).toEqual(['companies', 'customers']);
+        expect(context.data.customers.rules).toEqual([
+            {
+                id: 'customerNameRequired',
+                check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'name' } },
+                message: 'Name is required',
+                fieldId: 'name'
+            }
+        ]);
+        expect(JSON.stringify(context)).not.toMatch(/Private Audit Log|Top secret|Secret rule/);
+
+        // Explicit removal suppresses the inherited action from the effective graph.
+        instance.interactions = { activate: null };
+        expect(documentContext(document).graph.controls[instance.id].action).toBeUndefined();
+
+        // Surviving broken references are flagged at their source.
+        instance.dataList!.fields = { label: 'deleted-field' };
+        instance.interactions = {
+            activate: {
+                type: 'recordField',
+                change: 'reset',
+                entityId: 'customers',
+                fieldId: 'deleted-field'
+            }
+        };
+        expect(documentContext(document).graph.controls[instance.id]).toMatchObject({
+            bindings: {
+                fields: {
+                    label: { ref: 'deleted-field', fieldPath: ['deleted-field'], missing: true }
+                }
+            },
+            action: {
+                type: 'recordField',
+                fieldId: 'deleted-field',
+                inherited: false,
+                missing: true
+            }
+        });
+    });
+
+    it('describes a selected field in Data context using G1 uses and omits unrelated entities', () => {
+        const { document, instance } = dataListFixture();
+        document.dataEntities.secrets = { id: 'secrets', name: 'Private Audit Log' };
+        document.dataFields.secretNote = {
+            ...document.dataFields.name,
+            id: 'secretNote',
+            entityId: 'secrets',
+            name: 'Secret note'
+        };
+        document.dataRecords.secret1 = {
+            id: 'secret1',
+            entityId: 'secrets',
+            order: 0,
+            values: { secretNote: 'Top secret' }
+        };
+        const source = document.components[instance.componentId];
+        source.interactions = {
+            activate: {
+                type: 'recordField',
+                change: 'reset',
+                entityId: 'customers',
+                fieldId: 'name'
+            }
+        };
+        delete instance.interactions;
+        document.shapes.suppressed = {
+            ...instance,
+            id: 'suppressed',
+            name: 'Suppressed control',
+            dataList: undefined,
+            interactions: { activate: null }
+        };
+        document.shapesIds.push('suppressed');
+        document.dataRules.checkName = {
+            id: 'checkName',
+            entityId: 'customers',
+            order: 0,
+            message: 'Enter a name',
+            check: { kind: 'isSet', operand: { kind: 'field', fieldId: 'name' } },
+            fieldId: 'name'
+        };
+
+        const context = dataDocumentContext(document, {
+            entityId: 'customers',
+            fieldId: 'name'
+        });
+
+        expect(context.selectedField).toEqual({
+            entityId: 'customers',
+            fieldId: 'name',
+            name: 'Name',
+            type: 'text',
+            uses: [
+                {
+                    kind: 'read',
+                    instanceId: instance.id,
+                    instanceName: 'Name field',
+                    screenId: 'home',
+                    propertyId: 'label',
+                    fieldPath: ['name']
+                },
+                {
+                    kind: 'write',
+                    instanceId: instance.id,
+                    instanceName: 'Name field',
+                    screenId: 'home',
+                    entityId: 'customers',
+                    fieldId: 'name',
+                    change: 'reset',
+                    inherited: true
+                },
+                {
+                    kind: 'rule',
+                    ruleId: 'checkName',
+                    entityId: 'customers',
+                    messageOnly: false
+                }
+            ]
+        });
+        expect(Object.keys(context.data)).toEqual(['customers']);
+        expect(JSON.stringify(context)).not.toMatch(
+            /Private Audit Log|Top secret|Suppressed control/
+        );
+    });
+
+    it('rejects oversized Data context and asks for a smaller selection', () => {
+        const { document } = dataListFixture();
+        document.dataEntities.huge = { id: 'huge', name: 'Huge' };
+        document.dataFields.hugeText = {
+            ...document.dataFields.name,
+            id: 'hugeText',
+            entityId: 'huge',
+            name: 'x'.repeat(MAX_CONTEXT_BYTES)
+        };
+
+        expect(() => dataDocumentContext(document)).toThrow(/select a field/i);
+        // Selecting a smaller field from another entity still fits within the budget.
+        const scoped = dataDocumentContext(document, { entityId: 'customers', fieldId: 'name' });
+        expect(Object.keys(scoped.data)).toEqual(['customers']);
     });
 });

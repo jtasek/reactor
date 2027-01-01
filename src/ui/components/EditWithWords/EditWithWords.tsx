@@ -1,6 +1,6 @@
 import { SquarePen } from 'lucide-react';
 import React, { FC, useEffect, useRef } from 'react';
-import { dataDocumentContext } from 'src/ai/context';
+import { dataDocumentContext, type DataContextSelection } from 'src/ai/context';
 import { AI_DISCLOSURE } from 'src/ai/disclosure';
 import { useActions, useAppState } from 'src/app/hooks';
 import { Composer } from './Composer';
@@ -47,15 +47,36 @@ export function useChatKeys(root: React.RefObject<HTMLElement | null>, close: ()
 }
 
 /** A local chat whose proposed edits reach the document only after Accept. */
-export const EditWithWords: FC<{ documentId: string }> = ({ documentId }) => {
+export const EditWithWords: FC<{
+    documentId: string;
+    dataSelection?: DataContextSelection;
+}> = ({ documentId, dataSelection }) => {
     const { closeAiEdit } = useActions();
     const isData = useAppState((state) => state.currentPage === 'data');
+    const selectedFieldName = useAppState((state) =>
+        state.currentPage === 'data' && dataSelection?.fieldId
+            ? state.currentDocument.dataFields[dataSelection.fieldId]?.name
+            : undefined
+    );
     const firstEntityName = useAppState((state) =>
         state.currentPage === 'data'
             ? Object.values(state.currentDocument.dataEntities)[0]?.name
             : undefined
     );
-    const chatState = useChat(documentId, isData ? DATA_PAGE : undefined);
+    const dataPage: ChatPage | undefined = isData
+        ? selectedFieldName && dataSelection?.fieldId
+            ? {
+                  pageScope: 'data',
+                  scope: {
+                      label: `Field: ${selectedFieldName}`,
+                      title: 'Shares this field, its entity, rules and where it is used across the app.',
+                      whole: false
+                  },
+                  context: (document) => dataDocumentContext(document, dataSelection)
+              }
+            : DATA_PAGE
+        : undefined;
+    const chatState = useChat(documentId, dataPage);
     const { chat, turns, pending, local, accept } = chatState;
     const suggestions = isData
         ? firstEntityName

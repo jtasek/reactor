@@ -1656,7 +1656,11 @@ function DataEditorContent({
                 {emptyCard}
                 {aiOpen && (
                     <div className={styles.stackedPanel}>
-                        <EditWithWords />
+                        <EditWithWords
+                            dataSelection={
+                                selectedField ? { entityId, fieldId: selectedField } : undefined
+                            }
+                        />
                     </div>
                 )}
                 <div className={styles.stackedPanel}>{explorerContent}</div>
@@ -1730,7 +1734,11 @@ function DataEditorContent({
                     visible={aiOpen}
                     onClose={() => actions.closeAiEdit()}
                 >
-                    <EditWithWords />
+                    <EditWithWords
+                        dataSelection={
+                            selectedField ? { entityId, fieldId: selectedField } : undefined
+                        }
+                    />
                 </DockablePanel>
                 <DockablePanel
                     id="dataExplorer"

@@ -1,4 +1,5 @@
 import React, { FC, lazy, Suspense } from 'react';
+import type { DataContextSelection } from 'src/ai/context';
 import { useAiEdit, useAiEditView } from 'src/app/aiHooks';
 
 const LoadedEditWithWords = lazy(() =>
@@ -13,7 +14,7 @@ const LoadedCanvasBar = lazy(() =>
 );
 
 /** The Edit with words chat, whose code and the AI client load the first time it opens. */
-export const EditWithWords: FC = () => {
+export const EditWithWords: FC<{ dataSelection?: DataContextSelection }> = ({ dataSelection }) => {
     const documentId = useAiEdit();
     const view = useAiEditView();
 
@@ -23,7 +24,11 @@ export const EditWithWords: FC = () => {
 
     return (
         <Suspense fallback={null}>
-            <LoadedEditWithWords key={documentId} documentId={documentId} />
+            <LoadedEditWithWords
+                key={documentId}
+                documentId={documentId}
+                dataSelection={dataSelection}
+            />
         </Suspense>
     );
 };
