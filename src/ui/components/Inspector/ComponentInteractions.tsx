@@ -634,6 +634,50 @@ export const ComponentInteractions: FC<{
                                     </small>
                                 )}
                             </div>
+                            {recordAction && !data.actionInherited && instanceId && (
+                                <div className={styles.interactionField}>
+                                    <label>
+                                        On success
+                                        <select
+                                            aria-label="On success"
+                                            value={recordAction.then?.screenId ?? ''}
+                                            disabled={data.disabled}
+                                            onChange={(event) => {
+                                                const nextScreen = event.target.value;
+                                                const { then: _dropped, ...base } = recordAction;
+                                                void _dropped;
+                                                update({
+                                                    activate: nextScreen
+                                                        ? {
+                                                              ...base,
+                                                              then: {
+                                                                  type: 'navigate',
+                                                                  screenId: nextScreen
+                                                              }
+                                                          }
+                                                        : base
+                                                });
+                                            }}
+                                        >
+                                            <option value="">Stay on this page</option>
+                                            {recordAction.then &&
+                                                !data.screens.some(
+                                                    (screen) =>
+                                                        screen.id === recordAction.then?.screenId
+                                                ) && (
+                                                    <option value={recordAction.then.screenId}>
+                                                        Unavailable page
+                                                    </option>
+                                                )}
+                                            {data.screens.map((screen) => (
+                                                <option key={screen.id} value={screen.id}>
+                                                    Navigate to {screen.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                </div>
+                            )}
                             {recordAction?.change === 'set' &&
                                 actedField &&
                                 actedField.type !== 'boolean' &&

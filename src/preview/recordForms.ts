@@ -275,7 +275,8 @@ const sameRecordAction = (
     if (
         authored.entityId !== incoming.entityId ||
         authored.fieldId !== incoming.fieldId ||
-        authored.change !== incoming.change
+        authored.change !== incoming.change ||
+        authored.thenNavigateTo !== incoming.thenNavigateTo
     ) {
         return false;
     }

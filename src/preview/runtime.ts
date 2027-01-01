@@ -76,6 +76,16 @@ let hints = true;
 let port: MessagePort | undefined;
 /** Controls an AI proposal in the editor changes, by shape ID, drawn dashed until it applies. */
 let outlined = new Set<string>();
+let nextActionId = 0;
+/** Pending host-confirmed record change waiting to navigate on success. */
+let pendingRecordAction: {
+    actionId: number;
+    screenId: string;
+    recordId: string;
+    entityId: string;
+    usesSelectedRecord: boolean;
+    thenNavigateTo: string;
+} | null = null;
 
 function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
     const recordId =
@@ -156,17 +166,19 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
         (control.labelState !== undefined && formatStateValue(stateValue(control.labelState))) ||
         control.label;
     field.setAttribute('aria-label', label);
+    const unsupportedRecordAction = Boolean(control.changeRecordField) && standalone;
     if (
         control.role === 'input' ||
         control.navigateTo ||
         control.changeVariant ||
         control.toggleVisibility !== undefined ||
         control.changeState ||
-        control.changeRecordField
+        (control.changeRecordField && !standalone)
     ) {
         field.dataset.acts = '';
     }
-    field.disabled = control.disabled ?? false;
+    const disabled = (control.disabled ?? false) || unsupportedRecordAction;
+    field.disabled = disabled;
     if (control.changeVariant && control.role === 'button') {
         const action = control.changeVariant;
         field.setAttribute(
@@ -194,7 +206,7 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
         field.setAttribute('aria-expanded', String(isShown(control.toggleVisibility)));
         field.setAttribute('aria-controls', visibilityId(control.toggleVisibility));
     }
-    if (control.disabled) {
+    if (disabled) {
         element.setAttribute('opacity', String(Number(node.attrs.opacity ?? 1) * 0.5));
     }
     field.type = control.role === 'input' ? 'text' : 'button';
@@ -394,12 +406,24 @@ function activate(control: NonNullable<PreviewNode['control']>) {
                 ? selectedRecord.id
                 : undefined);
         if (targetId) {
-            const { entityId } = control.changeRecordField;
+            const { entityId, thenNavigateTo } = control.changeRecordField;
+            const actionId = ++nextActionId;
+            pendingRecordAction = thenNavigateTo
+                ? {
+                      actionId,
+                      screenId: currentScreen,
+                      recordId: targetId,
+                      entityId,
+                      usesSelectedRecord: control.changeRecordField.recordId === undefined,
+                      thenNavigateTo
+                  }
+                : null;
             application?.screens.forEach((screen) =>
                 screen.nodes.forEach((node) => forgetTyped(node, { id: targetId, entityId }))
             );
             port.postMessage({
                 type: 'record-action',
+                actionId,
                 screenId: currentScreen,
                 record: { id: targetId, entityId },
                 action: control.changeRecordField
@@ -410,6 +434,7 @@ function activate(control: NonNullable<PreviewNode['control']>) {
         variants.set(control.changeVariant.key, control.changeVariant.variantId);
     }
     if (control.navigateTo) {
+        pendingRecordAction = null;
         // A plain navigation keeps the record only when leaving a screen that shows it.
         selectedRecord =
             control.record ??
@@ -440,6 +465,7 @@ function remember(replace = false) {
 }
 
 function restart() {
+    pendingRecordAction = null;
     values.clear();
     selectedRecord = undefined;
     variants.clear();
@@ -568,6 +594,7 @@ function render() {
 
 function apply(next: PreviewApplication, savedRecord?: { id?: unknown; entityId?: unknown }) {
     if (application?.documentId !== next.documentId) {
+        pendingRecordAction = null;
         values.clear();
         selectedRecord = undefined;
         variants.clear();
@@ -721,11 +748,45 @@ window.addEventListener('message', (event) => {
 
             return;
         }
+        if (event.data?.type === 'record-action-result') {
+            const pending = pendingRecordAction;
+            const recordMismatch = pending?.usesSelectedRecord
+                ? selectedRecord?.id !== pending.recordId ||
+                  selectedRecord?.entityId !== pending.entityId
+                : selectedRecord !== undefined &&
+                  (selectedRecord.id !== pending?.recordId ||
+                      selectedRecord.entityId !== pending?.entityId);
+            if (
+                !pending ||
+                event.data.actionId !== pending.actionId ||
+                currentScreen !== pending.screenId ||
+                recordMismatch
+            ) {
+                return;
+            }
+            pendingRecordAction = null;
+            if (
+                event.data.ok === true &&
+                application?.screens.some((screen) => screen.id === pending.thenNavigateTo)
+            ) {
+                selectedRecord =
+                    selectedRecord &&
+                    recordScreens.get(pending.thenNavigateTo)?.has(selectedRecord.entityId)
+                        ? selectedRecord
+                        : undefined;
+                currentScreen = pending.thenNavigateTo;
+                remember();
+                render();
+            }
+
+            return;
+        }
         if (event.data?.type === 'select-screen') {
             if (
                 hostControls &&
                 application?.screens.some((screen) => screen.id === event.data.screenId)
             ) {
+                pendingRecordAction = null;
                 currentScreen = event.data.screenId;
                 render();
             }
