@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { chatFor } from 'src/ai/chat';
 import type { Send } from 'src/ai/client';
 import { ContextError, documentContext } from 'src/ai/context';
+import { mcpBridgeFor } from 'src/ai/mcpBridge';
 import type { ProposedOperation } from 'src/ai/operations';
 import type { Document } from 'src/app/types';
 import type { AiScope } from 'src/shared/aiScope';
@@ -116,8 +117,22 @@ export function useChat(documentId: string, page?: ChatPage) {
         return true;
     };
     const accept = useCallback(
-        (operations: ProposedOperation[]) =>
-            chat.accept(
+        async (operations: ProposedOperation[]) => {
+            if (current?.proposalId) {
+                const allowed = await mcpBridgeFor(documentId).canAccept(current.proposalId);
+                if (chatFor(documentId) !== chat || chat.getSnapshot().turns.at(-1) !== current) {
+                    return false;
+                }
+                if (!allowed) {
+                    return chat.accept(() => ({
+                        applied: false,
+                        problem:
+                            'Could not confirm access to this proposal. Request a new proposal.'
+                    }));
+                }
+            }
+
+            return chat.accept(
                 (proposal, revision) =>
                     applyOperations({
                         documentId,
@@ -126,8 +141,9 @@ export function useChat(documentId: string, page?: ChatPage) {
                         revision
                     }),
                 operations
-            ),
-        [chat, applyOperations, documentId]
+            );
+        },
+        [chat, current, applyOperations, documentId]
     );
 
     return {

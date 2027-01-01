@@ -126,6 +126,12 @@ async function startMcpHost(documentId: string) {
 
     return {
         address: `http://127.0.0.1:${port}`,
+        setRole: (role: 'admin' | 'viewer') =>
+            db
+                .updateTable('workspace_members')
+                .set({ role })
+                .where('user_id', '=', USER.id)
+                .execute(),
         close: async () => {
             server.close();
             await db.destroy();
@@ -306,6 +312,23 @@ test('repeats G2 create-and-revise through an external MCP client, prevents dupl
             }
         ];
 
+        // The second operation parses but fails document validation.
+        const invalid = await mcpCall(host.address, token, {
+            jsonrpc: '2.0',
+            id: 10,
+            method: 'tools/call',
+            params: {
+                name: 'propose_changes',
+                arguments: {
+                    revision: rev1,
+                    operations: [createOps[0], { ...createOps[1], shape: 'missing' }]
+                }
+            }
+        });
+        expect(await invalid.json()).toMatchObject({
+            result: { structuredContent: { status: 'invalid', diagnostics: [{ operation: 2 }] } }
+        });
+
         const propose1 = (await (
             await mcpCall(host.address, token, {
                 jsonrpc: '2.0',
@@ -387,6 +410,29 @@ test('repeats G2 create-and-revise through an external MCP client, prevents dupl
             })
         ).json()) as { result: { structuredContent: McpInspectResult } };
         const rev2 = inspect2.result.structuredContent.revision;
+
+        // The tab still thinks it can edit when the server role changes during review.
+        const beforeDowngrade = await mcpCall(host.address, token, {
+            jsonrpc: '2.0',
+            id: 11,
+            method: 'tools/call',
+            params: {
+                name: 'propose_changes',
+                arguments: {
+                    revision: rev2,
+                    operations: [
+                        { op: 'addVariable', key: 'v', name: 'Accent', type: 'number', value: 4 }
+                    ]
+                }
+            }
+        });
+        expect(await beforeDowngrade.json()).toMatchObject({
+            result: { structuredContent: { status: 'pending' } }
+        });
+        await host.setRole('viewer');
+        await page.getByRole('button', { name: 'Accept' }).click();
+        await expect(page.getByText(/Could not confirm access/)).toBeVisible();
+        await host.setRole('admin');
         expect(rev2).not.toBe(rev1);
 
         const data = inspect2.result.structuredContent.context.data as Record<
