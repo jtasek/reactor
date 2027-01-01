@@ -12,6 +12,7 @@ declare namespace PrototypeCssNamespace {
     deviceButton: string;
     deviceEmpty: string;
     deviceGroup: string;
+    deviceIcon: string;
     deviceMenu: string;
     deviceRow: string;
     deviceSearch: string;
@@ -21,8 +22,6 @@ declare namespace PrototypeCssNamespace {
     linkRow: string;
     links: string;
     notice: string;
-    outline: string;
-    outlineBox: string;
     player: string;
     popover: string;
     popoverRoot: string;

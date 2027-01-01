@@ -4,10 +4,8 @@ import {
     Moon,
     RotateCcw,
     SlidersHorizontal,
-    Smartphone,
     Sparkles,
     Sun,
-    Tablet,
     Workflow
 } from 'lucide-react';
 import { Icon } from 'src/ui/components/Icon';
@@ -19,6 +17,7 @@ import { ApplicationBar } from 'src/ui/components/ApplicationBar';
 import { APPLICATION_BAR_STYLE } from 'src/ui/components/PanelLayout/geometry';
 import { PageBar, pageBarStyles } from 'src/ui/components/PageBar';
 import { DeviceMenu, framed } from './prototype/DeviceMenu';
+import { PhoneIcon, TabletIcon } from './prototype/deviceIcons';
 import { DEVICE_SIZES, deviceOfSize } from 'src/app/services/deviceSizes';
 import { SharePrototype } from './prototype/SharePrototype';
 import { DownloadPrototype } from './prototype/DownloadPrototype';
@@ -78,7 +77,8 @@ export function PrototypePage() {
 }
 
 /** A picture for a size by its width: phone, tablet or screen. */
-const deviceIcon = (width: number) => (width < 600 ? Smartphone : width < 1100 ? Tablet : Monitor);
+const deviceIcon = (width: number) =>
+    width < 600 ? PhoneIcon : width < 1100 ? TabletIcon : Monitor;
 
 /** A sun or moon for light and dark modes; other modes go without. */
 function ModeMark({ name }: { name: string }) {
