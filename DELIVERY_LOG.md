@@ -1451,6 +1451,26 @@ Covered by `tests/server/mcp.test.ts` and `tests/server/sharedCode.test.ts`. G3 
 (Reviewed edits: `propose_changes`, `proposal_status`, editor pairing UI, and
 `tests/browser/mcpEditing.spec.ts`) remains open.
 
+## G3 Increment 2 · Reviewed edits over MCP
+
+_Recorded 2027-01-01._
+
+- Extended Streamable HTTP `/api/mcp` (`server/mcp.ts`, `src/shared/mcp.ts`) with
+  `propose_changes` (editor-only, validates scoped G2 operations and revision against the
+  live paired tab, returns diagnostics or a proposal ID) and `proposal_status` (`pending`,
+  `dismissed`, `stale`, or `applied` with real created IDs after human acceptance), plus
+  `POST /api/mcp/sessions/:sessionId/close` for beacon revocation on tab unload.
+- Added `src/ai/mcpBridge.ts` and `Chat.receiveProposal` / `Chat.proposalStatus`
+  (`src/ai/chat.ts`) to keep external proposals outside shared state, deduplicate delivered
+  requests so repeated delivery cannot apply twice, route review through G2's `ProposalPreview`
+  and `AffectedBindings`, and revoke access on `pagehide`/`beforeunload`.
+- Added `McpConnect` (`src/ui/components/EditWithWords/McpConnect.tsx`) inside the lazy-loaded
+  `EditWithWords` panel so signed-in users can pair a tab, view the connected assistant name
+  and one-time bearer token, and disconnect at any time without growing the startup bundle.
+
+Covered by `tests/server/mcp.test.ts`, `tests/server/sharedCode.test.ts`, and
+`tests/browser/mcpEditing.spec.ts`. Completes Phase 3 (G3); next: Phase 4 (R9 Workflows).
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._

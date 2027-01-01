@@ -1,9 +1,10 @@
-import { SquarePen } from 'lucide-react';
-import React, { FC, useEffect, useRef } from 'react';
+import { Plug, SquarePen } from 'lucide-react';
+import React, { FC, useEffect, useRef, useState } from 'react';
 import { dataDocumentContext } from 'src/ai/context';
 import { AI_DISCLOSURE } from 'src/ai/disclosure';
 import { useActions, useAppState } from 'src/app/hooks';
 import { Composer } from './Composer';
+import { McpConnect } from './McpConnect';
 import { Reply } from './Reply';
 import { useChat, type ChatPage } from './useChat';
 import styles from './styles.css';
@@ -53,6 +54,8 @@ export const EditWithWords: FC<{
     selectedFieldId?: string;
 }> = ({ documentId, selectedFieldId }) => {
     const { closeAiEdit } = useActions();
+    const signedIn = useAppState((state) => state.account.kind === 'signedIn');
+    const [mcpOpen, setMcpOpen] = useState(false);
     const isData = useAppState((state) => state.currentPage === 'data');
     const fieldName = useAppState((state) =>
         isData ? state.currentDocument.dataFields[selectedFieldId ?? '']?.name : undefined
@@ -138,6 +141,18 @@ export const EditWithWords: FC<{
                         Local test model
                     </span>
                 )}
+                {signedIn && (
+                    <button
+                        type="button"
+                        className={styles.iconButton}
+                        aria-label="Connect assistant"
+                        title="Connect external assistant (MCP)"
+                        aria-expanded={mcpOpen}
+                        onClick={() => setMcpOpen((open) => !open)}
+                    >
+                        <Plug aria-hidden="true" size={16} strokeWidth={1.75} />
+                    </button>
+                )}
                 <button
                     type="button"
                     className={styles.iconButton}
@@ -153,6 +168,13 @@ export const EditWithWords: FC<{
                     <SquarePen aria-hidden="true" size={16} strokeWidth={1.75} />
                 </button>
             </div>
+            {signedIn && (
+                <McpConnect
+                    documentId={documentId}
+                    open={mcpOpen}
+                    onClose={() => setMcpOpen(false)}
+                />
+            )}
             <div
                 className={styles.conversation}
                 role="log"

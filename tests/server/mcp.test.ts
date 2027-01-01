@@ -149,7 +149,11 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
                 method: 'tools/list'
             })
         ).json()) as { result: { tools: Array<{ name: string }> } };
-        expect(listed.result.tools.map(({ name }) => name)).toEqual(['inspect_app']);
+        expect(listed.result.tools.map(({ name }) => name)).toEqual([
+            'inspect_app',
+            'propose_changes',
+            'proposal_status'
+        ]);
 
         // Build a real live editor document with sample records (Ada, Grace) to verify metadata-only output.
         const { document: seed } = dataListFixture();
@@ -181,7 +185,9 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
             })
         );
         expect(polled.request?.tool).toBe('inspect_app');
-        expect(polled.request?.input.scope).toBe('overview');
+        if (polled.request?.tool === 'inspect_app') {
+            expect(polled.request.input.scope).toBe('overview');
+        }
 
         const snapshot = inspectAppSnapshot(store.state, doc.id, { scope: 'overview' });
         const reply = await server.call(
@@ -651,7 +657,10 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
                 body: { waitMs: 1000 }
             })
         );
-        expect(request.input.scope).toBe('flow');
+        expect(request.tool).toBe('inspect_app');
+        if (request.tool === 'inspect_app') {
+            expect(request.input.scope).toBe('flow');
+        }
         const cancelled = await mcpCall(server.address, token, {
             jsonrpc: '2.0',
             method: 'notifications/cancelled',
@@ -745,6 +754,154 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
         expect(wrongScope.status).toBe(400);
         expect(await (await waiting).json()).toMatchObject({
             result: { isError: true, structuredContent: { code: 'INVALID_SNAPSHOT' } }
+        });
+    });
+
+    it('routes propose_changes and proposal_status for editors and refuses viewers', async () => {
+        const server = await serve();
+        const owner = await server.user('owner@example.com');
+        const viewer = await server.user('viewer@example.com');
+
+        const doc = await server.json<DocumentSummary>(
+            server.call('POST', `/workspaces/${owner.personal.id}/documents`, {
+                cookie: owner.cookie,
+                body: { name: 'Reviewed Edits App' }
+            })
+        );
+
+        const invite = await server.json<{ token: string }>(
+            server.call('POST', `/workspaces/${owner.personal.id}/invitations`, {
+                cookie: owner.cookie,
+                body: { email: 'viewer@example.com', role: 'viewer' }
+            })
+        );
+        await server.call('POST', '/invitations/accept', {
+            cookie: viewer.cookie,
+            body: { token: invite.token }
+        });
+
+        const viewerPaired = await server.json<{ session: McpSessionSummary; token: string }>(
+            server.call('POST', '/mcp/sessions', {
+                cookie: viewer.cookie,
+                body: { documentId: doc.id }
+            })
+        );
+        const viewerPropose = await mcpCall(server.address, viewerPaired.token, {
+            jsonrpc: '2.0',
+            id: 1,
+            method: 'tools/call',
+            params: {
+                name: 'propose_changes',
+                arguments: {
+                    revision: 'rev-1-0',
+                    operations: [
+                        {
+                            op: 'addEntity',
+                            key: 'customers',
+                            name: 'Customers',
+                            fields: [{ key: 'name', name: 'Name', type: 'text', required: true }]
+                        }
+                    ]
+                }
+            }
+        });
+        expect(viewerPropose.status).toBe(403);
+        expect(await viewerPropose.json()).toEqual({ code: 'FORBIDDEN' });
+
+        const ownerPaired = await server.json<{ session: McpSessionSummary; token: string }>(
+            server.call('POST', '/mcp/sessions', {
+                cookie: owner.cookie,
+                body: { documentId: doc.id }
+            })
+        );
+
+        // Editor propose_changes returns a proposalId when valid, and diagnostics when stale/invalid.
+        const proposeCall = mcpCall(server.address, ownerPaired.token, {
+            jsonrpc: '2.0',
+            id: 2,
+            method: 'tools/call',
+            params: {
+                name: 'propose_changes',
+                arguments: {
+                    revision: 'rev-1-0',
+                    summary: 'Add Customers',
+                    operations: [
+                        {
+                            op: 'addEntity',
+                            key: 'customers',
+                            name: 'Customers',
+                            fields: [{ key: 'name', name: 'Name', type: 'text', required: true }]
+                        }
+                    ]
+                }
+            }
+        });
+        const polledPropose = await server.json<{ request: McpTabRequest | null }>(
+            server.call('POST', `/mcp/sessions/${ownerPaired.session.id}/poll`, {
+                cookie: owner.cookie,
+                body: { waitMs: 1000 }
+            })
+        );
+        expect(polledPropose.request?.tool).toBe('propose_changes');
+        await server.call(
+            'POST',
+            `/mcp/sessions/${ownerPaired.session.id}/responses/${polledPropose.request!.id}`,
+            {
+                cookie: owner.cookie,
+                body: {
+                    status: 'pending',
+                    proposalId: 'prop-1',
+                    revision: 'rev-1-0'
+                }
+            }
+        );
+        expect(await (await proposeCall).json()).toMatchObject({
+            result: {
+                structuredContent: {
+                    status: 'pending',
+                    proposalId: 'prop-1',
+                    revision: 'rev-1-0'
+                }
+            }
+        });
+
+        // proposal_status returns applied with real IDs once accepted in the tab.
+        const statusCall = mcpCall(server.address, ownerPaired.token, {
+            jsonrpc: '2.0',
+            id: 3,
+            method: 'tools/call',
+            params: {
+                name: 'proposal_status',
+                arguments: { proposalId: 'prop-1' }
+            }
+        });
+        const polledStatus = await server.json<{ request: McpTabRequest | null }>(
+            server.call('POST', `/mcp/sessions/${ownerPaired.session.id}/poll`, {
+                cookie: owner.cookie,
+                body: { waitMs: 1000 }
+            })
+        );
+        expect(polledStatus.request?.tool).toBe('proposal_status');
+        await server.call(
+            'POST',
+            `/mcp/sessions/${ownerPaired.session.id}/responses/${polledStatus.request!.id}`,
+            {
+                cookie: owner.cookie,
+                body: {
+                    proposalId: 'prop-1',
+                    status: 'applied',
+                    ids: { customers: 'ent-real-1', name: 'fld-real-1' }
+                }
+            }
+        );
+        expect(await (await statusCall).json()).toMatchObject({
+            result: {
+                structuredContent: {
+                    proposalId: 'prop-1',
+                    status: 'applied',
+                    ids: { customers: 'ent-real-1', name: 'fld-real-1' }
+                }
+            }
         });
     });
 });

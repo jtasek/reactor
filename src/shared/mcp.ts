@@ -10,6 +10,9 @@ export const MCP_REQUEST_TIMEOUT_MS = 15_000;
 /** Maximum UTF-8 byte length of one inspected context snapshot. */
 export const MCP_MAX_CONTEXT_BYTES = 32 * 1024;
 
+/** Maximum number of operations in one `propose_changes` call. */
+export const MCP_MAX_OPERATIONS = 100;
+
 export const MCP_INSPECT_SCOPES = ['overview', 'selection', 'data', 'flow'] as const;
 
 export type McpInspectScope = (typeof MCP_INSPECT_SCOPES)[number];
@@ -47,13 +50,61 @@ export interface McpInspectResult {
     context: Record<string, unknown>;
 }
 
-export interface McpTabRequest {
-    id: string;
-    tool: 'inspect_app';
-    input: {
-        scope: McpInspectScope;
-    };
+export type McpProposalState = 'pending' | 'dismissed' | 'stale' | 'applied';
+
+export interface McpProposalDiagnostic {
+    problem: string;
+    operation?: number;
 }
+
+export interface McpProposeInput {
+    revision: string;
+    operations: unknown[];
+    summary?: string;
+}
+
+export type McpProposeResult =
+    | {
+          status: 'pending';
+          proposalId: string;
+          revision: string;
+      }
+    | {
+          status: 'invalid' | 'stale';
+          diagnostics: McpProposalDiagnostic[];
+      };
+
+export interface McpProposalStatusResult {
+    proposalId: string;
+    status: McpProposalState;
+    ids?: Record<string, string>;
+    problem?: string;
+}
+
+export type McpTabRequest =
+    | {
+          id: string;
+          tool: 'inspect_app';
+          input: {
+              scope: McpInspectScope;
+          };
+      }
+    | {
+          id: string;
+          tool: 'propose_changes';
+          input: {
+              revision: string;
+              operations: unknown[];
+              summary?: string;
+          };
+      }
+    | {
+          id: string;
+          tool: 'proposal_status';
+          input: {
+              proposalId: string;
+          };
+      };
 
 export interface McpSessionSummary {
     id: string;
