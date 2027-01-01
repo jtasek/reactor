@@ -15,7 +15,7 @@ const MAX_PROMPT_LENGTH = 20_000;
  * What finishes the sentence being typed for the local test model, which is loaded
  * with it; nothing for the server's AI, which takes any words.
  */
-function useCompletion(local: boolean, draft: string, scope: AiScope) {
+function useCompletion(local: boolean, draft: string, scope: AiScope, exampleEntityId?: string) {
     const document = useCurrentDocument();
     const selection = useSelectedShapesIds();
     const [finish, setFinish] = useState<typeof complete>();
@@ -31,10 +31,12 @@ function useCompletion(local: boolean, draft: string, scope: AiScope) {
     }
     if (scope === 'data') {
         const data = Object.fromEntries(
-            Object.values(document.dataEntities).map((entity) => [
-                entity.id,
-                { name: entity.name, fields: {}, recordCount: 0, records: {} }
-            ])
+            Object.values(document.dataEntities)
+                .filter(({ id }) => exampleEntityId === undefined || id === exampleEntityId)
+                .map((entity) => [
+                    entity.id,
+                    { name: entity.name, fields: {}, recordCount: 0, records: {} }
+                ])
         );
 
         return finish(draft, { scope, data });
@@ -68,7 +70,12 @@ export const Composer: FC<{
             onSent?.();
         }
     };
-    const rest = useCompletion(state.local && !pending, draft, state.pageScope);
+    const rest = useCompletion(
+        state.local && !pending,
+        draft,
+        state.pageScope,
+        state.exampleEntityId
+    );
     const hint = useId();
     const submitOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
         if (event.key === 'Tab' && rest && !event.shiftKey) {

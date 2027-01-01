@@ -13,7 +13,7 @@ const LoadedCanvasBar = lazy(() =>
 );
 
 /** The Edit with words chat, whose code and the AI client load the first time it opens. */
-export const EditWithWords: FC = () => {
+export const EditWithWords: FC<{ selectedFieldId?: string }> = ({ selectedFieldId }) => {
     const documentId = useAiEdit();
     const view = useAiEditView();
 
@@ -23,7 +23,11 @@ export const EditWithWords: FC = () => {
 
     return (
         <Suspense fallback={null}>
-            <LoadedEditWithWords key={documentId} documentId={documentId} />
+            <LoadedEditWithWords
+                key={documentId}
+                documentId={documentId}
+                selectedFieldId={selectedFieldId}
+            />
         </Suspense>
     );
 };

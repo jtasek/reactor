@@ -26,7 +26,7 @@ const DATA_PAGE: ChatPage = {
         title: 'Shares this document’s entities, fields, rules and record names.',
         whole: true
     },
-    context: dataDocumentContext
+    context: (document) => dataDocumentContext(document)
 };
 
 /** Keyboard events stay in the chat; Escape closes it. */
@@ -47,23 +47,49 @@ export function useChatKeys(root: React.RefObject<HTMLElement | null>, close: ()
 }
 
 /** A local chat whose proposed edits reach the document only after Accept. */
-export const EditWithWords: FC<{ documentId: string }> = ({ documentId }) => {
+export const EditWithWords: FC<{
+    documentId: string;
+    /** The field selected on Data, which narrows what the chat shares. */
+    selectedFieldId?: string;
+}> = ({ documentId, selectedFieldId }) => {
     const { closeAiEdit } = useActions();
     const isData = useAppState((state) => state.currentPage === 'data');
-    const firstEntityName = useAppState((state) =>
-        state.currentPage === 'data'
-            ? Object.values(state.currentDocument.dataEntities)[0]?.name
-            : undefined
+    const fieldName = useAppState((state) =>
+        isData ? state.currentDocument.dataFields[selectedFieldId ?? '']?.name : undefined
     );
-    const chatState = useChat(documentId, isData ? DATA_PAGE : undefined);
+    // The entity the examples add records to: the selected field's, else the first.
+    const entityId = useAppState((state) => {
+        const { dataFields, dataEntities } = state.currentDocument;
+
+        if (!isData) {
+            return undefined;
+        }
+
+        return selectedFieldId === undefined
+            ? Object.values(dataEntities)[0]?.id
+            : dataFields[selectedFieldId]?.entityId;
+    });
+    const entityName = useAppState(
+        (state) => state.currentDocument.dataEntities[entityId ?? '']?.name
+    );
+    const dataPage: ChatPage =
+        selectedFieldId === undefined
+            ? DATA_PAGE
+            : {
+                  pageScope: 'data',
+                  scope: {
+                      label: `Field: ${fieldName ?? 'Unavailable'}`,
+                      title: 'Shares this field, where it is used, and the entities, rules and record names it needs.',
+                      whole: false
+                  },
+                  exampleEntityId: entityId,
+                  context: (document) => dataDocumentContext(document, selectedFieldId)
+              };
+    const chatState = useChat(documentId, isData ? dataPage : undefined);
     const { chat, turns, pending, local, accept } = chatState;
     const suggestions = isData
-        ? firstEntityName
-            ? [
-                  DATA_SUGGESTIONS[0],
-                  `Add 3 sample records to ${firstEntityName}`,
-                  DATA_SUGGESTIONS[2]
-              ]
+        ? entityName
+            ? [DATA_SUGGESTIONS[0], `Add 3 sample records to ${entityName}`, DATA_SUGGESTIONS[2]]
             : DATA_SUGGESTIONS
         : CANVAS_SUGGESTIONS;
     const promptField = useRef<HTMLTextAreaElement>(null);

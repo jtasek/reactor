@@ -1,4 +1,5 @@
-import type { Document, Shape, Frame } from 'src/app/types';
+import type { Document, Shape, Frame, InstanceShape, ActivationAction } from 'src/app/types';
+import type { DataField } from 'src/app/dataTypes';
 import { readEntity } from 'src/app/services/documentStorage';
 import { TEMPLATE_PART, templateVariable } from 'src/app/variableResolver';
 import { describeComponentProp } from 'src/app/componentProps';
@@ -7,8 +8,14 @@ import { resolveModes } from 'src/app/inheritedModes';
 import { describeVariable } from 'src/app/variableDescription';
 import { componentSource, sourceMembers } from 'src/app/componentSource';
 import { dataFields, recordLabels, runnableRules } from 'src/app/data';
+import { fieldUses, parseListFieldRef } from 'src/app/applicationGraph';
+import { compatibleListField, resolveListField } from 'src/app/dataLists';
+import { effectiveActivation, inheritedActivation } from 'src/app/screenInteractions';
+import { screenOwners } from 'src/app/screenViews';
 import { effectText, flowMachine } from 'src/app/flowMachine';
-import { stateType } from 'src/app/prototypeState';
+import { recordFieldActionProblem, stateActionProblem, stateType } from 'src/app/prototypeState';
+import { activationProblem } from 'src/app/interactionEdits';
+import { screenFrames } from 'src/app/screens';
 
 /** A transport-size budget, not a provider-specific token count. */
 export const MAX_CONTEXT_BYTES = 32 * 1024;
@@ -19,7 +26,9 @@ const MAX_RECORD_NAMES = 50;
 /** What a shape keeps for the editor alone, or names elsewhere, as its ID. */
 const EDITOR_FIELDS = new Set(['id', 'order']);
 
-export class ContextTooLarge extends Error {
+export class ContextError extends Error {}
+
+export class ContextTooLarge extends ContextError {
     constructor(
         whole = false,
         problem = whole
@@ -45,6 +54,117 @@ interface ComponentContext {
     variantIds?: string[];
     responsiveVariants?: Document['components'][string]['responsiveVariants'];
     shapes: Record<string, ShapeContext>;
+}
+
+type EffectiveActionContext = ActivationAction & { inherited: boolean; problem?: string };
+
+interface ControlGraphContext {
+    bindings?: {
+        entityId: string;
+        mode: 'list' | 'record';
+        fields: Record<
+            string,
+            {
+                fieldPath: string[];
+                entityId?: string;
+                fieldId?: string;
+                missing?: true;
+            }
+        >;
+    };
+    action?: EffectiveActionContext;
+}
+
+/**
+ * Why an action cannot run. The editor gives no new action to an instance inside a component,
+ * which is on no page itself, but Prototype runs the one it has wherever the component is placed.
+ */
+function actionProblem(document: Document, action: ActivationAction, instance: InstanceShape) {
+    // The editor permits keeping a stale navigation destination while editing other settings.
+    // For inspection we need to know whether the current destination can actually open.
+    if (action.type === 'navigate') {
+        return screenFrames(document).some((frame) => frame.id === action.screenId)
+            ? undefined
+            : 'The page it opens is unavailable.';
+    }
+    const insideComponent =
+        !screenOwners(document.frames).get(instance.parentFrameId ?? '') &&
+        Object.values(document.components).some(({ shapesIds }) => shapesIds.includes(instance.id));
+    if (!insideComponent) {
+        return activationProblem(document, { activate: action }, instance);
+    }
+    if (action.type === 'recordField') {
+        return recordFieldActionProblem(document, action);
+    }
+    if (action.type === 'state') {
+        return stateActionProblem(document, action);
+    }
+
+    return document.shapes[action.instanceId] &&
+        (action.type !== 'changeVariant' || document.components[action.variantId])
+        ? undefined
+        : 'The instance or variant it changes was deleted.';
+}
+
+function effectiveActionContext(
+    document: Document,
+    instance: InstanceShape
+): EffectiveActionContext | undefined {
+    const component = document.components[instance.componentId];
+    const action = component && effectiveActivation(component, instance);
+    if (!action) {
+        return undefined;
+    }
+    const problem = actionProblem(document, action, instance);
+
+    return {
+        ...action,
+        inherited: inheritedActivation(instance),
+        ...(problem ? { problem } : {})
+    };
+}
+
+function controlGraphContext(
+    document: Document,
+    instance: InstanceShape
+): ControlGraphContext | undefined {
+    const list = instance.dataList;
+    const bindings = list
+        ? {
+              entityId: list.entityId,
+              mode: list.mode ?? ('list' as const),
+              fields: Object.fromEntries(
+                  Object.entries(list.fields).map(([propertyId, ref]) => {
+                      const { fieldId, subFieldId } = parseListFieldRef(ref);
+                      const resolved = resolveListField(document, list.entityId, ref);
+
+                      return [
+                          propertyId,
+                          {
+                              fieldPath: [fieldId, subFieldId].filter(Boolean) as string[],
+                              ...(document.dataEntities[list.entityId] &&
+                              resolved &&
+                              compatibleListField(document, instance, propertyId, resolved.field)
+                                  ? {
+                                        entityId: resolved.field.entityId,
+                                        fieldId: resolved.field.id
+                                    }
+                                  : { missing: true as const })
+                          }
+                      ];
+                  })
+              )
+          }
+        : undefined;
+    const action = effectiveActionContext(document, instance);
+    if (!bindings && !action) {
+        return undefined;
+    }
+
+    return {
+        ...(bindings ? { bindings } : {}),
+        ...(action ? { action } : {})
+    };
 }
 
 /**
@@ -164,6 +284,7 @@ export function documentContext(document: Document) {
         });
     }
 
+    const instances = new Map<string, InstanceShape>();
     const followShape = (shape: Shape) => {
         if (shape.parentFrameId) {
             addFrame(shape.parentFrameId);
@@ -173,6 +294,7 @@ export function documentContext(document: Document) {
             followTemplate(shape.template);
         }
         if (shape.type === 'instance') {
+            instances.set(shape.id, shape);
             addComponent(shape.componentId);
             Object.values(shape.overrides).forEach((override) => {
                 if (typeof override === 'object') {
@@ -247,6 +369,33 @@ export function documentContext(document: Document) {
             })
     );
 
+    const controls: Record<string, ControlGraphContext> = {};
+    const scopedEntityIds = new Set<string>();
+    // The whole document already sends every action in flow and every binding on its shape.
+    for (const instance of whole ? [] : instances.values()) {
+        const entry = controlGraphContext(document, instance);
+        if (!entry) {
+            continue;
+        }
+        reserve();
+        controls[instance.id] = entry;
+        if (entry.bindings) {
+            scopedEntityIds.add(entry.bindings.entityId);
+        }
+        if (entry.action?.type === 'recordField') {
+            scopedEntityIds.add(entry.action.entityId);
+        }
+    }
+    for (const id of [...scopedEntityIds]) {
+        addReferenced(document, id, scopedEntityIds);
+    }
+    // A control with no list yet may be bound to any entity, so the rest come without records.
+    const bindable = selection.some((id) => {
+        const shape = document.shapes[id];
+
+        return shape?.type === 'instance' && !shape.dataList;
+    });
+
     // A selected frame is often where new work starts, so it keeps the design system.
     if (whole || selectedFrame) {
         Object.keys(document.variables).forEach(addVariable);
@@ -257,7 +406,12 @@ export function documentContext(document: Document) {
         selectedFrame !== undefined ||
         dimensionIds.has(id) ||
         [...variables.values()].some((variable) => variable.dimensionId === id);
-    const data = buildDataContext(document, reserve);
+    const data = buildDataContext(
+        document,
+        reserve,
+        whole ? undefined : scopedEntityIds,
+        bindable || Boolean(selectedFrame)
+    );
     // Selection edits share only their scoped artwork and dependencies.
     // The whole-document chat also offers navigation authoring.
     const flow = whole ? flowContext(document, reserve) : { screens: {}, states: {} };
@@ -291,6 +445,7 @@ export function documentContext(document: Document) {
         },
         components: Object.fromEntries(components),
         data,
+        graph: { controls },
         flow
     };
 
@@ -301,25 +456,54 @@ export function documentContext(document: Document) {
     return context;
 }
 
-function buildDataContext(document: Document, reserve: () => void) {
-    return Object.fromEntries(
-        Object.values(document.dataEntities).map((entity) => {
-            reserve();
-            const names = [...recordLabels(document, entity.id)];
-            const rules = runnableRules(document, entity.id).map(({ when, check, message }) => ({
-                ...(when ? { when } : {}),
-                check,
-                message
-            }));
+/** Adds the entities this one's fields refer to, whose records its own records name. */
+function addReferenced(document: Document, entityId: string, entityIds: Set<string>) {
+    for (const { type, targetEntityId } of dataFields(document, entityId)) {
+        if (type === 'reference' && targetEntityId) {
+            entityIds.add(targetEntityId);
+        }
+    }
+}
 
-            return [
-                entity.id,
-                {
-                    name: entity.name,
-                    ...(entity.labelFieldId ? { labelFieldId: entity.labelFieldId } : {}),
-                    fields: Object.fromEntries(
-                        dataFields(document, entity.id).map(
-                            ({ id, name, type, required, options, targetEntityId }) => [
+/**
+ * The entities with their fields, rules and record names. `entityIds` limits them; with
+ * `outline`, the others still come as a name and fields, without rules or record names.
+ */
+function buildDataContext(
+    document: Document,
+    reserve: () => void,
+    entityIds?: ReadonlySet<string>,
+    outline = false
+) {
+    const inScope = (id: string) => !entityIds || entityIds.has(id);
+
+    return Object.fromEntries(
+        Object.values(document.dataEntities)
+            .filter((entity) => outline || inScope(entity.id))
+            .map((entity) => {
+                reserve();
+                const names = [...recordLabels(document, entity.id)];
+                const records = inScope(entity.id) ? names.slice(0, MAX_RECORD_NAMES) : [];
+                const fields = dataFields(document, entity.id);
+                const rules = (inScope(entity.id) ? runnableRules(document, entity.id) : []).map(
+                    ({ id, when, check, message, fieldId }) => ({
+                        id,
+                        ...(when ? { when } : {}),
+                        check,
+                        message,
+                        ...(fieldId ? { fieldId } : {})
+                    })
+                );
+                fields.forEach(reserve);
+                rules.forEach(reserve);
+
+                return [
+                    entity.id,
+                    {
+                        name: entity.name,
+                        ...(entity.labelFieldId ? { labelFieldId: entity.labelFieldId } : {}),
+                        fields: Object.fromEntries(
+                            fields.map(({ id, name, type, required, options, targetEntityId }) => [
                                 id,
                                 {
                                     name,
@@ -328,32 +512,78 @@ function buildDataContext(document: Document, reserve: () => void) {
                                     ...(type === 'choice' ? { options } : {}),
                                     ...(type === 'reference' ? { targetEntityId } : {})
                                 }
-                            ]
-                        )
-                    ),
-                    ...(rules.length ? { rules } : {}),
-                    recordCount: names.length,
-                    records: Object.fromEntries(names.slice(0, MAX_RECORD_NAMES))
-                }
-            ];
-        })
+                            ])
+                        ),
+                        ...(rules.length ? { rules } : {}),
+                        ...(!inScope(entity.id) ? { outline: true } : {}),
+                        recordCount: names.length,
+                        records: Object.fromEntries(records)
+                    }
+                ];
+            })
     );
 }
 
+/** A field with every control and rule that uses it, and the entities those need. */
+function selectedFieldContext(document: Document, field: DataField, reserve: () => void) {
+    const owners = screenOwners(document.frames);
+    const entityIds = new Set([field.entityId]);
+    addReferenced(document, field.entityId, entityIds);
+    const uses = (fieldUses(document).get(field.id) ?? []).map((use) => {
+        reserve();
+        if (use.kind === 'rule') {
+            return use;
+        }
+        const instance = document.shapes[use.instanceId] as InstanceShape;
+        if (use.kind === 'read') {
+            entityIds.add(instance.dataList!.entityId);
+        }
+        const screenId = owners.get(instance.parentFrameId ?? '');
+
+        return {
+            ...use,
+            instanceName: instance.name,
+            ...(screenId ? { screenId, screenName: document.frames[screenId].name } : {})
+        };
+    });
+
+    return {
+        entityIds,
+        selectedField: {
+            entityId: field.entityId,
+            fieldId: field.id,
+            name: field.name,
+            type: field.type,
+            uses
+        }
+    };
+}
+
 /** What the chat on Data shares: entities, fields, rules and record names, without canvas artwork. */
-export function dataDocumentContext(document: Document) {
+export function dataDocumentContext(document: Document, selectedFieldId?: string) {
+    const field = document.dataFields[selectedFieldId ?? ''];
+    if (selectedFieldId !== undefined && (!field || !document.dataEntities[field.entityId])) {
+        throw new ContextError(
+            'The selected field is unavailable. Select another field or choose All fields.'
+        );
+    }
     const tooLarge = () =>
         new ContextTooLarge(
             false,
-            'This document has too much data to send. Shorten its texts or delete entities it does not need, then try again.'
+            field
+                ? 'This field and what uses it are too large to send. Shorten their texts, then try again.'
+                : 'This document has too much data to send. Select a field to send less, shorten its texts or delete entities it does not need, then try again.'
         );
     let records = 0;
+    const reserve = () => {
+        if (++records > MAX_CONTEXT_RECORDS) {
+            throw tooLarge();
+        }
+    };
+    const selection = field ? selectedFieldContext(document, field, reserve) : undefined;
     const context = {
-        data: buildDataContext(document, () => {
-            if (++records > MAX_CONTEXT_RECORDS) {
-                throw tooLarge();
-            }
-        })
+        ...(selection ? { selectedField: selection.selectedField } : {}),
+        data: buildDataContext(document, reserve, selection?.entityIds)
     };
 
     if (new TextEncoder().encode(JSON.stringify(context)).byteLength > MAX_CONTEXT_BYTES) {

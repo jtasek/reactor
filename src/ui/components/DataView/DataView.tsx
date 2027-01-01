@@ -979,7 +979,7 @@ function DataEditorContent({
     const shownFields = focusedField ? [focusedField] : data.fields;
     const fieldsPanel = entity && (
         <>
-            {focusedField ? (
+            {selectedField ? (
                 <div className={styles.fieldBackRow}>
                     <button
                         type="button"
@@ -1656,7 +1656,7 @@ function DataEditorContent({
                 {emptyCard}
                 {aiOpen && (
                     <div className={styles.stackedPanel}>
-                        <EditWithWords />
+                        <EditWithWords selectedFieldId={selectedField} />
                     </div>
                 )}
                 <div className={styles.stackedPanel}>{explorerContent}</div>
@@ -1730,7 +1730,7 @@ function DataEditorContent({
                     visible={aiOpen}
                     onClose={() => actions.closeAiEdit()}
                 >
-                    <EditWithWords />
+                    <EditWithWords selectedFieldId={selectedField} />
                 </DockablePanel>
                 <DockablePanel
                     id="dataExplorer"

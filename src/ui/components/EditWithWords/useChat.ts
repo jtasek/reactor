@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { chatFor } from 'src/ai/chat';
 import type { Send } from 'src/ai/client';
-import { ContextTooLarge, documentContext } from 'src/ai/context';
+import { ContextError, documentContext } from 'src/ai/context';
 import type { ProposedOperation } from 'src/ai/operations';
 import type { Document } from 'src/app/types';
 import type { AiScope } from 'src/shared/aiScope';
@@ -39,14 +39,14 @@ function useScope(): ChatScope {
     if (selectedFrameId) {
         return {
             label: name ?? 'Selected frame',
-            title: 'Shares the selected frame or page, its page’s designs and sizes, and the document’s variables and components.',
+            title: 'Shares the page’s designs and sizes, variables, components, data schema and related sample names.',
             whole: false
         };
     }
     if (selected.length > 0) {
         return {
             label: selected.length === 1 ? (name ?? '1 item') : `${selected.length} items`,
-            title: 'Shares the selected items, their groups, owning frames and the variables and components they use.',
+            title: 'Shares the selection, its dependencies and related sample names. Unbound instances also share the data schema.',
             whole: false
         };
     }
@@ -62,6 +62,8 @@ function useScope(): ChatScope {
 export interface ChatPage {
     pageScope: AiScope;
     scope: ChatScope;
+    /** The one entity Tab completes to, when the page shares part of the data. */
+    exampleEntityId?: string;
     context: (document: Document) => object;
 }
 
@@ -87,7 +89,7 @@ export function useChat(documentId: string, page?: ChatPage) {
         try {
             context = (page?.context ?? documentContext)(document);
         } catch (error) {
-            if (!(error instanceof ContextTooLarge)) {
+            if (!(error instanceof ContextError)) {
                 throw error;
             }
             chat.setProblem(error.message);
@@ -118,5 +120,18 @@ export function useChat(documentId: string, page?: ChatPage) {
         [chat, applyOperations, documentId]
     );
 
-    return { chat, draft, turns, problem, current, pending, local, pageScope, scope, ask, accept };
+    return {
+        chat,
+        draft,
+        turns,
+        problem,
+        current,
+        pending,
+        local,
+        pageScope,
+        scope,
+        exampleEntityId: page?.exampleEntityId,
+        ask,
+        accept
+    };
 }

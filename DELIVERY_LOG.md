@@ -1365,6 +1365,30 @@ Inspector explains every record action that cannot run with the same check the P
 and says why a chosen action was refused. An instance inside a component always shows its
 action, so clearing it leaves the picker in place.
 
+## G2 Step 1 · Inspect controls and fields in AI context
+
+_Recorded 2027-01-01._
+
+`documentContext` and `dataDocumentContext` (`src/ai/context.ts`) now use the G1
+application graph (`src/app/applicationGraph.ts`, `src/app/dataLists.ts`,
+`src/app/screenInteractions.ts`) to describe selected controls and fields:
+
+- With shapes or a frame selected, `graph.controls[instanceId]` describes direct and one-hop
+  bindings and effective actions, including inherited ones. Unavailable or incompatible
+  bindings carry `missing: true`. Actions report problems with their targets. A selected
+  frame or unbound instance also shares other entities as `outline` entries for binding,
+  with fields and record counts but no rules or sample names.
+- `dataDocumentContext(document, selectedFieldId)` adds `selectedField` with its G1 `uses`, each
+  named by control and page, and shares only the entities the field needs. An unavailable
+  selection blocks sending until the user chooses another field or All fields. Fields and
+  rules count toward the 300-record limit alongside entities and uses; sample names count only
+  toward the 32 KiB limit.
+- The gateway's instructions (`server/aiTasks.ts`) explain both, and the local test model says
+  when it sees only part of the data.
+
+Covered by `tests/ai/context.test.ts`, `tests/aiScope.test.ts`, `tests/browser/localAi.spec.ts`
+and `src/app/__tests__/dataOperations.test.ts`. G2 steps 2 (Propose) and 3 (Review) remain open.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._
