@@ -28,6 +28,8 @@ export interface Context {
     /** What the accessibility check found, with the batch that fixes what it can. */
     accessibility?: { fixes?: Operation[] };
     data?: DataContext;
+    /** Present when `data` holds only what one field needs. */
+    selectedField?: { name: string };
     flow?: FlowContext;
 }
 
@@ -1111,7 +1113,7 @@ export function interpret(prompt: string, context: Context): Reading {
         return says(request.find(EVERYTHING).length > 0 ? capabilities() : help(context));
     }
     if (context.scope === 'data') {
-        const dataResult = readData(prompt, context.data);
+        const dataResult = readData(prompt, context.data, context.selectedField?.name);
 
         return (
             dataResult ?? says(`I didn’t recognize that data request.\n${dataHelp(context.data)}`)

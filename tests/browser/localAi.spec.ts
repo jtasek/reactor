@@ -257,4 +257,13 @@ test('Data page scopes local AI to entities, fields and sample records', async (
     await chat.getByRole('button', { name: 'Accept', exact: true }).click();
     await expect(data.getByLabel('Title, record 1', { exact: true })).toHaveValue('Title 1');
     await expect(data.getByLabel('Price, record 2', { exact: true })).toHaveValue('20');
+
+    // Selecting a field narrows what the chat shares to it.
+    await data
+        .getByRole('button', { name: /^Price/ })
+        .first()
+        .click();
+    await expect(chat).toContainText('Field: Price');
+    await ask(page, 'list entities');
+    await expect(chat).toContainText('Entities shared with Price');
 });

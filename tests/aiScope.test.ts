@@ -7,6 +7,7 @@ import { readOperations } from 'src/ai/operations';
 import { Chat } from 'src/ai/chat';
 import { localSend } from 'src/ai/localModel';
 import type { Document } from 'src/app/types';
+import { dataListFixture } from './support/dataList';
 import { createTestStore } from './support/store';
 
 const dataContext = (document: Document) => ({
@@ -124,6 +125,16 @@ describe('Page-scoped AI', () => {
                 operations: more.operations.flatMap((op) => readOperations(op))
             }).valid
         ).toBe(true);
+    });
+
+    it('says offline that a selected field shares only part of the data', () => {
+        const { document } = dataListFixture();
+        document.dataEntities.orders = { id: 'orders', name: 'Orders' };
+        const context = { ...dataDocumentContext(document, 'name'), scope: 'data' as const };
+
+        expect(interpret('list entities', context).text).toContain('Entities shared with Name');
+        expect(interpret('add 2 records to Orders', context).text).toContain('All fields');
+        expect(interpret('add 2 records to Customers', context).operations).toHaveLength(1);
     });
 
     it('tailors offline help and Tab completion to the active page scope', () => {

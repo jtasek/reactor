@@ -46,7 +46,7 @@ function useScope(): ChatScope {
     if (selected.length > 0) {
         return {
             label: selected.length === 1 ? (name ?? '1 item') : `${selected.length} items`,
-            title: 'Shares the selected items, their groups, owning frames and the variables and components they use.',
+            title: 'Shares the selected items, their groups, owning frames and the variables, components and data they use.',
             whole: false
         };
     }
@@ -62,6 +62,8 @@ function useScope(): ChatScope {
 export interface ChatPage {
     pageScope: AiScope;
     scope: ChatScope;
+    /** The one entity Tab completes to, when the page shares part of the data. */
+    exampleEntityId?: string;
     context: (document: Document) => object;
 }
 
@@ -118,5 +120,18 @@ export function useChat(documentId: string, page?: ChatPage) {
         [chat, applyOperations, documentId]
     );
 
-    return { chat, draft, turns, problem, current, pending, local, pageScope, scope, ask, accept };
+    return {
+        chat,
+        draft,
+        turns,
+        problem,
+        current,
+        pending,
+        local,
+        pageScope,
+        scope,
+        exampleEntityId: page?.exampleEntityId,
+        ask,
+        accept
+    };
 }

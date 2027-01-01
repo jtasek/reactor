@@ -1361,6 +1361,10 @@ Data and report surviving broken field references at their source. Extended
 reverse navigation, validation rules, inherited/overridden/suppressed writes and broken
 reference diagnostics.
 
+Inspector explains every record action that cannot run with the same check the Prototype uses,
+and says why a chosen action was refused. An instance inside a component always shows its
+action, so clearing it leaves the picker in place.
+
 ## G2 Step 1 · Inspect controls and fields in AI context
 
 _Recorded 2027-01-01._
@@ -1369,23 +1373,19 @@ _Recorded 2027-01-01._
 application graph (`src/app/applicationGraph.ts`, `src/app/dataLists.ts`,
 `src/app/screenInteractions.ts`) to describe selected controls and fields:
 
-- Selected Canvas controls include `graph.controls[instanceId]` with resolved direct and
-  one-hop `bindings` (or `missing: true` for broken targets) and the effective `action`
-  (inheritance, overrides, missing targets, and omission of explicitly suppressed
-  `activate: null` actions). Shape selections scope `data` to only the entities referenced
-  by those controls, omitting unrelated entities, rules and records, and include stable rule
-  `id` and `fieldId`.
-- `dataDocumentContext(document, selection)` accepts a selected field from `DataView`
-  (`EditWithWords` passes `dataSelection`), returns `selectedField` with its G1 `uses`
-  (reads, writes and rules with stable IDs and screen owners), scopes `data` to the field's
-  related entities, and refuses oversized slices with a prompt to select a smaller scope.
+- With shapes or a frame selected, `graph.controls[instanceId]` holds each instance's `bindings`
+  (direct and one-hop, `missing: true` when the field is gone) and effective `action`, including
+  inherited ones, with the `problem` that stops it. Selected shapes share only the entities they
+  use and the ones those refer to. An instance with no list yet also gets the other entities'
+  names and fields, without records, so it can be bound.
+- `dataDocumentContext(document, selectedFieldId)` adds `selectedField` with its G1 `uses`, each
+  named by control and page, and shares only the entities the field needs. Oversized context is
+  still refused.
+- The gateway's instructions (`server/aiTasks.ts`) explain both, and the local test model says
+  when it sees only part of the data.
 
 Covered by `tests/ai/context.test.ts`, `tests/aiScope.test.ts` and
 `src/app/__tests__/dataOperations.test.ts`. G2 steps 2 (Propose) and 3 (Review) remain open.
-
-Inspector explains every record action that cannot run with the same check the Prototype uses,
-and says why a chosen action was refused. An instance inside a component always shows its
-action, so clearing it leaves the picker in place.
 
 ## Earlier audits and measurements
 

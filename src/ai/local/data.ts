@@ -142,7 +142,7 @@ function findEntity(data: DataContext | undefined, query: string) {
     return Object.entries(data).find(([, entity]) => entity.name.toLowerCase() === needle);
 }
 
-function listEntities(data: DataContext | undefined): Reading {
+function listEntities(data: DataContext | undefined, fieldName?: string): Reading {
     const entries = Object.values(data ?? {});
 
     if (entries.length === 0) {
@@ -163,7 +163,10 @@ function listEntities(data: DataContext | undefined): Reading {
 
     return {
         operations: [],
-        text: ['# Entities in this document', ...lines].join('\n')
+        text: [
+            fieldName ? `# Entities shared with ${fieldName}` : '# Entities in this document',
+            ...lines
+        ].join('\n')
     };
 }
 
@@ -200,12 +203,19 @@ function addSampleRecords(
     };
 }
 
-/** Interprets Data-page requests for the offline local assistant. */
-export function readData(prompt: string, data?: DataContext): Reading | undefined {
+/**
+ * Interprets Data-page requests for the offline local assistant. `fieldName` is the selected
+ * field, when `data` holds only what it needs.
+ */
+export function readData(
+    prompt: string,
+    data?: DataContext,
+    fieldName?: string
+): Reading | undefined {
     const trimmed = prompt.trim().replace(/[.!?]+$/, '');
 
     if (/^(list|show|describe)\s+(entities|tables|data|schema)\b/i.test(trimmed)) {
-        return listEntities(data);
+        return listEntities(data, fieldName);
     }
 
     const addRecordsMatch = trimmed.match(
@@ -230,7 +240,9 @@ export function readData(prompt: string, data?: DataContext): Reading | undefine
         if (!found) {
             return {
                 operations: [],
-                text: `I could not find an entity named “${addRecordsMatch[2].trim()}”. Try \`list entities\`.`
+                text: fieldName
+                    ? `I only see the entities shared with the field ${fieldName}. Choose **All fields** to work with “${addRecordsMatch[2].trim()}”.`
+                    : `I could not find an entity named “${addRecordsMatch[2].trim()}”. Try \`list entities\`.`
             };
         }
 
