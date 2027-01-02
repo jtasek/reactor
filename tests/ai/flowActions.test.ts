@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { propose } from 'src/ai/client';
-import { documentContext } from 'src/ai/context';
+import { Chat } from 'src/ai/chat';
+import { dataDocumentContext, documentContext, flowDocumentContext } from 'src/ai/context';
 import { describeOperation } from 'src/ai/describe';
 import { LOCAL_MODEL_TIMING, localSend } from 'src/ai/localModel';
 import { interpret } from 'src/ai/local/interpret';
@@ -8,6 +9,14 @@ import { readOperations } from 'src/ai/operations';
 import { serializePersistedState } from 'src/app/services/documentStorage';
 import { startScreen } from 'src/app/screens';
 import type { Document } from 'src/app/types';
+import { snapshot } from 'src/store';
+import { toolsFor } from '../../server/aiTasks';
+import {
+    activationFixture,
+    activationOperation,
+    idleActivationFixture
+} from '../support/activation';
+import { createCopies, DOCUMENT_ID, settle, shownDocument } from '../support/collaboration';
 import { previewFixture } from '../support/preview';
 import { createTestStore } from '../support/store';
 
@@ -234,6 +243,184 @@ describe('setting what a tap does', () => {
             operations: result.operations
         });
         expect(startScreen(store.state.currentDocument)?.id).toBe('details');
+    });
+});
+
+describe('record workflows', () => {
+    const { action } = activationOperation;
+
+    it('shares the same steps and outcomes on the canvas, in Flow and in Prototype', async () => {
+        const document = (await storeWith(activationFixture())).state.currentDocument;
+        const flow = flowDocumentContext(document, 'details');
+        expect(flow.data.customers.fields.active.type).toBe('boolean');
+        expect(flow.data.customers.rules).toMatchObject([{ id: 'activeNeedsCompany' }]);
+        expect(JSON.stringify(flow)).not.toMatch(/Ada|Grace/);
+        expect(flow.graph.recordTargets).toMatchObject({
+            name: ['customers'],
+            activate: ['customers']
+        });
+        expect(flow.graph.workflows.activate).toMatchObject({
+            steps: [
+                {
+                    type: 'recordField',
+                    change: 'set',
+                    entityId: 'customers',
+                    fieldId: 'active',
+                    value: true
+                },
+                action.then
+            ],
+            outcomes: { success: 'navigate', failure: 'stay' }
+        });
+        expect(documentContext(document).graph.workflows).toEqual(flow.graph.workflows);
+        const selected = documentContext({ ...document, selectedShapesIds: ['activate'] });
+        expect(selected.graph.workflows).toEqual(flow.graph.workflows);
+        expect(readOperations(activationOperation, [], selected)).toHaveLength(1);
+    });
+
+    it('proposes one reviewed change, matches the manual edit and undoes both steps together', async ({
+        onTestFinished
+    }) => {
+        const seed = idleActivationFixture();
+        const copies = await createCopies(2, (store) =>
+            store.actions.addDocument({ ...snapshot(seed), id: DOCUMENT_ID })
+        );
+        onTestFinished(() => copies.forEach(({ collaboration }) => collaboration.dispose()));
+        const [a, b] = copies;
+        const { actions } = a.store;
+        actions.openDocument(DOCUMENT_ID);
+        const chat = new Chat(DOCUMENT_ID);
+        chat.setDraft('Activate the customer, then open Home on success.');
+        const events = [
+            { type: 'start', requestId: 'activation', model: 'test' },
+            { type: 'operation', operation: activationOperation },
+            { type: 'done' }
+        ];
+        await chat.send({
+            scope: 'flow',
+            context: flowDocumentContext(shownDocument(a)),
+            send: async () => new Response(events.map((event) => JSON.stringify(event)).join('\n')),
+            check: (operations) => actions.checkOperations({ documentId: DOCUMENT_ID, operations })
+        });
+        const proposal = chat.getSnapshot().turns[0].proposal!;
+        expect(proposal.operations).toHaveLength(1);
+        expect(describeOperation(proposal.operations[0], seed)).toBe(
+            'On “Details”, “Activate customer” sets Active to true, then opens “Home”'
+        );
+        expect(shownDocument(a).shapes.activate).toMatchObject({
+            interactions: { activate: null }
+        });
+        const authors = a.collaboration.undoAuthors(DOCUMENT_ID);
+        expect(
+            chat.accept(({ operations, model, requestId }) =>
+                actions.applyOperations({
+                    documentId: DOCUMENT_ID,
+                    by: { kind: 'ai', model, requestId },
+                    operations
+                })
+            )
+        ).toBe(true);
+        settle(copies);
+        const manual = await storeWith(seed);
+        manual.actions.editInteractions({
+            target: 'instance',
+            id: 'activate',
+            settings: { activate: action }
+        });
+        expect(shownDocument(b).shapes.activate).toEqual(
+            manual.state.currentDocument.shapes.activate
+        );
+        expect(shownDocument(b).dataRecords).toEqual(seed.dataRecords);
+        expect(a.collaboration.undoAuthors(DOCUMENT_ID)).toEqual([
+            ...authors,
+            expect.objectContaining({ kind: 'ai', requestId: 'activation' })
+        ]);
+        a.collaboration.undo(DOCUMENT_ID);
+        settle(copies);
+        expect(shownDocument(b).shapes.activate).toMatchObject({
+            interactions: { activate: null }
+        });
+    });
+
+    it('limits both targets to the inspected controls, current records, fields and pages', async () => {
+        const document = (await storeWith(idleActivationFixture())).state.currentDocument;
+        const flow = flowDocumentContext(document);
+        const read = (changes: object) =>
+            readOperations({ ...activationOperation, ...changes }, [], flow);
+        expect(() => read({ control: 'next' })).toThrow(/record/i);
+        expect(() => read({ action: { ...action, entityId: 'orders' } })).toThrow(/record/i);
+        expect(() => read({ action: { ...action, fieldId: 'missing' } })).toThrow(/field/i);
+        expect(() =>
+            read({ action: { ...action, then: { type: 'navigate', screenId: 'gone' } } })
+        ).toThrow(/page/i);
+        expect(() =>
+            readOperations(activationOperation, [], dataDocumentContext(document))
+        ).toThrow();
+        expect(() =>
+            readOperations(
+                activationOperation,
+                [],
+                documentContext({ ...document, selectedShapesIds: ['name'] })
+            )
+        ).toThrow();
+        expect(() => read({ action: { ...action, then: action } })).toThrow();
+        expect(() => read({ action: { ...action, change: 'toggle' } })).toThrow();
+        expect(() => read({ action: undefined })).toThrow();
+        expect(() =>
+            readOperations(
+                {
+                    op: 'updateShape',
+                    shape: 'next',
+                    changes: { interactions: { activate: action } }
+                },
+                [],
+                flow
+            )
+        ).toThrow();
+    });
+
+    it('advertises only the supported record changes and validates field types before review', async () => {
+        const store = await storeWith(idleActivationFixture());
+        const document = store.state.currentDocument;
+        const context = flowDocumentContext(document);
+        const tools = toolsFor({ task: 'edit', prompt: 'Activate', scope: 'prototype', context });
+        expect(tools.find(({ name }) => name === 'setAction')).toHaveProperty(
+            'parameters.properties.action.anyOf',
+            expect.arrayContaining(
+                ['set', 'add', 'toggle', 'reset'].map((change) =>
+                    expect.objectContaining({
+                        properties: expect.objectContaining({
+                            type: { type: 'string', enum: ['recordField'] },
+                            change: { type: 'string', enum: expect.arrayContaining([change]) },
+                            then: expect.objectContaining({ required: ['type', 'screenId'] })
+                        })
+                    })
+                )
+            )
+        );
+        for (const [change, valid] of [
+            [{ change: 'toggle' }, true],
+            [{ change: 'reset' }, true],
+            [{ change: 'add', amount: 1 }, false],
+            [{ change: 'set', value: 'yes' }, false]
+        ] as const) {
+            const operations = readOperations(
+                {
+                    ...activationOperation,
+                    action: {
+                        type: 'recordField',
+                        entityId: 'customers',
+                        fieldId: 'active',
+                        ...change
+                    }
+                },
+                [],
+                context
+            );
+            expect(
+                store.actions.checkOperations({ documentId: document.id, operations }).valid
+            ).toBe(valid);
+        }
     });
 });
 

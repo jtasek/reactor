@@ -1,5 +1,18 @@
 import { recordDetailFixture } from './dataList';
 
+export const activationOperation = {
+    op: 'setAction',
+    control: 'activate',
+    action: {
+        type: 'recordField',
+        change: 'set',
+        entityId: 'customers',
+        fieldId: 'active',
+        value: true,
+        then: { type: 'navigate', screenId: 'home' }
+    }
+} as const;
+
 /**
  * Customer activation workflow fixture:
  * - Boolean Active field and optional Company text field on Customers
@@ -53,19 +66,17 @@ export function activationFixture() {
         position: { x: 424, y: 180 },
         order: 'a6',
         overrides: { label: 'Activate customer' },
-        interactions: {
-            activate: {
-                type: 'recordField' as const,
-                change: 'set' as const,
-                entityId: 'customers',
-                fieldId: 'active',
-                value: true,
-                then: { type: 'navigate' as const, screenId: 'home' }
-            }
-        }
+        interactions: { activate: structuredClone(activationOperation.action) }
     };
     document.shapes.activate = activateButton;
     document.shapesIds.push('activate');
+
+    return document;
+}
+
+export function idleActivationFixture() {
+    const document = activationFixture();
+    Object.assign(document.shapes.activate, { interactions: { activate: null } });
 
     return document;
 }

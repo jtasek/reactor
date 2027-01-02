@@ -7,8 +7,8 @@ import { effectiveRoleSettings, resolveComponentRole } from 'src/app/componentRo
 import { resolveModes } from 'src/app/inheritedModes';
 import { describeVariable } from 'src/app/variableDescription';
 import { componentSource, sourceMembers } from 'src/app/componentSource';
-import { dataFields, recordLabels, runnableRules } from 'src/app/data';
-import { fieldUses, parseListFieldRef } from 'src/app/applicationGraph';
+import { dataFields, dataRecords, recordLabels, runnableRules } from 'src/app/data';
+import { fieldUses, parseListFieldRef, recordTargets } from 'src/app/applicationGraph';
 import { compatibleListField, resolveListField } from 'src/app/dataLists';
 import { effectiveActivation, inheritedActivation } from 'src/app/screenInteractions';
 import { screenOwners } from 'src/app/screenViews';
@@ -173,6 +173,43 @@ function controlGraphContext(
         ...(bindings ? { bindings } : {}),
         ...(action ? { action } : {})
     };
+}
+
+function workflowGraph(document: Document, ids: string[], reserve: () => void) {
+    const targets = recordTargets(document);
+    const available: Record<string, string[]> = {};
+    const workflows = Object.fromEntries(
+        ids.flatMap((id) => {
+            const instance = document.shapes[id];
+            if (instance?.type !== 'instance') {
+                return [];
+            }
+            const entities = targets(instance);
+            if (entities.length) {
+                available[id] = entities;
+            }
+            const action = effectiveActionContext(document, instance);
+            if (action?.type !== 'recordField') {
+                return [];
+            }
+            reserve();
+            const { then, inherited, problem, ...write } = action;
+
+            return [
+                [
+                    id,
+                    {
+                        inherited,
+                        ...(problem ? { problem } : {}),
+                        steps: then ? [write, then] : [write],
+                        outcomes: { success: then ? 'navigate' : 'stay', failure: 'stay' }
+                    }
+                ] as const
+            ];
+        })
+    );
+
+    return { recordTargets: available, workflows };
 }
 
 /**
@@ -420,9 +457,22 @@ export function documentContext(document: Document) {
         whole ? undefined : scopedEntityIds,
         bindable || Boolean(selectedFrame)
     );
-    // Selection edits share only their scoped artwork and dependencies.
-    // The whole-document chat also offers navigation authoring.
     const flow = whole ? flowContext(document, reserve) : { screens: {}, states: {} };
+    const graph = workflowGraph(
+        document,
+        whole ? flowControlIds(flow) : Object.keys(shapes),
+        reserve
+    );
+    // A selected control needs the destination names, without the other pages' artwork.
+    if (!whole && Object.keys(graph.recordTargets).length) {
+        flow.screens = Object.fromEntries(
+            screenFrames(document).map(({ id, name }) => {
+                reserve();
+
+                return [id, { name, controls: {} }];
+            })
+        );
+    }
     const context = {
         selection,
         ...(selectedFrame ? { selectedFrameId: selectedFrame.id } : {}),
@@ -453,7 +503,7 @@ export function documentContext(document: Document) {
         },
         components: Object.fromEntries(components),
         data,
-        graph: { controls },
+        graph: { controls, ...graph },
         flow
     };
 
@@ -481,7 +531,8 @@ function buildDataContext(
     document: Document,
     reserve: () => void,
     entityIds?: ReadonlySet<string>,
-    outline = false
+    outline = false,
+    includeNames = true
 ) {
     const inScope = (id: string) => !entityIds || entityIds.has(id);
 
@@ -490,8 +541,8 @@ function buildDataContext(
             .filter((entity) => outline || inScope(entity.id))
             .map((entity) => {
                 reserve();
-                const names = [...recordLabels(document, entity.id)];
-                const records = inScope(entity.id) ? names.slice(0, MAX_RECORD_NAMES) : [];
+                const names = includeNames ? [...recordLabels(document, entity.id)] : undefined;
+                const records = names && inScope(entity.id) ? names.slice(0, MAX_RECORD_NAMES) : [];
                 const fields = dataFields(document, entity.id);
                 const rules = (inScope(entity.id) ? runnableRules(document, entity.id) : []).map(
                     ({ id, when, check, message, fieldId }) => ({
@@ -524,7 +575,7 @@ function buildDataContext(
                         ),
                         ...(rules.length ? { rules } : {}),
                         ...(!inScope(entity.id) ? { outline: true } : {}),
-                        recordCount: names.length,
+                        recordCount: names?.length ?? dataRecords(document, entity.id).length,
                         records: Object.fromEntries(records)
                     }
                 ];
@@ -635,7 +686,15 @@ export function flowDocumentContext(document: Document, currentScreenId?: string
               ]
             : []
     );
-    const context = { selection: [], flow, components: Object.fromEntries(variants) };
+    const graph = workflowGraph(document, flowControlIds(flow), reserve);
+    const entities = new Set(Object.values(graph.recordTargets).flat());
+    const context = {
+        selection: [],
+        flow,
+        graph,
+        data: buildDataContext(document, reserve, entities, false, false),
+        components: Object.fromEntries(variants)
+    };
 
     if (new TextEncoder().encode(JSON.stringify(context)).byteLength > MAX_CONTEXT_BYTES) {
         throw new ContextTooLarge();
@@ -658,6 +717,10 @@ function controlLabel(document: Document, instanceId: string) {
         : undefined;
 
     return typeof value === 'string' && value !== instance.name ? value : undefined;
+}
+
+function flowControlIds(flow: { screens: Record<string, { controls: object }> }) {
+    return Object.values(flow.screens).flatMap(({ controls }) => Object.keys(controls));
 }
 
 /** Each page's controls that can take an action, what a tap does now, and the named states. */
@@ -697,7 +760,7 @@ export function flowContext(document: Document, reserve: () => void = () => {}) 
                         })
                     )
                 }
-            ];
+            ] as const;
         });
 
     return {

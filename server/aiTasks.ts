@@ -94,7 +94,13 @@ const FLOW_RULES = `- flow lists each page's controls (instances by ID, with the
   each does now, the start page, and the prototype's named states. To change what a tap does, call
   setAction once per control: navigate opens a page, toggleVisibility shows or hides another
   instance on the same page, changeVariant shows one of an instance's variants, state sets,
-  toggles or resets a named state. A null action makes the control do nothing. Match the control
+  toggles or resets a named state. A null action makes the control do nothing.
+  For a current-record change use one recordField action. graph.recordTargets lists the entity
+  IDs available to each control (its list row or the selected record on its page). Use field IDs
+  from that entity in data. Set a typed value, add an amount to a number, toggle a boolean or
+  reset a field. Include then: {type:"navigate", screenId} only to open a page on success.
+  Validation failure stays on the page and shows the error. graph.workflows lists existing
+  steps and outcomes. Preserve unrequested steps when replacing an action. Match the control
   the person names by its label or name on the page they mean; when two or more match and nothing
   tells them apart, call no tool and ask which one, naming each with its page. To start the
   prototype on a page, updateFrame that page with start true. Use only pages, controls and states
@@ -541,6 +547,29 @@ const frameFields = {
     responsiveLayouts: layoutRules
 };
 
+const navigateAction = {
+    type: 'object',
+    properties: {
+        type: { type: 'string', enum: ['navigate'] },
+        screenId: { type: 'string', description: 'The page to open.' }
+    },
+    required: ['type', 'screenId'],
+    additionalProperties: false
+};
+
+const recordActionFields = {
+    type: { type: 'string', enum: ['recordField'] },
+    entityId: {
+        type: 'string',
+        description: 'A current record entity in graph.recordTargets for this control.'
+    },
+    fieldId: { type: 'string', description: 'A field of that entity in data.' },
+    then: {
+        ...navigateAction,
+        description: 'Open this page only after a successful change. Omit to stay.'
+    }
+};
+
 /** One tool per kind of operation, each with a JSON schema of its input. */
 export const TOOLS = [
     {
@@ -899,13 +928,34 @@ export const TOOLS = [
                 control: { type: 'string', description: 'The instance’s ID.' },
                 action: {
                     anyOf: [
+                        navigateAction,
                         {
                             type: 'object',
                             properties: {
-                                type: { type: 'string', enum: ['navigate'] },
-                                screenId: { type: 'string', description: 'The page to open.' }
+                                ...recordActionFields,
+                                change: { type: 'string', enum: ['set'] },
+                                value: { type: ['string', 'number', 'boolean', 'null'] }
                             },
-                            required: ['type', 'screenId'],
+                            required: ['type', 'entityId', 'fieldId', 'change', 'value'],
+                            additionalProperties: false
+                        },
+                        {
+                            type: 'object',
+                            properties: {
+                                ...recordActionFields,
+                                change: { type: 'string', enum: ['add'] },
+                                amount: { type: 'number' }
+                            },
+                            required: ['type', 'entityId', 'fieldId', 'change', 'amount'],
+                            additionalProperties: false
+                        },
+                        {
+                            type: 'object',
+                            properties: {
+                                ...recordActionFields,
+                                change: { type: 'string', enum: ['toggle', 'reset'] }
+                            },
+                            required: ['type', 'entityId', 'fieldId', 'change'],
                             additionalProperties: false
                         },
                         {

@@ -15,6 +15,7 @@ import { hydrateDocument } from 'src/app/services/documentStorage';
 import type { Document } from 'src/app/types';
 import { LEGAL_VERSION } from 'src/shared/legal';
 import type { McpInspectResult, McpProposalStatusResult, McpProposeResult } from 'src/shared/mcp';
+import { activationOperation, idleActivationFixture } from '../support/activation';
 import { starterFixture } from '../ai/cases/revise-customer-list-binding/case';
 
 const ORIGIN = 'http://127.0.0.1:4173';
@@ -223,6 +224,106 @@ function mcpCall(address: string, token: string, body: object) {
     });
 }
 
+async function pair(page: Page, document: Document, address: string) {
+    await signInWithMcp(page, document, address);
+    await page.goto(`${address}/editor/${document.id}`);
+
+    // Open Edit with words panel and pair this tab to an external MCP assistant.
+    await page
+        .getByRole('navigation', { name: 'Application' })
+        .getByRole('button', { name: 'Edit with words' })
+        .click();
+    await page.getByRole('button', { name: 'Connect assistant' }).click();
+    await page.getByRole('textbox', { name: 'Assistant name' }).fill('Codex');
+    await page.getByRole('button', { name: 'Pair this tab' }).click();
+
+    await expect(page.getByText('Connected: Codex')).toBeVisible();
+    const token = (await page.locator('[data-mcp-token]').textContent())!.trim();
+    expect(token.length).toBeGreaterThan(10);
+
+    return token;
+}
+
+test('reviews a current-record change and its success page as one MCP proposal', async ({
+    page
+}) => {
+    const document = { ...idleActivationFixture(), id: '00000000-0000-4000-8000-000000000769' };
+    const host = await startMcpHost(document.id);
+
+    try {
+        const token = await pair(page, document, host.address);
+        let id = 0;
+        const call = async (name: string, args: object) => {
+            const response = await mcpCall(host.address, token, {
+                jsonrpc: '2.0',
+                id: ++id,
+                method: 'tools/call',
+                params: { name, arguments: args }
+            });
+            const { result } = (await response.json()) as { result: { structuredContent: object } };
+
+            return result.structuredContent;
+        };
+        const inspect = async () =>
+            (await call('inspect_app', { scope: 'flow' })) as McpInspectResult;
+        const before = await inspect();
+        expect(before.permittedOperations).toContain('setAction');
+        expect(before.context).toMatchObject({
+            graph: { recordTargets: { activate: ['customers'] }, workflows: {} },
+            data: { customers: { fields: { active: { type: 'boolean' } } } }
+        });
+        expect(JSON.stringify(before.context)).not.toMatch(/Ada|Grace|Analytical Engines/);
+        const propose = (action: object) =>
+            call('propose_changes', {
+                revision: before.revision,
+                operations: [{ ...activationOperation, action }]
+            });
+        const { action } = activationOperation;
+        expect(
+            await propose({ ...action, then: { type: 'navigate', screenId: 'missing' } })
+        ).toMatchObject({
+            status: 'invalid',
+            diagnostics: [{ operation: 1, problem: expect.stringMatching(/page/i) }]
+        });
+        const pending = (await propose(action)) as McpProposeResult;
+        expect(pending.status).toBe('pending');
+        if (pending.status !== 'pending') throw new Error('Expected pending proposal');
+        await expect(
+            page
+                .getByRole('figure', { name: 'Affected bindings' })
+                .getByText(/sets Active to true, then opens “Home”/)
+        ).toBeVisible();
+        await expect(
+            page
+                .getByRole('list', { name: 'Changes' })
+                .getByText(/sets Active to true, then opens “Home”/)
+        ).toBeVisible();
+        expect(await inspect()).toEqual(before);
+        await page.getByRole('button', { name: 'Accept' }).click();
+        await expect(page.getByText('Applied 1 change.')).toBeVisible();
+        expect(await call('proposal_status', { proposalId: pending.proposalId })).toMatchObject({
+            status: 'applied'
+        });
+        const after = await inspect();
+        expect(after.revision).not.toBe(before.revision);
+        expect(after.context).toMatchObject({
+            graph: {
+                workflows: {
+                    activate: {
+                        steps: [
+                            { entityId: 'customers', fieldId: 'active', value: true },
+                            action.then
+                        ],
+                        outcomes: { success: 'navigate', failure: 'stay' }
+                    }
+                }
+            }
+        });
+    } finally {
+        await host.close();
+    }
+});
+
 test('repeats G2 create-and-revise through an external MCP client, prevents duplicate apply, and ends access on tab close', async ({
     page
 }) => {
@@ -231,21 +332,7 @@ test('repeats G2 create-and-revise through an external MCP client, prevents dupl
     const host = await startMcpHost(documentId);
 
     try {
-        await signInWithMcp(page, document, host.address);
-        await page.goto(`${host.address}/editor/${documentId}`);
-
-        // Open Edit with words panel and pair this tab to an external MCP assistant.
-        await page
-            .getByRole('navigation', { name: 'Application' })
-            .getByRole('button', { name: 'Edit with words' })
-            .click();
-        await page.getByRole('button', { name: 'Connect assistant' }).click();
-        await page.getByRole('textbox', { name: 'Assistant name' }).fill('Codex');
-        await page.getByRole('button', { name: 'Pair this tab' }).click();
-
-        await expect(page.getByText('Connected: Codex')).toBeVisible();
-        const token = (await page.locator('[data-mcp-token]').textContent())!.trim();
-        expect(token.length).toBeGreaterThan(10);
+        const token = await pair(page, document, host.address);
 
         // 1. External client inspects the live document and receives the G2 revision.
         const inspect1 = (await (

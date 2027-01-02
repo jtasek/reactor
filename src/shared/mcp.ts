@@ -31,6 +31,7 @@ export const MCP_EDITOR_OPERATIONS = [
     'deleteVariable',
     'addShape',
     'updateShape',
+    'setAction',
     'deleteShapes',
     'addGroup',
     'deleteGroup'
