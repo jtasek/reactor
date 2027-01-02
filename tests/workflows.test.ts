@@ -94,11 +94,6 @@ describe('R9.1 workflows: record change followed by navigation on success', () =
         const restarted: RecordSession = { documentId: document.id, records: {} };
         expect(sessionDocument(document, restarted).dataRecords.ada.values.active).toBe(false);
 
-        // A direct link would run before the host can validate the record.
-        activateControl!.navigateTo = 'home';
-        expect(() => readPreview(parsed)).toThrow(/conflicting/i);
-        delete activateControl!.navigateTo;
-
         // readPreview rejects a tampered thenNavigateTo referring to a missing page.
         const broken = structuredClone(drawing);
         const brokenControl = nodes(broken.screens.find((s) => s.id === 'details')!.nodes).find(
@@ -106,6 +101,24 @@ describe('R9.1 workflows: record change followed by navigation on success', () =
         )?.control;
         brokenControl!.changeRecordField!.thenNavigateTo = 'missing-page';
         expect(() => readPreview({ ...broken, images: {} })).toThrow(/missing or hidden page/);
+    });
+
+    it.each([
+        { navigateTo: 'home' },
+        { changeState: { key: 'active', change: 'toggle' } },
+        { toggleState: 'active' },
+        { setState: { key: 'active', value: true } },
+        { toggleVisibility: 'panel' },
+        { changeVariant: { key: 'button', variantId: 'done' } }
+    ])('rejects an immediate effect %j alongside a record change', (effect) => {
+        const drawing = projectPreview(activationFixture(), {});
+        const control = nodes(drawing.screens.find((s) => s.id === 'details')!.nodes).find(
+            (node) => node.control?.label === 'Activate customer'
+        )!.control!;
+        Object.assign(control, effect);
+        expect(() => readPreview({ ...drawing, states: { active: false } })).toThrow(
+            /conflicting/i
+        );
     });
 
     it('preserves old single actions and round-trips recordField + then through durable storage', () => {

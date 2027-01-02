@@ -457,9 +457,6 @@ export function readPreview(
             if (c.valueState !== undefined && c.role !== 'input') {
                 throw new Error('Only inputs may write a state.');
             }
-            if (c.navigateTo !== undefined && c.changeRecordField !== undefined) {
-                throw new Error('Conflicting navigation and record actions.');
-            }
             const changeState =
                 c.changeState !== undefined
                     ? readStateChange(c.changeState)
@@ -470,6 +467,15 @@ export function readPreview(
                         : undefined;
             const changeVariant =
                 c.changeVariant === undefined ? undefined : object(c.changeVariant);
+            if (
+                c.changeRecordField !== undefined &&
+                (c.navigateTo !== undefined ||
+                    c.toggleVisibility !== undefined ||
+                    changeVariant ||
+                    changeState)
+            ) {
+                throw new Error('Conflicting immediate and record actions.');
+            }
             if (changeVariant && (!string(changeVariant.key) || !string(changeVariant.variantId))) {
                 throw new Error('Invalid variant action.');
             }

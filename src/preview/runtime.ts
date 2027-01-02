@@ -27,7 +27,11 @@ const shared = window.location.pathname.replace(/\/$/, '') === '/share';
 /** A downloaded package carries its snapshot in the page and never talks to a server. */
 const packaged = document.getElementById('reactor-package');
 const standalone = shared || packaged !== null;
-const values = new Map<string, string>();
+/** A confirmation may clear drafts that existed at the press, never later typing. */
+const values = new Map<
+    string,
+    { text: string; afterAction: number; record?: { entityId: string; id: string } }
+>();
 let selectedRecord: { entityId: string; id: string } | undefined;
 /** Screen ID → entities its Selected record bindings show. */
 const recordScreens = new Map<string, Set<string>>();
@@ -220,7 +224,7 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
         // A draft stands while the state still holds what it reads as, or it reads as no number.
         field.value =
             bound === undefined
-                ? (values.get(inputKey) ?? control.value ?? '')
+                ? (values.get(inputKey)?.text ?? control.value ?? '')
                 : draft !== undefined &&
                     (!draft.trim() ||
                         !Number.isFinite(Number(draft.trim())) ||
@@ -234,7 +238,11 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
         let composing = false;
         const commitInput = () => {
             if (bound === undefined) {
-                values.set(inputKey, field.value);
+                values.set(inputKey, {
+                    text: field.value,
+                    afterAction: nextActionId,
+                    record: control.inputRecord
+                });
 
                 return;
             }
@@ -355,19 +363,6 @@ function reportSection(report: AuditReport) {
     );
 
     return section;
-}
-
-/** A record's inputs show it as the action leaves it, not what was typed before. */
-function forgetTyped(node: PreviewNode, record: { id: string; entityId: string }) {
-    const input = node.control?.inputRecord;
-    if (input?.id === record.id && input.entityId === record.entityId) {
-        values.delete(node.control!.stateKey ?? node.key);
-    }
-    [
-        ...(node.children ?? []),
-        ...Object.values(node.variants ?? {}),
-        ...Object.values(node.records ?? {})
-    ].forEach((child) => forgetTyped(child, record));
 }
 
 function activate(control: NonNullable<PreviewNode['control']>) {
@@ -768,9 +763,15 @@ window.addEventListener('message', (event) => {
                 return;
             }
             const record = { entityId: pending.entityId, id: pending.recordId };
-            application?.screens.forEach((screen) =>
-                screen.nodes.forEach((node) => forgetTyped(node, record))
-            );
+            values.forEach((draft, key) => {
+                if (
+                    draft.afterAction < actionId &&
+                    draft.record?.id === record.id &&
+                    draft.record.entityId === record.entityId
+                ) {
+                    values.delete(key);
+                }
+            });
             if (
                 actionId === nextActionId &&
                 pending.thenNavigateTo &&

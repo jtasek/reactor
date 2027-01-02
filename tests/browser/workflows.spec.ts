@@ -84,6 +84,25 @@ test('stays on Grace with the rule error when Company is missing, navigates back
     await expect(page.getByText('Company is required for active customers.')).toBeVisible();
 });
 
+test('a successful action keeps text typed after the press but before confirmation', async ({
+    page
+}) => {
+    const preview = await openWorkflowPlayer(page);
+    const ada = preview.getByRole('button', { name: 'Ada', exact: true });
+    await ada.click();
+    const input = preview.getByRole('textbox', { name: 'Ada', exact: true });
+    await input.fill('Old draft');
+    // Both events run before the host can reply over the message port.
+    await preview.getByRole('button', { name: 'Activate customer' }).evaluate((button) => {
+        (button as HTMLButtonElement).click();
+        const field = document.querySelector<HTMLInputElement>('input[aria-label="Ada"]')!;
+        field.value = 'New draft';
+        field.dispatchEvent(new Event('input'));
+    });
+    await ada.click();
+    await expect(input).toHaveValue('New draft');
+});
+
 test('opens the record of the list row whose change succeeded, whichever record was open before', async ({
     page
 }) => {
