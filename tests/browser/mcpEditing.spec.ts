@@ -105,8 +105,12 @@ async function startMcpHost(documentId: string) {
         })
         .execute();
 
-    const mcp = createMcp({ db, origin: ORIGIN });
     const app = express();
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const { port } = server.address() as AddressInfo;
+    const address = `http://127.0.0.1:${port}`;
+    const mcp = createMcp({ db, origin: address });
     app.use('/api', mcp.publicRoutes);
     app.use('/api', (req, res, next) => {
         req.userId = USER.id;
@@ -120,12 +124,12 @@ async function startMcpHost(documentId: string) {
     });
     app.use('/api', mcp.tabRoutes);
 
-    const server = app.listen(0, '127.0.0.1');
-    await new Promise((resolve) => server.once('listening', resolve));
-    const { port } = server.address() as AddressInfo;
+    // Serve the production bundle on the MCP origin so pagehide uses the real session route.
+    app.use(express.static('dist'));
+    app.get(['/login', '/editor/:id'], (_req, res) => res.sendFile('index.html', { root: 'dist' }));
 
     return {
-        address: `http://127.0.0.1:${port}`,
+        address,
         setRole: (role: 'admin' | 'viewer') =>
             db
                 .updateTable('workspace_members')
@@ -143,9 +147,11 @@ async function signInWithMcp(page: Page, document: Document, mcpAddress: string)
     const update = await stateOf(document);
 
     await page.route('**/api/auth/get-session', (route) => route.fulfill({ json: null }));
-    await page.goto('/login');
+    await page.goto(`${mcpAddress}/login`);
     await page.evaluate(
         async ({ update, id, user }) => {
+            localStorage.setItem('reactor:notices', '["first","many"]');
+            localStorage.setItem('reactor:first-run:started', 'true');
             localStorage.setItem('reactor:account', user.id);
             localStorage.setItem(
                 `reactor:view:${user.id}`,
@@ -203,32 +209,6 @@ async function signInWithMcp(page: Page, document: Document, mcpAddress: string)
     await page.route('**/api/ai', (route) => route.fulfill({ json: { available: true } }));
     await page.routeWebSocket(/\/sync(\?|$)/, () => {});
 
-    // Proxy the browser tab's `/api/mcp/sessions...` traffic to the real in-process `createMcp` server.
-    await page.route('**/api/mcp/**', async (route) => {
-        const url = new URL(route.request().url());
-        const target = `${mcpAddress}${url.pathname}${url.search}`;
-        const body = route.request().postData() ?? undefined;
-        const response = await fetch(target, {
-            method: route.request().method(),
-            headers: {
-                ...(body ? { 'content-type': 'application/json' } : {})
-            },
-            body
-        });
-        const text = await response.text();
-        await route.fulfill({
-            status: response.status,
-            contentType: response.headers.get('content-type') ?? 'application/json',
-            body: text
-        });
-    });
-
-    // Playwright cannot proxy a request of a closed page, so the closing beacon goes straight there.
-    await page.addInitScript((address) => {
-        const send = navigator.sendBeacon.bind(navigator);
-        navigator.sendBeacon = (url, data) => send(new URL(String(url), address), data);
-    }, mcpAddress);
-
     await page.setViewportSize({ width: 1440, height: 1000 });
 }
 
@@ -243,9 +223,6 @@ function mcpCall(address: string, token: string, body: object) {
     });
 }
 
-// Lets the closing beacon reach the in-process server on its own port.
-test.use({ bypassCSP: true });
-
 test('repeats G2 create-and-revise through an external MCP client, prevents duplicate apply, and ends access on tab close', async ({
     page
 }) => {
@@ -255,7 +232,7 @@ test('repeats G2 create-and-revise through an external MCP client, prevents dupl
 
     try {
         await signInWithMcp(page, document, host.address);
-        await page.goto(`/editor/${documentId}`);
+        await page.goto(`${host.address}/editor/${documentId}`);
 
         // Open Edit with words panel and pair this tab to an external MCP assistant.
         await page
@@ -511,7 +488,9 @@ test('repeats G2 create-and-revise through an external MCP client, prevents dupl
         expect(statusAfterClose.result.structuredContent).toEqual(status1.result.structuredContent);
 
         // 5. Closing the tab ends access immediately.
-        await page.close({ runBeforeUnload: true });
+        // Let Chromium send the beacon directly while Playwright tears down the page.
+        await page.unrouteAll();
+        await Promise.all([page.waitForEvent('close'), page.close({ runBeforeUnload: true })]);
         await expect
             .poll(async () => {
                 const afterClose = await mcpCall(host.address, token, {
