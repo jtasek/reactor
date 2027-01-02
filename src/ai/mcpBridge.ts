@@ -6,7 +6,7 @@ import type { Application } from 'src/app/types';
 import type { McpProposalDiagnostic, McpSessionSummary, McpTabRequest } from 'src/shared/mcp';
 import { chatFor, endPairing } from './chat';
 import { inspectAppSnapshot } from './mcpInspect';
-import { readOperation, type ProposedOperation } from './operations';
+import { readScopedOperation, type ProposedOperation } from './operations';
 
 const POLL_WAIT_MS = 20_000;
 const RETRY_DELAY_MS = 1_000;
@@ -342,10 +342,21 @@ export class McpBridge {
             if (request.tool === 'propose_changes') {
                 const parsed: ProposedOperation[] = [];
                 const diagnostics: McpProposalDiagnostic[] = [];
+                let flow: object | undefined;
 
                 request.input.operations.forEach((raw, index) => {
                     try {
-                        parsed.push(readOperation(raw));
+                        if (
+                            raw &&
+                            typeof raw === 'object' &&
+                            'op' in raw &&
+                            raw.op === 'setAction'
+                        ) {
+                            flow ??= inspectAppSnapshot(deps.getState(), this.documentId, {
+                                scope: 'flow'
+                            }).context;
+                        }
+                        parsed.push(readScopedOperation(raw, flow));
                     } catch (error) {
                         diagnostics.push({
                             operation: index + 1,

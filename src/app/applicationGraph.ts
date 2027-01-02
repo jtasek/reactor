@@ -1,5 +1,6 @@
 import { conditionFields } from './expressions';
 import { effectiveActivation, inheritedActivation } from './screenInteractions';
+import { screenOwners } from './screenViews';
 import type { Document, InstanceShape, RecordFieldAction } from './types';
 
 /** Parses a `DataList.fields` value: either a direct `fieldId` or `refFieldId.targetFieldId`. */
@@ -37,6 +38,33 @@ export function recordWrite(document: Document, instance: InstanceShape) {
     const action = component && effectiveActivation(component, instance);
 
     return action?.type === 'recordField' ? action : undefined;
+}
+
+/** A repeated control acts on its row. Other controls use a record shown on their page. */
+export function recordTargets(document: Document) {
+    const owners = screenOwners(document.frames);
+    const details = new Map<string, Set<string>>();
+    for (const shape of Object.values(document.shapes)) {
+        if (shape.type !== 'instance' || shape.dataList?.mode !== 'record') {
+            continue;
+        }
+        const page = owners.get(shape.parentFrameId ?? '');
+        if (page) {
+            const entities = details.get(page) ?? new Set<string>();
+            entities.add(shape.dataList.entityId);
+            details.set(page, entities);
+        }
+    }
+
+    return (instance: InstanceShape) => {
+        const page = owners.get(instance.parentFrameId ?? '');
+        if (!page) {
+            return [];
+        }
+        const list = instance.dataList;
+
+        return list && list.mode !== 'record' ? [list.entityId] : [...(details.get(page) ?? [])];
+    };
 }
 
 /** Index authored uses once, independent of the number of records and Page sizes.

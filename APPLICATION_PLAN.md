@@ -855,11 +855,14 @@ Ada and the authored samples must remain unchanged.
    sequences in shared and downloaded snapshots. Covered by `tests/workflows.test.ts` and
    `tests/browser/workflows.spec.ts`; see the
    [delivery log](DELIVERY_LOG.md#r91-add-a-next-action). Next: R9.2.
-2. **R9.2 · Make behavior editable by AI.** Include step targets and outcomes in the
-   graph. Extend the existing `setAction` tool schema, reader and scope checks to cover
-   the record change and its continuation. Prove parity with manual edits, rejection
-   of invalid targets and one-step undo in `tests/ai/flowActions.test.ts`. Once G3 ships,
-   exercise the same proposal through `tests/browser/mcpEditing.spec.ts`.
+2. **R9.2 · Make behavior editable by AI (built).** Exposes `graph.recordTargets` and
+   `graph.workflows` (steps and success/failure outcomes) in [AI context](src/ai/context.ts),
+   extends `setAction` in [aiTasks.ts](server/aiTasks.ts), [operations.ts](src/ai/operations.ts)
+   and MCP (`MCP_EDITOR_OPERATIONS`, [mcpBridge.ts](src/ai/mcpBridge.ts)) to validate
+   record-field changes and their `then` continuation against the live scope, and proves
+   parity with manual edits, invalid-target rejection and one-step undo in
+   `tests/ai/flowActions.test.ts` and `tests/browser/mcpEditing.spec.ts`. See the
+   [delivery log](DELIVERY_LOG.md#r92-make-behavior-editable-by-ai). Next: R9.3.
 3. **R9.3 · Explain and retest.** Add a local trace of event, step, affected IDs and
    outcome. Jump to the failing rule, fix the fixture and rerun from a fresh session.
    When a second case needs branching, add a guard using [existing conditions](src/shared/conditions.ts)

@@ -15,6 +15,7 @@ import type {
 } from 'src/app/operations';
 import { readDataList, readEntity, readInteractions } from 'src/app/services/documentStorage';
 import { readCopiedShape } from 'src/app/services/clipboardStorage';
+import type { ActivationAction } from 'src/app/types';
 import { isVariableType } from 'src/app/variables';
 import { screenOperations } from 'src/app/screenAuthoring';
 import { readScreenComposition } from './composition';
@@ -97,11 +98,43 @@ function records(value: unknown): NewDataRecord[] {
     });
 }
 
-/**
- * Reads an operation a model proposed, which nothing has checked yet, as
- * `applyOperations` takes it. Throws saying what is wrong with it.
- */
+/** Check IDs against what the assistant could inspect. The batch also checks the live document. */
+function checkActionScope(
+    control: string,
+    action: ActivationAction | null | undefined,
+    context: object
+) {
+    const { graph, data, flow, shapes } = context as {
+        graph?: { recordTargets: Record<string, string[]> };
+        data?: Record<string, { fields: object }>;
+        flow?: { screens: Record<string, { controls: object }> };
+        shapes?: Record<string, { type: string }>;
+    };
+    const screens = flow?.screens ?? {};
+    if (action?.type === 'recordField') {
+        if (!graph?.recordTargets[control]?.includes(action.entityId)) {
+            throw new Error('This control has no current record of that entity.');
+        }
+        if (!Object.hasOwn(data?.[action.entityId]?.fields ?? {}, action.fieldId)) {
+            throw new Error('Choose a field of the current record.');
+        }
+        if (action.then && !Object.hasOwn(screens, action.then.screenId)) {
+            throw new Error('Choose an available page to open after the change.');
+        }
+    } else if (
+        shapes?.[control]?.type !== 'instance' &&
+        !Object.values(screens).some(({ controls }) => Object.hasOwn(controls, control))
+    ) {
+        throw new Error('Choose a control in the current scope.');
+    }
+}
+
 export function readOperation(value: unknown): ProposedOperation {
+    return readScopedOperation(value);
+}
+
+/** Reads one proposed tool call as an operation `applyOperations` takes. */
+export function readScopedOperation(value: unknown, context?: object): ProposedOperation {
     const operation = fields(value, 'The operation');
 
     switch (operation.op) {
@@ -209,6 +242,9 @@ export function readOperation(value: unknown): ProposedOperation {
         case 'addShape': {
             const shape = fields(operation.shape, 'Its shape');
 
+            if ('interactions' in shape) {
+                throw new Error('Use setAction on an existing control to change its action.');
+            }
             if (shape.type === 'image') {
                 throw new Error('An image cannot be added this way.');
             }
@@ -289,6 +325,9 @@ export function readOperation(value: unknown): ProposedOperation {
         case 'updateShape': {
             const changes = { ...fields(operation.changes, 'Its changes') };
 
+            if ('interactions' in changes) {
+                throw new Error('Use setAction to change a control’s action.');
+            }
             if (changes.bindings !== undefined) {
                 Object.values(fields(changes.bindings, 'Its bindings')).forEach((variable) =>
                     text(variable, 'A variable')
@@ -302,12 +341,35 @@ export function readOperation(value: unknown): ProposedOperation {
             // Checked against the shape it changes, which the document holds.
             return { op: 'updateShape', shape: text(operation.shape, 'Its shape'), changes };
         }
-        case 'setAction':
-            return {
-                op: 'updateShape',
-                shape: text(operation.control, 'Its control'),
-                changes: { interactions: readInteractions({ activate: operation.action ?? null }) }
-            };
+        case 'setAction': {
+            const { control, action } = operation;
+            if (
+                action === undefined ||
+                Object.keys(operation).some(
+                    (key) => key !== 'op' && key !== 'control' && key !== 'action'
+                )
+            ) {
+                throw new Error('setAction needs only a control and an explicit action or null.');
+            }
+            const shape = text(control, 'Its control');
+            const interactions = readInteractions({ activate: action });
+            const { activate } = interactions;
+            if (
+                activate &&
+                Object.keys(fields(action, 'Its action')).some(
+                    (key) => !Object.hasOwn(activate, key)
+                )
+            ) {
+                throw new Error(
+                    'Unexpected field in the action. Only a record change can have a next page.'
+                );
+            }
+            if (context) {
+                checkActionScope(shape, activate, context);
+            }
+
+            return { op: 'updateShape', shape, changes: { interactions } };
+        }
         case 'deleteShapes':
             return { op: 'deleteShapes', shapes: list(operation.shapes, 'Its shapes', 'A shape') };
         case 'deleteGroup':
@@ -321,14 +383,14 @@ export function readOperation(value: unknown): ProposedOperation {
 export function readOperations(
     value: unknown,
     reservedKeys: Iterable<string> = [],
-    context: object = {}
+    context?: object
 ): ProposedOperation[] {
     const operation = fields(value, 'The operation');
     if (operation.op === 'composeScreen') {
-        return readScreenComposition(value, context, reservedKeys);
+        return readScreenComposition(value, context ?? {}, reservedKeys);
     }
     if (operation.op !== 'addScreen') {
-        return [readOperation(value)];
+        return [readScopedOperation(value, context)];
     }
     const key = text(operation.key, 'Its key');
     const screen = fields(operation.screen, 'Its screen');

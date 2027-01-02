@@ -243,7 +243,7 @@ describe('Streamable HTTP MCP server (G3 read-only)', () => {
         expect(content.revision).toBe(expectedRevision);
         expect(content.scope).toBe('overview');
         expect(content.permittedOperations).toEqual(
-            MCP_EDITOR_OPERATIONS satisfies readonly ProposedOperation['op'][]
+            MCP_EDITOR_OPERATIONS satisfies readonly (ProposedOperation['op'] | 'setAction')[]
         );
         expect(content.context).toHaveProperty('data');
         // No credentials, no sample record values (Ada/Grace), no forbidden keys.

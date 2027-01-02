@@ -1500,6 +1500,25 @@ _Recorded 2027-01-01._
 Covered by `tests/workflows.test.ts` and `tests/browser/workflows.spec.ts`. R9.2 (AI editing
 for workflow steps) and R9.3 (local trace and guards) remain open.
 
+## R9.2 · Make behavior editable by AI
+
+_Recorded 2027-01-02._
+
+- Added `recordTargets` (`src/app/applicationGraph.ts`) and `workflowGraph`
+  (`src/ai/context.ts`) so `documentContext` and `flowDocumentContext` include
+  `graph.recordTargets` (available current-record entities per control) and
+  `graph.workflows` (ordered steps and `success`/`failure` outcomes), plus scoped entity
+  schema without sample record names on Flow.
+- Extended `setAction` in `server/aiTasks.ts` (JSON schema and Flow instructions) and
+  `src/ai/operations.ts` (`readScopedOperation` + `checkActionScope`) to author
+  `recordField` actions and their optional `then` navigation while rejecting `interactions`
+  inside `addShape`/`updateShape`, unexpected action fields, and out-of-scope targets.
+- Added `setAction` to `MCP_EDITOR_OPERATIONS` (`src/shared/mcp.ts`) and validated incoming
+  MCP `setAction` proposals against `scope: 'flow'` in `src/ai/mcpBridge.ts`.
+
+Covered by `tests/ai/flowActions.test.ts`, `tests/server/mcp.test.ts`, and
+`tests/browser/mcpEditing.spec.ts`. R9.3 (local trace and guards) remains open.
+
 ## Earlier audits and measurements
 
 _Recorded 2026-11-24, when their notes were deleted; the notes stay in git history._
