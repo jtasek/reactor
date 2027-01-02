@@ -35,12 +35,13 @@ test('stays on Grace with the rule error when Company is missing, navigates back
 
     // 1. Open Grace's detail Page (missing Company) and click Activate customer.
     await preview.getByRole('button', { name: 'Grace', exact: true }).click();
-    await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toBeVisible();
+    const name = preview.getByRole('textbox', { name: 'Grace', exact: true });
+    await name.fill('Grace H.');
     await preview.getByRole('button', { name: 'Activate customer', exact: true }).click();
 
     // Validation fails: stays on Grace's detail Page and displays the rule error.
     await expect(page.getByText('Company is required for active customers.')).toBeVisible();
-    await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toBeVisible();
+    await expect(name).toHaveValue('Grace H.');
 
     // 2. Fill Grace's Company in the session form, then click Activate customer again.
     await page.getByRole('button', { name: 'Edit record', exact: true }).click();

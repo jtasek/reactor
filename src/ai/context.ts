@@ -83,10 +83,12 @@ interface ControlGraphContext {
 function actionProblem(document: Document, action: ActivationAction, instance: InstanceShape) {
     // The editor permits keeping a stale navigation destination while editing other settings.
     // For inspection we need to know whether the current destination can actually open.
+    const destination = action.type === 'recordField' ? action.then?.screenId : action.screenId;
+    if (destination && !screenFrames(document).some((frame) => frame.id === destination)) {
+        return 'The page it opens is unavailable.';
+    }
     if (action.type === 'navigate') {
-        return screenFrames(document).some((frame) => frame.id === action.screenId)
-            ? undefined
-            : 'The page it opens is unavailable.';
+        return undefined;
     }
     const insideComponent =
         !screenOwners(document.frames).get(instance.parentFrameId ?? '') &&

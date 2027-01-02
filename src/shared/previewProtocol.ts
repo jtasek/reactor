@@ -457,6 +457,9 @@ export function readPreview(
             if (c.valueState !== undefined && c.role !== 'input') {
                 throw new Error('Only inputs may write a state.');
             }
+            if (c.navigateTo !== undefined && c.changeRecordField !== undefined) {
+                throw new Error('Conflicting navigation and record actions.');
+            }
             const changeState =
                 c.changeState !== undefined
                     ? readStateChange(c.changeState)

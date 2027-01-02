@@ -77,15 +77,17 @@ let port: MessagePort | undefined;
 /** Controls an AI proposal in the editor changes, by shape ID, drawn dashed until it applies. */
 let outlined = new Set<string>();
 let nextActionId = 0;
-/** Pending host-confirmed record change waiting to navigate on success. */
-let pendingRecordAction: {
-    actionId: number;
-    screenId: string;
-    recordId: string;
-    entityId: string;
-    usesSelectedRecord: boolean;
-    thenNavigateTo: string;
-} | null = null;
+/** Each successful press resets its inputs. Only the latest can open a page. */
+const pendingRecordActions = new Map<
+    number,
+    {
+        screenId: string;
+        recordId: string;
+        entityId: string;
+        usesSelectedRecord: boolean;
+        thenNavigateTo?: string;
+    }
+>();
 
 function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
     const recordId =
@@ -410,19 +412,13 @@ function activate(control: NonNullable<PreviewNode['control']>) {
         if (targetId) {
             const { entityId, thenNavigateTo } = control.changeRecordField;
             const actionId = ++nextActionId;
-            pendingRecordAction = thenNavigateTo
-                ? {
-                      actionId,
-                      screenId: currentScreen,
-                      recordId: targetId,
-                      entityId,
-                      usesSelectedRecord: control.changeRecordField.recordId === undefined,
-                      thenNavigateTo
-                  }
-                : null;
-            application?.screens.forEach((screen) =>
-                screen.nodes.forEach((node) => forgetTyped(node, { id: targetId, entityId }))
-            );
+            pendingRecordActions.set(actionId, {
+                screenId: currentScreen,
+                recordId: targetId,
+                entityId,
+                usesSelectedRecord: control.changeRecordField.recordId === undefined,
+                thenNavigateTo
+            });
             port.postMessage({
                 type: 'record-action',
                 actionId,
@@ -443,7 +439,7 @@ function activate(control: NonNullable<PreviewNode['control']>) {
 
 /** Opens a page on `record`; without one, the record stays when the page left shows it. */
 function openScreen(screenId: string, record?: { entityId: string; id: string }) {
-    pendingRecordAction = null;
+    pendingRecordActions.clear();
     selectedRecord =
         record ??
         (selectedRecord && recordScreens.get(currentScreen ?? '')?.has(selectedRecord.entityId)
@@ -471,7 +467,7 @@ function remember(replace = false) {
 }
 
 function restart() {
-    pendingRecordAction = null;
+    pendingRecordActions.clear();
     values.clear();
     selectedRecord = undefined;
     variants.clear();
@@ -600,7 +596,7 @@ function render() {
 
 function apply(next: PreviewApplication, savedRecord?: { id?: unknown; entityId?: unknown }) {
     if (application?.documentId !== next.documentId) {
-        pendingRecordAction = null;
+        pendingRecordActions.clear();
         values.clear();
         selectedRecord = undefined;
         variants.clear();
@@ -755,7 +751,9 @@ window.addEventListener('message', (event) => {
             return;
         }
         if (event.data?.type === 'record-action-result') {
-            const pending = pendingRecordAction;
+            const { actionId } = event.data;
+            const pending = pendingRecordActions.get(actionId);
+            pendingRecordActions.delete(actionId);
             // A list row names its own record, whichever one a page showed before.
             const recordMismatch =
                 pending?.usesSelectedRecord &&
@@ -763,25 +761,24 @@ window.addEventListener('message', (event) => {
                     selectedRecord.entityId !== pending.entityId);
             if (
                 !pending ||
-                event.data.actionId !== pending.actionId ||
+                event.data.ok !== true ||
                 currentScreen !== pending.screenId ||
                 recordMismatch
             ) {
                 return;
             }
-            pendingRecordAction = null;
+            const record = { entityId: pending.entityId, id: pending.recordId };
+            application?.screens.forEach((screen) =>
+                screen.nodes.forEach((node) => forgetTyped(node, record))
+            );
             if (
-                event.data.ok === true &&
+                actionId === nextActionId &&
+                pending.thenNavigateTo &&
                 application?.screens.some((screen) => screen.id === pending.thenNavigateTo)
             ) {
-                openScreen(
-                    pending.thenNavigateTo,
-                    pending.usesSelectedRecord
-                        ? undefined
-                        : { entityId: pending.entityId, id: pending.recordId }
-                );
-                render();
+                openScreen(pending.thenNavigateTo, pending.usesSelectedRecord ? undefined : record);
             }
+            render();
 
             return;
         }
@@ -790,7 +787,7 @@ window.addEventListener('message', (event) => {
                 hostControls &&
                 application?.screens.some((screen) => screen.id === event.data.screenId)
             ) {
-                pendingRecordAction = null;
+                pendingRecordActions.clear();
                 currentScreen = event.data.screenId;
                 render();
             }

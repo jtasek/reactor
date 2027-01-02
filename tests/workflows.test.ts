@@ -94,6 +94,11 @@ describe('R9.1 workflows: record change followed by navigation on success', () =
         const restarted: RecordSession = { documentId: document.id, records: {} };
         expect(sessionDocument(document, restarted).dataRecords.ada.values.active).toBe(false);
 
+        // A direct link would run before the host can validate the record.
+        activateControl!.navigateTo = 'home';
+        expect(() => readPreview(parsed)).toThrow(/conflicting/i);
+        delete activateControl!.navigateTo;
+
         // readPreview rejects a tampered thenNavigateTo referring to a missing page.
         const broken = structuredClone(drawing);
         const brokenControl = nodes(broken.screens.find((s) => s.id === 'details')!.nodes).find(

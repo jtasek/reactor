@@ -361,6 +361,15 @@ test('keeps a refused record action’s message, drops typed text and applies qu
     await expect(input).toHaveValue('Ada');
     await expect(page.getByText('Customers must be adults.', { exact: true })).toHaveCount(0);
 
+    // A later refusal cannot undo the successful reset of the input.
+    await input.fill('Another draft');
+    await preview.getByRole('button', { name: 'Restore', exact: true }).evaluate((element) => {
+        (element as HTMLElement).click();
+        document.querySelector<HTMLButtonElement>('button[aria-label="Younger"]')!.click();
+    });
+    await expect(page.getByText('Customers must be adults.', { exact: true })).toBeVisible();
+    await expect(input).toHaveValue('Ada');
+
     // Both presses land before the player renders again; the second undoes the first.
     await preview.getByRole('button', { name: 'Switch', exact: true }).evaluate((element) => {
         const key = (element as HTMLElement).dataset.key;
