@@ -35,12 +35,13 @@ test('stays on Grace with the rule error when Company is missing, navigates back
 
     // 1. Open Grace's detail Page (missing Company) and click Activate customer.
     await preview.getByRole('button', { name: 'Grace', exact: true }).click();
-    await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toBeVisible();
+    const name = preview.getByRole('textbox', { name: 'Grace', exact: true });
+    await name.fill('Grace H.');
     await preview.getByRole('button', { name: 'Activate customer', exact: true }).click();
 
     // Validation fails: stays on Grace's detail Page and displays the rule error.
     await expect(page.getByText('Company is required for active customers.')).toBeVisible();
-    await expect(preview.getByRole('textbox', { name: 'Grace', exact: true })).toBeVisible();
+    await expect(name).toHaveValue('Grace H.');
 
     // 2. Fill Grace's Company in the session form, then click Activate customer again.
     await page.getByRole('button', { name: 'Edit record', exact: true }).click();
@@ -81,6 +82,25 @@ test('stays on Grace with the rule error when Company is missing, navigates back
     await preview.getByRole('button', { name: 'Grace', exact: true }).click();
     await preview.getByRole('button', { name: 'Activate customer', exact: true }).click();
     await expect(page.getByText('Company is required for active customers.')).toBeVisible();
+});
+
+test('a successful action keeps text typed after the press but before confirmation', async ({
+    page
+}) => {
+    const preview = await openWorkflowPlayer(page);
+    const ada = preview.getByRole('button', { name: 'Ada', exact: true });
+    await ada.click();
+    const input = preview.getByRole('textbox', { name: 'Ada', exact: true });
+    await input.fill('Old draft');
+    // Both events run before the host can reply over the message port.
+    await preview.getByRole('button', { name: 'Activate customer' }).evaluate((button) => {
+        (button as HTMLButtonElement).click();
+        const field = document.querySelector<HTMLInputElement>('input[aria-label="Ada"]')!;
+        field.value = 'New draft';
+        field.dispatchEvent(new Event('input'));
+    });
+    await ada.click();
+    await expect(input).toHaveValue('New draft');
 });
 
 test('opens the record of the list row whose change succeeded, whichever record was open before', async ({

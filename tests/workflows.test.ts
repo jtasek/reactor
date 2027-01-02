@@ -103,6 +103,24 @@ describe('R9.1 workflows: record change followed by navigation on success', () =
         expect(() => readPreview({ ...broken, images: {} })).toThrow(/missing or hidden page/);
     });
 
+    it.each([
+        { navigateTo: 'home' },
+        { changeState: { key: 'active', change: 'toggle' } },
+        { toggleState: 'active' },
+        { setState: { key: 'active', value: true } },
+        { toggleVisibility: 'panel' },
+        { changeVariant: { key: 'button', variantId: 'done' } }
+    ])('rejects an immediate effect %j alongside a record change', (effect) => {
+        const drawing = projectPreview(activationFixture(), {});
+        const control = nodes(drawing.screens.find((s) => s.id === 'details')!.nodes).find(
+            (node) => node.control?.label === 'Activate customer'
+        )!.control!;
+        Object.assign(control, effect);
+        expect(() => readPreview({ ...drawing, states: { active: false } })).toThrow(
+            /conflicting/i
+        );
+    });
+
     it('preserves old single actions and round-trips recordField + then through durable storage', () => {
         const document = activationFixture();
         const base = document.shapes.activate;

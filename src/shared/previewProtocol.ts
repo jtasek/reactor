@@ -467,6 +467,15 @@ export function readPreview(
                         : undefined;
             const changeVariant =
                 c.changeVariant === undefined ? undefined : object(c.changeVariant);
+            if (
+                c.changeRecordField !== undefined &&
+                (c.navigateTo !== undefined ||
+                    c.toggleVisibility !== undefined ||
+                    changeVariant ||
+                    changeState)
+            ) {
+                throw new Error('Conflicting immediate and record actions.');
+            }
             if (changeVariant && (!string(changeVariant.key) || !string(changeVariant.variantId))) {
                 throw new Error('Invalid variant action.');
             }

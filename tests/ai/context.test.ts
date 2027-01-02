@@ -560,6 +560,24 @@ describe('AI document context', () => {
         ]);
         expect(JSON.stringify(context)).not.toMatch(/Private Audit Log|Top secret|Secret rule/);
 
+        instance.interactions = {
+            activate: {
+                type: 'recordField',
+                change: 'reset',
+                entityId: 'customers',
+                fieldId: 'name',
+                then: { type: 'navigate', screenId: 'deleted-page' }
+            }
+        };
+        expect(documentContext(document).graph.controls[instance.id].action).toMatchObject({
+            problem: 'The page it opens is unavailable.'
+        });
+        // The record step fails first, before the next page can be reached.
+        delete document.dataFields.name;
+        expect(documentContext(document).graph.controls[instance.id].action).toMatchObject({
+            problem: 'The field it changes was deleted.'
+        });
+
         // Explicit removal suppresses the inherited action from the effective graph.
         instance.interactions = { activate: null };
         expect(documentContext(document).graph.controls[instance.id].action).toBeUndefined();

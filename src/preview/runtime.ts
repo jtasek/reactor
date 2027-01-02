@@ -27,7 +27,11 @@ const shared = window.location.pathname.replace(/\/$/, '') === '/share';
 /** A downloaded package carries its snapshot in the page and never talks to a server. */
 const packaged = document.getElementById('reactor-package');
 const standalone = shared || packaged !== null;
-const values = new Map<string, string>();
+/** A confirmation may clear drafts that existed at the press, never later typing. */
+const values = new Map<
+    string,
+    { text: string; afterAction: number; record?: { entityId: string; id: string } }
+>();
 let selectedRecord: { entityId: string; id: string } | undefined;
 /** Screen ID → entities its Selected record bindings show. */
 const recordScreens = new Map<string, Set<string>>();
@@ -77,15 +81,17 @@ let port: MessagePort | undefined;
 /** Controls an AI proposal in the editor changes, by shape ID, drawn dashed until it applies. */
 let outlined = new Set<string>();
 let nextActionId = 0;
-/** Pending host-confirmed record change waiting to navigate on success. */
-let pendingRecordAction: {
-    actionId: number;
-    screenId: string;
-    recordId: string;
-    entityId: string;
-    usesSelectedRecord: boolean;
-    thenNavigateTo: string;
-} | null = null;
+/** Each successful press resets its inputs. Only the latest can open a page. */
+const pendingRecordActions = new Map<
+    number,
+    {
+        screenId: string;
+        recordId: string;
+        entityId: string;
+        usesSelectedRecord: boolean;
+        thenNavigateTo?: string;
+    }
+>();
 
 function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
     const recordId =
@@ -218,7 +224,7 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
         // A draft stands while the state still holds what it reads as, or it reads as no number.
         field.value =
             bound === undefined
-                ? (values.get(inputKey) ?? control.value ?? '')
+                ? (values.get(inputKey)?.text ?? control.value ?? '')
                 : draft !== undefined &&
                     (!draft.trim() ||
                         !Number.isFinite(Number(draft.trim())) ||
@@ -232,7 +238,11 @@ function nodeElement(authored: PreviewNode, decorative = false): SVGElement {
         let composing = false;
         const commitInput = () => {
             if (bound === undefined) {
-                values.set(inputKey, field.value);
+                values.set(inputKey, {
+                    text: field.value,
+                    afterAction: nextActionId,
+                    record: control.inputRecord
+                });
 
                 return;
             }
@@ -355,19 +365,6 @@ function reportSection(report: AuditReport) {
     return section;
 }
 
-/** A record's inputs show it as the action leaves it, not what was typed before. */
-function forgetTyped(node: PreviewNode, record: { id: string; entityId: string }) {
-    const input = node.control?.inputRecord;
-    if (input?.id === record.id && input.entityId === record.entityId) {
-        values.delete(node.control!.stateKey ?? node.key);
-    }
-    [
-        ...(node.children ?? []),
-        ...Object.values(node.variants ?? {}),
-        ...Object.values(node.records ?? {})
-    ].forEach((child) => forgetTyped(child, record));
-}
-
 function activate(control: NonNullable<PreviewNode['control']>) {
     if (
         !control.changeVariant &&
@@ -410,19 +407,13 @@ function activate(control: NonNullable<PreviewNode['control']>) {
         if (targetId) {
             const { entityId, thenNavigateTo } = control.changeRecordField;
             const actionId = ++nextActionId;
-            pendingRecordAction = thenNavigateTo
-                ? {
-                      actionId,
-                      screenId: currentScreen,
-                      recordId: targetId,
-                      entityId,
-                      usesSelectedRecord: control.changeRecordField.recordId === undefined,
-                      thenNavigateTo
-                  }
-                : null;
-            application?.screens.forEach((screen) =>
-                screen.nodes.forEach((node) => forgetTyped(node, { id: targetId, entityId }))
-            );
+            pendingRecordActions.set(actionId, {
+                screenId: currentScreen,
+                recordId: targetId,
+                entityId,
+                usesSelectedRecord: control.changeRecordField.recordId === undefined,
+                thenNavigateTo
+            });
             port.postMessage({
                 type: 'record-action',
                 actionId,
@@ -443,7 +434,7 @@ function activate(control: NonNullable<PreviewNode['control']>) {
 
 /** Opens a page on `record`; without one, the record stays when the page left shows it. */
 function openScreen(screenId: string, record?: { entityId: string; id: string }) {
-    pendingRecordAction = null;
+    pendingRecordActions.clear();
     selectedRecord =
         record ??
         (selectedRecord && recordScreens.get(currentScreen ?? '')?.has(selectedRecord.entityId)
@@ -471,7 +462,7 @@ function remember(replace = false) {
 }
 
 function restart() {
-    pendingRecordAction = null;
+    pendingRecordActions.clear();
     values.clear();
     selectedRecord = undefined;
     variants.clear();
@@ -600,7 +591,7 @@ function render() {
 
 function apply(next: PreviewApplication, savedRecord?: { id?: unknown; entityId?: unknown }) {
     if (application?.documentId !== next.documentId) {
-        pendingRecordAction = null;
+        pendingRecordActions.clear();
         values.clear();
         selectedRecord = undefined;
         variants.clear();
@@ -755,7 +746,9 @@ window.addEventListener('message', (event) => {
             return;
         }
         if (event.data?.type === 'record-action-result') {
-            const pending = pendingRecordAction;
+            const { actionId } = event.data;
+            const pending = pendingRecordActions.get(actionId);
+            pendingRecordActions.delete(actionId);
             // A list row names its own record, whichever one a page showed before.
             const recordMismatch =
                 pending?.usesSelectedRecord &&
@@ -763,25 +756,30 @@ window.addEventListener('message', (event) => {
                     selectedRecord.entityId !== pending.entityId);
             if (
                 !pending ||
-                event.data.actionId !== pending.actionId ||
+                event.data.ok !== true ||
                 currentScreen !== pending.screenId ||
                 recordMismatch
             ) {
                 return;
             }
-            pendingRecordAction = null;
+            const record = { entityId: pending.entityId, id: pending.recordId };
+            values.forEach((draft, key) => {
+                if (
+                    draft.afterAction < actionId &&
+                    draft.record?.id === record.id &&
+                    draft.record.entityId === record.entityId
+                ) {
+                    values.delete(key);
+                }
+            });
             if (
-                event.data.ok === true &&
+                actionId === nextActionId &&
+                pending.thenNavigateTo &&
                 application?.screens.some((screen) => screen.id === pending.thenNavigateTo)
             ) {
-                openScreen(
-                    pending.thenNavigateTo,
-                    pending.usesSelectedRecord
-                        ? undefined
-                        : { entityId: pending.entityId, id: pending.recordId }
-                );
-                render();
+                openScreen(pending.thenNavigateTo, pending.usesSelectedRecord ? undefined : record);
             }
+            render();
 
             return;
         }
@@ -790,7 +788,7 @@ window.addEventListener('message', (event) => {
                 hostControls &&
                 application?.screens.some((screen) => screen.id === event.data.screenId)
             ) {
-                pendingRecordAction = null;
+                pendingRecordActions.clear();
                 currentScreen = event.data.screenId;
                 render();
             }
